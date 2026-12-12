@@ -767,16 +767,44 @@
   overflow-y: auto;
 }
 .admin-logo { display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px; }
+.admin-logo-img {
+  width: 34px; height: 34px; flex: none;
+  border-radius: 9px; object-fit: cover;
+  box-shadow: 0 3px 12px rgb(0 0 0 / .14);
+}
+.admin-logo .mode-toggle-btn { width: 30px; height: 30px; margin-left: auto; }
+/* 后台站名：蓝紫 → 粉 → 橙的渐变字，暗色描边让浅色底上也清晰 */
+.admin-logo-text {
+  font-size: 14px; font-weight: 800; letter-spacing: 0; white-space: nowrap;
+  background: linear-gradient(100deg, #6f6bf5 0%, #b454d6 32%, #e8478d 62%, #ff9a52 100%);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 0 rgb(76 34 104 / .45));
+}
 .admin-group-title { font-size: 10.5px; color: var(--text-3); letter-spacing: .08em; text-transform: uppercase; padding: 14px 10px 7px; }
 .admin-nav-item {
   display: flex; align-items: center; gap: 10px;
   padding: 9px 11px; border-radius: 9px;
-  color: var(--text-2); font-size: 13px; font-weight: 520;
+  color: #17171c; font-size: 13px; font-weight: 520;
   border: 1px solid transparent;
   transition: all .16s;
 }
-.admin-nav-item:hover { background: var(--surface); color: var(--text); }
-.admin-nav-item.active { background: rgb(var(--brand-rgb) / .13); border-color: rgb(var(--brand-rgb) / .28); color: #d5ccff; }
+.admin-nav-item:hover { background: var(--surface); color: #17171c; }
+.admin-nav-item.active { background: rgb(var(--brand-rgb) / .13); border-color: rgb(var(--brand-rgb) / .28); color: #17171c; }
+/* 进入页面后：只让文字渐变，emoji 与角标保持原色 */
+.admin-nav-item.active .nav-label {
+  font-weight: 750;
+  background: linear-gradient(100deg, #6f6bf5 0%, #b454d6 35%, #e8478d 65%, #ff9a52 100%);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
+/* 深色主题下未选中项仍用浅色，避免黑字看不清 */
+[data-theme="aurora"] .admin-nav-item,
+[data-mode="dark"] .admin-nav-item { color: var(--text-2); }
+[data-theme="aurora"] .admin-nav-item:hover,
+[data-mode="dark"] .admin-nav-item:hover { color: var(--text); }
+[data-theme="aurora"] .admin-nav-item.active,
+[data-mode="dark"] .admin-nav-item.active { color: var(--text); }
 .admin-nav-item .n {
   margin-left: auto; font: 600 10px/1 var(--mono);
   padding: 3px 6px; border-radius: 5px;

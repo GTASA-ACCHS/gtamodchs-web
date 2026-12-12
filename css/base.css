@@ -249,6 +249,21 @@ button { cursor: pointer; }
   transition: background .18s, color .18s, border-color .18s;
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+
+/* 日间 / 夜间切换 */
+.mode-toggle-btn {
+  width: 36px; height: 36px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background .18s, color .18s, border-color .18s;
+}
+.mode-toggle-btn:hover { background: var(--surface-2); color: var(--brand); border-color: var(--border); }
+.mode-toggle-btn svg { width: 17px; height: 17px; }
+
 .icon-btn .dot {
   position: absolute; top: 7px; right: 8px;
   width: 7px; height: 7px; border-radius: 50%;

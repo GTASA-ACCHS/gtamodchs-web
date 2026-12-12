@@ -335,6 +335,11 @@ export async function initLayout(active = '') {
 
     renderActions(me);
 
+    // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
+    import('./mode-toggle.js')
+      .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
+      .catch(() => {});
+
     document.getElementById('nav-search')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const q = new FormData(e.target).get('q')?.toString().trim();

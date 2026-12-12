@@ -4,6 +4,10 @@ import { getMe, avatarHtml, isStaff, confirmDialog, icon, bootTheme } from './ui
 const $ = (s) => document.querySelector(s);
 const main = $('#admin-main');
 await bootTheme();
+// 后台侧栏的日间 / 夜间切换按钮
+import('./mode-toggle.js')
+  .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
+  .catch(() => {});
 const me = await getMe(true);
 
 if (!me) location.replace('login.html?next=' + encodeURIComponent('admin.html'));

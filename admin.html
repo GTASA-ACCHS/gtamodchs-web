@@ -2,10 +2,11 @@
 <html lang="zh-CN">
 <head>
 <script>document.documentElement.setAttribute("data-pending","1")</script>
+<script>try{var m=localStorage.getItem("nebula.mode");if(m==="dark"||m==="light")document.documentElement.dataset.mode=m}catch(e){}</script>
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>管理后台 — Nebula Hub</title>
+<title>管理后台 — GTAmod中文组</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/pages.css">
@@ -14,30 +15,28 @@
 <div class="admin-shell">
   <aside class="admin-side" id="admin-side">
     <a class="admin-logo" href="index.html">
-      <span class="brand-mark" style="width:28px;height:28px;border-radius:8px">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.4" transform="rotate(-28 12 12)"/></svg>
-      </span>
-      <span style="font-weight:700;font-size:14px">Nebula 控制台</span>
+      <img class="admin-logo-img" src="gta-logo.png" alt="GTAmod中文组">
+      <span class="admin-logo-text">GTAmod中文组</span>
     </a>
     <div class="admin-group-title">总览</div>
-    <a class="admin-nav-item" data-nav="overview" href="#overview">📊 数据概览</a>
+    <a class="admin-nav-item" data-nav="overview" href="#overview">📊 <span class="nav-label">数据概览</span></a>
     <div class="admin-group-title">内容</div>
-    <a class="admin-nav-item" data-nav="resources" href="#resources">📦 资源审核 <span class="n hidden" id="pending-badge">0</span></a>
-    <a class="admin-nav-item" data-nav="topics" href="#topics">💬 帖子管理</a>
-    <a class="admin-nav-item" data-nav="categories" href="#categories">🗂 分类与板块</a>
-    <a class="admin-nav-item" data-nav="announcements" href="#announcements">📣 公告管理</a>
+    <a class="admin-nav-item" data-nav="resources" href="#resources">📦 <span class="nav-label">资源审核</span><span class="n hidden" id="pending-badge">0</span></a>
+    <a class="admin-nav-item" data-nav="topics" href="#topics">💬 <span class="nav-label">帖子管理</span></a>
+    <a class="admin-nav-item" data-nav="categories" href="#categories">🗂 <span class="nav-label">分类与板块</span></a>
+    <a class="admin-nav-item" data-nav="announcements" href="#announcements">📣 <span class="nav-label">公告管理</span></a>
     <div class="admin-group-title">配置</div>
-    <a class="admin-nav-item" data-nav="settings" href="#settings">⚙ 站点设置</a>
-    <a class="admin-nav-item" data-nav="files" href="#files">✎ 文件编辑</a>
-    <a class="admin-nav-item" data-nav="deploy" href="#deploy">⤴ 代码部署</a>
+    <a class="admin-nav-item" data-nav="settings" href="#settings">⚙ <span class="nav-label">站点设置</span></a>
+    <a class="admin-nav-item" data-nav="files" href="#files">✎ <span class="nav-label">文件编辑</span></a>
+    <a class="admin-nav-item" data-nav="deploy" href="#deploy">⤴ <span class="nav-label">代码部署</span></a>
     <div class="admin-group-title">外观</div>
-    <a class="admin-nav-item" data-nav="appearance" href="#appearance">✦ 外观设计</a>
-    <a class="admin-nav-item" data-nav="themes" href="#themes">🎨 主题与素材</a>
+    <a class="admin-nav-item" data-nav="appearance" href="#appearance">✦ <span class="nav-label">外观设计</span></a>
+    <a class="admin-nav-item" data-nav="themes" href="#themes">🎨 <span class="nav-label">主题与素材</span></a>
     <div class="admin-group-title">系统</div>
-    <a class="admin-nav-item" data-nav="users" href="#users">👥 用户管理</a>
-    <a class="admin-nav-item" data-nav="logs" href="#logs">🧾 操作日志</a>
+    <a class="admin-nav-item" data-nav="users" href="#users">👥 <span class="nav-label">用户管理</span></a>
+    <a class="admin-nav-item" data-nav="logs" href="#logs">🧾 <span class="nav-label">操作日志</span></a>
     <div style="flex:1"></div>
-    <a class="admin-nav-item" href="index.html" style="font-size:12px">← 返回站点</a>
+    <a class="admin-nav-item" href="index.html" style="font-size:12px">← <span class="nav-label">返回站点</span></a>
     <div id="admin-user" style="padding:10px 10px 0;border-top:1px solid var(--border);margin-top:8px"></div>
   </aside>
   <main class="admin-main" id="admin-main">

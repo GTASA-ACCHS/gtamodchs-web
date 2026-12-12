@@ -15,8 +15,22 @@ let readyTimer = null;
 
 /* ---------------- 明暗模式 ---------------- */
 
-/** auto 跟随系统，其余原样返回 */
+const MODE_KEY = 'nebula.mode';
+
+/** 访客在页面上点过切换按钮时，以他的选择为准 */
+function localMode() {
+  try {
+    const v = localStorage.getItem(MODE_KEY);
+    return v === 'light' || v === 'dark' ? v : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** auto 跟随系统，其余原样返回；本地覆盖优先 */
 export function resolveMode(mode) {
+  const local = localMode();
+  if (local) return local;
   if (mode === 'light' || mode === 'dark') return mode;
   const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
   return mq && mq.matches ? 'dark' : 'light';
@@ -32,6 +46,8 @@ function watchSystem(mode) {
   const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
   if (!mq || !mq.addEventListener) return;
   systemWatcher = (e) => {
+    // 访客手动切过之后，不再跟着系统变
+    if (localMode()) return;
     document.documentElement.dataset.mode = e.matches ? 'dark' : 'light';
   };
   mq.addEventListener('change', systemWatcher);
