@@ -658,7 +658,10 @@ async function renderCategories() {
   main.innerHTML = `
     <div class="admin-head">
       <div><div class="admin-title">分类与板块</div><div class="admin-sub">资源分类与论坛板块的结构管理</div></div>
-      ${isAdmin ? `<button class="btn btn-primary btn-sm" id="add-cat">新增分类</button>` : ''}
+      ${isAdmin ? `<div class="row gap-8">
+        <button class="btn btn-primary btn-sm" id="add-cat">新增资源分类</button>
+        <button class="btn btn-soft btn-sm" id="add-board">新增论坛板块</button>
+      </div>` : ''}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" class="cat-cols">
       <div class="admin-section">
@@ -709,21 +712,27 @@ async function renderCategories() {
     catch (e) { toast(e.message, 'error'); }
   }));
 
-  $('#add-cat')?.addEventListener('click', () => openFormModal({
-    title: '新增分类',
-    fields: [
-      { name: 'name', label: '分类名称', placeholder: '例如：摄影素材' },
-      { name: 'slug', label: '英文标识', placeholder: '如 photo（小写字母与连字符）' },
-      { name: 'icon', label: '图标（emoji）', placeholder: '📷', default: '📦' },
-      { name: 'color', label: '主题色', placeholder: '#7c5cff', default: '#7c5cff' },
-      { name: 'description', label: '描述', placeholder: '一句话说明这个分类' },
-    ],
-    onSubmit: async (v) => {
-      await post('/api/admin/categories', v);
-      toast('分类已创建', 'success');
-      renderCategories();
-    },
-  }));
+  /** 资源分类 / 论坛板块共用一个表单，按类型提交到各自接口 */
+  function openCatForm(kind) {
+    const board = kind === 'board';
+    openFormModal({
+      title: board ? '新增论坛板块' : '新增资源分类',
+      fields: [
+        { name: 'name', label: board ? '板块名称' : '分类名称', placeholder: board ? '例如：素材交流' : '例如：摄影素材' },
+        { name: 'slug', label: '英文标识', placeholder: '小写字母与连字符，如 share' },
+        { name: 'icon', label: '图标（emoji）', placeholder: board ? '💬' : '📷', default: board ? '💬' : '📦' },
+        { name: 'color', label: '主题色', placeholder: board ? '#22d3ee' : '#7c5cff', default: board ? '#22d3ee' : '#7c5cff' },
+        { name: 'description', label: '描述', placeholder: board ? '一句话说明这个板块' : '一句话说明这个分类' },
+      ],
+      onSubmit: async (v) => {
+        await post(board ? '/api/admin/boards' : '/api/admin/categories', v);
+        toast(board ? '板块已创建' : '分类已创建', 'success');
+        renderCategories();
+      },
+    });
+  }
+  $('#add-cat')?.addEventListener('click', () => openCatForm('category'));
+  $('#add-board')?.addEventListener('click', () => openCatForm('board'));
 }
 
 /* ---------------- 公告 ---------------- */
