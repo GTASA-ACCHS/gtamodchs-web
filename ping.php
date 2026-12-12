@@ -85,6 +85,40 @@ if ($missing) {
     echo "  3) PHP 致命错误 → 见下方错误日志\n";
 }
 
+echo "\n=== 外网连通性（代码部署要用）===\n";
+$targets = [
+    'GitHub API'  => 'https://api.github.com/zen',
+    'GitHub 下载' => 'https://codeload.github.com/octocat/Hello-World/zip/master',
+    'Gitee'       => 'https://gitee.com',
+];
+if (!function_exists('curl_init')) {
+    echo "（PHP 未启用 curl，无法检测）\n";
+} else {
+    foreach ($targets as $label => $url) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_NOBODY         => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 8,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+        $t0 = microtime(true);
+        curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err  = curl_error($ch);
+        curl_close($ch);
+        $ms = round((microtime(true) - $t0) * 1000);
+
+        if ($code > 0 && $code < 500) {
+            printf("[通] %-14s HTTP %d · %d ms\n", $label, $code, $ms);
+        } else {
+            printf("[不通] %-12s %s\n", $label, $err !== '' ? $err : ('HTTP ' . $code));
+        }
+    }
+    echo "\n说明：GitHub 不通也正常（国内机房常见）。这种情况用 Gitee 做仓库或镜像即可。\n";
+}
+
 echo "\n=== 最近的 PHP 错误（如果有）===\n";
 $logs = [
     __DIR__ . '/storage/logs/error.log',
