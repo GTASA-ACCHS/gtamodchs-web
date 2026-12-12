@@ -37,6 +37,7 @@ const VIEWS = {
   settings: renderSettings,
   deploy: renderDeploy,
   files: renderFiles,
+  appearance: renderAppearance,
 };
 
 function currentView() {
@@ -1948,4 +1949,325 @@ async function renderFiles() {
   });
 
   await loadDir(curDir);
+}
+
+/* ---------------- 外观设计 ---------------- */
+async function renderAppearance() {
+  const data = await get('/api/admin/appearance');
+  let cfg = JSON.parse(JSON.stringify(data.config || {}));
+  const presets = data.presets || [];
+  let frameReady = false;
+  let frame = null;
+
+  const colorFields = [
+    ['brand', '主色', '按钮、链接、强调'],
+    ['accent', '辅助色', '渐变与次要强调'],
+    ['bg', '页面背景', '整站底色'],
+    ['surface', '卡片背景', '内容块底色'],
+    ['text', '正文颜色', ''],
+    ['muted', '次要文字', '说明与注释'],
+    ['border', '描边', '分割线与卡片边框'],
+  ];
+
+  const moduleFields = [
+    ['stats', '数据统计条', '注册用户 / 资源数 / 下载量'],
+    ['categories', '按分类浏览', '首页分类卡片'],
+    ['featured', '编辑精选', '人工挑选的资源'],
+    ['latest', '最新资源', '刚通过审核的内容'],
+  ];
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <div class="admin-title">外观设计</div>
+        <div class="admin-sub">改配色、文案、首页模块，右侧实时预览</div>
+      </div>
+      <div class="row gap-8">
+        <button class="btn btn-ghost" id="ap-reset">恢复默认</button>
+        <button class="btn btn-primary" id="ap-save">保存并发布</button>
+      </div>
+    </div>
+
+    <div class="ap-shell">
+      <aside class="ap-panel">
+        <div class="ap-group">
+          <div class="ap-group-title">预设风格</div>
+          <div class="ap-presets" id="ap-presets"></div>
+        </div>
+
+        <div class="ap-group">
+          <div class="ap-group-title">配色</div>
+          <div class="ap-colors" id="ap-colors"></div>
+          <div class="ap-row">
+            <label>圆角 <b id="ap-radius-val">${cfg.colors.radius}px</b></label>
+            <input type="range" min="0" max="28" step="1" data-c="radius" value="${cfg.colors.radius}">
+          </div>
+        </div>
+
+        <div class="ap-group">
+          <div class="ap-group-title">首页文案</div>
+          <div class="ap-field">
+            <label>大标题前半</label>
+            <input class="input" data-h="title" value="${escapeHtml(cfg.hero.title || '')}" maxlength="20">
+          </div>
+          <div class="ap-field">
+            <label>大标题强调词<em>会显示成渐变色</em></label>
+            <input class="input" data-h="titleAccent" value="${escapeHtml(cfg.hero.titleAccent || '')}" maxlength="20">
+          </div>
+          <div class="ap-field">
+            <label>副标题</label>
+            <textarea class="input" data-h="lead" rows="3" maxlength="120">${escapeHtml(cfg.hero.lead || '')}</textarea>
+          </div>
+          <div class="ap-field">
+            <label>搜索框提示语</label>
+            <input class="input" data-h="searchPlaceholder" value="${escapeHtml(cfg.hero.searchPlaceholder || '')}" maxlength="40">
+          </div>
+          <div class="ap-field">
+            <label>热门标签<em>逗号分隔，最多 8 个</em></label>
+            <input class="input" id="ap-tags" value="${escapeHtml((cfg.hero.tags || []).join('，'))}">
+          </div>
+        </div>
+
+        <div class="ap-group">
+          <div class="ap-group-title">背景图</div>
+          <div class="ap-hero" id="ap-hero">
+            <div class="ap-hero-preview" id="ap-hero-preview">${cfg.hero.media ? '<img src="' + escapeHtml(cfg.hero.media) + '" alt="">' : '<span>未设置</span>'}</div>
+            <div class="row gap-8">
+              <button class="btn btn-soft btn-sm" id="ap-hero-upload">上传图片</button>
+              <button class="btn btn-ghost btn-sm" id="ap-hero-clear">移除</button>
+            </div>
+            <input type="file" id="ap-hero-file" accept="image/*" class="hidden">
+          </div>
+          <div class="ap-row">
+            <label>遮罩深浅 <b id="ap-veil-val">${cfg.hero.veil}%</b></label>
+            <input type="range" min="0" max="90" step="5" data-h="veil" value="${cfg.hero.veil}">
+          </div>
+        </div>
+
+        <div class="ap-group">
+          <div class="ap-group-title">首页模块</div>
+          <div id="ap-modules"></div>
+        </div>
+
+        <div class="ap-group">
+          <div class="ap-group-title">自定义 CSS<em>进阶</em></div>
+          <textarea class="input ap-css" data-x="customCss" rows="6"
+            placeholder=".selector { color: red; }">${escapeHtml(cfg.customCss || '')}</textarea>
+        </div>
+      </aside>
+
+      <section class="ap-preview">
+        <div class="ap-preview-bar">
+          <span>实时预览</span>
+          <div class="row gap-8">
+            <button class="btn btn-ghost btn-sm" id="ap-refresh">刷新预览</button>
+            <a class="btn btn-ghost btn-sm" href="index.html" target="_blank">新窗口打开</a>
+          </div>
+        </div>
+        <iframe id="ap-frame" src="index.html?preview=1" title="首页预览"></iframe>
+      </section>
+    </div>
+  `;
+
+  frame = $('#ap-frame');
+
+  /* ---------- 渲染预设 ---------- */
+  $('#ap-presets').innerHTML = presets.map((p) => `
+    <button class="ap-preset ${cfg.preset === p.id ? 'active' : ''}" data-preset="${p.id}" title="${escapeHtml(p.desc)}">
+      <span class="ap-preset-dots">
+        <i style="background:${p.colors.bg}"></i>
+        <i style="background:${p.colors.surface}"></i>
+        <i style="background:${p.colors.brand}"></i>
+        <i style="background:${p.colors.text}"></i>
+      </span>
+      <span class="ap-preset-name">${escapeHtml(p.name)}</span>
+    </button>`).join('');
+
+  $('#ap-presets').querySelectorAll('[data-preset]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const p = presets.find((x) => x.id === b.dataset.preset);
+      if (!p) return;
+      cfg.preset = p.id;
+      cfg.colors = { ...p.colors };
+      renderColors();
+      syncColorInputs();
+      update();
+      $('#ap-presets').querySelectorAll('.ap-preset').forEach((x) => x.classList.toggle('active', x === b));
+    });
+  });
+
+  /* ---------- 配色 ---------- */
+  function renderColors() {
+    $('#ap-colors').innerHTML = colorFields.map(([k, label, hint]) => `
+      <div class="ap-color">
+        <input type="color" data-c="${k}" value="${cfg.colors[k] || '#000000'}">
+        <div class="ap-color-txt">
+          <span>${label}</span>
+          ${hint ? `<em>${hint}</em>` : ''}
+        </div>
+        <code>${cfg.colors[k] || ''}</code>
+      </div>`).join('');
+
+    $('#ap-colors').querySelectorAll('input[type=color]').forEach((el) => {
+      el.addEventListener('input', () => {
+        cfg.colors[el.dataset.c] = el.value;
+        el.closest('.ap-color').querySelector('code').textContent = el.value;
+        cfg.preset = 'custom';
+        update();
+      });
+    });
+  }
+
+  function syncColorInputs() {
+    $('#ap-colors').querySelectorAll('input[type=color]').forEach((el) => {
+      el.value = cfg.colors[el.dataset.c] || '#000000';
+      el.closest('.ap-color').querySelector('code').textContent = el.value;
+    });
+    main.querySelector('[data-c="radius"]').value = cfg.colors.radius;
+    $('#ap-radius-val').textContent = cfg.colors.radius + 'px';
+  }
+
+  renderColors();
+
+  $("#ap-colors").addEventListener('input', (e) => {
+    if (e.target.dataset.c === 'radius') {
+      cfg.colors.radius = Number(e.target.value);
+      $('#ap-radius-val').textContent = cfg.colors.radius + 'px';
+      update();
+    }
+  });
+
+  /* ---------- 模块开关 ---------- */
+  $('#ap-modules').innerHTML = moduleFields.map(([k, label, hint]) => `
+    <label class="ap-switch">
+      <input type="checkbox" data-m="${k}" ${cfg.modules[k] !== false ? 'checked' : ''}>
+      <span class="ap-switch-ui"></span>
+      <span class="ap-switch-txt">${label}${hint ? `<em>${hint}</em>` : ''}</span>
+    </label>`).join('');
+
+  $('#ap-modules').addEventListener('change', (e) => {
+    if (e.target.dataset.m) {
+      cfg.modules[e.target.dataset.m] = e.target.checked;
+      update();
+    }
+  });
+
+  /* ---------- 文案 ---------- */
+  main.querySelectorAll('[data-h]').forEach((el) => {
+    el.addEventListener('input', () => {
+      const k = el.dataset.h;
+      if (k === 'veil') {
+        cfg.hero.veil = Number(el.value);
+        $('#ap-veil-val').textContent = cfg.hero.veil + '%';
+      } else {
+        cfg.hero[k] = el.value;
+      }
+      update();
+    });
+  });
+
+  $('#ap-tags').addEventListener('input', (e) => {
+    cfg.hero.tags = e.target.value.split(/[,，\s]+/).filter(Boolean).slice(0, 8);
+    update();
+  });
+
+  /* ---------- 背景图 ---------- */
+  $('#ap-hero-upload').addEventListener('click', () => $('#ap-hero-file').click());
+  $('#ap-hero-file').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.append('file', f);
+    try {
+      const r = await post('/api/admin/appearance/hero', fd);
+      cfg.hero.media = r.path;
+      $('#ap-hero-preview').innerHTML = `<img src="${escapeHtml(r.path)}" alt="">`;
+      toast('背景图已上传', 'success');
+      update();
+    } catch (err) { toast(err.message, 'error'); }
+  });
+  $('#ap-hero-clear').addEventListener('click', () => {
+    cfg.hero.media = '';
+    $('#ap-hero-preview').innerHTML = '<span>未设置</span>';
+    update();
+  });
+
+  /* ---------- 自定义 CSS ---------- */
+  main.querySelector('[data-x="customCss"]').addEventListener('input', (e) => {
+    cfg.customCss = e.target.value;
+    update();
+  });
+
+  /* ---------- 实时预览 ---------- */
+  function buildCss(c) {
+    const rgb = (hex) => {
+      let h = String(hex).replace('#', '');
+      if (h.length === 3) h = h.split('').map((x) => x + x).join('');
+      return [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16)).join(' ');
+    };
+    return `:root:root{
+      --brand:${c.colors.brand};--brand-rgb:${rgb(c.colors.brand)};
+      --accent:${c.colors.accent};--blue-rgb:${rgb(c.colors.accent)};
+      --bg:${c.colors.bg};--surface:${c.colors.surface};--surface-solid:${c.colors.surface};
+      --text:${c.colors.text};--text-2:${c.colors.muted};--text-3:${c.colors.muted};
+      --border:${c.colors.border};
+      --radius:${c.colors.radius}px;--radius-lg:${Number(c.colors.radius) + 6}px;
+      --chrome:rgb(${rgb(c.colors.surface)} / .72);--chrome-solid:${c.colors.surface};
+      --deep:${c.colors.surface};--code-bg:rgb(${rgb(c.colors.bg)} / .55);
+      --overlay:rgb(${rgb(c.colors.text)} / .45);
+    }\n${c.customCss || ''}`;
+  }
+
+  function update() {
+    if (!frameReady) return;
+    try {
+      frame.contentWindow.postMessage({
+        type: 'appearance-preview',
+        config: cfg,
+        css: buildCss(cfg),
+      }, '*');
+    } catch (_) {}
+  }
+
+  window.addEventListener('message', (ev) => {
+    if (ev.data && ev.data.type === 'appearance-ready') {
+      frameReady = true;
+      update();
+    }
+  });
+
+  $('#ap-refresh').addEventListener('click', () => {
+    frameReady = false;
+    frame.src = 'index.html?preview=1&t=' + Date.now();
+  });
+
+  /* ---------- 保存 ---------- */
+  $('#ap-save').addEventListener('click', async () => {
+    const btn = $('#ap-save');
+    btn.disabled = true;
+    btn.textContent = '保存中…';
+    try {
+      await post('/api/admin/appearance', { config: cfg });
+      toast('外观已发布，前台已生效', 'success', 4000);
+    } catch (e) {
+      toast(e.message, 'error', 5000);
+    }
+    btn.disabled = false;
+    btn.textContent = '保存并发布';
+  });
+
+  $('#ap-reset').addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: '恢复默认外观',
+      message: '配色、文案、背景图、模块开关全部回到初始状态。自定义 CSS 也会清空。',
+      confirmText: '恢复默认',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const r = await post('/api/admin/appearance/reset', {});
+      toast('已恢复默认', 'success');
+      renderAppearance();
+    } catch (e) { toast(e.message, 'error'); }
+  });
 }

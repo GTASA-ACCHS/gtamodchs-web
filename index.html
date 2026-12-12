@@ -10,6 +10,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="appearance.php">
+  <script src="js/appearance.js" defer></script>
 </head>
 <body>
 <div id="site-nav"></div>
@@ -43,7 +45,7 @@
     </div>
   </section>
 
-  <section class="hero-stats-strip">
+  <section data-module="stats" class="hero-stats-strip">
     <div class="container">
       <div class="hero-stats" id="hero-stats">
         <div class="stat"><span class="stat-num" data-count="0">0</span><span class="stat-label">精选资源</span></div>
@@ -55,7 +57,7 @@
   </section>
 
   <!-- 分类 -->
-  <section class="container reveal" style="margin-top:8px">
+  <section data-module="categories" class="container reveal" style="margin-top:8px">
     <div class="section-head" style="margin-bottom:14px">
       <div>
         <div class="section-title"><span class="bar"></span>按分类浏览</div>
@@ -67,7 +69,7 @@
   </section>
 
   <!-- 精选 -->
-  <section class="container reveal" style="margin-top:52px">
+  <section data-module="featured" class="container reveal" style="margin-top:52px">
     <div class="section-head">
       <div>
         <div class="section-title"><span class="bar"></span>编辑精选</div>
@@ -79,7 +81,7 @@
   </section>
 
   <!-- 主体：资源 + 论坛 + 侧栏 -->
-  <section class="container reveal" style="margin-top:52px">
+  <section data-module="latest" class="container reveal" style="margin-top:52px">
     <div class="layout-2col">
       <div class="stack gap-24" style="min-width:0">
         <div>

@@ -4,7 +4,7 @@
  */
 
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.6.5');
+define('APP_VERSION', '1.7.0');
 
 require_once ROOT . '/app/helpers.php';
 require_once ROOT . '/app/Database.php';
@@ -12,6 +12,7 @@ require_once ROOT . '/app/Router.php';
 require_once ROOT . '/app/Auth.php';
 require_once ROOT . '/app/Settings.php';
 require_once ROOT . '/app/Storage.php';
+require_once ROOT . '/app/Appearance.php';
 require_once ROOT . '/app/Mailer.php';
 require_once ROOT . '/app/Backup.php';
 require_once ROOT . '/app/Theme.php';

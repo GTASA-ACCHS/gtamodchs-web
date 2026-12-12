@@ -14,6 +14,7 @@ $__controllers = [
     'AuthController', 'ResourceController', 'ForumController', 'UserController',
     'AdminController', 'SiteController', 'InstallController', 'ThemeController',
     'SettingsController', 'UploadController', 'DeployController', 'FileController',
+    'AppearanceController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -164,6 +165,12 @@ Router::post('admin/files/save', 'FileController::save');
 Router::get('admin/files/history', 'FileController::history');
 Router::post('admin/files/restore', 'FileController::restore');
 
+/* ---------------- 外观设计 ---------------- */
+Router::get('admin/appearance', 'AppearanceController::adminGet');
+Router::post('admin/appearance', 'AppearanceController::adminSave');
+Router::post('admin/appearance/reset', 'AppearanceController::adminReset');
+Router::post('admin/appearance/hero', 'AppearanceController::uploadHero');
+
 /* ---------------- 主题 ---------------- */
 Router::get('admin/themes', 'ThemeController::index');
 Router::post('admin/themes/activate', 'ThemeController::activate');
@@ -185,6 +192,7 @@ Router::delete('admin/assets/{slot}', 'ThemeController::removeAsset');
 /* ---------------- 站点 ---------------- */
 Router::post('upload/sign', 'UploadController::sign');
 Router::get('upload/storage', 'UploadController::storage');
+Router::get('site/appearance', 'AppearanceController::show');
 Router::get('site/meta', 'SiteController::meta');
 Router::get('site/asset', 'SiteController::asset');
 Router::get('site/overview', 'SiteController::overview');
