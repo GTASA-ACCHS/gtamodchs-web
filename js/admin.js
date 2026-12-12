@@ -1312,9 +1312,12 @@ function settingRow(f, values) {
           <b>${escapeHtml(label)}</b>
           ${hint ? `<em>${escapeHtml(hint)}</em>` : ''}
         </span>
-        <span class="sw ${on ? 'on' : ''}">
-          <input type="checkbox" data-key="${key}" ${on ? 'checked' : ''}>
-          <i></i>
+        <span class="sw-wrap">
+          <span class="sw ${on ? 'on' : ''}">
+            <input type="checkbox" data-key="${key}" ${on ? 'checked' : ''}>
+            <i></i>
+          </span>
+          <em class="sw-state">${on ? '开启' : '关闭'}</em>
         </span>
       </label>`;
   }
@@ -1455,6 +1458,15 @@ async function renderSettings() {
       main.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x === b));
       main.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('show', p.dataset.panel === b.dataset.tab));
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  /* 开关：点击当下就更新颜色与「开启/关闭」文字，不必等保存后刷新 */
+  main.querySelectorAll('.sw input[type="checkbox"]').forEach((el) => {
+    el.addEventListener('change', () => {
+      el.closest('.sw')?.classList.toggle('on', el.checked);
+      const state = el.closest('.sw-wrap')?.querySelector('.sw-state');
+      if (state) state.textContent = el.checked ? '开启' : '关闭';
     });
   });
 

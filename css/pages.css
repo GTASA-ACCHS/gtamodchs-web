@@ -1241,6 +1241,15 @@
 .sw.on { background: var(--brand); border-color: var(--brand); }
 .sw.on i { transform: translateX(19px); background: #fff; }
 
+/* 开关旁的状态文字：随点击即时更新 */
+.sw-wrap { display: flex; align-items: center; gap: 9px; flex: none; }
+.sw-state {
+  font-style: normal; font-size: 11.5px; line-height: 1;
+  color: var(--text-3); min-width: 24px; text-align: right;
+  transition: color .2s;
+}
+.sw-wrap .sw.on + .sw-state { color: var(--brand); }
+
 .set-divider {
   display: flex; align-items: baseline; gap: 10px;
   margin: 22px 0 6px; padding-top: 18px;
