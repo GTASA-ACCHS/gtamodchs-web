@@ -4,7 +4,7 @@
  */
 
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.8.2');
+define('APP_VERSION', '1.8.3');
 
 require_once ROOT . '/app/helpers.php';
 require_once ROOT . '/app/Database.php';

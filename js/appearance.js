@@ -30,6 +30,12 @@ function applyAppearance(cfg) {
   const leadEl = $('.hero-lead');
   if (leadEl && hero.lead) leadEl.textContent = hero.lead;
 
+  /* 首页各区块标题下的说明文字（按分类浏览 / 编辑精选 / 最新资源 / 社区动态） */
+  document.querySelectorAll('[data-text]').forEach((el) => {
+    const v = hero[el.dataset.text];
+    if (v !== undefined) el.textContent = v;
+  });
+
   /* 搜索框提示语 */
   const searchInput = $('#hero-search input[name="q"], #hero-search input');
   if (searchInput && hero.searchPlaceholder) {

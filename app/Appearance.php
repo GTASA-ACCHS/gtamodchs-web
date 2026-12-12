@@ -29,6 +29,11 @@ class Appearance
             'titleAccent'       => '思想有声',
             'lead'              => '一个把「下载」与「讨论」放在一起的地方。这里有经审核的高质量资源，也有愿意认真交流的人。',
             'searchPlaceholder' => '搜索资源、教程、素材、工具…',
+            // 首页各区块标题下的说明文字
+            'catDesc'           => '8 个分类，覆盖设计、开发、AI 与素材',
+            'featuredDesc'      => '由团队人工挑选，质量经过验证',
+            'latestDesc'        => '刚刚通过审核的优质内容',
+            'topicsDesc'        => '来自 6 个板块的真实讨论',
             'tags'              => ['Figma', 'UI Kit', 'PSD', 'Blender', 'Notion', '字体'],
             'media'             => '',      // 背景图路径（相对根目录）
             'veil'              => 35,      // 遮罩浓度 %
@@ -148,6 +153,10 @@ class Appearance
         $cfg['hero']['titleAccent'] = mb_substr(trim((string) $cfg['hero']['titleAccent']), 0, 20, 'UTF-8');
         $cfg['hero']['lead'] = mb_substr(trim((string) $cfg['hero']['lead']), 0, 120, 'UTF-8');
         $cfg['hero']['searchPlaceholder'] = mb_substr(trim((string) $cfg['hero']['searchPlaceholder']), 0, 40, 'UTF-8');
+        // 区块说明文字限长，避免撑破版式
+        foreach (['catDesc', 'featuredDesc', 'latestDesc', 'topicsDesc'] as $k) {
+            $cfg['hero'][$k] = mb_substr(trim((string) ($cfg['hero'][$k] ?? '')), 0, 60, 'UTF-8');
+        }
 
         // 标签：数组、去重、限 8 个
         if (!is_array($cfg['hero']['tags'])) $cfg['hero']['tags'] = [];

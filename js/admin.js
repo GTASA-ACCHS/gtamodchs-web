@@ -2050,6 +2050,22 @@ async function renderAppearance() {
             <label>热门标签<em>逗号分隔，最多 8 个</em></label>
             <input class="input" id="ap-tags" value="${escapeHtml((cfg.hero.tags || []).join('，'))}">
           </div>
+          <div class="ap-field">
+            <label>「按分类浏览」下方说明</label>
+            <input class="input" data-h="catDesc" value="${escapeHtml(cfg.hero.catDesc || '')}" maxlength="60">
+          </div>
+          <div class="ap-field">
+            <label>「编辑精选」下方说明</label>
+            <input class="input" data-h="featuredDesc" value="${escapeHtml(cfg.hero.featuredDesc || '')}" maxlength="60">
+          </div>
+          <div class="ap-field">
+            <label>「最新资源」下方说明</label>
+            <input class="input" data-h="latestDesc" value="${escapeHtml(cfg.hero.latestDesc || '')}" maxlength="60">
+          </div>
+          <div class="ap-field">
+            <label>「社区动态」下方说明</label>
+            <input class="input" data-h="topicsDesc" value="${escapeHtml(cfg.hero.topicsDesc || '')}" maxlength="60">
+          </div>
         </div>
 
         <div class="ap-group">
