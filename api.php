@@ -81,6 +81,7 @@ Router::post('auth/logout', 'AuthController::logout');
 Router::get('auth/me', 'AuthController::me');
 Router::post('auth/checkin', 'AuthController::checkin');
 Router::get('auth/checkin/status', 'AuthController::checkinStatus');
+Router::get('auth/checkin/calendar', 'AuthController::checkinCalendar');
 Router::post('auth/forgot', 'AuthController::forgot');
 Router::get('auth/reset/verify', 'AuthController::verifyReset');
 Router::post('auth/reset', 'AuthController::resetPassword');

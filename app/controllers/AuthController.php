@@ -99,11 +99,16 @@ class AuthController
         if (DB::val('SELECT 1 FROM checkins WHERE user_id = ? AND day = ?', [$uid, $day])) {
             fail('今天已经签到过了');
         }
-        $pts = pts('checkin', 10);
-        DB::insert('checkins', ['user_id' => $uid, 'day' => $day, 'points' => $pts, 'created_at' => now_str()]);
-        add_points($uid, $pts, '每日签到');
+        $base = pts('checkin', 10);
 
-        // 连续签到天数
+        // 先落记录（points 先写 0），唯一约束 user_id+day 负责挡并发
+        try {
+            DB::insert('checkins', ['user_id' => $uid, 'day' => $day, 'points' => 0, 'created_at' => now_str()]);
+        } catch (Throwable $t) {
+            fail('今天已经签到过了');
+        }
+
+        // 连续签到天数：从今天往回数
         $streak = 0;
         $cursor = strtotime($day);
         while (DB::val('SELECT 1 FROM checkins WHERE user_id = ? AND day = ?', [$uid, date('Y-m-d', $cursor)])) {
@@ -112,8 +117,62 @@ class AuthController
             if ($streak > 3650) break;
         }
 
+        // 里程碑额外奖励：只在正好连续第 3 / 7 / 30 天给一次
+        $bonus = 0;
+        if (in_array($streak, [3, 7, 30], true)) {
+            $bonus = max(0, Settings::int('points.checkin_bonus_' . $streak, 0));
+        }
+        $totalPts = $base + $bonus;
+
+        DB::exec('UPDATE checkins SET points = ? WHERE user_id = ? AND day = ?', [$totalPts, $uid, $day]);
+        add_points(
+            $uid,
+            $totalPts,
+            $bonus > 0 ? "每日签到（连续 {$streak} 天奖励 +{$bonus}）" : '每日签到'
+        );
+
         $total = (int) DB::val('SELECT points FROM users WHERE id = ?', [$uid]);
-        json_out(['points' => $pts, 'streak' => $streak, 'total' => $total]);
+        json_out([
+            'points'    => $base,
+            'bonus'     => $bonus,
+            'total'     => $total,
+            'streak'    => $streak,
+            'milestone' => $bonus > 0 ? $streak : 0,
+        ]);
+    }
+
+    /** 当月签到日历 */
+    public static function checkinCalendar(array $p): void
+    {
+        require_installed();
+        $u = current_user();
+        if (!$u) json_out(['loggedIn' => false]);
+        $uid = (int) $u['id'];
+
+        $month = date('Y-m');
+        $first = $month . '-01';
+        $total = (int) date('t', strtotime($first));
+        // 1 = 周一 … 7 = 周日
+        $firstDay = (int) date('N', strtotime($first));
+
+        $rows = DB::all(
+            'SELECT day, points FROM checkins WHERE user_id = ? AND day LIKE ?',
+            [$uid, $month . '-%']
+        );
+        $days = [];
+        foreach ($rows as $r) {
+            $d = (int) substr((string) $r['day'], 8, 2);
+            if ($d >= 1 && $d <= $total) $days[$d] = (int) $r['points'];
+        }
+
+        json_out([
+            'loggedIn' => true,
+            'month'    => $month,
+            'total'    => $total,
+            'firstDay' => $firstDay,
+            'days'     => $days,
+            'checkedIn'=> isset($days[(int) date('j')]),
+        ]);
     }
 
     public static function checkinStatus(array $p): void

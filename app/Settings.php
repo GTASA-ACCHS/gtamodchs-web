@@ -50,6 +50,9 @@ class Settings
             'points.enabled'  => '1',
             'points.register' => '100',
             'points.checkin'  => '10',
+            'points.checkin_bonus_3'  => '5',     // 正好连续第 3 天额外给一次
+            'points.checkin_bonus_7'  => '20',    // 正好连续第 7 天
+            'points.checkin_bonus_30' => '100',   // 正好连续第 30 天
             'points.topic'    => '5',
             'points.reply'    => '2',
             'points.approved' => '50',

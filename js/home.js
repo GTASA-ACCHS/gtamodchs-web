@@ -193,12 +193,54 @@ async function doCheckin() {
   btn.disabled = true;
   try {
     const r = await post('/api/auth/checkin', {});
-    toast(`签到成功，+${r.points} 积分（连续 ${r.streak} 天）`, 'success');
+    const msg = r.bonus > 0
+      ? `签到成功 +${r.points + r.bonus} 积分（基础 ${r.points} + 连续 ${r.streak} 天奖励 ${r.bonus}）`
+      : `签到成功，+${r.points} 积分（连续 ${r.streak} 天）`;
+    toast(msg, 'success', 4500);
     await refreshCheckin();
+    await renderCheckinCalendar();
   } catch (e) {
     toast(e.message, 'error');
     btn.disabled = false;
   }
 }
 
+/** 当月签到日历 */
+async function renderCheckinCalendar() {
+  const box = $('#checkin-cal');
+  if (!box) return;
+  try {
+    const d = await get('/api/auth/checkin/calendar');
+    if (!d.loggedIn) { box.innerHTML = ''; return; }
+
+    const now = new Date();
+    const today = now.getDate();
+    const isThisMonth = d.month === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const cells = [];
+
+    // 周一为一周起点，前面补空格
+    for (let i = 1; i < d.firstDay; i++) cells.push('<i class="cal-d pad"></i>');
+
+    for (let day = 1; day <= d.total; day++) {
+      const signed = d.days[day] !== undefined;
+      const isToday = isThisMonth && day === today;
+      const cls = ['cal-d'];
+      if (signed) cls.push('on');
+      if (isToday) cls.push('today');
+      const title = signed ? `${day} 日 · 已签到 +${d.days[day]}` : `${day} 日`;
+      cells.push(`<i class="${cls.join(' ')}" title="${title}">${day}</i>`);
+    }
+
+    const signedCount = Object.keys(d.days).length;
+    box.innerHTML =
+      `<div class="cal-head"><span>本月签到 ${signedCount} 天</span><span>${d.month}</span></div>` +
+      `<div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>` +
+      `<div class="cal-grid">${cells.join('')}</div>`;
+  } catch (_) {
+    box.innerHTML = '';
+  }
+}
+
 refreshCheckin();
+renderCheckinCalendar();
+
