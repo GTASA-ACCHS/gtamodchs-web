@@ -39,6 +39,13 @@ class Settings
             'notice.content'  => '',
             'notice.freq'     => 'session',      // session | day | once
 
+            /* ---------- 论坛展示 ---------- */
+            'forum.rules'     => "发帖前先搜索，避免重复\n标题清晰，正文给足上下文\n禁止侵权、破解与广告\n对事不对人，友善表达",
+            'forum.rules_link'=> 'post.html?id=1',
+            'forum.help_title'=> '有资源找不到？',
+            'forum.help_desc' => '发到「资源求助」板块，通常 24 小时内有人回应。',
+            'forum.help_board'=> 'request',
+
             /* ---------- 注册与内容 ---------- */
             'reg.enabled'     => '1',
             'reg.hint'        => '暂时关闭注册，请稍后再来',

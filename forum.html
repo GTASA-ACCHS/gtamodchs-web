@@ -62,13 +62,8 @@
         </div>
         <div class="side-card card">
           <div class="side-title"><span class="dot-i" style="background:#fbbf24;box-shadow:0 0 8px #fbbf24"></span> 社区版规</div>
-          <ol style="padding-left:18px;margin:0;font-size:12.5px;color:var(--text-2);line-height:1.9">
-            <li>发帖前先搜索，避免重复</li>
-            <li>标题清晰，正文给足上下文</li>
-            <li>禁止侵权、破解与广告</li>
-            <li>对事不对人，友善表达</li>
-          </ol>
-          <a class="btn btn-ghost btn-block btn-sm mt-16" href="post.html?id=1">查看完整规则</a>
+          <ol id="forum-rules" style="padding-left:18px;margin:0;font-size:12.5px;color:var(--text-2);line-height:1.9"></ol>
+          <a class="btn btn-ghost btn-block btn-sm mt-16 hidden" id="forum-rules-link" href="post.html?id=1">查看完整规则</a>
         </div>
         <div class="side-card card">
           <div class="side-title"><span class="dot-i" style="background:#34d399;box-shadow:0 0 8px #34d399"></span> 今日之星</div>
@@ -76,10 +71,10 @@
         </div>
         <div class="cta" style="padding:20px;flex-direction:column;align-items:flex-start;gap:12px">
           <div>
-            <div style="font-weight:700;font-size:14px">有资源找不到？</div>
-            <div class="text-3" style="font-size:12px;margin-top:4px">发到「资源求助」板块，通常 24 小时内有人回应。</div>
+            <div style="font-weight:700;font-size:14px" id="forum-help-title">有资源找不到？</div>
+            <div class="text-3" style="font-size:12px;margin-top:4px" id="forum-help-desc">发到「资源求助」板块，通常 24 小时内有人回应。</div>
           </div>
-          <a class="btn btn-soft btn-sm btn-block" href="forum.html?board=request">去求助 →</a>
+          <a class="btn btn-soft btn-sm btn-block" id="forum-help-link" href="forum.html?board=request">去求助 →</a>
         </div>
       </aside>
     </div>

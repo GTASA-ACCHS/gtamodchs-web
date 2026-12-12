@@ -35,6 +35,7 @@ const VIEWS = {
   users: renderUsers,
   topics: renderTopics,
   categories: renderCategories,
+  boards: renderBoards,
   announcements: renderAnnouncements,
   logs: renderLogs,
   themes: renderThemes,
@@ -656,49 +657,49 @@ async function renderTopics() {
   await load();
 }
 
-/* ---------------- 分类 / 板块 ---------------- */
+/* ---------------- 资源分类 / 论坛板块 ---------------- */
+/** 两个页面共用的新增表单 */
+function openCatForm(kind) {
+  const board = kind === 'board';
+  openFormModal({
+    title: board ? '新增论坛板块' : '新增资源分类',
+    fields: [
+      { name: 'name', label: board ? '板块名称' : '分类名称', placeholder: board ? '例如：素材交流' : '例如：摄影素材' },
+      { name: 'slug', label: '英文标识', placeholder: '小写字母与连字符，如 share' },
+      { name: 'icon', label: '图标（emoji）', placeholder: board ? '💬' : '📷', default: board ? '💬' : '📦' },
+      { name: 'color', label: '主题色', placeholder: board ? '#22d3ee' : '#7c5cff', default: board ? '#22d3ee' : '#7c5cff' },
+      { name: 'description', label: '描述', placeholder: board ? '一句话说明这个板块' : '一句话说明这个分类' },
+    ],
+    onSubmit: async (v) => {
+      await post(board ? '/api/admin/boards' : '/api/admin/categories', v);
+      toast(board ? '板块已创建' : '分类已创建', 'success');
+      board ? renderBoards() : renderCategories();
+    },
+  });
+}
+
+/** 资源分类：只管资源库分类 */
 async function renderCategories() {
   const d = await get('/api/admin/categories');
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">分类与板块</div><div class="admin-sub">资源分类与论坛板块的结构管理</div></div>
-      ${isAdmin ? `<div class="row gap-8">
-        <button class="btn btn-primary btn-sm" id="add-cat">新增资源分类</button>
-        <button class="btn btn-soft btn-sm" id="add-board">新增论坛板块</button>
-      </div>` : ''}
+      <div><div class="admin-title">资源分类</div><div class="admin-sub">资源库分类结构管理，访客投稿时选择</div></div>
+      ${isAdmin ? `<button class="btn btn-primary btn-sm" id="add-cat">新增资源分类</button>` : ''}
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" class="cat-cols">
-      <div class="admin-section">
-        <div class="admin-card-title"><span class="bar"></span>资源分类 (${d.categories.length})</div>
-        <div class="table-wrap" style="border:none">
-          <table class="table">
-            <thead><tr><th>分类</th><th>标识</th><th>资源</th><th style="text-align:right">操作</th></tr></thead>
-            <tbody>${d.categories.map((c) => `<tr>
-              <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${c.color}18;border:1px solid ${c.color}35;margin-right:8px">${c.icon}</span>${escapeHtml(c.name)}</td>
-              <td class="mono text-3" style="font-size:11.5px">${escapeHtml(c.slug)}</td>
-              <td class="mono">${c.resource_count}</td>
-              <td style="text-align:right">${isAdmin ? `<button class="mini-btn danger" data-cdel="${c.id}" data-n="${c.resource_count}">删除</button>` : '—'}</td>
-            </tr>`).join('')}</tbody>
-          </table>
-        </div>
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>全部分类 (${d.categories.length})</div>
+      <div class="table-wrap" style="border:none">
+        <table class="table">
+          <thead><tr><th>分类</th><th>标识</th><th>资源</th><th style="text-align:right">操作</th></tr></thead>
+          <tbody>${d.categories.map((c) => `<tr>
+            <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${c.color}18;border:1px solid ${c.color}35;margin-right:8px">${c.icon}</span>${escapeHtml(c.name)}</td>
+            <td class="mono text-3" style="font-size:11.5px">${escapeHtml(c.slug)}</td>
+            <td class="mono">${c.resource_count}</td>
+            <td style="text-align:right">${isAdmin ? `<button class="mini-btn danger" data-cdel="${c.id}" data-n="${c.resource_count}">删除</button>` : '—'}</td>
+          </tr>`).join('')}</tbody>
+        </table>
       </div>
-
-      <div class="admin-section">
-        <div class="admin-card-title"><span class="bar"></span>论坛板块 (${d.boards.length})</div>
-        <div class="table-wrap" style="border:none">
-          <table class="table">
-            <thead><tr><th>板块</th><th>标识</th><th>主题 / 发言</th><th style="text-align:right">操作</th></tr></thead>
-            <tbody>${d.boards.map((b) => `<tr>
-              <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${b.color}18;border:1px solid ${b.color}35;margin-right:8px">${b.icon}</span>${escapeHtml(b.name)}</td>
-              <td class="mono text-3" style="font-size:11.5px">${escapeHtml(b.slug)}</td>
-              <td class="mono text-3" style="font-size:11.5px">${b.topic_count} / ${b.post_count}</td>
-              <td style="text-align:right">${isAdmin ? `<button class="mini-btn danger" data-bdel="${b.id}" data-n="${b.topic_count}">删除</button>` : '—'}</td>
-            </tr>`).join('')}</tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-    <style>@media(max-width:900px){.cat-cols{grid-template-columns:1fr !important}}</style>`;
+    </div>`;
 
   document.querySelectorAll('[data-cdel]').forEach((b) => b.addEventListener('click', async () => {
     if (Number(b.dataset.n) > 0) return toast('该分类下仍有资源，无法删除', 'error');
@@ -708,34 +709,40 @@ async function renderCategories() {
     catch (e) { toast(e.message, 'error'); }
   }));
 
+  $('#add-cat')?.addEventListener('click', () => openCatForm('category'));
+}
+
+/** 论坛板块：只管论坛发帖分区 */
+async function renderBoards() {
+  const d = await get('/api/admin/categories');
+  main.innerHTML = `
+    <div class="admin-head">
+      <div><div class="admin-title">论坛板块</div><div class="admin-sub">论坛发帖分区；版规文案在「站点设置 → 论坛」里改</div></div>
+      ${isAdmin ? `<button class="btn btn-primary btn-sm" id="add-board">新增论坛板块</button>` : ''}
+    </div>
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>全部板块 (${d.boards.length})</div>
+      <div class="table-wrap" style="border:none">
+        <table class="table">
+          <thead><tr><th>板块</th><th>标识</th><th>主题 / 发言</th><th style="text-align:right">操作</th></tr></thead>
+          <tbody>${d.boards.map((b) => `<tr>
+            <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${b.color}18;border:1px solid ${b.color}35;margin-right:8px">${b.icon}</span>${escapeHtml(b.name)}</td>
+            <td class="mono text-3" style="font-size:11.5px">${escapeHtml(b.slug)}</td>
+            <td class="mono text-3" style="font-size:11.5px">${b.topic_count} / ${b.post_count}</td>
+            <td style="text-align:right">${isAdmin ? `<button class="mini-btn danger" data-bdel="${b.id}" data-n="${b.topic_count}">删除</button>` : '—'}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </div>`;
+
   document.querySelectorAll('[data-bdel]').forEach((b) => b.addEventListener('click', async () => {
     if (Number(b.dataset.n) > 0) return toast('该板块下仍有主题，无法删除', 'error');
     const ok = await confirmDialog({ title: '删除板块', message: '确定删除这个空板块吗？', confirmText: '删除', danger: true });
     if (!ok) return;
-    try { await del(`/api/admin/boards/${b.dataset.bdel}`); toast('已删除', 'success'); renderCategories(); }
+    try { await del(`/api/admin/boards/${b.dataset.bdel}`); toast('已删除', 'success'); renderBoards(); }
     catch (e) { toast(e.message, 'error'); }
   }));
 
-  /** 资源分类 / 论坛板块共用一个表单，按类型提交到各自接口 */
-  function openCatForm(kind) {
-    const board = kind === 'board';
-    openFormModal({
-      title: board ? '新增论坛板块' : '新增资源分类',
-      fields: [
-        { name: 'name', label: board ? '板块名称' : '分类名称', placeholder: board ? '例如：素材交流' : '例如：摄影素材' },
-        { name: 'slug', label: '英文标识', placeholder: '小写字母与连字符，如 share' },
-        { name: 'icon', label: '图标（emoji）', placeholder: board ? '💬' : '📷', default: board ? '💬' : '📦' },
-        { name: 'color', label: '主题色', placeholder: board ? '#22d3ee' : '#7c5cff', default: board ? '#22d3ee' : '#7c5cff' },
-        { name: 'description', label: '描述', placeholder: board ? '一句话说明这个板块' : '一句话说明这个分类' },
-      ],
-      onSubmit: async (v) => {
-        await post(board ? '/api/admin/boards' : '/api/admin/categories', v);
-        toast(board ? '板块已创建' : '分类已创建', 'success');
-        renderCategories();
-      },
-    });
-  }
-  $('#add-cat')?.addEventListener('click', () => openCatForm('category'));
   $('#add-board')?.addEventListener('click', () => openCatForm('board'));
 }
 
@@ -1266,6 +1273,18 @@ const SETTING_TABS = [
       ['num', 'editor.backup_keep', '每个文件保留历史版本数', '默认 20 份，保存在 storage/edit-backups'],
       ['divider', '页脚自定义代码', '统计代码、客服挂件等，原样插入页脚'],
       ['textarea', 'site.footer_html', 'HTML 片段', '请只粘贴可信代码', 3],
+    ],
+  },
+  {
+    id: 'forum', name: '论坛', icon: '💬',
+    fields: [
+      ['divider', '社区版规', '显示在论坛页右侧栏，一行一条；清空则不再显示条目'],
+      ['textarea', 'forum.rules', '版规条目', '每行一条，建议 4-6 条', 6],
+      ['text', 'forum.rules_link', '「查看完整规则」链接', '留空则隐藏该按钮。可填站内地址，如 post.html?id=1'],
+      ['divider', '求助引导卡片', '显示在论坛页右侧栏底部'],
+      ['text', 'forum.help_title', '卡片标题', ''],
+      ['textarea', 'forum.help_desc', '卡片说明', '', 2],
+      ['text', 'forum.help_board', '跳转的板块标识', '如 request；对应 forum.html?board=request'],
     ],
   },
   {

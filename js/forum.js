@@ -1,5 +1,5 @@
 import { get, escapeHtml, fmtNum, timeAgo, debounce, toast } from './api.js';
-import { initLayout, avatarHtml, pagination, icon, skeletonCards } from './ui.js';
+import { initLayout, avatarHtml, pagination, icon, skeletonCards, getSiteMeta } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -33,6 +33,20 @@ $('#board-chips').addEventListener('click', (e) => {
   syncDesc();
   load();
 });
+
+/* 社区版规 / 求助卡片：后台可改，meta 里没给就保留 HTML 默认值 */
+const forumCfg = (await getSiteMeta().catch(() => null))?.forum || {};
+if (Array.isArray(forumCfg.rules) && forumCfg.rules.length) {
+  $('#forum-rules').innerHTML = forumCfg.rules.map((r) => `<li>${escapeHtml(r)}</li>`).join('');
+}
+const rulesLink = $('#forum-rules-link');
+if (forumCfg.rulesLink) {
+  rulesLink.href = forumCfg.rulesLink;
+  rulesLink.classList.remove('hidden');
+}
+if (forumCfg.helpTitle) $('#forum-help-title').textContent = forumCfg.helpTitle;
+if (forumCfg.helpDesc) $('#forum-help-desc').textContent = forumCfg.helpDesc;
+if (forumCfg.helpBoard) $('#forum-help-link').href = `forum.html?board=${encodeURIComponent(forumCfg.helpBoard)}`;
 
 /* 侧栏板块 */
 $('#board-side').innerHTML = boards.map((b) => `

@@ -4,7 +4,7 @@
  */
 
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.8.5');
+define('APP_VERSION', '1.8.6');
 
 require_once ROOT . '/app/helpers.php';
 require_once ROOT . '/app/Database.php';
@@ -95,6 +95,16 @@ function site_meta(): array
             'regHint'    => Settings::get('reg.hint', ''),
             'checkin'    => Settings::bool('checkin.enabled', true),
             'points'     => Settings::bool('points.enabled', true),
+        ],
+        'forum'       => [
+            'rules'      => array_values(array_filter(array_map(
+                static fn($line) => trim($line),
+                preg_split('/\r?\n/', (string) Settings::get('forum.rules', '')) ?: []
+            ), static fn($line) => $line !== '')),
+            'rulesLink'  => Settings::get('forum.rules_link', ''),
+            'helpTitle'  => Settings::get('forum.help_title', ''),
+            'helpDesc'   => Settings::get('forum.help_desc', ''),
+            'helpBoard'  => Settings::get('forum.help_board', ''),
         ],
         'theme'       => $theme['theme'],
         'themeMode'   => $theme['mode'],
