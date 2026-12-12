@@ -1,0 +1,419 @@
+<?php
+/**
+ * 论坛：板块 / 主题 / 回复 / 点赞 / 管理
+ */
+class ForumController
+{
+    private static function topicSelect(): string
+    {
+        return "SELECT t.*, u.username AS author_username, u.avatar AS author_avatar, u.role AS author_role,
+                       u.points AS author_points, u.signature AS author_signature,
+                       b.name AS board_name, b.slug AS board_slug, b.icon AS board_icon, b.color AS board_color
+                FROM topics t
+                JOIN boards b ON b.id = t.board_id
+                LEFT JOIN users u ON u.id = t.user_id";
+    }
+
+    private static function mapTopic(array $t, ?array $viewer = null, bool $withContent = false): array
+    {
+        $out = [
+            'id'        => (int) $t['id'],
+            'title'     => $t['title'],
+            'excerpt'   => plain_text($t['content'], 160),
+            'views'     => (int) $t['views'],
+            'likes'     => (int) $t['like_count'],
+            'replies'   => (int) $t['reply_count'],
+            'pinned'    => (bool) $t['pinned'],
+            'digest'    => (bool) $t['digest'],
+            'locked'    => (bool) $t['locked'],
+            'status'    => $t['status'],
+            'createdAt' => $t['created_at'],
+            'lastReplyAt' => $t['last_reply_at'] ?: $t['created_at'],
+            'board'     => [
+                'id'    => (int) $t['board_id'],
+                'name'  => $t['board_name'] ?? '',
+                'slug'  => $t['board_slug'] ?? '',
+                'icon'  => $t['board_icon'] ?? '💬',
+                'color' => $t['board_color'] ?? '#22d3ee',
+            ],
+            'author'    => [
+                'id'        => (int) $t['user_id'],
+                'username'  => $t['author_username'] ?? '已注销',
+                'avatar'    => $t['author_avatar'] ?? null,
+                'role'      => $t['author_role'] ?? 'user',
+                'points'    => (int) ($t['author_points'] ?? 0),
+                'signature' => $t['author_signature'] ?? null,
+            ],
+            'mine'      => $viewer ? ((int) $viewer['id'] === (int) $t['user_id']) : false,
+        ];
+        if ($withContent) $out['content'] = $t['content'];
+        if ($viewer && isset($t['liked'])) $out['liked'] = (bool) $t['liked'];
+        return $out;
+    }
+
+    /** 板块列表 */
+    public static function boards(array $p): void
+    {
+        require_installed();
+        $rows = DB::all("SELECT * FROM boards ORDER BY sort ASC, id ASC");
+        $items = [];
+        foreach ($rows as $b) {
+            $bid = (int) $b['id'];
+            $topics = (int) DB::val("SELECT COUNT(*) FROM topics WHERE board_id = ? AND status = 'published'", [$bid]);
+            $posts = (int) DB::val(
+                "SELECT COUNT(*) FROM replies r JOIN topics t ON t.id = r.topic_id WHERE t.board_id = ? AND r.status = 'visible'",
+                [$bid]
+            );
+            $last = DB::one(
+                "SELECT t.id, t.title, t.created_at, u.username
+                 FROM topics t LEFT JOIN users u ON u.id = t.user_id
+                 WHERE t.board_id = ? AND t.status = 'published'
+                 ORDER BY t.created_at DESC LIMIT 1",
+                [$bid]
+            );
+            $items[] = [
+                'id'          => $bid,
+                'name'        => $b['name'],
+                'slug'        => $b['slug'],
+                'description' => $b['description'],
+                'icon'        => $b['icon'],
+                'color'       => $b['color'],
+                'topicCount'  => $topics,
+                'postCount'   => $topics + $posts,
+                'last'        => $last ? [
+                    'topicId' => (int) $last['id'],
+                    'title'   => $last['title'],
+                    'user'    => $last['username'],
+                    'at'      => $last['created_at'],
+                ] : null,
+            ];
+        }
+        json_out(['items' => $items]);
+    }
+
+    /** 主题列表 */
+    public static function topics(array $p): void
+    {
+        require_installed();
+        [$page, $size, $offset] = page_params(15, 60);
+        $viewer = current_user();
+        $uid = (int) ($viewer['id'] ?? 0);
+
+        $board = s_inp('board', 40);
+        $q = s_inp('q', 60);
+        $sort = s_inp('sort', 20) ?: 'latest';
+        $user = s_inp('user', 30);
+
+        $where = ["t.status = 'published'"];
+        $params = [];
+        if ($board !== '') { $where[] = 'b.slug = ?'; $params[] = $board; }
+        if ($q !== '') {
+            $where[] = '(t.title LIKE ? OR t.content LIKE ?)';
+            $like = '%' . $q . '%';
+            array_push($params, $like, $like);
+        }
+        if ($user !== '') { $where[] = 'u.username = ?'; $params[] = $user; }
+
+        $orders = [
+            'latest' => 't.pinned DESC, COALESCE(t.last_reply_at, t.created_at) DESC',
+            'new'    => 't.created_at DESC',
+            'hot'    => '(t.views * 0.4 + t.like_count * 6 + t.reply_count * 10) DESC',
+            'views'  => 't.views DESC',
+        ];
+        $orderBy = $orders[$sort] ?? $orders['latest'];
+        $whereSql = implode(' AND ', $where);
+
+        $total = (int) DB::val(
+            "SELECT COUNT(*) FROM topics t JOIN boards b ON b.id = t.board_id LEFT JOIN users u ON u.id = t.user_id WHERE $whereSql",
+            $params
+        );
+
+        $rows = DB::all(
+            self::topicSelect() . " WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . " OFFSET " . (int) $offset,
+            $params
+        );
+
+        $items = [];
+        foreach ($rows as $t) {
+            if ($uid) {
+                $t['liked'] = (bool) DB::val("SELECT 1 FROM likes WHERE user_id = ? AND target_type = 'topic' AND target_id = ?", [$uid, (int) $t['id']]);
+            }
+            $items[] = self::mapTopic($t, $viewer);
+        }
+
+        json_out([
+            'items'    => $items,
+            'total'    => $total,
+            'page'     => $page,
+            'pageSize' => $size,
+            'pages'    => max(1, (int) ceil($total / $size)),
+        ]);
+    }
+
+    /** 主题详情 + 回复 */
+    public static function show(array $p): void
+    {
+        require_installed();
+        $id = (int) ($p['id'] ?? 0);
+        $viewer = current_user();
+        $uid = (int) ($viewer['id'] ?? 0);
+
+        $t = DB::one(self::topicSelect() . ' WHERE t.id = ?', [$id]);
+        if (!$t) fail('帖子不存在', 404);
+        if ($t['status'] !== 'published' && !is_staff($viewer) && $uid !== (int) $t['user_id']) {
+            fail('帖子已被隐藏', 404);
+        }
+        if ($uid) {
+            $t['liked'] = (bool) DB::val("SELECT 1 FROM likes WHERE user_id = ? AND target_type = 'topic' AND target_id = ?", [$uid, $id]);
+        }
+
+        DB::exec('UPDATE topics SET views = views + 1 WHERE id = ?', [$id]);
+        $t['views'] = (int) $t['views'] + 1;
+
+        $rows = DB::all(
+            "SELECT r.*, u.username, u.avatar, u.role, u.points
+             FROM replies r LEFT JOIN users u ON u.id = r.user_id
+             WHERE r.topic_id = ? AND r.status = 'visible'
+             ORDER BY r.floor ASC, r.id ASC",
+            [$id]
+        );
+        $replies = [];
+        foreach ($rows as $r) {
+            $rid = (int) $r['id'];
+            $replies[] = [
+                'id'        => $rid,
+                'content'   => $r['content'],
+                'floor'     => (int) $r['floor'],
+                'likes'     => (int) $r['like_count'],
+                'createdAt' => $r['created_at'],
+                'replyTo'   => $r['reply_to'] ? (int) $r['reply_to'] : null,
+                'liked'     => $uid ? (bool) DB::val("SELECT 1 FROM likes WHERE user_id = ? AND target_type = 'reply' AND target_id = ?", [$uid, $rid]) : false,
+                'mine'      => $uid === (int) $r['user_id'],
+                'user'      => [
+                    'id' => (int) $r['user_id'], 'username' => $r['username'] ?? '已注销',
+                    'avatar' => $r['avatar'] ?? null, 'role' => $r['role'] ?? 'user',
+                    'points' => (int) ($r['points'] ?? 0),
+                ],
+            ];
+        }
+
+        json_out(['topic' => self::mapTopic($t, $viewer, true), 'replies' => $replies]);
+    }
+
+    /** 发帖 */
+    public static function create(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $title = s_inp('title', 100);
+        $content = s_inp('content', 50000);
+        $boardId = i_inp('boardId', i_inp('board', 0));
+
+        if (mb_strlen($title, 'UTF-8') < 6) fail('标题至少 6 个字');
+        if (mb_strlen($content, 'UTF-8') < 10) fail('正文至少 10 个字');
+        if (!DB::val('SELECT 1 FROM boards WHERE id = ?', [$boardId])) fail('板块不存在');
+
+        assert_daily_quota('topics', (int) $u['id'], Settings::int('limit.topic_per_day', 10), '发帖');
+        $title = sensitive_filter($title);
+        $content = sensitive_filter($content);
+
+        $tid = DB::insert('topics', [
+            'board_id'     => $boardId,
+            'user_id'      => (int) $u['id'],
+            'title'        => $title,
+            'content'      => $content,
+            'status'       => 'published',
+            'views'        => 0,
+            'like_count'   => 0,
+            'reply_count'  => 0,
+            'last_reply_at' => now_str(),
+            'created_at'   => now_str(),
+            'updated_at'   => now_str(),
+        ]);
+
+        DB::exec('UPDATE boards SET topic_count = topic_count + 1, post_count = post_count + 1 WHERE id = ?', [$boardId]);
+        DB::exec('UPDATE users SET topic_count = topic_count + 1 WHERE id = ?', [(int) $u['id']]);
+        add_points((int) $u['id'], pts('topic', 5), '发布主题');
+
+        json_out(['id' => $tid, 'points' => (int) ($GLOBALS['__cfg']['points']['topic'] ?? 5)], 201);
+    }
+
+    /** 回复 */
+    public static function reply(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $id = (int) ($p['id'] ?? 0);
+        $content = s_inp('content', 20000);
+        if (mb_strlen($content, 'UTF-8') < 2) fail('回复内容太短');
+
+        assert_daily_quota('replies', (int) $u['id'], Settings::int('limit.comment_per_day', 50), '回帖');
+        $content = sensitive_filter($content);
+
+        $t = DB::one('SELECT * FROM topics WHERE id = ?', [$id]);
+        if (!$t) fail('帖子不存在', 404);
+        if ($t['status'] !== 'published') fail('该帖子已关闭', 403);
+        if ((int) $t['locked'] === 1) fail('该帖子已被锁定，无法回复', 403);
+
+        $replyTo = i_inp('replyTo', 0) ?: null;
+        if ($replyTo && !DB::val('SELECT 1 FROM replies WHERE id = ? AND topic_id = ?', [$replyTo, $id])) {
+            fail('被回复的内容不存在');
+        }
+
+        DB::begin();
+        try {
+            $maxFloor = (int) DB::val('SELECT COALESCE(MAX(floor), 0) FROM replies WHERE topic_id = ?', [$id]);
+            $rid = DB::insert('replies', [
+                'topic_id'   => $id,
+                'user_id'    => (int) $u['id'],
+                'reply_to'   => $replyTo,
+                'content'    => $content,
+                'floor'      => $maxFloor + 1,
+                'like_count' => 0,
+                'status'     => 'visible',
+                'created_at' => now_str(),
+            ]);
+            DB::exec('UPDATE topics SET reply_count = reply_count + 1, last_reply_at = ? WHERE id = ?', [now_str(), $id]);
+            DB::exec('UPDATE boards SET post_count = post_count + 1 WHERE id = ?', [(int) $t['board_id']]);
+            DB::exec('UPDATE users SET reply_count = reply_count + 1 WHERE id = ?', [(int) $u['id']]);
+            add_points((int) $u['id'], pts('reply', 2), '回复主题');
+
+            if ((int) $t['user_id'] !== (int) $u['id']) {
+                notify((int) $t['user_id'], 'reply', '有人回复了你的帖子', $u['username'] . '：' . mb_substr($content, 0, 50, 'UTF-8'), '/post.html?id=' . $id);
+            }
+            if ($replyTo) {
+                $target = DB::one('SELECT user_id FROM replies WHERE id = ?', [$replyTo]);
+                if ($target && (int) $target['user_id'] !== (int) $u['id'] && (int) $target['user_id'] !== (int) $t['user_id']) {
+                    notify((int) $target['user_id'], 'reply', '有人回复了你', $u['username'] . '：' . mb_substr($content, 0, 50, 'UTF-8'), '/post.html?id=' . $id);
+                }
+            }
+            DB::commit();
+        } catch (Throwable $ex) {
+            DB::rollback();
+            throw $ex;
+        }
+
+        json_out(['id' => $rid, 'points' => (int) ($GLOBALS['__cfg']['points']['reply'] ?? 2)], 201);
+    }
+
+    /** 点赞主题 */
+    public static function likeTopic(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $uid = (int) $u['id'];
+        $id = (int) ($p['id'] ?? 0);
+        $t = DB::one('SELECT id, user_id, title FROM topics WHERE id = ?', [$id]);
+        if (!$t) fail('帖子不存在', 404);
+
+        $exists = DB::one("SELECT id FROM likes WHERE user_id = ? AND target_type = 'topic' AND target_id = ?", [$uid, $id]);
+        if ($exists) {
+            DB::exec('DELETE FROM likes WHERE id = ?', [(int) $exists['id']]);
+            DB::exec('UPDATE topics SET like_count = CASE WHEN like_count > 0 THEN like_count - 1 ELSE 0 END WHERE id = ?', [$id]);
+            $liked = false;
+        } else {
+            DB::insert('likes', ['user_id' => $uid, 'target_type' => 'topic', 'target_id' => $id, 'created_at' => now_str()]);
+            DB::exec('UPDATE topics SET like_count = like_count + 1 WHERE id = ?', [$id]);
+            $liked = true;
+            if ((int) $t['user_id'] !== $uid) {
+                add_points((int) $t['user_id'], pts('like', 2), '帖子被点赞');
+                notify((int) $t['user_id'], 'like', '你的帖子收到点赞', $u['username'] . ' 赞了《' . $t['title'] . '》', '/post.html?id=' . $id);
+            }
+        }
+        json_out(['liked' => $liked, 'count' => (int) DB::val('SELECT like_count FROM topics WHERE id = ?', [$id])]);
+    }
+
+    /** 点赞回复 */
+    public static function likeReply(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $uid = (int) $u['id'];
+        $id = (int) ($p['id'] ?? 0);
+        if (!DB::val('SELECT 1 FROM replies WHERE id = ?', [$id])) fail('回复不存在', 404);
+
+        $exists = DB::one("SELECT id FROM likes WHERE user_id = ? AND target_type = 'reply' AND target_id = ?", [$uid, $id]);
+        if ($exists) {
+            DB::exec('DELETE FROM likes WHERE id = ?', [(int) $exists['id']]);
+            DB::exec('UPDATE replies SET like_count = CASE WHEN like_count > 0 THEN like_count - 1 ELSE 0 END WHERE id = ?', [$id]);
+            $liked = false;
+        } else {
+            DB::insert('likes', ['user_id' => $uid, 'target_type' => 'reply', 'target_id' => $id, 'created_at' => now_str()]);
+            DB::exec('UPDATE replies SET like_count = like_count + 1 WHERE id = ?', [$id]);
+            $liked = true;
+        }
+        json_out(['liked' => $liked, 'count' => (int) DB::val('SELECT like_count FROM replies WHERE id = ?', [$id])]);
+    }
+
+    /** 编辑 / 置顶 / 加精 / 锁定 */
+    public static function update(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $id = (int) ($p['id'] ?? 0);
+        $t = DB::one('SELECT * FROM topics WHERE id = ?', [$id]);
+        if (!$t) fail('帖子不存在', 404);
+
+        $staff = is_staff($u);
+        $isOwner = (int) $t['user_id'] === (int) $u['id'];
+        if (!$staff && !$isOwner) fail('无权操作', 403);
+
+        $data = [];
+        if (inp('title') !== null && ($staff || $isOwner)) {
+            $title = s_inp('title', 100);
+            if (mb_strlen($title, 'UTF-8') < 6) fail('标题至少 6 个字');
+            $data['title'] = $title;
+        }
+        if (inp('content') !== null && ($staff || $isOwner)) {
+            $content = s_inp('content', 50000);
+            if (mb_strlen($content, 'UTF-8') < 10) fail('正文至少 10 个字');
+            $data['content'] = $content;
+        }
+        if ($staff) {
+            foreach (['pinned', 'digest', 'locked'] as $f) {
+                if (inp($f) !== null) $data[$f] = b_inp($f) ? 1 : 0;
+            }
+        }
+        if (!$data) fail('没有可更新的内容');
+        $data['updated_at'] = now_str();
+
+        DB::update('topics', $data, 'id = ?', [$id]);
+        json_out(['ok' => true]);
+    }
+
+    /** 删除主题 */
+    public static function destroy(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $id = (int) ($p['id'] ?? 0);
+        $t = DB::one('SELECT * FROM topics WHERE id = ?', [$id]);
+        if (!$t) fail('帖子不存在', 404);
+        if (!can_manage($u, (int) $t['user_id'])) fail('无权删除', 403);
+
+        DB::exec("UPDATE topics SET status = 'deleted' WHERE id = ?", [$id]);
+        DB::exec('UPDATE boards SET topic_count = CASE WHEN topic_count > 0 THEN topic_count - 1 ELSE 0 END WHERE id = ?', [(int) $t['board_id']]);
+        DB::exec('UPDATE users SET topic_count = CASE WHEN topic_count > 0 THEN topic_count - 1 ELSE 0 END WHERE id = ?', [(int) $t['user_id']]);
+        json_out(['ok' => true]);
+    }
+
+    /** 删除回复 */
+    public static function destroyReply(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $id = (int) ($p['id'] ?? 0);
+        $r = DB::one('SELECT * FROM replies WHERE id = ?', [$id]);
+        if (!$r) fail('回复不存在', 404);
+        if (!can_manage($u, (int) $r['user_id'])) fail('无权删除', 403);
+
+        DB::exec("UPDATE replies SET status = 'deleted' WHERE id = ?", [$id]);
+        DB::exec('UPDATE topics SET reply_count = CASE WHEN reply_count > 0 THEN reply_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['topic_id']]);
+        $t = DB::one('SELECT board_id FROM topics WHERE id = ?', [(int) $r['topic_id']]);
+        if ($t) {
+            DB::exec('UPDATE boards SET post_count = CASE WHEN post_count > 0 THEN post_count - 1 ELSE 0 END WHERE id = ?', [(int) $t['board_id']]);
+        }
+        DB::exec('UPDATE users SET reply_count = CASE WHEN reply_count > 0 THEN reply_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['user_id']]);
+        json_out(['ok' => true]);
+    }
+}

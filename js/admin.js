@@ -1,0 +1,1951 @@
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf } from './api.js';
+import { getMe, avatarHtml, isStaff, confirmDialog, icon, bootTheme } from './ui.js';
+
+const $ = (s) => document.querySelector(s);
+const main = $('#admin-main');
+await bootTheme();
+const me = await getMe(true);
+
+if (!me) location.replace('login.html?next=' + encodeURIComponent('admin.html'));
+if (me && !isStaff(me)) {
+  main.innerHTML = `<div class="empty" style="margin-top:60px"><div class="empty-ico">🔒</div><div class="empty-title">需要管理权限</div><div>当前账号（${escapeHtml(me.username)}）没有访问后台的权限</div><a class="btn btn-ghost btn-sm mt-16" href="index.html">返回首页</a></div>`;
+  throw new Error('forbidden');
+}
+
+$('#admin-user').innerHTML = `
+  <a class="row gap-8" href="user.html" style="padding:4px">
+    ${avatarHtml(me, 'sm')}
+    <span style="min-width:0">
+      <span style="display:block;font-size:12.5px;font-weight:600">${escapeHtml(me.username)}</span>
+      <span class="text-3" style="font-size:10.5px">${me.role === 'admin' ? '超级管理员' : '版主'}</span>
+    </span>
+  </a>`;
+
+const isAdmin = me.role === 'admin';
+const canRole = isAdmin;
+
+/* ---------------- 路由 ---------------- */
+const VIEWS = {
+  overview: renderOverview,
+  resources: renderResources,
+  users: renderUsers,
+  topics: renderTopics,
+  categories: renderCategories,
+  announcements: renderAnnouncements,
+  logs: renderLogs,
+  themes: renderThemes,
+  settings: renderSettings,
+  deploy: renderDeploy,
+  files: renderFiles,
+};
+
+function currentView() {
+  const h = (location.hash || '#overview').replace('#', '');
+  return VIEWS[h] ? h : 'overview';
+}
+
+function syncNav() {
+  const v = currentView();
+  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === v));
+}
+
+async function route() {
+  syncNav();
+  const v = currentView();
+  main.innerHTML = `<div class="skeleton" style="height:26px;width:220px;margin-bottom:18px"></div><div class="skeleton" style="height:140px"></div>`;
+  try {
+    await VIEWS[v]();
+    if (v !== 'logs') refreshPendingBadge();
+  } catch (e) {
+    if (e.message !== 'forbidden') {
+      main.innerHTML = `<div class="empty"><div class="empty-ico">⚠️</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+      toast(e.message, 'error');
+    }
+  }
+}
+
+window.addEventListener('hashchange', route);
+
+async function refreshPendingBadge() {
+  try {
+    const d = await get('/api/admin/stats');
+    const n = d.totals.pendingResources;
+    const b = $('#pending-badge');
+    if (n > 0) { b.textContent = n; b.classList.remove('hidden'); }
+    else b.classList.add('hidden');
+  } catch (_) {}
+}
+
+
+/* ---------------- 批量操作（通用） ---------------- */
+/**
+ * 给列表接上多选与批量按钮
+ * @param {Element} scope   视图容器
+ * @param {string}  type    resources | topics | users
+ * @param {Array}   actions [{ action, label, cls, reason, confirm }]
+ * @param {Function} reload 处理完后的刷新
+ */
+function initBatch(scope, type, actions, reload) {
+  const bar = scope.querySelector('.batch-bar');
+  const all = scope.querySelector('[data-check-all]');
+  if (!bar) return;
+
+  const boxes = () => Array.from(scope.querySelectorAll('[data-check-row]'));
+  const selected = () => boxes().filter((b) => b.checked).map((b) => Number(b.dataset.checkRow));
+
+  function sync() {
+    const n = selected().length;
+    bar.classList.toggle('show', n > 0);
+    const cnt = bar.querySelector('.batch-count b');
+    if (cnt) cnt.textContent = n;
+    if (all) {
+      const total = boxes().length;
+      all.checked = n > 0 && n === total;
+      all.indeterminate = n > 0 && n < total;
+    }
+  }
+
+  boxes().forEach((b) => b.addEventListener('change', sync));
+  all?.addEventListener('change', () => {
+    boxes().forEach((b) => { b.checked = all.checked; });
+    sync();
+  });
+
+  bar.querySelectorAll('[data-batch]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const ids = selected();
+      if (!ids.length) return;
+      const cfg = actions.find((a) => a.action === btn.dataset.batch) || {};
+
+      let reason = '';
+      if (cfg.reason) {
+        reason = await promptModal({
+          title: cfg.label + '所选 ' + ids.length + ' 条',
+          label: '请填写原因（会通知作者，可留空使用默认原因）',
+          placeholder: '例如：文件无法下载，请重新上传',
+        });
+        if (reason === null) return;
+        reason = reason.trim();
+      }
+
+      if (cfg.confirm) {
+        const ok = await confirmDialog({
+          title: cfg.label + '所选 ' + ids.length + ' 条',
+          message: cfg.confirm,
+          confirmText: cfg.label,
+          danger: cfg.cls === 'danger',
+        });
+        if (!ok) return;
+      }
+
+      bar.querySelectorAll('[data-batch]').forEach((b) => { b.disabled = true; });
+      try {
+        const r = await post('/api/admin/batch', { type, action: cfg.action, ids, reason });
+        if (r.failed && r.failed.length) {
+          toast(`完成 ${r.affected} 条，${r.failed.length} 条失败：${r.failed[0].error}`, 'error');
+        } else {
+          toast(`已处理 ${r.affected} 条`, 'success');
+        }
+        reload();
+      } catch (e) {
+        toast(e.message, 'error');
+        bar.querySelectorAll('[data-batch]').forEach((b) => { b.disabled = false; });
+      }
+    });
+  });
+
+  sync();
+}
+
+/** 批量条 HTML */
+function batchBarHTML(actions) {
+  return `<div class="batch-bar">
+    <span class="batch-count">已选 <b>0</b> 项</span>
+    <div class="row gap-8">
+      ${actions.map((a) => `<button class="mini-btn ${a.cls || ''}" data-batch="${a.action}">${a.label}</button>`).join('')}
+    </div>
+  </div>`;
+}
+
+/* ---------------- 概览 ---------------- */
+async function renderOverview() {
+  const d = await get('/api/admin/stats');
+  const t = d.totals;
+  const maxV = Math.max(1, ...d.days.map((x) => Math.max(x.users, x.downloads, x.topics)));
+  const catMax = Math.max(1, ...d.categories.map((c) => c.c));
+  const totalCat = d.categories.reduce((s, c) => s + c.c, 0) || 1;
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <div class="admin-title">数据概览</div>
+        <div class="admin-sub">${fmtDate(new Date().toISOString())} · 全站运行正常</div>
+      </div>
+      <div class="row gap-8">
+        <a class="btn btn-ghost btn-sm" href="index.html" target="_blank">查看站点 ↗</a>
+        <a class="btn btn-primary btn-sm" href="#resources">处理审核 ${t.pendingResources ? `(${t.pendingResources})` : ''}</a>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      ${kpi('注册用户', fmtNum(t.users), `今日 +${t.usersToday}`, '#7c5cff', icon('user', 14))}
+      ${kpi('在线资源', fmtNum(t.resources), `${t.pendingResources} 个待审核`, '#22d3ee', icon('layers', 14))}
+      ${kpi('社区主题', fmtNum(t.topics), `${fmtNum(t.replies)} 条回复`, '#34d399', icon('chat', 14))}
+      ${kpi('累计下载', fmtNum(t.downloadTotal), `${fmtNum(t.downloads)} 次有效下载`, '#fbbf24', icon('download', 14))}
+      ${kpi('已发放积分', fmtNum(t.pointsIssued), `${t.bannedUsers} 个封禁账号`, '#f472b6', icon('sparkle', 14))}
+    </div>
+
+    <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-top:16px" class="ov-grid">
+      <div class="admin-section">
+        <div class="row between" style="margin-bottom:6px">
+          <div class="admin-card-title" style="margin:0"><span class="bar"></span>最近 7 天趋势</div>
+          <div class="chart-legend">
+            <span><b style="background:#a78bfa"></b>注册</span>
+            <span><b style="background:#67e8f9"></b>下载</span>
+            <span><b style="background:#fcd34d"></b>发帖</span>
+          </div>
+        </div>
+        <div class="chart-bars">
+          ${d.days.map((x) => `
+            <div class="chart-col">
+              <div class="chart-stack">
+                <i class="b1" style="height:${Math.max(3, (x.users / maxV) * 100)}%" title="注册 ${x.users}"></i>
+                <i class="b2" style="height:${Math.max(3, (x.downloads / maxV) * 100)}%" title="下载 ${x.downloads}"></i>
+                <i class="b3" style="height:${Math.max(3, (x.topics / maxV) * 100)}%" title="发帖 ${x.topics}"></i>
+              </div>
+              <span class="chart-day">${x.day}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="admin-section">
+        <div class="admin-card-title"><span class="bar"></span>分类分布</div>
+        <div class="stack gap-12">
+          ${d.categories.map((c) => `
+            <div>
+              <div class="row between" style="font-size:12px;margin-bottom:5px">
+                <span>${c.icon} ${escapeHtml(c.name)}</span>
+                <span class="mono text-3">${c.c}</span>
+              </div>
+              <div class="progress" style="height:5px"><i style="width:${(c.c / catMax) * 100}%;background:${c.color}"></i></div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px" class="ov-grid">
+      <div class="admin-section">
+        <div class="row between" style="margin-bottom:14px">
+          <div class="admin-card-title" style="margin:0"><span class="bar"></span>待审核资源</div>
+          <a class="more-link" href="#resources">全部 →</a>
+        </div>
+        ${d.pendingList.length ? d.pendingList.map((r) => `
+          <div class="row between gap-8" style="padding:9px 0;border-bottom:1px solid var(--border)">
+            <div style="min-width:0">
+              <div style="font-size:12.8px;font-weight:560;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(r.title)}</div>
+              <div class="text-3" style="font-size:11px">@${escapeHtml(r.username)} · ${timeAgo(r.created_at)}</div>
+            </div>
+            <button class="mini-btn ok" data-quick="${r.id}">通过</button>
+          </div>`).join('') : '<div class="text-3" style="font-size:12.5px">没有待审核资源 🎉</div>'}
+      </div>
+
+      <div class="admin-section">
+        <div class="row between" style="margin-bottom:14px">
+          <div class="admin-card-title" style="margin:0"><span class="bar"></span>最近注册</div>
+          <a class="more-link" href="#users">全部 →</a>
+        </div>
+        ${d.recentUsers.map((u) => `
+          <div class="row gap-8" style="padding:7px 0;border-bottom:1px solid var(--border)">
+            ${avatarHtml(u, 'sm')}
+            <span class="grow" style="min-width:0;font-size:12.5px">${escapeHtml(u.username)}</span>
+            <span class="tag" style="font-size:10px">${u.role === 'admin' ? '管理员' : u.role === 'moderator' ? '版主' : '用户'}</span>
+            <span class="text-3 mono" style="font-size:10.5px">${fmtNum(u.points)}</span>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <style>@media(max-width:980px){.ov-grid{grid-template-columns:1fr !important}}</style>`;
+
+  document.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      await post(`/api/admin/resources/${b.dataset.quick}/review`, { action: 'approve' });
+      toast('已通过审核', 'success');
+      route();
+    } catch (e) { toast(e.message, 'error'); }
+  }));
+}
+
+function kpi(label, num, sub, color, ico) {
+  return `<div class="kpi" style="--kc:${color}">
+    <div class="kpi-label"><span style="color:${color}">${ico}</span>${label}</div>
+    <div class="kpi-num">${num}</div>
+    <div class="kpi-sub">${sub}</div>
+  </div>`;
+}
+
+/* ---------------- 资源审核 ---------------- */
+async function renderResources() {
+  let status = sessionStorage.getItem('adminResStatus') || 'pending';
+  let page = 1;
+  let q = '';
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div><div class="admin-title">资源审核</div><div class="admin-sub">审核投稿，决定上架或驳回</div></div>
+      <div class="row gap-8 wrap">
+        <div class="pill-select" id="status-tabs">
+          <button data-s="pending">待审核</button>
+          <button data-s="approved">已通过</button>
+          <button data-s="rejected">未通过</button>
+          <button data-s="hidden">已隐藏</button>
+          <button data-s="all">全部</button>
+        </div>
+        <input class="input" id="res-q" placeholder="搜索标题 / 作者" style="height:34px;width:180px;font-size:12.5px">
+      </div>
+    </div>
+    ${batchBarHTML([
+      { action: 'approve', label: '批量通过', cls: 'ok' },
+      { action: 'reject', label: '批量驳回', cls: 'danger', reason: true },
+      { action: 'delete', label: '批量删除', cls: 'danger', confirm: '删除后不可恢复，文件与评论一并清除。' },
+    ])}
+    <div id="res-table"></div>
+    <div class="pagination" id="res-pager"></div>`;
+
+  const syncTabs = () => document.querySelectorAll('#status-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.s === status));
+  syncTabs();
+
+  document.querySelectorAll('#status-tabs button').forEach((b) => b.addEventListener('click', () => {
+    status = b.dataset.s;
+    sessionStorage.setItem('adminResStatus', status);
+    page = 1;
+    syncTabs();
+    load();
+  }));
+
+  $('#res-q').addEventListener('input', (e) => {
+    q = e.target.value.trim();
+    page = 1;
+    clearTimeout(window.__rt);
+    window.__rt = setTimeout(load, 300);
+  });
+
+  async function load() {
+    const p = new URLSearchParams({ status, page, pageSize: 15 });
+    if (q) p.set('q', q);
+    const d = await get('/api/admin/resources?' + p.toString());
+    const host = $('#res-table');
+
+    if (!d.items.length) {
+      host.innerHTML = `<div class="empty"><div class="empty-ico">📦</div><div class="empty-title">没有符合条件的资源</div></div>`;
+      $('#res-pager').innerHTML = '';
+      return;
+    }
+
+    host.innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr>
+        <th class="tbl-check"><input type="checkbox" data-check-all title="全选"></th>
+        <th>资源</th><th>作者</th><th>分类</th><th>积分</th><th>状态</th><th>提交时间</th><th style="text-align:right">操作</th>
+      </tr></thead>
+      <tbody>${d.items.map((r) => `
+        <tr>
+          <td class="tbl-check"><input type="checkbox" data-check-row="${r.id}"></td>
+          <td style="max-width:320px">
+            <a href="resource.html?id=${r.id}" target="_blank" style="font-weight:560;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(r.title)}</a>
+            <div class="text-3" style="font-size:11px">${r.hasFile ? escapeHtml(r.fileName || '文件') : r.externalUrl ? '外链' : '无文件'} · ${fmtNum(r.downloads)} 下载</div>
+          </td>
+          <td class="text-2">${escapeHtml(r.author.username)}</td>
+          <td class="text-3">${r.category.icon} ${escapeHtml(r.category.name)}</td>
+          <td>${r.points ? `<span class="tag tag-amber">${r.points}</span>` : '<span class="tag tag-green">免费</span>'}</td>
+          <td>${statusTag(r.status)}</td>
+          <td class="text-3" style="font-size:11.5px">${timeAgo(r.createdAt)}</td>
+          <td>
+            <div class="row gap-4" style="justify-content:flex-end">
+              ${r.status !== 'approved' ? `<button class="mini-btn ok" data-approve="${r.id}">通过</button>` : ''}
+              ${r.status === 'pending' ? `<button class="mini-btn danger" data-reject="${r.id}">驳回</button>` : ''}
+              <button class="mini-btn" data-feature="${r.id}" data-cur="${r.featured ? 1 : 0}">${r.featured ? '取消精选' : '设精选'}</button>
+              ${isAdmin ? `<button class="mini-btn danger" data-del="${r.id}">删除</button>` : ''}
+            </div>
+          </td>
+        </tr>`).join('')}</tbody></table></div>`;
+
+    bind();
+    initBatch(main, 'resources', [
+      { action: 'approve', label: '批量通过', cls: 'ok' },
+      { action: 'reject', label: '批量驳回', cls: 'danger', reason: true },
+      { action: 'delete', label: '批量删除', cls: 'danger', confirm: '删除后不可恢复，文件与评论一并清除。' },
+    ], load);
+    window.__pager = d;
+    renderPager(d, $('#res-pager'), (pg) => { page = pg; load(); });
+  }
+
+  function bind() {
+    document.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', async () => {
+      try { await post(`/api/admin/resources/${b.dataset.approve}/review`, { action: 'approve' }); toast('已通过，作者获得 50 积分', 'success'); load(); }
+      catch (e) { toast(e.message, 'error'); }
+    }));
+    document.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', async () => {
+      const reason = await promptModal({ title: '驳回资源', label: '请填写驳回原因（会通知作者）', placeholder: '例如：缺少详细说明，或文件无法下载' });
+      if (reason === null) return;
+      if (!reason.trim()) return toast('请填写原因', 'error');
+      try { await post(`/api/admin/resources/${b.dataset.reject}/review`, { action: 'reject', reason: reason.trim() }); toast('已驳回并通知作者', 'success'); load(); }
+      catch (e) { toast(e.message, 'error'); }
+    }));
+    document.querySelectorAll('[data-feature]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        await patch(`/api/admin/resources/${b.dataset.feature}`, { featured: b.dataset.cur !== '1' });
+        toast('已更新精选状态', 'success'); load();
+      } catch (e) { toast(e.message, 'error'); }
+    }));
+    document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+      const ok = await confirmDialog({ title: '删除资源', message: '删除后不可恢复，作者与评论数据将一并清除。', confirmText: '删除', danger: true });
+      if (!ok) return;
+      try { await del(`/api/admin/resources/${b.dataset.del}`); toast('已删除', 'success'); load(); }
+      catch (e) { toast(e.message, 'error'); }
+    }));
+  }
+
+  await load();
+}
+
+function statusTag(s) {
+  const map = {
+    approved: ['tag-green', '已上架'],
+    pending: ['tag-amber', '待审核'],
+    rejected: ['tag-red', '未通过'],
+    hidden: ['tag-gray', '已隐藏'],
+  }[s] || ['tag-gray', s];
+  return `<span class="tag ${map[0]}">${map[1]}</span>`;
+}
+
+/* ---------------- 用户管理 ---------------- */
+async function renderUsers() {
+  let page = 1, q = '', role = '', status = '';
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div><div class="admin-title">用户管理</div><div class="admin-sub">角色、状态与积分的集中管理</div></div>
+      <div class="row gap-8 wrap">
+        <input class="input" id="u-q" placeholder="搜索用户名 / 邮箱" style="height:34px;width:190px;font-size:12.5px">
+        <div class="pill-select" id="u-role">
+          <button data-r="">全部</button><button data-r="user">用户</button><button data-r="moderator">版主</button><button data-r="admin">管理员</button>
+        </div>
+        <div class="pill-select" id="u-status">
+          <button data-st="">状态</button><button data-st="active">正常</button><button data-st="banned">封禁</button>
+        </div>
+      </div>
+    </div>
+    ${batchBarHTML([
+      { action: 'ban', label: '批量封禁', cls: 'danger', confirm: '所选账号将被禁止登录，已发布内容保留。' },
+      { action: 'unban', label: '批量解封', cls: 'ok' },
+      { action: 'delete', label: '批量删除', cls: 'danger', confirm: '账号及其全部内容会被删除，不可恢复。' },
+    ])}
+    <div id="u-table"></div>
+    <div class="pagination" id="u-pager"></div>`;
+
+  $('#u-q').addEventListener('input', (e) => { q = e.target.value.trim(); page = 1; clearTimeout(window.__ut); window.__ut = setTimeout(load, 300); });
+  document.querySelectorAll('#u-role button').forEach((b) => b.addEventListener('click', () => {
+    role = b.dataset.r; page = 1;
+    document.querySelectorAll('#u-role button').forEach((x) => x.classList.toggle('active', x === b));
+    load();
+  }));
+  document.querySelectorAll('#u-status button').forEach((b) => b.addEventListener('click', () => {
+    status = b.dataset.st; page = 1;
+    document.querySelectorAll('#u-status button').forEach((x) => x.classList.toggle('active', x === b));
+    load();
+  }));
+  document.querySelector('#u-role button').classList.add('active');
+  document.querySelector('#u-status button').classList.add('active');
+
+  async function load() {
+    const p = new URLSearchParams({ page, pageSize: 15 });
+    if (q) p.set('q', q);
+    if (role) p.set('role', role);
+    if (status) p.set('status', status);
+    const d = await get('/api/admin/users?' + p.toString());
+
+    if (!d.items.length) {
+      $('#u-table').innerHTML = `<div class="empty"><div class="empty-ico">👥</div><div class="empty-title">没有匹配的用户</div></div>`;
+      $('#u-pager').innerHTML = '';
+      return;
+    }
+
+    $('#u-table').innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr>
+        <th class="tbl-check"><input type="checkbox" data-check-all title="全选"></th>
+        <th>用户</th><th>角色</th><th>积分</th><th>内容</th><th>状态</th><th>注册时间</th><th style="text-align:right">操作</th>
+      </tr></thead>
+      <tbody>${d.items.map((u) => `
+        <tr>
+          <td class="tbl-check"><input type="checkbox" data-check-row="${u.id}"></td>
+          <td>
+            <div class="row gap-8">
+              ${avatarHtml(u, 'sm')}
+              <div style="min-width:0">
+                <a href="user.html?u=${encodeURIComponent(u.username)}" target="_blank" style="font-weight:560;font-size:12.8px">${escapeHtml(u.username)}</a>
+                <div class="text-3" style="font-size:10.5px">${escapeHtml(u.email)}</div>
+              </div>
+            </div>
+          </td>
+          <td>${roleSelect(u)}</td>
+          <td class="mono">${fmtNum(u.points)}</td>
+          <td class="text-3" style="font-size:11.5px">${u.resource_count ?? u.resourceCount ?? 0} 资源 · ${u.topic_count ?? u.topicCount ?? 0} 帖</td>
+          <td>${u.status === 'banned' ? `<span class="tag tag-red" title="${escapeHtml(u.banReason || '')}">已封禁</span>` : '<span class="tag tag-green">正常</span>'}</td>
+          <td class="text-3" style="font-size:11.5px">${fmtDate(u.createdAt)}</td>
+          <td>
+            <div class="row gap-4" style="justify-content:flex-end">
+              ${u.status === 'active'
+                ? `<button class="mini-btn danger" data-ban="${u.id}">封禁</button>`
+                : `<button class="mini-btn ok" data-unban="${u.id}">解封</button>`}
+              ${isAdmin ? `<button class="mini-btn" data-points="${u.id}" data-cur="${u.points}">调积分</button>
+              <button class="mini-btn" data-pwd="${u.id}" data-name="${escapeHtml(u.username)}">重置密码</button>
+              <button class="mini-btn danger" data-udel="${u.id}" data-name="${escapeHtml(u.username)}">删除</button>` : ''}
+            </div>
+          </td>
+        </tr>`).join('')}</tbody></table></div>`;
+
+    bind();
+    initBatch(main, 'users', [
+      { action: 'ban', label: '批量封禁', cls: 'danger', confirm: '所选账号将被禁止登录，已发布内容保留。' },
+      { action: 'unban', label: '批量解封', cls: 'ok' },
+      { action: 'delete', label: '批量删除', cls: 'danger', confirm: '账号及其全部内容会被删除，不可恢复。' },
+    ], load);
+    renderPager(d, $('#u-pager'), (pg) => { page = pg; load(); });
+  }
+
+  function roleSelect(u) {
+    if (!canRole) return `<span class="tag">${u.role === 'admin' ? '管理员' : u.role === 'moderator' ? '版主' : '用户'}</span>`;
+    return `<select class="input" data-role="${u.id}" style="height:28px;padding:2px 24px 2px 8px;font-size:11.5px;width:88px">
+      <option value="user" ${u.role === 'user' ? 'selected' : ''}>用户</option>
+      <option value="moderator" ${u.role === 'moderator' ? 'selected' : ''}>版主</option>
+      <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>管理员</option>
+    </select>`;
+  }
+
+  function bind() {
+    document.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', async () => {
+      try { await patch(`/api/admin/users/${s.dataset.role}`, { role: s.value }); toast('角色已更新', 'success'); }
+      catch (e) { toast(e.message, 'error'); load(); }
+    }));
+
+    document.querySelectorAll('[data-ban]').forEach((b) => b.addEventListener('click', async () => {
+      const reason = await promptModal({ title: '封禁账号', label: '封禁原因（用户会看到）', placeholder: '例如：发布侵权资源' });
+      if (reason === null) return;
+      try { await patch(`/api/admin/users/${b.dataset.ban}`, { status: 'banned', banReason: reason.trim() || '违反社区规则' }); toast('已封禁', 'success'); load(); }
+      catch (e) { toast(e.message, 'error'); }
+    }));
+
+    document.querySelectorAll('[data-unban]').forEach((b) => b.addEventListener('click', async () => {
+      try { await patch(`/api/admin/users/${b.dataset.unban}`, { status: 'active' }); toast('已解封', 'success'); load(); }
+      catch (e) { toast(e.message, 'error'); }
+    }));
+
+    document.querySelectorAll('[data-points]').forEach((b) => b.addEventListener('click', async () => {
+      const v = await promptModal({ title: '调整积分', label: `当前 ${b.dataset.cur} 积分，输入新的积分值`, value: b.dataset.cur, type: 'number' });
+      if (v === null) return;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0) return toast('请输入有效积分', 'error');
+      try { await patch(`/api/admin/users/${b.dataset.points}`, { points: Math.round(n) }); toast('积分已更新', 'success'); load(); }
+      catch (e) { toast(e.message, 'error'); }
+    }));
+
+    document.querySelectorAll('[data-udel]').forEach((b) => b.addEventListener('click', async () => {
+      const ok = await confirmDialog({ title: `删除账号 ${b.dataset.name}`, message: '该用户发布的所有资源、帖子、评论与积分记录都会被删除，且不可恢复。', confirmText: '确认删除', danger: true });
+      if (!ok) return;
+      try {
+        await del(`/api/admin/users/${b.dataset.udel}`);
+        // 明确说删了谁：删完列表会由下一页补位，只看行数会以为没生效
+        toast(`已删除账号「${b.dataset.name}」`, 'success', 4000);
+        load();
+      }
+      catch (e) { toast(e.message, 'error'); }
+    }));
+
+    document.querySelectorAll('[data-pwd]').forEach((b) => b.addEventListener('click', async () => {
+      const v = await promptModal({ title: `重置 ${b.dataset.name} 的密码`, label: '输入新密码（至少 8 位）', placeholder: '不少于 8 位' });
+      if (v === null) return;
+      if (v.length < 8) return toast('密码至少 8 位', 'error');
+      try { await patch(`/api/admin/users/${b.dataset.pwd}`, { password: v }); toast('密码已重置，请通知用户', 'success'); }
+      catch (e) { toast(e.message, 'error'); }
+    }));
+  }
+
+  await load();
+}
+
+/* ---------------- 帖子管理 ---------------- */
+async function renderTopics() {
+  let page = 1, q = '';
+  main.innerHTML = `
+    <div class="admin-head">
+      <div><div class="admin-title">帖子管理</div><div class="admin-sub">置顶、加精、锁定与清理</div></div>
+      <input class="input" id="t-q" placeholder="搜索标题 / 作者" style="height:34px;width:200px;font-size:12.5px">
+    </div>
+    ${batchBarHTML([
+      { action: 'delete', label: '批量删除', cls: 'danger', confirm: '帖子及其回复将被删除，不可恢复。' },
+      { action: 'pin', label: '置顶', cls: 'ok' },
+      { action: 'unpin', label: '取消置顶' },
+      { action: 'digest', label: '加精', cls: 'ok' },
+      { action: 'lock', label: '锁定' },
+    ])}
+    <div id="t-table"></div>
+    <div class="pagination" id="t-pager"></div>`;
+
+  $('#t-q').addEventListener('input', (e) => { q = e.target.value.trim(); page = 1; clearTimeout(window.__tt); window.__tt = setTimeout(load, 300); });
+
+  async function load() {
+    const p = new URLSearchParams({ page, pageSize: 15 });
+    if (q) p.set('q', q);
+    const d = await get('/api/admin/topics?' + p.toString());
+    if (!d.items.length) {
+      $('#t-table').innerHTML = `<div class="empty"><div class="empty-ico">💬</div><div class="empty-title">没有匹配的帖子</div></div>`;
+      $('#t-pager').innerHTML = '';
+      return;
+    }
+    $('#t-table').innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr>
+        <th class="tbl-check"><input type="checkbox" data-check-all title="全选"></th>
+        <th>标题</th><th>作者</th><th>板块</th><th>数据</th><th>标记</th><th style="text-align:right">操作</th>
+      </tr></thead>
+      <tbody>${d.items.map((t) => `
+        <tr>
+          <td class="tbl-check"><input type="checkbox" data-check-row="${t.id}"></td>
+          <td style="max-width:340px">
+            <a href="post.html?id=${t.id}" target="_blank" style="font-weight:560;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.title)}</a>
+            <div class="text-3" style="font-size:10.5px">${timeAgo(t.createdAt)}</div>
+          </td>
+          <td class="text-2">${escapeHtml(t.author)}</td>
+          <td class="text-3">${t.board.icon} ${escapeHtml(t.board.name)}</td>
+          <td class="text-3" style="font-size:11.5px">${fmtNum(t.views)} 浏览 · ${t.replies} 回复</td>
+          <td>
+            <div class="row gap-4 wrap">
+              ${t.pinned ? '<span class="tag badge-pin" style="font-size:10px">置顶</span>' : ''}
+              ${t.digest ? '<span class="tag badge-digest" style="font-size:10px">精华</span>' : ''}
+              ${t.locked ? '<span class="tag tag-gray" style="font-size:10px">锁定</span>' : ''}
+              ${t.status === 'hidden' ? '<span class="tag tag-red" style="font-size:10px">隐藏</span>' : ''}
+            </div>
+          </td>
+          <td>
+            <div class="row gap-4" style="justify-content:flex-end">
+              <button class="mini-btn" data-t="${t.id}" data-f="pinned" data-v="${t.pinned ? 0 : 1}">${t.pinned ? '取消置顶' : '置顶'}</button>
+              <button class="mini-btn" data-t="${t.id}" data-f="digest" data-v="${t.digest ? 0 : 1}">${t.digest ? '取消精华' : '加精'}</button>
+              <button class="mini-btn" data-t="${t.id}" data-f="locked" data-v="${t.locked ? 0 : 1}">${t.locked ? '解锁' : '锁定'}</button>
+              <button class="mini-btn danger" data-tdel="${t.id}">删除</button>
+            </div>
+          </td>
+        </tr>`).join('')}</tbody></table></div>`;
+
+    document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', async () => {
+      try { await patch(`/api/admin/topics/${b.dataset.t}`, { [b.dataset.f]: b.dataset.v === '1' }); toast('已更新', 'success'); load(); }
+      catch (e) { toast(e.message, 'error'); }
+    }));
+    document.querySelectorAll('[data-tdel]').forEach((b) => b.addEventListener('click', async () => {
+      const ok = await confirmDialog({ title: '删除帖子', message: '帖子将被隐藏，不再出现在列表中。', confirmText: '删除', danger: true });
+      if (!ok) return;
+      try { await del(`/api/admin/topics/${b.dataset.tdel}`); toast('已删除', 'success'); load(); }
+      catch (e) { toast(e.message, 'error'); }
+    }));
+
+    renderPager(d, $('#t-pager'), (pg) => { page = pg; load(); });
+  }
+
+  await load();
+}
+
+/* ---------------- 分类 / 板块 ---------------- */
+async function renderCategories() {
+  const d = await get('/api/admin/categories');
+  main.innerHTML = `
+    <div class="admin-head">
+      <div><div class="admin-title">分类与板块</div><div class="admin-sub">资源分类与论坛板块的结构管理</div></div>
+      ${isAdmin ? `<button class="btn btn-primary btn-sm" id="add-cat">新增分类</button>` : ''}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" class="cat-cols">
+      <div class="admin-section">
+        <div class="admin-card-title"><span class="bar"></span>资源分类 (${d.categories.length})</div>
+        <div class="table-wrap" style="border:none">
+          <table class="table">
+            <thead><tr><th>分类</th><th>标识</th><th>资源</th><th style="text-align:right">操作</th></tr></thead>
+            <tbody>${d.categories.map((c) => `<tr>
+              <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${c.color}18;border:1px solid ${c.color}35;margin-right:8px">${c.icon}</span>${escapeHtml(c.name)}</td>
+              <td class="mono text-3" style="font-size:11.5px">${escapeHtml(c.slug)}</td>
+              <td class="mono">${c.resource_count}</td>
+              <td style="text-align:right">${isAdmin ? `<button class="mini-btn danger" data-cdel="${c.id}" data-n="${c.resource_count}">删除</button>` : '—'}</td>
+            </tr>`).join('')}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="admin-section">
+        <div class="admin-card-title"><span class="bar"></span>论坛板块 (${d.boards.length})</div>
+        <div class="table-wrap" style="border:none">
+          <table class="table">
+            <thead><tr><th>板块</th><th>标识</th><th>主题 / 发言</th><th style="text-align:right">操作</th></tr></thead>
+            <tbody>${d.boards.map((b) => `<tr>
+              <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${b.color}18;border:1px solid ${b.color}35;margin-right:8px">${b.icon}</span>${escapeHtml(b.name)}</td>
+              <td class="mono text-3" style="font-size:11.5px">${escapeHtml(b.slug)}</td>
+              <td class="mono text-3" style="font-size:11.5px">${b.topic_count} / ${b.post_count}</td>
+              <td style="text-align:right">${isAdmin ? `<button class="mini-btn danger" data-bdel="${b.id}" data-n="${b.topic_count}">删除</button>` : '—'}</td>
+            </tr>`).join('')}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <style>@media(max-width:900px){.cat-cols{grid-template-columns:1fr !important}}</style>`;
+
+  document.querySelectorAll('[data-cdel]').forEach((b) => b.addEventListener('click', async () => {
+    if (Number(b.dataset.n) > 0) return toast('该分类下仍有资源，无法删除', 'error');
+    const ok = await confirmDialog({ title: '删除分类', message: '确定删除这个空分类吗？', confirmText: '删除', danger: true });
+    if (!ok) return;
+    try { await del(`/api/admin/categories/${b.dataset.cdel}`); toast('已删除', 'success'); renderCategories(); }
+    catch (e) { toast(e.message, 'error'); }
+  }));
+
+  document.querySelectorAll('[data-bdel]').forEach((b) => b.addEventListener('click', async () => {
+    if (Number(b.dataset.n) > 0) return toast('该板块下仍有主题，无法删除', 'error');
+    const ok = await confirmDialog({ title: '删除板块', message: '确定删除这个空板块吗？', confirmText: '删除', danger: true });
+    if (!ok) return;
+    try { await del(`/api/admin/boards/${b.dataset.bdel}`); toast('已删除', 'success'); renderCategories(); }
+    catch (e) { toast(e.message, 'error'); }
+  }));
+
+  $('#add-cat')?.addEventListener('click', () => openFormModal({
+    title: '新增分类',
+    fields: [
+      { name: 'name', label: '分类名称', placeholder: '例如：摄影素材' },
+      { name: 'slug', label: '英文标识', placeholder: '如 photo（小写字母与连字符）' },
+      { name: 'icon', label: '图标（emoji）', placeholder: '📷', default: '📦' },
+      { name: 'color', label: '主题色', placeholder: '#7c5cff', default: '#7c5cff' },
+      { name: 'description', label: '描述', placeholder: '一句话说明这个分类' },
+    ],
+    onSubmit: async (v) => {
+      await post('/api/admin/categories', v);
+      toast('分类已创建', 'success');
+      renderCategories();
+    },
+  }));
+}
+
+/* ---------------- 公告 ---------------- */
+async function renderAnnouncements() {
+  const d = await get('/api/admin/announcements');
+  main.innerHTML = `
+    <div class="admin-head">
+      <div><div class="admin-title">公告管理</div><div class="admin-sub">首页与站内展示的公告</div></div>
+      <button class="btn btn-primary btn-sm" id="add-ann">发布公告</button>
+    </div>
+    ${d.items.length ? `<div class="stack gap-12">${d.items.map((a) => `
+      <div class="admin-section">
+        <div class="row between gap-12" style="align-items:flex-start">
+          <div style="min-width:0">
+            <div class="row gap-8 wrap" style="margin-bottom:6px">
+              <span class="tag ${a.level === 'success' ? 'tag-green' : a.level === 'warning' ? 'tag-amber' : 'tag-cyan'}">${a.level === 'success' ? '成功' : a.level === 'warning' ? '警告' : '通知'}</span>
+              ${a.active ? '<span class="tag tag-green">生效中</span>' : '<span class="tag tag-gray">已停用</span>'}
+              <span class="text-3" style="font-size:11px">${fmtDate(a.created_at, true)}</span>
+            </div>
+            <div style="font-weight:640;font-size:14px">${escapeHtml(a.title)}</div>
+            <div class="text-3" style="font-size:12.5px;margin-top:4px;line-height:1.7">${escapeHtml(a.content)}</div>
+          </div>
+          <div class="row gap-6" style="flex:none">
+            <button class="mini-btn" data-toggle="${a.id}" data-v="${a.active ? 0 : 1}">${a.active ? '停用' : '启用'}</button>
+            <button class="mini-btn danger" data-adel="${a.id}">删除</button>
+          </div>
+        </div>
+      </div>`).join('')}</div>` : `<div class="empty"><div class="empty-ico">📣</div><div class="empty-title">暂无公告</div></div>`}`;
+
+  document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
+    try { await patch(`/api/admin/announcements/${b.dataset.toggle}`, { active: b.dataset.v === '1' }); toast('已更新', 'success'); renderAnnouncements(); }
+    catch (e) { toast(e.message, 'error'); }
+  }));
+  document.querySelectorAll('[data-adel]').forEach((b) => b.addEventListener('click', async () => {
+    const ok = await confirmDialog({ title: '删除公告', message: '删除后不可恢复。', confirmText: '删除', danger: true });
+    if (!ok) return;
+    try { await del(`/api/admin/announcements/${b.dataset.adel}`); toast('已删除', 'success'); renderAnnouncements(); }
+    catch (e) { toast(e.message, 'error'); }
+  }));
+
+  $('#add-ann')?.addEventListener('click', () => openFormModal({
+    title: '发布公告',
+    fields: [
+      { name: 'title', label: '标题', placeholder: '例如：站点维护通知' },
+      { name: 'level', label: '级别（info / success / warning）', default: 'info' },
+      { name: 'content', label: '内容', type: 'textarea', placeholder: '公告正文…' },
+    ],
+    onSubmit: async (v) => {
+      await post('/api/admin/announcements', v);
+      toast('公告已发布', 'success');
+      renderAnnouncements();
+    },
+  }));
+}
+
+/* ---------------- 日志 ---------------- */
+async function renderLogs() {
+  if (!isAdmin) {
+    main.innerHTML = `<div class="empty" style="margin-top:40px"><div class="empty-ico">🔒</div><div class="empty-title">仅管理员可查看操作日志</div></div>`;
+    return;
+  }
+  let page = 1;
+  main.innerHTML = `<div class="admin-head"><div><div class="admin-title">操作日志</div><div class="admin-sub">记录后台的关键操作</div></div></div>
+    <div id="log-table"></div><div class="pagination" id="log-pager"></div>`;
+
+  async function load() {
+    const d = await get(`/api/admin/logs?page=${page}&pageSize=20`);
+    if (!d.items.length) {
+      $('#log-table').innerHTML = `<div class="empty"><div class="empty-ico">🧾</div><div class="empty-title">还没有操作记录</div></div>`;
+      return;
+    }
+    $('#log-table').innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>对象</th><th>详情</th><th>IP</th></tr></thead>
+      <tbody>${d.items.map((l) => `<tr>
+        <td class="text-3" style="font-size:11.5px;white-space:nowrap">${fmtDate(l.created_at, true)}</td>
+        <td>${escapeHtml(l.admin_name || '—')}</td>
+        <td><span class="tag tag-brand" style="font-size:10.5px">${escapeHtml(l.action)}</span></td>
+        <td class="mono text-3" style="font-size:11px">${escapeHtml(l.target || '—')}</td>
+        <td class="text-3" style="font-size:11.5px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(l.detail || '')}</td>
+        <td class="mono text-3" style="font-size:10.5px">${escapeHtml(l.ip || '')}</td>
+      </tr>`).join('')}</tbody></table></div>`;
+    renderPager(d, $('#log-pager'), (pg) => { page = pg; load(); });
+  }
+  await load();
+}
+
+/* ---------------- 通用组件 ---------------- */
+function renderPager(d, el, onChange) {
+  if (!el) return;
+  if (!d.pages || d.pages <= 1) { el.innerHTML = ''; return; }
+  const btn = (p, label, disabled, active) =>
+    `<button class="page-btn ${active ? 'active' : ''} ${disabled ? 'disabled' : ''}" data-p="${p}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+  let h = btn(d.page - 1, '‹', d.page <= 1, false);
+  for (let i = 1; i <= d.pages; i++) {
+    if (d.pages > 7 && i > 2 && i < d.pages - 1 && Math.abs(i - d.page) > 1) {
+      if (i === 3) h += '<span class="text-3" style="padding:0 4px">…</span>';
+      continue;
+    }
+    h += btn(i, i, false, i === d.page);
+  }
+  h += btn(d.page + 1, '›', d.page >= d.pages, false);
+  el.innerHTML = h;
+  el.querySelectorAll('.page-btn:not(.disabled)').forEach((b) => b.addEventListener('click', () => onChange(Number(b.dataset.p))));
+}
+
+function promptModal({ title, label, placeholder = '', value = '', type = 'text' }) {
+  return new Promise((resolve) => {
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = `
+      <div class="modal" style="max-width:420px">
+        <div class="modal-title">${escapeHtml(title)}</div>
+        <div class="modal-sub">${escapeHtml(label)}</div>
+        <input class="input input-lg" id="pm-input" type="${type}" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(String(value))}">
+        <div class="modal-actions">
+          <button class="btn btn-ghost" data-x>取消</button>
+          <button class="btn btn-primary" data-ok>确认</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+    const inp = mask.querySelector('#pm-input');
+    inp.focus();
+    const done = (v) => { mask.remove(); resolve(v); };
+    mask.querySelector('[data-x]').onclick = () => done(null);
+    mask.querySelector('[data-ok]').onclick = () => done(inp.value);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(inp.value); });
+    mask.addEventListener('click', (e) => { if (e.target === mask) done(null); });
+  });
+}
+
+function openFormModal({ title, fields, onSubmit }) {
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask';
+  mask.innerHTML = `
+    <div class="modal" style="max-width:520px">
+      <div class="modal-title">${escapeHtml(title)}</div>
+      <div class="modal-sub">填写后点击保存</div>
+      <div class="stack gap-12">
+        ${fields.map((f) => `
+          <div class="field">
+            <label class="label">${escapeHtml(f.label)}</label>
+            ${f.type === 'textarea'
+              ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
+              : `<input class="input" data-f="${f.name}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(f.default || '')}">`}
+          </div>`).join('')}
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" data-x>取消</button>
+        <button class="btn btn-primary" data-ok>保存</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+  const close = () => mask.remove();
+  mask.querySelector('[data-x]').onclick = close;
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  mask.querySelector('[data-ok]').onclick = async () => {
+    const v = {};
+    mask.querySelectorAll('[data-f]').forEach((el) => { v[el.dataset.f] = el.value.trim(); });
+    try {
+      await onSubmit(v);
+      close();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+}
+
+/* ---------------- start ---------------- */
+if (!location.hash) location.replace('#overview');
+route();
+refreshPendingBadge();
+
+/* ---------------- 外观：主题与素材 ---------------- */
+/** 表单上传（multipart），与 JSON 接口分开 */
+async function postForm(url, formData) {
+  const res = await fetch(apiUrl(url), {
+    method: 'POST',
+    body: formData,
+    credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'fetch' },
+  });
+  let data = null;
+  try { data = await res.json(); } catch (_) {}
+  if (!res.ok) throw new Error((data && data.error) || `上传失败（${res.status}）`);
+  return data;
+}
+
+function swatch(p, key) {
+  return (p && p[key]) || 'transparent';
+}
+
+function themePreview(t) {
+  const p = t.preview || {};
+  const bg = swatch(p, 'bg');
+  const surface = swatch(p, 'surface');
+  const accent = swatch(p, 'accent');
+  const text = swatch(p, 'text');
+  return `
+    <div class="theme-prev" style="background:${bg}">
+      <div class="tp-bar" style="background:${surface}">
+        <i style="background:${accent}"></i>
+        <span style="background:${text};opacity:.55"></span>
+      </div>
+      <div class="tp-body">
+        <div class="tp-line" style="background:${text};opacity:.75;width:56%"></div>
+        <div class="tp-line" style="background:${text};opacity:.3;width:82%"></div>
+        <div class="tp-cards">
+          <div style="background:${surface};border-color:${text}22"></div>
+          <div style="background:${surface};border-color:${text}22"></div>
+          <div style="background:${surface};border-color:${text}22"></div>
+        </div>
+        <div class="tp-btn" style="background:${accent}"></div>
+      </div>
+    </div>`;
+}
+
+const MODES = [
+  ['auto', '跟随系统', '访客的系统是深色就用深色'],
+  ['light', '亮色', '始终使用浅色版本'],
+  ['dark', '暗色', '始终使用深色版本'],
+];
+
+async function renderThemes() {
+  const [data, meta] = await Promise.all([get('/api/admin/themes'), get('/api/site/meta')]);
+  const items = data.items || [];
+  const cur = data.current || {};
+  const curTheme = items.find((t) => t.id === cur.theme) || items[0] || {};
+  const assets = meta.assets || {};
+
+  const slots = [
+    ['logo', '站点 Logo', '导航与页脚左上角。建议正方形，透明背景 PNG 或 SVG', '128×128 以上'],
+    ['hero', '首页大图', '首页顶部横幅，页面中部会压暗以显示标题。横图，重要内容别放正中', '1600×900 以上'],
+    ['background', '页面背景', '铺在内容之下。建议低对比、浅色图，否则文字会难读', '1920×1080 以上'],
+    ['favicon', '浏览器图标', '标签页上的小图标。正方形 PNG 或 SVG', '64×64 以上'],
+  ];
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <div class="admin-title">主题与素材</div>
+        <div class="admin-sub">主题决定排版与配色；素材是站点自己的品牌图，换主题时不会丢</div>
+      </div>
+      <div class="row gap-8">
+        <a class="btn btn-ghost btn-sm" href="index.html" target="_blank">预览站点 ↗</a>
+      </div>
+    </div>
+
+    <div class="admin-section" style="margin-bottom:18px">
+      <div class="admin-card-title"><span class="bar"></span>当前主题与明暗</div>
+      <div class="theme-current">
+        <div>
+          <div class="theme-cur-name">${escapeHtml(curTheme.name || cur.theme || '—')}
+            <span class="tag" style="font-size:10.5px">v${escapeHtml(curTheme.version || '1.0.0')}</span>
+          </div>
+          <div class="text-3" style="font-size:12px;margin-top:4px">${escapeHtml(curTheme.description || '')}</div>
+        </div>
+        <div class="mode-group">
+          ${MODES.map(([k, label, hint]) => `
+            <button class="mode-item ${cur.mode === k ? 'active' : ''}" data-mode="${k}" title="${escapeHtml(hint)}">${label}</button>
+          `).join('')}
+        </div>
+      </div>
+      <div class="dl-note" style="margin-top:12px">
+        明暗模式对所有主题生效；若主题只提供单套配色（例如内置的星云暗夜只有暗色），选亮色也不会出错，只是沿用原配色。
+      </div>
+    </div>
+
+    <div class="admin-section" style="margin-bottom:18px">
+      <div class="admin-card-title"><span class="bar"></span>已安装主题（${items.length}）</div>
+      <div class="theme-grid">
+        ${items.map((t) => `
+          <div class="theme-card ${t.active ? 'active' : ''}">
+            ${themePreview(t)}
+            <div class="theme-body">
+              <div class="theme-head">
+                <b>${escapeHtml(t.name || t.id)}</b>
+                ${t.active ? '<span class="theme-flag">使用中</span>' : ''}
+                ${t.builtin ? '<span class="theme-flag ghost">内置</span>' : ''}
+              </div>
+              <div class="theme-desc">${escapeHtml(t.description || '')}</div>
+              <div class="theme-meta">
+                <span>v${escapeHtml(t.version || '1.0.0')}</span>
+                <span>·</span>
+                <span>${t.builtin ? '样式内置于核心' : (t.hasCss ? '独立样式包' : '缺少 theme.css')}</span>
+                ${t.hasJs ? '<span>·</span><span>含渲染脚本</span>' : ''}
+              </div>
+              <div class="row gap-8" style="margin-top:12px">
+                ${t.active
+                  ? `<button class="mini-btn" disabled style="opacity:.5">正在使用</button>`
+                  : `<button class="mini-btn ok" data-activate="${t.id}">启用</button>`}
+                ${(!t.builtin && !t.active) ? `<button class="mini-btn danger" data-del-theme="${t.id}" data-name="${escapeHtml(t.name || t.id)}">删除</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="admin-section" style="margin-bottom:18px">
+      <div class="admin-card-title"><span class="bar"></span>站点素材（你自己的图片）</div>
+      <div class="asset-grid">
+        ${slots.map(([key, label, hint, size]) => {
+          const a = assets[key];
+          return `
+          <div class="asset-slot">
+            <div class="asset-prev ${a ? 'has' : ''}" data-slot-prev="${key}">
+              ${a ? `<img src="${a.url}" alt="${escapeHtml(label)}">` : '<span class="asset-empty">未上传</span>'}
+            </div>
+            <div class="asset-info">
+              <b>${escapeHtml(label)}</b>
+              <div class="text-3" style="font-size:11.5px;line-height:1.6">${escapeHtml(hint)}</div>
+              <div class="asset-size">建议 ${escapeHtml(size)}</div>
+            </div>
+            <div class="row gap-8" style="margin-top:10px">
+              <label class="mini-btn ok" style="cursor:pointer">
+                上传
+                <input type="file" data-upload="${key}" accept="image/*" style="display:none">
+              </label>
+              ${a ? `<button class="mini-btn danger" data-rm-asset="${key}">移除</button>` : ''}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="dl-note" style="margin-top:14px">
+        图片会以原图输出，不做裁剪。换主题不会影响这里上传的素材；上传的 Logo 优先于主题自带的图形。
+      </div>
+    </div>
+
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>安装新主题</div>
+      <div class="theme-upload" id="theme-drop">
+        <div class="dz-ico">${icon('upload', 20)}</div>
+        <div style="font-size:13.5px;font-weight:600">拖入主题压缩包，或点击选择</div>
+        <div class="text-3" style="font-size:11.5px;margin-top:4px">.zip · 内含 theme.json 与 theme.css · 不超过 20MB</div>
+        <input type="file" id="theme-file" accept=".zip" style="display:none">
+      </div>
+      <div class="dl-note" style="margin-top:12px">
+        主题包结构：<code>theme.json</code> + <code>theme.css</code>（必需），可选 <code>theme.js</code> 与图片。安装后可在上面启用。
+      </div>
+    </div>
+  `;
+
+  /* ---- 启用主题 ---- */
+  main.querySelectorAll('[data-activate]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        await post('/api/admin/themes/activate', { theme: b.dataset.activate, mode: cur.mode || 'auto' });
+        toast('已切换主题，正在刷新…', 'success');
+        setTimeout(() => location.reload(), 700);
+      } catch (e) {
+        toast(e.message, 'error');
+        b.disabled = false;
+      }
+    });
+  });
+
+  /* ---- 明暗模式 ---- */
+  main.querySelectorAll('[data-mode]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const mode = b.dataset.mode;
+      main.querySelectorAll('[data-mode]').forEach((x) => x.classList.toggle('active', x === b));
+      try {
+        await post('/api/admin/themes/activate', { theme: cur.theme, mode });
+        toast('已更新明暗模式', 'success');
+        setTimeout(() => location.reload(), 600);
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    });
+  });
+
+  /* ---- 删除主题 ---- */
+  main.querySelectorAll('[data-del-theme]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: `删除主题「${b.dataset.name}」`,
+        message: '只会删除 themes/ 下的这个主题目录，不影响站点内容与已上传的素材。正在使用的主题无法删除。',
+        confirmText: '确认删除',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await del('/api/admin/themes/' + b.dataset.delTheme);
+        toast('已删除', 'success');
+        route();
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    });
+  });
+
+  /* ---- 素材上传 ---- */
+  main.querySelectorAll('[data-upload]').forEach((input) => {
+    input.addEventListener('change', async () => {
+      const slot = input.dataset.upload;
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const btn = input.closest('label');
+      const oldText = btn.textContent;
+      btn.textContent = '上传中…';
+      try {
+        await postForm(`/api/admin/assets/${slot}`, fd);
+        toast('已更新', 'success');
+        route();
+      } catch (e) {
+        toast(e.message, 'error');
+        btn.textContent = oldText;
+      }
+    });
+  });
+
+  /* ---- 移除素材 ---- */
+  main.querySelectorAll('[data-rm-asset]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      try {
+        await del('/api/admin/assets/' + b.dataset.rmAsset);
+        toast('已恢复默认', 'success');
+        route();
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    });
+  });
+
+  /* ---- 上传主题包 ---- */
+  const drop = $('#theme-drop');
+  const fileInput = $('#theme-file');
+  const uploadTheme = async (file) => {
+    if (!file) return;
+    if (!/\.zip$/i.test(file.name)) return toast('请选择 .zip 主题包', 'error');
+    const fd = new FormData();
+    fd.append('file', file);
+    drop.classList.add('busy');
+    drop.querySelector('div:nth-child(2)').textContent = '正在安装…';
+    try {
+      const r = await postForm('/api/admin/themes/upload', fd);
+      toast(`主题「${r.theme.name || r.theme.id}」安装完成`, 'success');
+      route();
+    } catch (e) {
+      toast(e.message, 'error');
+      drop.classList.remove('busy');
+      drop.querySelector('div:nth-child(2)').textContent = '拖入主题压缩包，或点击选择';
+    }
+  };
+  drop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => uploadTheme(fileInput.files[0]));
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('drag'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    drop.classList.remove('drag');
+    uploadTheme(e.dataTransfer.files[0]);
+  });
+}
+
+/* ---------------- 站点设置 ---------------- */
+/**
+ * 字段用描述表驱动：类型 / 键名 / 标签 / 提示 / 附加参数
+ * 想加一项设置，只改这张表 + Settings::defaults() 即可
+ */
+const SETTING_TABS = [
+  {
+    id: 'basic', name: '基本', icon: '🏠',
+    fields: [
+      ['text', 'site.name', '站点名称', '显示在导航、浏览器标题、页脚。留空则沿用安装时填的名字'],
+      ['text', 'site.slogan', '站点标语', '首页大图下方可用的短句'],
+      ['textarea', 'site.desc', '站点简介', '一句话说明这个站是做什么的，会用于 SEO 描述兜底', 2],
+      ['text', 'site.copyright', '版权信息', '留空自动生成「© 年份 站点名 · 保留所有权利」'],
+      ['text', 'site.icp', 'ICP 备案号', '如 京ICP备12345678号，会显示在页脚'],
+      ['text', 'site.email', '联系邮箱', '显示在页脚，也用于接收系统通知'],
+      ['text', 'site.qq', 'QQ / 社群', '客服 QQ 或群号，显示在页脚'],
+    ],
+  },
+  {
+    id: 'seo', name: 'SEO', icon: '🔍',
+    fields: [
+      ['text', 'seo.title', '首页 SEO 标题', '留空则用站点名称。建议 30 字以内'],
+      ['text', 'seo.keywords', '关键词', '逗号分隔，如：资源下载,设计素材,技术社区'],
+      ['textarea', 'seo.description', '描述', '搜索结果里显示的摘要，建议 80 字以内', 3],
+      ['text', 'seo.verify', '站长验证', '搜索引擎给的验证 meta 内容，可留空'],
+    ],
+  },
+  {
+    id: 'ops', name: '运营', icon: '🎛',
+    fields: [
+      ['switch', 'reg.enabled', '允许注册', '关闭后新用户无法注册，已有用户不受影响'],
+      ['text', 'reg.hint', '关闭注册的提示语', '访客尝试注册时会看到这句话'],
+      ['switch', 'resource.auto_approve', '投稿免审核', '开启后发布的资源直接上线，不再进入待审列表'],
+      ['switch', 'checkin.enabled', '开启每日签到', ''],
+      ['switch', 'points.enabled', '启用积分体系', '关闭后不再发放积分，所有资源免费下载'],
+      ['divider', '积分规则', '每项为单次发放的积分数，填 0 表示不奖励'],
+      ['num', 'points.register', '注册奖励', ''],
+      ['num', 'points.checkin', '每日签到', ''],
+      ['num', 'points.topic', '发布主题', ''],
+      ['num', 'points.reply', '回复主题', ''],
+      ['num', 'points.approved', '资源过审', ''],
+      ['num', 'points.like', '被点赞', ''],
+      ['divider', '上传限制', '受服务器 php.ini 限制，实际生效值取两者较小者'],
+      ['num', 'upload.max_mb', '单文件上限（MB）', '对象存储直传时文件不经过本站，可设到 2048；本地存储则受 php.ini 的 upload_max_filesize 约束'],
+      ['textarea', 'upload.ext', '允许的扩展名', '逗号分隔。留空则用内置白名单', 2],
+      ['divider', '每日次数', '填 0 表示不限制'],
+      ['num', 'limit.topic_per_day', '每天最多发帖', ''],
+      ['num', 'limit.resource_per_day', '每天最多投稿', ''],
+      ['num', 'limit.comment_per_day', '每天最多评论/回帖', ''],
+    ],
+  },
+  {
+    id: 'advanced', name: '进阶', icon: '🧩',
+    fields: [
+      ['switch', 'maintenance.enabled', '维护模式', '开启后前台显示维护页，仅管理员可访问'],
+      ['textarea', 'maintenance.message', '维护提示文案', '', 2],
+      ['divider', '敏感词', '发帖、回帖、评论都会经过过滤'],
+      ['switch', 'sensitive.enabled', '启用敏感词过滤', ''],
+      ['select', 'sensitive.action', '命中后处理', '', [['block', '拒绝发布'], ['replace', '替换为 *']]],
+      ['textarea', 'sensitive.words', '敏感词列表', '每行一个，或用逗号分隔', 3],
+      ['divider', '公告弹窗', ''],
+      ['switch', 'notice.enabled', '显示公告弹窗', ''],
+      ['text', 'notice.title', '弹窗标题', ''],
+      ['textarea', 'notice.content', '弹窗内容', '支持纯文本，换行会保留', 3],
+      ['select', 'notice.freq', '显示频率', '', [['session', '每次会话一次'], ['day', '每天一次'], ['once', '只显示一次']]],
+      ['divider', '在线文件编辑', '开启后可在后台直接修改代码与外观。修改记录会写进操作日志'],
+      ['switch', 'editor.enabled', '允许在线编辑文件', '关闭时「文件编辑」页会拒绝一切请求，建议平时关闭、需要时再开'],
+      ['num', 'editor.backup_keep', '每个文件保留历史版本数', '默认 20 份，保存在 storage/edit-backups'],
+      ['divider', '页脚自定义代码', '统计代码、客服挂件等，原样插入页脚'],
+      ['textarea', 'site.footer_html', 'HTML 片段', '请只粘贴可信代码', 3],
+    ],
+  },
+  {
+    id: 'storage', name: '存储', icon: '☁',
+    fields: [
+      ['divider', '存储位置', '大文件建议放对象存储：浏览器直传，不占本站空间与带宽'],
+      ['select', 'storage.driver', '存储方式', '', [['local', '本站服务器（uploads 目录）'], ['s3', '对象存储（S3 兼容）']]],
+      ['text', 'storage.endpoint', '端点 Endpoint', '含 https://。R2 形如 https://<账号>.r2.cloudflarestorage.com；COS 形如 https://cos.ap-guangzhou.myqcloud.com'],
+      ['text', 'storage.bucket', 'Bucket 名称', ''],
+      ['text', 'storage.region', '区域 Region', 'R2 填 auto；其余填地域，如 ap-guangzhou'],
+      ['text', 'storage.key', 'AccessKey ID', ''],
+      ['password', 'storage.secret', 'Secret Access Key', '填过会显示为掩码，不动它就不会被覆盖'],
+      ['text', 'storage.cdn', '访问域名（可选）', '如 https://cdn.example.com。配了就用 CDN 出流量，否则用存储原生地址'],
+      ['text', 'storage.prefix', '对象前缀', '文件会存到这个目录下，默认 files'],
+      ['switch', 'storage.path_style', 'Path-Style 寻址', 'MinIO 等需要开启；R2 / COS / OSS 一般关闭'],
+      ['switch', 'storage.private', '私有桶（下载走签名）', '开启后下载链接带签名，有效期 2 小时；关闭则需桶为公开读'],
+      ['num', 'storage.presign_ttl', '上传签名有效期（秒）', '默认 900。腾讯云 COS 硬上限就是 900，填更大也会被拒'],
+    ],
+  },
+  {
+    id: 'mail', name: '邮件', icon: '✉',
+    fields: [
+      ['switch', 'smtp.enabled', '启用 SMTP', '开启后前台才会出现「忘记密码」'],
+      ['text', 'smtp.host', 'SMTP 服务器', '如 smtp.qq.com / smtp.163.com'],
+      ['num', 'smtp.port', '端口', '465（SSL）/ 587（STARTTLS）/ 25'],
+      ['select', 'smtp.secure', '加密方式', '', [['ssl', 'SSL（465）'], ['tls', 'STARTTLS（587）'], ['none', '不加密（25）']]],
+      ['text', 'smtp.user', '登录账号', '通常是完整邮箱地址'],
+      ['password', 'smtp.pass', '密码 / 授权码', 'QQ、163 邮箱要用「授权码」，不是登录密码'],
+      ['text', 'smtp.from', '发件人邮箱', '留空则用登录账号'],
+      ['text', 'smtp.from_name', '发件人显示名', '留空则用站点名称'],
+    ],
+  },
+];
+
+function settingRow(f, values) {
+  const [kind, key, label, hint, extra] = f;
+  const val = values[key] ?? '';
+
+  if (kind === 'divider') {
+    return `<div class="set-divider"><span>${escapeHtml(key)}</span>${label ? `<em>${escapeHtml(label)}</em>` : ''}</div>`;
+  }
+
+  if (kind === 'switch') {
+    const on = val === '1' || val === 'true';
+    return `
+      <label class="set-switch-row">
+        <span class="set-switch-text">
+          <b>${escapeHtml(label)}</b>
+          ${hint ? `<em>${escapeHtml(hint)}</em>` : ''}
+        </span>
+        <span class="sw ${on ? 'on' : ''}">
+          <input type="checkbox" data-key="${key}" ${on ? 'checked' : ''}>
+          <i></i>
+        </span>
+      </label>`;
+  }
+
+  if (kind === 'select') {
+    const opts = (extra || []).map(([v, t]) =>
+      `<option value="${v}" ${String(val) === String(v) ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
+    return `
+      <div class="set-row">
+        <label>${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
+        <select class="input" data-key="${key}">${opts}</select>
+      </div>`;
+  }
+
+  if (kind === 'textarea') {
+    const rows = extra || 3;
+    return `
+      <div class="set-row">
+        <label>${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
+        <textarea class="textarea" data-key="${key}" rows="${rows}">${escapeHtml(val)}</textarea>
+      </div>`;
+  }
+
+  if (kind === 'num') {
+    return `
+      <div class="set-row compact">
+        <label>${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
+        <input class="input" type="number" data-key="${key}" value="${escapeHtml(val)}" min="0">
+      </div>`;
+  }
+
+  const type = kind === 'password' ? 'password' : 'text';
+  return `
+    <div class="set-row">
+      <label>${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
+      <input class="input" type="${type}" data-key="${key}" value="${escapeHtml(val)}" autocomplete="off">
+    </div>`;
+}
+
+async function renderSettings() {
+  const d = await get('/api/admin/settings');
+  const values = d.values || {};
+  const env = d.env || {};
+  const eff = d.effective || {};
+  const siteName = values['site.name'] || eff.name || '未命名站点';
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <div class="admin-title">站点设置</div>
+        <div class="admin-sub">站点名、SEO、运营开关、积分与邮件 —— 改完点保存即时生效</div>
+      </div>
+      <div class="row gap-8">
+        <a class="btn btn-ghost btn-sm" href="index.html" target="_blank">看前台 ↗</a>
+      </div>
+    </div>
+
+    <div class="set-tabs" id="set-tabs">
+      ${SETTING_TABS.map((t, i) => `
+        <button class="set-tab ${i === 0 ? 'active' : ''}" data-tab="${t.id}">${t.icon} ${t.name}</button>
+      `).join('')}
+    </div>
+
+    <div id="set-body">
+      ${SETTING_TABS.map((t, i) => `
+        <div class="set-panel ${i === 0 ? 'show' : ''}" data-panel="${t.id}">
+          <div class="admin-section">
+            ${t.fields.map((f) => settingRow(f, values)).join('')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="set-actions">
+      <div class="text-3" style="font-size:12px">
+        当前站点名：<b style="color:var(--text)">${escapeHtml(siteName)}</b>
+        <span style="opacity:.6">· 保存后导航与标题会立即更新</span>
+      </div>
+      <div class="row gap-8">
+        <button class="btn btn-ghost btn-sm" id="set-reset">恢复默认</button>
+        <button class="btn btn-primary" id="set-save">保存设置</button>
+      </div>
+    </div>
+
+    <div class="admin-section" style="margin-top:18px">
+      <div class="admin-card-title"><span class="bar"></span>环境检测</div>
+      <div class="env-grid">
+        <div class="env-item ${env.zip ? 'ok' : 'warn'}">
+          <b>ZipArchive</b><span>${env.zip ? '可用 · 支持主题包与备份' : '未开启 · 主题上传与备份不可用'}</span>
+        </div>
+        <div class="env-item ${env.openssl ? 'ok' : 'warn'}">
+          <b>OpenSSL</b><span>${env.openssl ? '可用 · 支持 SSL 邮件' : '未开启 · 无法用 465 端口发信'}</span>
+        </div>
+        <div class="env-item ok">
+          <b>PHP ${escapeHtml(env.phpVersion || '')}</b><span>上传上限 ${escapeHtml(env.uploadMax || '-')} · POST ${escapeHtml(env.postMax || '-')}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="admin-section" style="margin-top:18px">
+      <div class="admin-card-title"><span class="bar"></span>存储连通性</div>
+      <div class="row gap-12 wrap" style="align-items:center;justify-content:space-between">
+        <div style="max-width:520px;font-size:13px;color:var(--text-2);line-height:1.8">
+          保存上面的存储配置后，点这里实际写一个探针文件再删掉，验证 Key、Bucket 与权限是否可用。
+        </div>
+        <button class="btn btn-soft" id="storage-test-btn">测试连接</button>
+      </div>
+      <div class="text-3" id="storage-test-result" style="font-size:12px;margin-top:10px"></div>
+    </div>
+
+    <div class="admin-section" style="margin-top:18px">
+      <div class="admin-card-title"><span class="bar"></span>数据备份</div>
+      <div class="row gap-12 wrap" style="align-items:center;justify-content:space-between">
+        <div style="max-width:520px">
+          <div style="font-size:13px;color:var(--text-2);line-height:1.8">
+            打包导出数据库（建表语句 + 全部数据）与 uploads 目录，生成一个 zip 直接下载。
+            虚拟主机没有 SSH 也能备份，建议每月做一次。
+          </div>
+          <div class="text-3" style="font-size:11.5px;margin-top:6px" id="backup-info">正在统计…</div>
+        </div>
+        <button class="btn btn-soft" id="backup-btn">下载备份</button>
+      </div>
+    </div>
+
+    <div class="admin-section" style="margin-top:18px" id="mail-test-box">
+      <div class="admin-card-title"><span class="bar"></span>测试发信</div>
+      <div class="row gap-8" style="flex-wrap:wrap">
+        <input class="input" id="test-mail-to" placeholder="收件邮箱，留空发给当前账号" style="max-width:320px">
+        <button class="btn btn-soft btn-sm" id="test-mail-btn">发送测试邮件</button>
+        <span class="text-3" style="font-size:12px">先把上面的 SMTP 配置保存，再点这里验证</span>
+      </div>
+    </div>
+  `;
+
+  /* tab 切换 */
+  main.querySelectorAll('[data-tab]').forEach((b) => {
+    b.addEventListener('click', () => {
+      main.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x === b));
+      main.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('show', p.dataset.panel === b.dataset.tab));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  /* 保存 */
+  $('#set-save').addEventListener('click', async () => {
+    const btn = $('#set-save');
+    const payload = {};
+    main.querySelectorAll('[data-key]').forEach((el) => {
+      payload[el.dataset.key] = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value.trim();
+    });
+    btn.disabled = true;
+    btn.textContent = '保存中…';
+    try {
+      await post('/api/admin/settings', { values: payload });
+      toast('已保存，正在刷新…', 'success');
+      setTimeout(() => location.reload(), 600);
+    } catch (e) {
+      toast(e.message, 'error');
+      btn.disabled = false;
+      btn.textContent = '保存设置';
+    }
+  });
+
+  /* 恢复默认 */
+  $('#set-reset').addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: '恢复默认设置',
+      message: '会把站点名、SEO、开关、积分规则等全部恢复为出厂值，站点内容与用户数据不受影响。',
+      confirmText: '恢复默认',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await post('/api/admin/settings/reset', {});
+      toast('已恢复默认', 'success');
+      setTimeout(() => location.reload(), 500);
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  });
+
+  /* 存储连通性测试 */
+  $('#storage-test-btn').addEventListener('click', async () => {
+    const btn = $('#storage-test-btn');
+    const out = $('#storage-test-result');
+    btn.disabled = true;
+    btn.textContent = '测试中…';
+    out.textContent = '';
+    try {
+      const r = await post('/api/admin/storage/test', {});
+      out.style.color = 'var(--text-green)';
+      out.textContent = '✓ ' + (r.message || '连接正常');
+    } catch (e) {
+      out.style.color = 'var(--text-red)';
+      const dbg = e.data && e.data.debug;
+      if (dbg && typeof dbg === 'object') {
+        out.innerHTML = '<div style="font-weight:600;margin-bottom:6px">✗ ' + escapeHtml(e.message).replace(/\n/g, '<br>') + '</div>'
+          + '<pre style="margin:0;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);'
+          + 'font-family:var(--mono);font-size:11.5px;line-height:1.7;white-space:pre-wrap;word-break:break-all;color:var(--text-2)">'
+          + Object.entries(dbg).filter(([, v]) => v !== '' && v !== null)
+              .map(([k, v]) => escapeHtml(k) + '：' + escapeHtml(String(v)))
+              .join('\n')
+          + '</pre>';
+      } else {
+        out.textContent = '✗ ' + e.message;
+      }
+    }
+    btn.disabled = false;
+    btn.textContent = '测试连接';
+  });
+
+  /* 数据备份 */
+  const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1024).toFixed(0) + ' KB';
+  get('/api/admin/backup/info').then((b) => {
+    const el = $('#backup-info');
+    if (!el) return;
+    if (!b.zip) {
+      el.textContent = '服务器未启用 ZipArchive 扩展，无法打包备份';
+      el.style.color = 'var(--text-amber)';
+      return;
+    }
+    el.textContent = `预计包含 ${b.rows} 行数据 · ${fmtSize(b.uploadsBytes || 0)} 文件`;
+  }).catch(() => {});
+
+  $('#backup-btn').addEventListener('click', () => {
+    toast('正在打包，文件较大时需要等一会儿…', 'info');
+    location.href = apiUrl('/api/admin/backup');
+  });
+
+  /* 测试发信 */
+  $('#test-mail-btn').addEventListener('click', async () => {
+    const btn = $('#test-mail-btn');
+    btn.disabled = true;
+    btn.textContent = '发送中…';
+    try {
+      const r = await post('/api/admin/settings/test-mail', { to: $('#test-mail-to').value.trim() });
+      toast('已发送到 ' + r.to + '，请查收（含垃圾箱）', 'success');
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+    btn.disabled = false;
+    btn.textContent = '发送测试邮件';
+  });
+}
+
+/* ---------------- 代码部署 ---------------- */
+async function renderDeploy() {
+  const d = await get('/api/admin/deploy/status');
+  const c = d.config || {};
+  const env = d.env || {};
+  const secret = d.secret || '';
+  const last = d.last;
+
+  const envBadge = (ok, label, bad) =>
+    `<span class="tag ${ok ? 'tag-green' : 'tag-amber'}" style="font-size:11px">${ok ? '✓' : '!'} ${escapeHtml(ok ? label : bad)}</span>`;
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <div class="admin-title">代码部署</div>
+        <div class="admin-sub">把代码放 Git 仓库，改动推上去后自动更新到本站</div>
+      </div>
+      <div class="row gap-8">
+        <button class="btn btn-primary" id="dp-run">立即部署</button>
+      </div>
+    </div>
+
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>运行环境</div>
+      <div class="row gap-12 wrap">
+        ${envBadge(env.zip, 'ZipArchive 可用', '缺 ZipArchive，无法解压代码包')}
+        ${envBadge(env.canExec, '可执行命令（用 git pull）', '不能执行命令，将走压缩包下载')}
+        ${envBadge(env.git, '检测到 .git 目录', '无 .git，走压缩包下载')}
+      </div>
+      <div class="text-3" style="font-size:12px;margin-top:10px;line-height:1.8">
+        ${env.canExec && env.git
+          ? '服务器能执行 git，部署时会优先 <code>git pull</code>，比下载整包快。'
+          : '当前走「下载仓库压缩包 → 解压覆盖」的方式，不依赖 git 命令，虚拟主机也能用。'}
+      </div>
+    </div>
+
+    <div class="admin-section" style="margin-top:18px">
+      <div class="admin-card-title"><span class="bar"></span>代码仓库</div>
+      <div class="set-row">
+        <label>平台</label>
+        <select class="input" data-k="repo.provider">
+          <option value="gitee" ${c.provider === 'gitee' ? 'selected' : ''}>Gitee（国内服务器推荐）</option>
+          <option value="github" ${c.provider === 'github' ? 'selected' : ''}>GitHub</option>
+        </select>
+      </div>
+      <div class="set-row">
+        <label>仓库路径</label>
+        <div class="row gap-8">
+          <input class="input" data-k="repo.owner" value="${escapeHtml(c.owner || '')}" placeholder="用户名 / 组织名" style="flex:1">
+          <span class="text-3">/</span>
+          <input class="input" data-k="repo.name" value="${escapeHtml(c.name || '')}" placeholder="仓库名" style="flex:1">
+        </div>
+      </div>
+      <div class="set-row">
+        <label>分支</label>
+        <input class="input" data-k="repo.branch" value="${escapeHtml(c.branch || 'main')}" placeholder="main">
+      </div>
+      <div class="set-row">
+        <label>访问令牌<em>私有仓库必填，公开仓库可留空</em></label>
+        <input class="input" type="password" data-k="repo.token"
+               value="${c.hasToken ? '******' : ''}" placeholder="AccessToken / Personal Access Token" autocomplete="off">
+      </div>
+      <div class="text-3" style="font-size:12px;margin-top:8px">
+        Gitee：设置 → 私人令牌（勾选 projects 只读即可）　GitHub：Settings → Developer settings → Tokens（repo 权限）
+      </div>
+      <div class="row gap-8" style="margin-top:14px">
+        <button class="btn btn-soft btn-sm" id="dp-save">保存仓库配置</button>
+      </div>
+    </div>
+
+    <div class="admin-section" style="margin-top:18px">
+      <div class="admin-card-title"><span class="bar"></span>Webhook 地址</div>
+      ${secret ? `
+        <div class="row gap-8" style="align-items:center;flex-wrap:wrap">
+          <input class="input" id="dp-webhook" value="${escapeHtml(d.webhook)}" readonly style="flex:1;min-width:320px;font-family:var(--mono);font-size:11.5px">
+          <button class="btn btn-soft btn-sm" id="dp-copy">复制</button>
+          <button class="btn btn-ghost btn-sm" id="dp-newsecret">重置密钥</button>
+        </div>
+        <div class="text-3" style="font-size:12px;margin-top:10px;line-height:1.8">
+          到仓库的 <b>Webhooks / 钩子</b> 里新增：填上面的地址，触发事件选 <code>Push</code>，Content type 选 <code>application/json</code>。之后每次 push 都会自动部署。
+        </div>
+      ` : `
+        <div class="tips-box" style="background:rgba(251,113,133,.06);border-color:rgba(251,113,133,.28);color:var(--text-red)">
+          <div>
+            <b>还没有部署密钥</b>
+            <div style="margin-top:6px;font-size:12.5px">没有密钥 deploy.php 会拒绝一切请求。先生成一个，再回来配置仓库。</div>
+            <button class="btn btn-primary btn-sm" id="dp-newsecret" style="margin-top:12px">生成部署密钥</button>
+          </div>
+        </div>
+      `}
+    </div>
+
+    ${last ? `
+    <div class="admin-section" style="margin-top:18px">
+      <div class="admin-card-title"><span class="bar"></span>最近一次部署</div>
+      <div class="row gap-12 wrap" style="align-items:center">
+        <span class="tag ${last.ok ? 'tag-green' : 'tag-red'}">${last.ok ? '成功' : '失败'}</span>
+        <span style="font-size:13px">${escapeHtml(last.message || '')}</span>
+        <span class="text-3" style="font-size:12px">${escapeHtml(last.at || '')} · ${escapeHtml(last.ip || '')}</span>
+      </div>
+    </div>` : ''}
+
+    <div class="admin-section" style="margin-top:18px">
+      <div class="admin-card-title"><span class="bar"></span>可回滚的备份</div>
+      ${(d.backups || []).length ? `
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>备份时间</th><th style="text-align:right">操作</th></tr></thead>
+          <tbody>${d.backups.map((b) => `
+            <tr>
+              <td class="mono" style="font-size:12px">${escapeHtml(b)}</td>
+              <td style="text-align:right"><button class="mini-btn danger" data-rollback="${escapeHtml(b)}">回滚到此</button></td>
+            </tr>`).join('')}</tbody>
+        </table></div>
+        <div class="text-3" style="font-size:12px;margin-top:8px">每次部署前会自动备份，最多保留 8 份。回滚不会影响数据库与用户上传的文件。</div>
+      ` : `<div class="text-3" style="font-size:12.5px">还没有备份。执行一次部署后，这里会按时间倒序列出。</div>`}
+    </div>
+
+    <div class="admin-section" style="margin-top:18px">
+      <div class="admin-card-title"><span class="bar"></span>部署记录</div>
+      ${(d.history || []).length ? `
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>时间</th><th>结果</th><th>说明</th><th>IP</th></tr></thead>
+          <tbody>${d.history.map((h) => `
+            <tr>
+              <td class="mono" style="font-size:11.5px">${escapeHtml(h.at || '')}</td>
+              <td><span class="tag ${h.ok ? 'tag-green' : 'tag-red'}" style="font-size:10px">${h.ok ? '成功' : '失败'}</span></td>
+              <td class="text-2" style="font-size:12px">${escapeHtml(h.message || '')}</td>
+              <td class="text-3 mono" style="font-size:11px">${escapeHtml(h.ip || '')}</td>
+            </tr>`).join('')}</tbody>
+        </table></div>
+      ` : `<div class="text-3" style="font-size:12.5px">还没有部署记录。</div>`}
+    </div>
+  `;
+
+  /* 保存仓库配置 */
+  $('#dp-save').addEventListener('click', async () => {
+    const btn = $('#dp-save');
+    const values = {};
+    main.querySelectorAll('[data-k]').forEach((el) => {
+      if (el.value.trim() === '******') return;   // 掩码表示不修改
+      values[el.dataset.k] = el.value.trim();
+    });
+    btn.disabled = true;
+    btn.textContent = '保存中…';
+    try {
+      await post('/api/admin/settings', { values });
+      toast('仓库配置已保存', 'success');
+      renderDeploy();
+    } catch (e) {
+      toast(e.message, 'error');
+      btn.disabled = false;
+      btn.textContent = '保存仓库配置';
+    }
+  });
+
+  /* 生成密钥 */
+  const mk = async () => {
+    const ok = await confirmDialog({
+      title: '生成部署密钥',
+      message: '旧密钥会立即失效，已配置的 webhook 需要同步更新成新地址。',
+      confirmText: '生成',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await post('/api/admin/deploy/secret', {});
+      toast('新密钥已生成', 'success');
+      renderDeploy();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  const nb = $('#dp-newsecret');
+  if (nb) nb.addEventListener('click', mk);
+
+  /* 复制 webhook */
+  const cp = $('#dp-copy');
+  if (cp) cp.addEventListener('click', async () => {
+    const v = $('#dp-webhook').value;
+    try {
+      await navigator.clipboard.writeText(v);
+      toast('地址已复制', 'success');
+    } catch (_) {
+      $('#dp-webhook').select();
+      toast('请手动复制（已选中）', 'info');
+    }
+  });
+
+  /* 立即部署 */
+  $('#dp-run').addEventListener('click', async () => {
+    const btn = $('#dp-run');
+    btn.disabled = true;
+    btn.textContent = '部署中…';
+    try {
+      const r = await post('/api/admin/deploy/run', {});
+      toast(r.message || '部署完成', 'success', 5000);
+    } catch (e) {
+      toast(e.message, 'error', 6000);
+    }
+    renderDeploy();
+  });
+
+  /* 回滚 */
+  main.querySelectorAll('[data-rollback]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.dataset.rollback;
+    const ok = await confirmDialog({
+      title: '回滚到 ' + id,
+      message: '会用这份备份覆盖当前代码，数据库与用户文件不受影响。回滚后建议立刻检查首页。',
+      confirmText: '确认回滚',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const r = await post('/api/admin/deploy/rollback', { id });
+      toast(r.message || '已回滚', 'success', 5000);
+    } catch (e) {
+      toast(e.message, 'error', 5000);
+    }
+    renderDeploy();
+  }));
+}
+
+/* ---------------- 在线文件编辑 ---------------- */
+async function renderFiles() {
+  let curDir = sessionStorage.getItem('editorDir') || '';
+  let curFile = null;
+  let dirty = false;
+  let original = '';
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <div class="admin-title">文件编辑</div>
+        <div class="admin-sub">直接改代码与外观；每次保存前自动备份，PHP 会先做语法检查</div>
+      </div>
+      <div class="row gap-8 wrap">
+        <button class="btn btn-ghost btn-sm" id="fe-appearance">外观快捷</button>
+        <button class="btn btn-primary btn-sm" id="fe-save" disabled>保存 (Ctrl+S)</button>
+      </div>
+    </div>
+
+    <div class="editor-shell">
+      <aside class="editor-tree" id="fe-tree">
+        <div class="editor-crumbs" id="fe-crumbs"></div>
+        <div class="editor-list" id="fe-list">加载中…</div>
+      </aside>
+      <section class="editor-main">
+        <div class="editor-bar">
+          <span class="mono" id="fe-path">未选择文件</span>
+          <span class="text-3" id="fe-meta"></span>
+        </div>
+        <textarea class="editor-area" id="fe-code" spellcheck="false" disabled
+          placeholder="从左侧选择要编辑的文件"></textarea>
+        <div class="editor-foot">
+          <span class="text-3" id="fe-hist"></span>
+        </div>
+      </section>
+    </div>
+  `;
+
+  const tree = $('#fe-tree'), list = $('#fe-list'), code = $('#fe-code');
+
+  /* 载入目录 */
+  async function loadDir(dir) {
+    curDir = dir || '';
+    sessionStorage.setItem('editorDir', curDir);
+    list.innerHTML = '<div class="text-3" style="padding:12px;font-size:12px">加载中…</div>';
+    try {
+      const d = await get('/api/admin/files?dir=' + encodeURIComponent(curDir));
+      const crumbs = ['<a href="#" data-dir="">根目录</a>']
+        .concat((d.crumbs || []).map((c) => `<a href="#" data-dir="${escapeHtml(c.path)}">${escapeHtml(c.name)}</a>`));
+      $('#fe-crumbs').innerHTML = crumbs.join('<span class="sep">/</span>');
+      $('#fe-crumbs').querySelectorAll('[data-dir]').forEach((a) => {
+        a.addEventListener('click', (e) => { e.preventDefault(); loadDir(a.dataset.dir); });
+      });
+
+      if (!d.items.length) {
+        list.innerHTML = '<div class="text-3" style="padding:12px;font-size:12px">这个目录没有可编辑的文件</div>';
+        return;
+      }
+      list.innerHTML = d.items.map((it) => `
+        <div class="editor-item ${it.type}" data-path="${escapeHtml(it.path)}" data-type="${it.type}">
+          <span class="ico">${it.type === 'dir' ? '📁' : (it.ext === 'php' ? '🐘' : it.ext === 'css' ? '🎨' : it.ext === 'js' ? '⚙' : '📄')}</span>
+          <span class="nm">${escapeHtml(it.name)}</span>
+          ${it.type === 'file' ? `<span class="sz">${(it.size / 1024).toFixed(1)}K</span>` : ''}
+        </div>`).join('');
+
+      list.querySelectorAll('.editor-item').forEach((el) => {
+        el.addEventListener('click', () => {
+          if (dirty && !confirm('当前文件有未保存的修改，确定要离开吗？')) return;
+          if (el.dataset.type === 'dir') loadDir(el.dataset.path);
+          else openFile(el.dataset.path, el);
+        });
+      });
+    } catch (e) {
+      list.innerHTML = `<div class="text-3" style="padding:12px;font-size:12px;color:var(--text-red)">${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  /* 打开文件 */
+  async function openFile(path, el) {
+    try {
+      const d = await get('/api/admin/files/read?path=' + encodeURIComponent(path));
+      curFile = path;
+      original = d.content;
+      dirty = false;
+      code.value = d.content;
+      code.disabled = false;
+      code.scrollTop = 0;
+      $('#fe-path').textContent = path;
+      $('#fe-meta').textContent = `${d.ext.toUpperCase()} · ${(d.size / 1024).toFixed(1)}KB · 修改于 ${d.mtime}`;
+      $('#fe-save').disabled = true;
+      list.querySelectorAll('.editor-item').forEach((x) => x.classList.toggle('active', x === el));
+      renderHistory(d.history || []);
+    } catch (e) {
+      toast(e.message, 'error', 5000);
+    }
+  }
+
+  function renderHistory(h) {
+    const box = $('#fe-hist');
+    if (!h.length) { box.textContent = '还没有历史版本'; return; }
+    box.innerHTML = '历史版本：' + h.slice(0, 3).map((x) =>
+      `<a href="#" data-restore="${escapeHtml(x.file)}">${escapeHtml(x.time)}</a>`).join(' · ')
+      + (h.length > 3 ? ` 等 ${h.length} 份` : '');
+    box.querySelectorAll('[data-restore]').forEach((a) => {
+      a.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const ok = await confirmDialog({
+          title: '恢复历史版本',
+          message: '会用这个版本覆盖当前内容，当前内容也会先被备份。',
+          confirmText: '恢复',
+        });
+        if (!ok) return;
+        try {
+          await post('/api/admin/files/restore', { path: curFile, file: a.dataset.restore });
+          toast('已恢复', 'success');
+          openFile(curFile, list.querySelector('.editor-item.active'));
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    });
+  }
+
+  /* 编辑状态 */
+  code.addEventListener('input', () => {
+    dirty = code.value !== original;
+    $('#fe-save').disabled = !dirty;
+  });
+
+  // Tab 缩进，不跳焦点
+  code.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const s = code.selectionStart, t = code.selectionEnd;
+      code.value = code.value.slice(0, s) + '  ' + code.value.slice(t);
+      code.selectionStart = code.selectionEnd = s + 2;
+      code.dispatchEvent(new Event('input'));
+    }
+  });
+
+  // Ctrl/Cmd + S
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (!$('#fe-save').disabled) $('#fe-save').click();
+    }
+  });
+
+  /* 保存 */
+  $('#fe-save').addEventListener('click', async () => {
+    if (!curFile) return;
+    const btn = $('#fe-save');
+    btn.disabled = true;
+    btn.textContent = '保存中…';
+    try {
+      const r = await post('/api/admin/files/save', { path: curFile, content: code.value });
+      original = code.value;
+      dirty = false;
+      toast(r.message + (r.backup ? '（已备份）' : ''), 'success');
+      const d = await get('/api/admin/files/read?path=' + encodeURIComponent(curFile));
+      renderHistory(d.history || []);
+    } catch (e) {
+      toast(e.message, 'error', 7000);
+      btn.disabled = false;
+    }
+    btn.textContent = '保存 (Ctrl+S)';
+  });
+
+  /* 外观快捷 */
+  $('#fe-appearance').addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: '跳到外观文件',
+      message: '主题样式在 themes/ 目录下，改 CSS 变量就能调整整套配色；前台大部分文案在 index.html 与 app/ 里。',
+      confirmText: '去 themes 目录',
+    });
+    if (ok) loadDir('themes');
+  });
+
+  window.addEventListener('beforeunload', (e) => {
+    if (dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  await loadDir(curDir);
+}

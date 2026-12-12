@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>document.documentElement.setAttribute("data-pending","1")</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搜索 — Nebula Hub</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+<div id="site-nav"></div>
+<main class="page">
+  <div class="container container-sm">
+    <div class="page-head">
+      <div class="crumbs"><a href="index.html">首页</a><span>/</span><span>搜索</span></div>
+      <h1 class="page-title" id="s-title">搜索</h1>
+      <p class="page-desc" id="s-desc">在资源与帖子中查找内容</p>
+    </div>
+    <form class="toolbar" id="s-form" style="margin-bottom:24px">
+      <div class="toolbar-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="s-input" placeholder="输入关键词…" autocomplete="off">
+      </div>
+      <button class="btn btn-primary" type="submit">搜索</button>
+    </form>
+    <div id="s-results"></div>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script type="module" src="js/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<?php
+/**
+ * 统一引导：配置、依赖、会话、错误处理
+ */
+
+define('ROOT', dirname(__DIR__));
+define('APP_VERSION', '1.6.4');
+
+require_once ROOT . '/app/helpers.php';
+require_once ROOT . '/app/Database.php';
+require_once ROOT . '/app/Router.php';
+require_once ROOT . '/app/Auth.php';
+require_once ROOT . '/app/Settings.php';
+require_once ROOT . '/app/Storage.php';
+require_once ROOT . '/app/Mailer.php';
+require_once ROOT . '/app/Backup.php';
+require_once ROOT . '/app/Theme.php';
+require_once ROOT . '/app/Assets.php';
+
+// ---------- 配置 ----------
+$configFile = ROOT . '/config/config.php';
+$GLOBALS['__need_install'] = !file_exists($configFile);
+$GLOBALS['__cfg'] = $GLOBALS['__need_install'] ? [] : (require $configFile);
+
+$cfg = $GLOBALS['__cfg'];
+date_default_timezone_set($cfg['timezone'] ?? 'Asia/Shanghai');
+
+// ---------- 错误处理：API 一律返回 JSON ----------
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE);
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+@ini_set('error_log', ROOT . '/storage/logs/php-error.log');
+
+set_exception_handler(function (Throwable $ex) {
+    if ($ex instanceof ApiError) {
+        json_out(['error' => $ex->getMessage()], $ex->status);
+    }
+    app_log('uncaught: ' . $ex->getMessage() . ' @ ' . $ex->getFile() . ':' . $ex->getLine());
+    $debug = !empty($GLOBALS['__cfg']['debug']);
+    json_out(['error' => $debug ? $ex->getMessage() : '服务器开小差了，请稍后重试'], 500);
+});
+
+set_error_handler(function ($no, $str, $file, $line) {
+    if (!(error_reporting() & $no)) return false;
+    app_log("php error [$no] $str @ $file:$line");
+    return true;
+});
+
+session_boot();
+same_origin_guard();
+
+/** 需要已安装；否则抛出统一异常 */
+function require_installed(): void
+{
+    if ($GLOBALS['__need_install']) {
+        json_out(['error' => '站点尚未安装，请先完成安装向导', 'needInstall' => true], 503);
+    }
+}
+
+/** 站点基础信息 */
+function site_meta(): array
+{
+    $cfg = $GLOBALS['__cfg'];
+    $theme = Theme::current();
+
+    // 站点名等以「后台设置」为准，未设置时回退安装时写入 config 的值
+    $name = Settings::get('site.name') ?: ($cfg['site']['name'] ?? 'Nebula Hub');
+
+    return [
+        'name'        => $name,
+        'slogan'      => Settings::get('site.slogan') ?: ($cfg['site']['slogan'] ?? '资源无限 · 思想有声'),
+        'description' => Settings::get('site.desc') ?: ($cfg['site']['desc'] ?? '高质量资源下载与技术社区'),
+        'copyright'   => Settings::get('site.copyright') ?: ('© ' . date('Y') . ' ' . $name . ' · 保留所有权利'),
+        'icp'         => Settings::get('site.icp', ''),
+        'email'       => Settings::get('site.email', ''),
+        'qq'          => Settings::get('site.qq', ''),
+        'footerHtml'  => Settings::get('site.footer_html', ''),
+        'seo'         => [
+            'title'       => Settings::get('seo.title', '') ?: $name,
+            'keywords'    => Settings::get('seo.keywords', ''),
+            'description' => Settings::get('seo.description', '') ?: Settings::get('site.desc', ''),
+        ],
+        'notice'      => Settings::bool('notice.enabled') ? [
+            'title'   => Settings::get('notice.title', ''),
+            'content' => Settings::get('notice.content', ''),
+            'freq'    => Settings::get('notice.freq', 'session'),
+        ] : null,
+        'maintenance' => [
+            'enabled' => Settings::bool('maintenance.enabled'),
+            'message' => Settings::get('maintenance.message', ''),
+        ],
+        'flags'       => [
+            'register'   => Settings::bool('reg.enabled', true),
+            'regHint'    => Settings::get('reg.hint', ''),
+            'checkin'    => Settings::bool('checkin.enabled', true),
+            'points'     => Settings::bool('points.enabled', true),
+        ],
+        'theme'       => $theme['theme'],
+        'themeMode'   => $theme['mode'],
+        'assets'      => Assets::meta(),
+        'installed'   => !$GLOBALS['__need_install'],
+        'version'     => APP_VERSION,
+    ];
+}

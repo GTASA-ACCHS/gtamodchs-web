@@ -1,0 +1,32 @@
+# ---------------------------------------------------------------
+# 这些目录/文件永远不进仓库，也永远不会被部署覆盖
+# ---------------------------------------------------------------
+
+# 数据库配置（含数据库账号密码）
+/config/config.php
+
+# 数据库本体与运行时数据
+/storage/*.db
+/storage/*.db-wal
+/storage/*.db-shm
+/storage/theme.json
+/storage/logs/
+/storage/tmp/
+/storage/assets/
+/storage/deploy-backups/
+/storage/deploy-state.json
+
+# 用户上传的文件（体积大，且不该随代码回滚）
+/uploads/*
+!/uploads/.htaccess
+
+# 开发辅助（不部署到正式站）
+/tools/
+*.log
+.DS_Store
+Thumbs.db
+
+# 编辑器
+/.vscode/
+/.idea/
+*.swp

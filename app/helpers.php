@@ -1,0 +1,332 @@
+<?php
+/**
+ * 通用工具函数
+ */
+
+class ApiError extends Exception
+{
+    public int $status;
+
+    public function __construct(string $message, int $status = 400)
+    {
+        parent::__construct($message);
+        $this->status = $status;
+    }
+}
+
+function fail(string $msg, int $status = 400): void
+{
+    throw new ApiError($msg, $status);
+}
+
+function e($value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function json_out($data, int $status = 200): void
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+
+    // JSON_INVALID_UTF8_SUBSTITUTE：库里若有脏字符（历史数据、外部导入），
+    // 只把那一个字符替换成 �，而不是让整个接口返回空串导致整页空白。
+    $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
+    $json = json_encode($data, $flags);
+
+    if ($json === false) {
+        app_log('json_encode failed: ' . json_last_error_msg());
+        $json = json_encode(['error' => '数据序列化失败：' . json_last_error_msg()], $flags);
+    }
+    echo $json;
+    exit;
+}
+
+function ok($data = ['ok' => true], int $status = 200): void
+{
+    json_out($data, $status);
+}
+
+/** JSON 请求体 */
+function json_input(): array
+{
+    static $cache = null;
+    if ($cache !== null) return $cache;
+    $raw = file_get_contents('php://input');
+    $data = json_decode((string) $raw, true);
+    $cache = is_array($data) ? $data : [];
+    return $cache;
+}
+
+/** 取输入（兼容 JSON body 与表单） */
+function inp(string $key, $default = null)
+{
+    $json = json_input();
+    if (array_key_exists($key, $json)) return $json[$key];
+    if (array_key_exists($key, $_POST)) return $_POST[$key];
+    if (array_key_exists($key, $_GET)) return $_GET[$key];
+    return $default;
+}
+
+function s_inp(string $key, int $max = 2000, string $default = ''): string
+{
+    $v = inp($key, $default);
+    if (is_array($v)) return $default;
+    return mb_substr(trim((string) $v), 0, $max, 'UTF-8');
+}
+
+function i_inp(string $key, int $default = 0): int
+{
+    $v = inp($key, $default);
+    return is_numeric($v) ? (int) $v : $default;
+}
+
+function b_inp(string $key, bool $default = false): bool
+{
+    $v = inp($key, $default);
+    if (is_bool($v)) return $v;
+    return in_array($v, [1, '1', 'true', 'on', 'yes'], true);
+}
+
+/** 分页参数（LIMIT 用整数拼接，已强转，注入安全） */
+function page_params(int $defSize = 12, int $maxSize = 60): array
+{
+    $page = max(1, i_inp('page', 1));
+    $size = i_inp('pageSize', $defSize);
+    if ($size < 1) $size = $defSize;
+    if ($size > $maxSize) $size = $maxSize;
+    return [$page, $size, ($page - 1) * $size];
+}
+
+function now_str(): string
+{
+    return date('Y-m-d H:i:s');
+}
+
+function today_str(): string
+{
+    return date('Y-m-d');
+}
+
+function days_ago(int $days, int $hours = 0): string
+{
+    return date('Y-m-d H:i:s', time() - $days * 86400 - $hours * 3600);
+}
+
+function hours_ago(int $hours): string
+{
+    return date('Y-m-d H:i:s', time() - $hours * 3600);
+}
+
+/** 积分等级（与前端 levelOf 对齐） */
+function level_of($points): array
+{
+    $points = (int) $points;
+    $levels = [
+        ['lv' => 1, 'name' => '新星', 'min' => 0, 'color' => '#94a3b8'],
+        ['lv' => 2, 'name' => '探索者', 'min' => 300, 'color' => '#38bdf8'],
+        ['lv' => 3, 'name' => '贡献者', 'min' => 1000, 'color' => '#a78bfa'],
+        ['lv' => 4, 'name' => '专家', 'min' => 3000, 'color' => '#fbbf24'],
+        ['lv' => 5, 'name' => '传奇', 'min' => 8000, 'color' => '#f472b6'],
+    ];
+    $cur = $levels[0];
+    foreach ($levels as $l) {
+        if ($points >= $l['min']) $cur = $l;
+    }
+    return $cur;
+}
+
+/** Markdown 转纯文本摘要 */
+function plain_text(?string $text, int $len = 120): string
+{
+    if (!$text) return '';
+    $t = preg_replace('/```[\s\S]*?```/', ' ', $text);
+    $t = preg_replace('/!\[[^\]]*\]\([^)]*\)/', ' ', $t);
+    $t = preg_replace('/\[([^\]]*)\]\([^)]*\)/', '$1', $t);
+    $t = preg_replace('/[#>*_`~\-|]/', ' ', $t);
+    $t = preg_replace('/\s+/', ' ', trim($t));
+    return mb_strlen($t, 'UTF-8') > $len ? mb_substr($t, 0, $len, 'UTF-8') . '…' : $t;
+}
+
+function client_ip(): string
+{
+    $fwd = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
+    if ($fwd) {
+        $first = trim(explode(',', $fwd)[0]);
+        if ($first) return substr($first, 0, 60);
+    }
+    return substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 60);
+}
+
+/** 简单会话级限流 */
+function throttle(string $key, int $max, int $windowSec): void
+{
+    $now = time();
+    if (!isset($_SESSION['__rl']) || !is_array($_SESSION['__rl'])) $_SESSION['__rl'] = [];
+    $b = $_SESSION['__rl'][$key] ?? null;
+    if (!$b || $now > $b['reset']) {
+        $_SESSION['__rl'][$key] = ['count' => 1, 'reset' => $now + $windowSec];
+        return;
+    }
+    $b['count']++;
+    $_SESSION['__rl'][$key] = $b;
+    if ($b['count'] > $max) fail('操作过于频繁，请稍后再试', 429);
+}
+
+/** 同源校验，降低 CSRF 风险（浏览器跨站请求必带 Origin） */
+function same_origin_guard(): void
+{
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if (in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) return;
+
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if (!$origin) {
+        $ref = $_SERVER['HTTP_REFERER'] ?? '';
+        if ($ref) $origin = preg_replace('#^(https?://[^/]+).*$#', '$1', $ref);
+    }
+    if (!$origin) return; // curl / 服务端调用无 Origin，放行
+
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+    $oHost = parse_url($origin, PHP_URL_HOST);
+    $oPort = parse_url($origin, PHP_URL_PORT);
+    $ownHost = preg_replace('/:\d+$/', '', $host);
+    if (!$oHost) fail('请求来源不合法', 403);
+    if (strcasecmp($oHost, $ownHost) !== 0) fail('请求来源不合法', 403);
+    // 端口校验（忽略默认端口差异）
+    if ($oPort && strpos($host, ':') !== false) {
+        $ownPort = (int) substr($host, strrpos($host, ':') + 1);
+        if ((int) $oPort !== $ownPort) fail('请求来源不合法', 403);
+    }
+}
+
+/** 日志（storage/logs） */
+function app_log(string $msg): void
+{
+    $dir = ROOT . '/storage/logs';
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    @file_put_contents($dir . '/app-' . date('Y-m') . '.log', '[' . now_str() . '] ' . $msg . PHP_EOL, FILE_APPEND);
+}
+
+function storage_path(string $sub = ''): string
+{
+    $p = ROOT . '/storage';
+    if ($sub !== '') $p .= '/' . ltrim($sub, '/');
+    if (!is_dir($p)) @mkdir($p, 0755, true);
+    return $p;
+}
+
+function upload_dir(string $sub = ''): string
+{
+    $p = ROOT . '/uploads';
+    if ($sub !== '') $p .= '/' . ltrim($sub, '/');
+    if (!is_dir($p)) @mkdir($p, 0755, true);
+    return $p;
+}
+
+/** 生成随机文件名 */
+function random_name(int $bytes = 12): string
+{
+    return bin2hex(random_bytes($bytes));
+}
+
+function safe_ext(string $name): string
+{
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    return preg_match('/^[a-z0-9]{1,10}$/', $ext) ? $ext : '';
+}
+
+function is_installed(): bool
+{
+    return file_exists(ROOT . '/config/config.php') && empty($GLOBALS['__need_install']);
+}
+
+/* ============================================================
+   以下三个工具函数依赖后台设置（settings 表）
+   ============================================================ */
+
+/** 读取积分规则，未配置时用默认值 */
+function pts(string $key, int $default = 0): int
+{
+    $v = Settings::get('points.' . $key, null);
+    return ($v === null || $v === '') ? $default : (int) $v;
+}
+
+/**
+ * 敏感词处理
+ * · block  模式：命中直接拒绝
+ * · replace 模式：把命中词替换为等长星号
+ */
+function sensitive_filter(string $text): string
+{
+    if (!Settings::bool('sensitive.enabled') || $text === '') return $text;
+
+    $raw = (string) Settings::get('sensitive.words', '');
+    if ($raw === '') return $text;
+
+    $words = [];
+    foreach (preg_split('/[\r\n,，、|]+/', $raw) as $w) {
+        $w = trim($w);
+        // 跳过非 UTF-8 的坏词：字节级替换会切断多字节字符，产生乱码入库
+        if ($w !== '' && mb_check_encoding($w, 'UTF-8')) $words[] = $w;
+    }
+    if (!$words) return $text;
+
+    if (Settings::get('sensitive.action', 'block') === 'replace') {
+        foreach ($words as $w) {
+            $text = str_ireplace($w, str_repeat('*', mb_strlen($w, 'UTF-8')), $text);
+        }
+        return $text;
+    }
+
+    foreach ($words as $w) {
+        if (mb_stripos($text, $w, 0, 'UTF-8') !== false) {
+            fail('内容包含不允许的词语（' . mb_substr($w, 0, 1, 'UTF-8') . '**），请修改后重试');
+        }
+    }
+    return $text;
+}
+
+/** 每日次数限制；limit <= 0 表示不限制 */
+function assert_daily_quota(string $table, int $userId, int $limit, string $label): void
+{
+    if ($limit <= 0) return;
+    $allowed = ['topics', 'resources', 'replies', 'resource_comments'];
+    if (!in_array($table, $allowed, true)) return;
+
+    $n = (int) DB::val(
+        "SELECT COUNT(*) FROM {$table} WHERE user_id = ? AND created_at >= ?",
+        [$userId, date('Y-m-d 00:00:00')]
+    );
+    if ($n >= $limit) {
+        fail('今天的' . $label . '次数已用完（上限 ' . $limit . ' 次/天），明天再来吧');
+    }
+}
+
+/** 允许上传的扩展名（后台可配；配置为空或非法时用稳妥默认值） */
+function allowed_upload_ext(): array
+{
+    $defaults = ['zip','rar','7z','pdf','psd','ai','sketch','fig','epub','mobi',
+                 'doc','docx','xls','xlsx','ppt','pptx','mp4','mp3','wav',
+                 'png','jpg','jpeg','webp','gif','svg','txt','md'];
+
+    $raw = (string) Settings::get('upload.ext', '');
+    if ($raw === '') return $defaults;
+
+    $out = [];
+    foreach (preg_split('/[,\s]+/', $raw) as $e) {
+        $e = strtolower(trim(ltrim(trim($e), '.')));
+        if ($e !== '' && preg_match('/^[a-z0-9]{1,8}$/', $e)) $out[] = $e;
+    }
+    return $out ?: $defaults;
+}
+
+/** 站点根地址，如 https://example.com 或 https://example.com/hub（子目录部署） */
+function site_base_url(): string
+{
+    $https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $dir  = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+    return ($https ? 'https' : 'http') . '://' . $host . $dir;
+}

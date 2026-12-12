@@ -1,0 +1,313 @@
+import { get, api, post, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js';
+import { initLayout, avatarHtml, avatarUrl, icon, resCard, confirmDialog, isStaff } from './ui.js';
+
+const $ = (s) => document.querySelector(s);
+const me = await initLayout('');
+const targetName = qs('u') || '';
+if (!me && !targetName) location.replace('login.html?next=' + encodeURIComponent('/user.html'));
+
+let profile = null;
+let isSelf = false;
+let currentTab = (location.hash || '#resources').replace('#', '');
+
+try {
+  if (targetName && targetName !== me?.username) {
+    profile = JSON.parse(JSON.stringify((await get(`/api/users/${encodeURIComponent(targetName)}`)).user));
+    profile.isMe = false;
+  } else {
+    const d = await get('/api/users/me');
+    profile = d.user;
+    isSelf = true;
+  }
+  renderShell();
+  loadTab(currentTab);
+} catch (e) {
+  $('#profile-root').innerHTML = `<div class="empty"><div class="empty-ico">👤</div><div class="empty-title">${escapeHtml(e.message)}</div><div><a href="index.html">返回首页</a></div></div>`;
+}
+
+function renderShell() {
+  const p = profile;
+  const LV = levelOf(p.points || 0);
+  const nextLv = LEVELS.find((l) => l.lv === LV.lv + 1);
+  const progress = nextLv ? Math.min(100, Math.round(((p.points - LV.min) / (nextLv.min - LV.min)) * 100)) : 100;
+  document.title = `${p.username} 的主页 — Nebula Hub`;
+  $('#profile-root').innerHTML = `
+    <div class="profile-hero">
+      <div class="profile-hero-inner">
+        <div class="${isSelf ? 'avatar-edit' : ''}" id="avatar-wrap">
+          ${avatarHtml(p, 'xl')}
+          ${isSelf ? '<div class="edit-mask">更换头像</div>' : ''}
+          <input type="file" id="avatar-input" class="hidden" accept="image/*">
+        </div>
+        <div style="flex:1;min-width:0">
+          <div class="profile-name">
+            ${escapeHtml(p.username)}
+            ${p.role === 'admin' ? '<span class="tag tag-red" style="font-size:10px">管理员</span>' : p.role === 'moderator' ? '<span class="tag tag-cyan" style="font-size:10px">版主</span>' : ''}
+            <span class="tag" style="color:${LV.color};border-color:${LV.color}44;background:${LV.color}18;font-size:10.5px">Lv${LV.lv} ${LV.name}</span>
+          </div>
+          <div class="profile-bio">${escapeHtml(p.bio || (isSelf ? '还没有填写个人简介' : '这个人很神秘，什么也没写'))}</div>
+          ${p.signature ? `<div class="text-3" style="font-size:12.5px;margin-top:6px">“${escapeHtml(p.signature)}”</div>` : ''}
+          <div class="profile-badges">
+            <span class="tag tag-gray">加入于 ${fmtDate(p.createdAt)}</span>
+            ${p.email ? `<span class="tag tag-gray">${escapeHtml(p.email)}</span>` : ''}
+            ${isSelf ? `<span class="tag tag-amber">${fmtNum(p.checkinDays)} 天签到</span>` : ''}
+          </div>
+          <div class="profile-nums">
+            <div class="stat"><span class="stat-num">${fmtNum(p.resourceCount)}</span><span class="stat-label">资源</span></div>
+            <div class="stat"><span class="stat-num">${fmtNum(p.topicCount)}</span><span class="stat-label">主题</span></div>
+            <div class="stat"><span class="stat-num">${fmtNum(p.replyCount)}</span><span class="stat-label">回复</span></div>
+            <div class="stat"><span class="stat-num" style="color:#fcd34d">${fmtNum(p.points)}</span><span class="stat-label">积分</span></div>
+            <div class="stat"><span class="stat-num">${fmtNum(p.likesReceived || 0)}</span><span class="stat-label">获赞</span></div>
+          </div>
+        </div>
+        <div class="stack gap-8" style="flex:none;margin-left:auto">
+          ${isSelf ? `
+            <button class="btn btn-soft btn-sm" id="edit-profile">编辑资料</button>
+            <a class="btn btn-primary btn-sm" href="publish.html">发布资源</a>
+            <a class="btn btn-ghost btn-sm" href="notifications.html">消息通知</a>
+            ${isStaff(p) ? '<a class="btn btn-ghost btn-sm" href="admin.html">管理后台</a>' : ''}
+          ` : `
+            <a class="btn btn-ghost btn-sm" href="forum.html?user=${encodeURIComponent(p.username)}">TA 的主题</a>
+            <a class="btn btn-soft btn-sm" href="resources.html?q=">浏览资源</a>
+          `}
+        </div>
+      </div>
+
+      ${nextLv ? `
+      <div style="margin-top:22px;position:relative">
+        <div class="row between" style="font-size:11.5px;color:var(--text-3);margin-bottom:6px">
+          <span>Lv${LV.lv} ${LV.name}</span>
+          <span>距 Lv${nextLv.lv} ${nextLv.name} 还差 ${fmtNum(Math.max(0, nextLv.min - p.points))} 积分</span>
+        </div>
+        <div class="progress"><i style="width:${progress}%"></i></div>
+      </div>` : ''}
+    </div>
+
+    <div class="tabs mt-24" id="tabs">
+      <button class="tab" data-tab="resources">资源</button>
+      <button class="tab" data-tab="topics">主题</button>
+      ${isSelf ? `
+        <button class="tab" data-tab="favorites">收藏</button>
+        <button class="tab" data-tab="downloads">下载记录</button>
+        <button class="tab" data-tab="points">积分明细</button>
+        <button class="tab" data-tab="settings">账号设置</button>` : ''}
+    </div>
+    <div id="tab-content" class="mt-16"></div>`;
+
+  document.querySelectorAll('#tabs .tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === currentTab);
+    b.addEventListener('click', () => {
+      currentTab = b.dataset.tab;
+      document.querySelectorAll('#tabs .tab').forEach((x) => x.classList.toggle('active', x === b));
+      history.replaceState(null, '', '#' + currentTab);
+      loadTab(currentTab);
+    });
+  });
+
+  if (isSelf) {
+    $('#edit-profile')?.addEventListener('click', openEditModal);
+    $('#avatar-input')?.addEventListener('change', uploadAvatar);
+    $('#avatar-wrap')?.addEventListener('click', (e) => {
+      if (e.target.closest('#avatar-input')) return;
+      $('#avatar-input').click();
+    });
+  }
+}
+
+/* ---------------- Tabs ---------------- */
+async function loadTab(tab) {
+  const host = $('#tab-content');
+  host.innerHTML = `<div class="card card-pad"><div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div><div class="skeleton" style="height:12px;width:80%"></div></div>`;
+
+  if (!['resources', 'topics', 'favorites', 'downloads', 'points', 'settings'].includes(tab)) tab = 'resources';
+  if (!isSelf && !['resources', 'topics'].includes(tab)) tab = 'resources';
+
+  try {
+    if (tab === 'resources') {
+      const url = isSelf ? '/api/users/me/resources?pageSize=12' : `/api/users/${encodeURIComponent(profile.username)}/resources?pageSize=12`;
+      const d = await get(url);
+      if (!d.items.length) return empty(host, '还没有发布资源', isSelf ? '发布你的第一个资源' : '', isSelf ? '/publish.html' : '');
+      host.innerHTML = isSelf
+        ? `<div class="res-list">${d.items.map(myResRow).join('')}</div>`
+        : `<div class="res-grid">${d.items.map((r) => resCard({ ...r, downloadCount: r.downloads, author: { username: profile.username, avatar: profile.avatar, points: profile.points }, category: r.category })).join('')}</div>`;
+      return;
+    }
+
+    if (tab === 'topics') {
+      const url = isSelf ? `/api/forum/topics?user=${encodeURIComponent(profile.username)}&pageSize=15` : `/api/users/${encodeURIComponent(profile.username)}/topics?pageSize=15`;
+      const d = await get(url);
+      if (!d.items.length) return empty(host, '还没有发布主题', '去论坛发第一帖', '/new-topic.html');
+      host.innerHTML = `<div class="card" style="padding:4px 18px"><div class="topic-list">${d.items.map((t) => `
+        <a class="topic-row" href="post.html?id=${t.id}">
+          <div class="grow">
+            <div class="topic-title">${t.board?.icon || '💬'} ${escapeHtml(t.title)}</div>
+            <div class="topic-meta">
+              <span>${escapeHtml(t.board?.name || '')}</span><span>·</span>
+              <span>${t.replies ?? t.replyCount} 回复</span><span>·</span>
+              <span>${timeAgo(t.lastReplyAt || t.createdAt)}</span>
+            </div>
+          </div>
+          <div class="topic-stats"><b>${fmtNum(t.views)}</b><span>浏览</span></div>
+        </a>`).join('')}</div></div>`;
+      return;
+    }
+
+    if (tab === 'favorites') {
+      const d = await get('/api/users/me/favorites?pageSize=12');
+      if (!d.items.length) return empty(host, '还没有收藏', '看到喜欢的资源点个收藏', '/resources.html');
+      host.innerHTML = `<div class="res-grid">${d.items.map((r) => resCard({
+        id: r.id, title: r.title, summary: r.summary, points: r.points, downloadCount: r.downloads,
+        rating: r.rating, tags: [], category: r.category, author: r.author,
+      })).join('')}</div>`;
+      return;
+    }
+
+    if (tab === 'downloads') {
+      const d = await get('/api/users/me/downloads?pageSize=20');
+      if (!d.items.length) return empty(host, '还没有下载记录', '', '');
+      host.innerHTML = `<div class="table-wrap"><table class="table">
+        <thead><tr><th>资源</th><th>作者</th><th>消耗积分</th><th>时间</th></tr></thead>
+        <tbody>${d.items.map((x) => `<tr>
+          <td><a href="resource.html?id=${x.resourceId}" style="font-weight:560">${escapeHtml(x.title)}</a></td>
+          <td class="text-3">${escapeHtml(x.author)}</td>
+          <td>${x.points ? `<span class="tag tag-amber">-${x.points}</span>` : '<span class="tag tag-green">免费</span>'}</td>
+          <td class="text-3">${fmtDate(x.createdAt, true)}</td>
+        </tr>`).join('')}</tbody></table></div>`;
+      return;
+    }
+
+    if (tab === 'points') {
+      const d = await get('/api/users/me/points?pageSize=30');
+      host.innerHTML = `
+        <div class="card card-pad mb-16" style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">
+          <div><div class="text-3" style="font-size:12px">当前积分</div><div style="font-size:30px;font-weight:750;color:#fcd34d">${fmtNum(d.balance)}</div></div>
+          <div class="grow"></div>
+          <div class="text-3" style="font-size:12.5px">签到 +10 · 发帖 +5 · 回复 +2 · 资源通过审核 +50 · 被点赞 +2</div>
+        </div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>变动</th><th>原因</th><th>余额</th><th>时间</th></tr></thead>
+          <tbody>${(d.items || []).map((x) => `<tr>
+            <td><b style="color:${x.amount >= 0 ? '#6ee7b7' : '#fda4af'}">${x.amount >= 0 ? '+' : ''}${x.amount}</b></td>
+            <td>${escapeHtml(x.reason)}</td>
+            <td class="text-3 mono">${x.balance}</td>
+            <td class="text-3">${fmtDate(x.createdAt, true)}</td>
+          </tr>`).join('')}</tbody></table></div>`;
+      return;
+    }
+
+    if (tab === 'settings') {
+      host.innerHTML = `
+        <div class="card card-pad" style="max-width:560px">
+          <div class="section-title" style="font-size:15px;margin-bottom:14px"><span class="bar"></span>修改密码</div>
+          <div class="stack gap-12">
+            <input class="input" type="password" id="old-pwd" placeholder="原密码" autocomplete="current-password">
+            <input class="input" type="password" id="new-pwd" placeholder="新密码（至少 8 位，含字母与数字）" autocomplete="new-password">
+            <button class="btn btn-primary" id="change-pwd">更新密码</button>
+          </div>
+          <div class="divider"></div>
+          <div class="text-3" style="font-size:12px;line-height:1.8">
+            账号：${escapeHtml(profile.username)}<br>
+            邮箱：${escapeHtml(profile.email || '—')}<br>
+            注册时间：${fmtDate(profile.createdAt, true)}
+          </div>
+        </div>`;
+      $('#change-pwd').addEventListener('click', async () => {
+        const oldPassword = $('#old-pwd').value;
+        const newPassword = $('#new-pwd').value;
+        if (!oldPassword || !newPassword) return toast('请填写完整', 'error');
+        try {
+          await post('/api/users/me/password', { oldPassword, newPassword });
+          toast('密码已更新', 'success');
+          $('#old-pwd').value = '';
+          $('#new-pwd').value = '';
+        } catch (e) { toast(e.message, 'error'); }
+      });
+      return;
+    }
+  } catch (e) {
+    host.innerHTML = `<div class="empty"><div class="empty-ico">⚠️</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+  }
+}
+
+function empty(host, title, sub, link) {
+  host.innerHTML = `<div class="empty"><div class="empty-ico">✦</div><div class="empty-title">${escapeHtml(title)}</div>
+    ${sub ? `<div>${escapeHtml(sub)}</div>` : ''}
+    ${link ? `<a class="btn btn-primary btn-sm mt-16" href="${link}">去创建 →</a>` : ''}</div>`;
+}
+
+function myResRow(r) {
+  const badge = r.status === 'approved' ? 'tag-green' : r.status === 'pending' ? 'tag-amber' : r.status === 'rejected' ? 'tag-red' : 'tag-gray';
+  const label = r.status === 'approved' ? '已上线' : r.status === 'pending' ? '审核中' : r.status === 'rejected' ? '未通过' : '已隐藏';
+  return `<a class="res-row" href="resource.html?id=${r.id}">
+    <span class="res-row-ico" style="--c:#7c5cff">${r.category?.icon || '📦'}</span>
+    <span class="grow" style="min-width:0">
+      <span class="res-row-title" style="display:block">${escapeHtml(r.title)}</span>
+      <span class="res-row-meta">
+        <span class="tag ${badge}" style="font-size:10px;padding:1px 6px">${label}</span>
+        ${r.points ? r.points + ' 积分' : '免费'} · ${r.downloads} 次下载 · ${fmtDate(r.createdAt)}
+        ${r.rejectReason ? `<span style="color:#fda4af">· 原因：${escapeHtml(r.rejectReason)}</span>` : ''}
+      </span>
+    </span>
+    <span class="text-3" style="font-size:11.5px">查看 →</span>
+  </a>`;
+}
+
+/* ---------------- 编辑资料 ---------------- */
+function openEditModal() {
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask';
+  mask.innerHTML = `
+    <div class="modal">
+      <div class="modal-title">编辑资料</div>
+      <div class="modal-sub">完善资料能让别人更了解你</div>
+      <div class="stack gap-14">
+        <div class="field">
+          <label class="label">个人简介（200 字以内）</label>
+          <textarea class="textarea" id="m-bio" rows="3" maxlength="200">${escapeHtml(profile.bio || '')}</textarea>
+        </div>
+        <div class="field">
+          <label class="label">个性签名（100 字以内）</label>
+          <input class="input" id="m-sign" maxlength="100" value="${escapeHtml(profile.signature || '')}">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" data-x>取消</button>
+        <button class="btn btn-primary" data-ok>保存</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+  const close = () => mask.remove();
+  mask.querySelector('[data-x]').onclick = close;
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  mask.querySelector('[data-ok]').onclick = async () => {
+    try {
+      await patch('/api/users/me', {
+        bio: mask.querySelector('#m-bio').value,
+        signature: mask.querySelector('#m-sign').value,
+      });
+      toast('资料已更新', 'success');
+      close();
+      profile.bio = mask.querySelector('#m-bio').value;
+      profile.signature = mask.querySelector('#m-sign').value;
+      renderShell();
+      loadTab(currentTab);
+    } catch (e) { toast(e.message, 'error'); }
+  };
+}
+
+async function uploadAvatar(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  if (file.size > 3 * 1024 * 1024) return toast('头像不能超过 3MB', 'error');
+  const fd = new FormData();
+  fd.append('avatar', file);
+  try {
+    const r = await api('/api/users/me/avatar', { method: 'POST', form: fd });
+    profile.avatar = r.avatar;
+    toast('头像已更新', 'success');
+    const wrap = $('#avatar-wrap');
+    wrap.innerHTML = `${avatarHtml(profile, 'xl')}<div class="edit-mask">更换头像</div><input type="file" id="avatar-input" class="hidden" accept="image/*">`;
+    $('#avatar-input').addEventListener('change', uploadAvatar);
+    location.reload();
+  } catch (err) { toast(err.message, 'error'); }
+}

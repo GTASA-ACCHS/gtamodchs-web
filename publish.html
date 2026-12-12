@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>document.documentElement.setAttribute("data-pending","1")</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>发布资源 — Nebula Hub</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+<div id="site-nav"></div>
+
+<main class="page">
+  <div class="container">
+    <div class="page-head">
+      <div class="crumbs"><a href="index.html">首页</a><span>/</span><a href="resources.html">资源库</a><span>/</span><span>发布资源</span></div>
+      <h1 class="page-title">发布资源</h1>
+      <p class="page-desc">填写完整信息有助于更快通过审核。审核通过奖励 50 积分，下载分成 80% 归你。</p>
+    </div>
+
+    <div class="publish-grid">
+      <form class="card form-card" id="publish-form" novalidate>
+        <div class="stack gap-16">
+          <div class="field">
+            <label class="label">资源标题 <span class="req">*</span></label>
+            <input class="input input-lg" name="title" maxlength="100" placeholder="例如：Nebula UI Kit — 双主题组件库 v2.4" required>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="label">分类 <span class="req">*</span></label>
+              <select class="select input-lg" name="categoryId" id="cat-select" required></select>
+            </div>
+            <div class="field">
+              <label class="label">所需积分</label>
+              <input class="input input-lg" name="points" type="number" min="0" max="999" value="0">
+              <span class="hint">0 表示免费；建议 5-30 之间</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label">一句话简介 <span class="req">*</span></label>
+            <input class="input" name="summary" maxlength="300" placeholder="下载者第一眼会看到的内容，说明它是什么、适合谁" required>
+          </div>
+
+          <div class="field">
+            <label class="label">详细说明（支持 Markdown）<span class="req">*</span></label>
+            <div class="editor-shell">
+              <div class="editor-bar">
+                <button type="button" data-md="h2">H2</button>
+                <button type="button" data-md="bold">B</button>
+                <button type="button" data-md="list">列表</button>
+                <button type="button" data-md="code">代码</button>
+                <button type="button" data-md="quote">引用</button>
+                <span class="sep"></span>
+                <button type="button" id="md-preview-btn">预览</button>
+              </div>
+              <textarea class="textarea" name="content" id="md-input" rows="12" placeholder="## 包含内容&#10;- 128 个组件&#10;- 深色 / 浅色双主题&#10;&#10;## 使用方法&#10;1. 导入 Figma 文件…" required></textarea>
+            </div>
+            <div id="md-preview" class="md-body hidden" style="padding:16px;border:1px solid var(--border);border-radius:12px;min-height:200px"></div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="label">标签</label>
+              <input class="input" name="tags" placeholder="用逗号分隔，如：Figma,组件库,UI">
+            </div>
+            <div class="field">
+              <label class="label">版本 / 许可</label>
+              <div class="row gap-8">
+                <input class="input" name="version" placeholder="v1.0">
+                <input class="input" name="license" placeholder="MIT / CC BY 4.0">
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label">资源文件 <span class="req">*</span></label>
+            <label class="dropzone" id="dropzone" for="file-input">
+              <input type="file" id="file-input" class="hidden">
+              <div class="dz-ico">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+              </div>
+              <div class="dz-title" id="dz-title">点击选择文件，或拖拽到此处</div>
+              <div class="dz-sub" id="dz-sub">支持 zip / rar / pdf / psd / fig / mp4 等，点击选择或拖入</div>
+              <div class="dz-sub hidden" id="storage-tip" style="margin-top:6px;color:var(--text-green)"></div>
+            </label>
+            <div class="file-status hidden" id="file-status"></div>
+            <div class="row gap-8 mt-8" style="font-size:12px;color:var(--text-3)">
+              <span>或者提供外链：</span>
+              <input class="input" name="externalUrl" placeholder="https://…（可选，网盘直链）" style="height:34px;font-size:12.5px">
+            </div>
+          </div>
+
+          <div class="row between wrap gap-12" style="margin-top:6px">
+            <span class="text-3" style="font-size:12px" id="submit-hint">提交后将进入人工审核，通常 24 小时内完成</span>
+            <button class="btn btn-primary btn-lg" type="submit" id="submit-btn">提交审核</button>
+          </div>
+          <div id="upload-progress" class="hidden">
+            <div class="progress"><i id="upload-bar" style="width:0"></i></div>
+            <div class="text-3 mt-8" style="font-size:11.5px" id="upload-text">上传中…</div>
+          </div>
+        </div>
+      </form>
+
+      <aside class="side-stack">
+        <div class="side-card card">
+          <div class="side-title"><span class="dot-i"></span> 投稿指南</div>
+          <ol style="padding-left:16px;margin:0;font-size:12.5px;color:var(--text-2);line-height:1.9">
+            <li>标题写清「名称 + 版本 + 亮点」</li>
+            <li>简介说清适用场景，避免标题党</li>
+            <li>正文建议包含：内容清单、使用方法、授权说明</li>
+            <li>请勿上传破解、盗版或侵权内容</li>
+            <li>文件请自行压缩，避免超大体积</li>
+          </ol>
+        </div>
+        <div class="side-card card">
+          <div class="side-title"><span class="dot-i" style="background:#fbbf24;box-shadow:0 0 8px #fbbf24"></span> 你能获得</div>
+          <div class="stack gap-12">
+            <div class="row gap-8" style="font-size:12.5px;color:var(--text-2)"><span style="color:#6ee7b7">✓</span> 审核通过 +50 积分</div>
+            <div class="row gap-8" style="font-size:12.5px;color:var(--text-2)"><span style="color:#6ee7b7">✓</span> 每次下载 80% 积分分成</div>
+            <div class="row gap-8" style="font-size:12.5px;color:var(--text-2)"><span style="color:#6ee7b7">✓</span> 个人主页展示作品</div>
+            <div class="row gap-8" style="font-size:12.5px;color:var(--text-2)"><span style="color:#6ee7b7">✓</span> 被点赞额外 +2 积分</div>
+          </div>
+        </div>
+        <div class="side-card card">
+          <div class="side-title"><span class="dot-i" style="background:#22d3ee;box-shadow:0 0 8px #22d3ee"></span> 我的投稿</div>
+          <div id="my-res" class="stack gap-8"><span class="text-3" style="font-size:12px">加载中…</span></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script type="module" src="js/publish.js"></script>
+</body>
+</html>

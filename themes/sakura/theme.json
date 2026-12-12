@@ -1,0 +1,19 @@
+{
+  "id": "sakura",
+  "name": "樱色日常",
+  "author": "Nebula Hub",
+  "version": "1.0.0",
+  "description": "日系杂志式排版：暖白纸面、细线分隔、一点樱红。关掉光晕与玻璃模糊，让内容自己说话。",
+  "builtin": false,
+  "supports": ["light", "dark"],
+  "defaultMode": "light",
+  "preview": {
+    "bg": "#fbfaf9",
+    "surface": "#ffffff",
+    "accent": "#d94f6d",
+    "text": "#2b2630",
+    "darkBg": "#17141c",
+    "darkSurface": "#201c26",
+    "darkAccent": "#ff7d9e"
+  }
+}

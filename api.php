@@ -1,0 +1,195 @@
+<?php
+/**
+ * Nebula Hub PHP 版 · API 唯一入口
+ * 所有接口通过 api.php?p=路由 访问（无需 URL 重写，任何虚拟主机可用）
+ */
+
+require __DIR__ . '/app/bootstrap.php';
+
+/* 逐个加载控制器。
+   以前直接 require_once：只要有一个文件没上传成功（覆盖升级时最常见），
+   PHP 立刻致命错误，整站所有接口都返回空白 500，连登录都进不去，还看不出原因。
+   现在缺文件时直接告诉你是哪个，省得靠猜。 */
+$__controllers = [
+    'AuthController', 'ResourceController', 'ForumController', 'UserController',
+    'AdminController', 'SiteController', 'InstallController', 'ThemeController',
+    'SettingsController', 'UploadController', 'DeployController', 'FileController',
+];
+foreach ($__controllers as $__c) {
+    $__file = ROOT . '/app/controllers/' . $__c . '.php';
+    if (!is_file($__file)) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'error'     => "安装不完整：缺少 app/controllers/{$__c}.php。请把压缩包完整覆盖（app/ 与 js/ 目录整个替换），不要只传部分文件。",
+            'missing'   => "app/controllers/{$__c}.php",
+            'incomplete' => true,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    require_once $__file;
+}
+unset($__controllers, $__c, $__file);
+
+$path = trim((string) ($_GET['p'] ?? ''), '/');
+$method = $_SERVER['REQUEST_METHOD'];
+
+// 健康检查
+if ($path === 'health') {
+    json_out(['ok' => true, 'ts' => (int) round(microtime(true) * 1000)]);
+}
+
+// 安装接口在任何状态下都可访问
+if (str_starts_with($path, 'install/')) {
+    if ($path === 'install/status') InstallController::status();
+    if ($path === 'install/run') {
+        if ($method !== 'POST') fail('请求方法不被支持', 405);
+        InstallController::run();
+    }
+    fail('接口不存在', 404);
+}
+
+require_installed();
+
+/* ---------------- 维护模式 ----------------
+   开启后除"站点信息 / 登录 / 后台接口"外全部 503，
+   这样站长仍能登录后台关掉它，普通访客看到的是维护页。 */
+if (Settings::bool('maintenance.enabled')) {
+    $allowPath = $path === 'site/meta'
+        || $path === 'site/asset'
+        || str_starts_with($path, 'auth/')
+        || str_starts_with($path, 'admin/')
+        || str_starts_with($path, 'install/');
+    if (!$allowPath) {
+        $viewer = current_user();
+        $isStaff = $viewer && in_array($viewer['role'] ?? '', ['admin', 'moderator'], true);
+        if (!$isStaff) {
+            json_out([
+                'error'       => Settings::get('maintenance.message', '站点正在维护'),
+                'maintenance' => true,
+                'message'     => Settings::get('maintenance.message', '站点正在升级维护，请稍后再来。'),
+            ], 503);
+        }
+    }
+}
+
+/* ---------------- 认证 ---------------- */
+Router::post('auth/register', 'AuthController::register');
+Router::post('auth/login', 'AuthController::login');
+Router::post('auth/logout', 'AuthController::logout');
+Router::get('auth/me', 'AuthController::me');
+Router::post('auth/checkin', 'AuthController::checkin');
+Router::get('auth/checkin/status', 'AuthController::checkinStatus');
+Router::post('auth/forgot', 'AuthController::forgot');
+Router::get('auth/reset/verify', 'AuthController::verifyReset');
+Router::post('auth/reset', 'AuthController::resetPassword');
+
+/* ---------------- 资源（静态路径需先注册） ---------------- */
+Router::get('resources/categories', 'ResourceController::categories');
+Router::get('resources/tags', 'ResourceController::tags');
+Router::get('resources', 'ResourceController::index');
+Router::post('resources', 'ResourceController::create');
+Router::get('resources/{id}', 'ResourceController::show');
+Router::patch('resources/{id}', 'ResourceController::update');
+Router::delete('resources/{id}', 'ResourceController::destroy');
+Router::get('resources/{id}/file', 'ResourceController::file');
+Router::post('resources/{id}/like', 'ResourceController::like');
+Router::post('resources/{id}/favorite', 'ResourceController::favorite');
+Router::post('resources/{id}/comments', 'ResourceController::commentCreate');
+Router::delete('resources/{id}/comments/{cid}', 'ResourceController::commentDelete');
+
+/* ---------------- 论坛 ---------------- */
+Router::get('forum/boards', 'ForumController::boards');
+Router::get('forum/topics', 'ForumController::topics');
+Router::post('forum/topics', 'ForumController::create');
+Router::get('forum/topics/{id}', 'ForumController::show');
+Router::patch('forum/topics/{id}', 'ForumController::update');
+Router::delete('forum/topics/{id}', 'ForumController::destroy');
+Router::post('forum/topics/{id}/replies', 'ForumController::reply');
+Router::post('forum/topics/{id}/like', 'ForumController::likeTopic');
+Router::post('forum/replies/{id}/like', 'ForumController::likeReply');
+Router::delete('forum/replies/{id}', 'ForumController::destroyReply');
+
+/* ---------------- 用户（me 系列必须先于 {username}） ---------------- */
+Router::get('users/me', 'UserController::me');
+Router::patch('users/me', 'UserController::updateMe');
+Router::post('users/me/avatar', 'UserController::avatar');
+Router::post('users/me/password', 'UserController::password');
+Router::get('users/me/notifications', 'UserController::notifications');
+Router::post('users/me/notifications/read', 'UserController::readNotifications');
+Router::get('users/me/points', 'UserController::points');
+Router::get('users/me/favorites', 'UserController::favorites');
+Router::get('users/me/resources', 'UserController::myResources');
+Router::get('users/me/downloads', 'UserController::myDownloads');
+Router::get('users/{username}/resources', 'UserController::userResources');
+Router::get('users/{username}/topics', 'UserController::userTopics');
+Router::get('users/{username}', 'UserController::show');
+
+/* ---------------- 管理后台 ---------------- */
+Router::get('admin/stats', 'AdminController::stats');
+Router::get('admin/users', 'AdminController::users');
+Router::patch('admin/users/{id}', 'AdminController::updateUser');
+Router::delete('admin/users/{id}', 'AdminController::deleteUser');
+Router::get('admin/resources', 'AdminController::resources');
+Router::post('admin/resources/{id}/review', 'AdminController::reviewResource');
+Router::patch('admin/resources/{id}', 'AdminController::updateResource');
+Router::delete('admin/resources/{id}', 'AdminController::deleteResource');
+Router::get('admin/topics', 'AdminController::topics');
+Router::patch('admin/topics/{id}', 'AdminController::updateTopic');
+Router::delete('admin/topics/{id}', 'AdminController::deleteTopic');
+Router::get('admin/announcements', 'AdminController::announcements');
+Router::post('admin/announcements', 'AdminController::createAnnouncement');
+Router::patch('admin/announcements/{id}', 'AdminController::updateAnnouncement');
+Router::delete('admin/announcements/{id}', 'AdminController::deleteAnnouncement');
+Router::get('admin/categories', 'AdminController::categories');
+Router::post('admin/categories', 'AdminController::createCategory');
+Router::patch('admin/categories/{id}', 'AdminController::updateCategory');
+Router::delete('admin/categories/{id}', 'AdminController::deleteCategory');
+Router::post('admin/boards', 'AdminController::createBoard');
+Router::patch('admin/boards/{id}', 'AdminController::updateBoard');
+Router::delete('admin/boards/{id}', 'AdminController::deleteBoard');
+Router::get('admin/logs', 'AdminController::logs');
+Router::post('admin/batch', 'AdminController::batch');
+
+/* ---------------- 代码部署 ---------------- */
+Router::get('admin/deploy/status', 'DeployController::status');
+Router::post('admin/deploy/secret', 'DeployController::makeSecret');
+Router::post('admin/deploy/run', 'DeployController::run');
+Router::post('admin/deploy/rollback', 'DeployController::rollback');
+
+/* ---------------- 在线文件编辑 ---------------- */
+Router::get('admin/files', 'FileController::tree');
+Router::get('admin/files/read', 'FileController::read');
+Router::post('admin/files/save', 'FileController::save');
+Router::get('admin/files/history', 'FileController::history');
+Router::post('admin/files/restore', 'FileController::restore');
+
+/* ---------------- 主题 ---------------- */
+Router::get('admin/themes', 'ThemeController::index');
+Router::post('admin/themes/activate', 'ThemeController::activate');
+Router::post('admin/themes/upload', 'ThemeController::upload');
+Router::delete('admin/themes/{id}', 'ThemeController::destroy');
+/* ---------------- 站点设置 ---------------- */
+Router::get('admin/settings', 'SettingsController::index');
+Router::post('admin/settings', 'SettingsController::save');
+Router::post('admin/settings/reset', 'SettingsController::reset');
+Router::post('admin/settings/test-mail', 'SettingsController::testMail');
+Router::post('admin/storage/test', 'SettingsController::testStorage');
+Router::get('admin/backup/info', 'SettingsController::backupInfo');
+Router::get('admin/backup', 'SettingsController::backupDownload');
+
+Router::get('admin/assets', 'ThemeController::assets');
+Router::post('admin/assets/{slot}', 'ThemeController::uploadAsset');
+Router::delete('admin/assets/{slot}', 'ThemeController::removeAsset');
+
+/* ---------------- 站点 ---------------- */
+Router::post('upload/sign', 'UploadController::sign');
+Router::get('upload/storage', 'UploadController::storage');
+Router::get('site/meta', 'SiteController::meta');
+Router::get('site/asset', 'SiteController::asset');
+Router::get('site/overview', 'SiteController::overview');
+Router::get('site/announcements', 'SiteController::announcements');
+Router::get('site/search', 'SiteController::search');
+Router::get('site/leaderboard', 'SiteController::leaderboard');
+
+Router::dispatch($method, $path);

@@ -1,0 +1,684 @@
+<?php
+/**
+ * 管理后台：概览 / 用户 / 资源审核 / 帖子 / 分类板块 / 公告 / 日志
+ */
+class AdminController
+{
+    /* ---------------- 概览 ---------------- */
+    public static function stats(array $p): void
+    {
+        require_staff();
+        $todayStart = date('Y-m-d 00:00:00');
+
+        $totals = [
+            'users'            => (int) DB::val('SELECT COUNT(*) FROM users'),
+            'usersToday'       => (int) DB::val('SELECT COUNT(*) FROM users WHERE created_at >= ?', [$todayStart]),
+            'resources'        => (int) DB::val("SELECT COUNT(*) FROM resources WHERE status = 'approved'"),
+            'pendingResources' => (int) DB::val("SELECT COUNT(*) FROM resources WHERE status = 'pending'"),
+            'topics'           => (int) DB::val("SELECT COUNT(*) FROM topics WHERE status = 'published'"),
+            'replies'          => (int) DB::val("SELECT COUNT(*) FROM replies WHERE status = 'visible'"),
+            'downloads'        => (int) DB::val('SELECT COUNT(*) FROM downloads'),
+            'downloadTotal'    => (int) DB::val('SELECT COALESCE(SUM(download_count), 0) FROM resources'),
+            'pointsIssued'     => (int) DB::val('SELECT COALESCE(SUM(amount), 0) FROM point_logs WHERE amount > 0'),
+            'bannedUsers'      => (int) DB::val("SELECT COUNT(*) FROM users WHERE status = 'banned'"),
+        ];
+
+        $days = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $key = date('Y-m-d', strtotime("-{$i} days"));
+            $start = $key . ' 00:00:00';
+            $end = date('Y-m-d 00:00:00', strtotime("-{$i} days +1 day"));
+            $days[] = [
+                'day'       => substr($key, 5),
+                'users'     => (int) DB::val('SELECT COUNT(*) FROM users WHERE created_at >= ? AND created_at < ?', [$start, $end]),
+                'downloads' => (int) DB::val('SELECT COUNT(*) FROM downloads WHERE created_at >= ? AND created_at < ?', [$start, $end]),
+                'topics'    => (int) DB::val('SELECT COUNT(*) FROM topics WHERE created_at >= ? AND created_at < ?', [$start, $end]),
+            ];
+        }
+
+        $cats = DB::all(
+            "SELECT c.name, c.icon, c.color, COUNT(r.id) AS cnt
+             FROM resource_categories c
+             LEFT JOIN resources r ON r.category_id = c.id AND r.status = 'approved'
+             GROUP BY c.id, c.name, c.icon, c.color
+             ORDER BY c.sort ASC, c.id ASC"
+        );
+        $categories = [];
+        foreach ($cats as $c) $categories[] = ['name' => $c['name'], 'icon' => $c['icon'], 'color' => $c['color'], 'c' => (int) $c['cnt']];
+
+        $recentUsers = DB::all('SELECT id, username, avatar, role, points, status, created_at FROM users ORDER BY id DESC LIMIT 6');
+
+        $pendingList = DB::all(
+            "SELECT r.id, r.title, r.points, r.created_at, u.username
+             FROM resources r LEFT JOIN users u ON u.id = r.user_id
+             WHERE r.status = 'pending' ORDER BY r.id DESC LIMIT 6"
+        );
+
+        json_out([
+            'totals'      => $totals,
+            'days'        => $days,
+            'categories'  => $categories,
+            'recentUsers' => $recentUsers,
+            'pendingList' => $pendingList,
+            'today'       => today_str(),
+        ]);
+    }
+
+    /* ---------------- 用户 ---------------- */
+    public static function users(array $p): void
+    {
+        require_staff();
+        [$page, $size, $offset] = page_params(15, 100);
+        $q = s_inp('q', 60);
+        $role = s_inp('role', 20);
+        $status = s_inp('status', 20);
+
+        $where = ['1 = 1'];
+        $params = [];
+        if ($q !== '') {
+            $where[] = '(username LIKE ? OR email LIKE ?)';
+            $like = '%' . $q . '%';
+            array_push($params, $like, $like);
+        }
+        if ($role !== '') { $where[] = 'role = ?'; $params[] = $role; }
+        if ($status !== '') { $where[] = 'status = ?'; $params[] = $status; }
+        $whereSql = implode(' AND ', $where);
+
+        $total = (int) DB::val("SELECT COUNT(*) FROM users WHERE $whereSql", $params);
+        $rows = DB::all(
+            "SELECT id, username, email, avatar, role, points, status, ban_reason,
+                    topic_count, reply_count, resource_count, created_at, last_login_at
+             FROM users WHERE $whereSql ORDER BY id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            $params
+        );
+
+        $items = [];
+        foreach ($rows as $u) {
+            $items[] = [
+                'id' => (int) $u['id'], 'username' => $u['username'], 'email' => $u['email'],
+                'avatar' => $u['avatar'], 'role' => $u['role'], 'points' => (int) $u['points'],
+                'status' => $u['status'], 'banReason' => $u['ban_reason'],
+                'topicCount' => (int) $u['topic_count'], 'replyCount' => (int) $u['reply_count'],
+                'resourceCount' => (int) $u['resource_count'],
+                'createdAt' => $u['created_at'], 'lastLoginAt' => $u['last_login_at'],
+                'level' => level_of($u['points']),
+            ];
+        }
+        json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    public static function updateUser(array $p): void
+    {
+        $me = require_staff();
+        $id = (int) ($p['id'] ?? 0);
+        $u = DB::one('SELECT * FROM users WHERE id = ?', [$id]);
+        if (!$u) fail('用户不存在', 404);
+
+        $admin = is_admin($me);
+        $data = [];
+
+        if (inp('role') !== null) {
+            if (!$admin) fail('仅管理员可修改角色', 403);
+            $role = s_inp('role', 20);
+            if (!in_array($role, ['user', 'moderator', 'admin'], true)) fail('角色不合法');
+            if ((int) $u['id'] === (int) $me['id'] && $role !== $u['role']) fail('不能修改自己的角色');
+            if ($u['role'] === 'admin' && $role !== 'admin') {
+                $admins = (int) DB::val("SELECT COUNT(*) FROM users WHERE role = 'admin' AND status = 'active'");
+                if ($admins <= 1) fail('至少保留一名管理员');
+            }
+            $data['role'] = $role;
+        }
+
+        if (inp('status') !== null) {
+            $status = s_inp('status', 20);
+            if (!in_array($status, ['active', 'banned'], true)) fail('状态不合法');
+            if ((int) $u['id'] === (int) $me['id']) fail('不能封禁自己');
+            if ($u['role'] === 'admin' && !$admin) fail('仅管理员可操作管理员账号', 403);
+            $data['status'] = $status;
+            if ($status === 'banned') {
+                $data['ban_reason'] = s_inp('banReason', 200) ?: '违反社区规则';
+            } else {
+                $data['ban_reason'] = null;
+            }
+        }
+
+        if (inp('points') !== null) {
+            if (!$admin) fail('仅管理员可调整积分', 403);
+            $data['points'] = max(0, i_inp('points', (int) $u['points']));
+        }
+
+        if (inp('password') !== null) {
+            if (!$admin) fail('仅管理员可重置密码', 403);
+            $pwd = (string) inp('password', '');
+            if (strlen($pwd) < 8) fail('密码至少 8 位');
+            $data['password'] = password_hash($pwd, PASSWORD_BCRYPT);
+        }
+
+        if (!$data) fail('没有需要更新的内容');
+        DB::update('users', $data, 'id = ?', [$id]);
+
+        if (($data['status'] ?? '') === 'banned') {
+            notify($id, 'system', '账号已被封禁', $data['ban_reason'] ?? '违反社区规则', '/');
+        }
+        audit_log('user.update', 'user:' . $id, json_encode(array_keys($data), JSON_UNESCAPED_UNICODE));
+        json_out(['ok' => true]);
+    }
+
+    public static function deleteUser(array $p): void
+    {
+        $me = require_admin();
+        $id = (int) ($p['id'] ?? 0);
+        $u = DB::one('SELECT * FROM users WHERE id = ?', [$id]);
+        if (!$u) fail('用户不存在', 404);
+        if ((int) $u['id'] === (int) $me['id']) fail('不能删除自己的账号');
+        if ($u['role'] === 'admin') {
+            $admins = (int) DB::val("SELECT COUNT(*) FROM users WHERE role = 'admin'");
+            if ($admins <= 1) fail('至少保留一名管理员');
+        }
+
+        // 清理该用户的资源文件与全部关联数据
+        $resRows = DB::all('SELECT * FROM resources WHERE user_id = ?', [$id]);
+        foreach ($resRows as $r) {
+            if (!empty($r['file_path'])) {
+                // 本地文件与对象存储对象都要清，否则远端会留下孤儿文件
+                Storage::deleteByPath($r['file_path']);
+            }
+            DB::exec('DELETE FROM resource_comments WHERE resource_id = ?', [(int) $r['id']]);
+            DB::exec('DELETE FROM downloads WHERE resource_id = ?', [(int) $r['id']]);
+            DB::exec('DELETE FROM favorites WHERE resource_id = ?', [(int) $r['id']]);
+            DB::exec("DELETE FROM likes WHERE target_type = 'resource' AND target_id = ?", [(int) $r['id']]);
+        }
+
+        $topicIds = DB::all('SELECT id FROM topics WHERE user_id = ?', [$id]);
+        foreach ($topicIds as $t) {
+            DB::exec('DELETE FROM replies WHERE topic_id = ?', [(int) $t['id']]);
+            DB::exec("DELETE FROM likes WHERE target_type = 'topic' AND target_id = ?", [(int) $t['id']]);
+        }
+
+        DB::exec('DELETE FROM resources WHERE user_id = ?', [$id]);
+        DB::exec('DELETE FROM topics WHERE user_id = ?', [$id]);
+        DB::exec('DELETE FROM replies WHERE user_id = ?', [$id]);
+        DB::exec('DELETE FROM resource_comments WHERE user_id = ?', [$id]);
+        DB::exec('DELETE FROM downloads WHERE user_id = ?', [$id]);
+        DB::exec('DELETE FROM favorites WHERE user_id = ?', [$id]);
+        DB::exec("DELETE FROM likes WHERE user_id = ?", [$id]);
+        DB::exec('DELETE FROM notifications WHERE user_id = ?', [$id]);
+        DB::exec('DELETE FROM point_logs WHERE user_id = ?', [$id]);
+        DB::exec('DELETE FROM checkins WHERE user_id = ?', [$id]);
+        DB::exec('DELETE FROM users WHERE id = ?', [$id]);
+
+        audit_log('user.delete', 'user:' . $id, $u['username']);
+        json_out(['ok' => true]);
+    }
+
+    /* ---------------- 资源审核 ---------------- */
+    public static function resources(array $p): void
+    {
+        require_staff();
+        [$page, $size, $offset] = page_params(15, 100);
+        $status = s_inp('status', 20) ?: 'pending';
+        $q = s_inp('q', 60);
+
+        $where = ['1 = 1'];
+        $params = [];
+        if ($status !== 'all') { $where[] = 'r.status = ?'; $params[] = $status; }
+        if ($q !== '') {
+            $where[] = '(r.title LIKE ? OR u.username LIKE ?)';
+            $like = '%' . $q . '%';
+            array_push($params, $like, $like);
+        }
+        $whereSql = implode(' AND ', $where);
+
+        $total = (int) DB::val("SELECT COUNT(*) FROM resources r LEFT JOIN users u ON u.id = r.user_id WHERE $whereSql", $params);
+        $rows = DB::all(
+            "SELECT r.*, u.username, u.avatar, c.name AS cat_name, c.icon AS cat_icon
+             FROM resources r
+             LEFT JOIN users u ON u.id = r.user_id
+             JOIN resource_categories c ON c.id = r.category_id
+             WHERE $whereSql ORDER BY r.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            $params
+        );
+
+        $items = [];
+        foreach ($rows as $r) {
+            $items[] = [
+                'id' => (int) $r['id'], 'title' => $r['title'], 'summary' => $r['summary'],
+                'status' => $r['status'], 'points' => (int) $r['points'],
+                'fileName' => $r['file_name'], 'fileSize' => (int) $r['file_size'],
+                'hasFile' => !empty($r['file_path']), 'externalUrl' => $r['external_url'],
+                'downloads' => (int) $r['download_count'], 'views' => (int) $r['view_count'],
+                'featured' => (bool) $r['is_featured'], 'rejectReason' => $r['reject_reason'],
+                'createdAt' => $r['created_at'],
+                'author' => ['username' => $r['username'] ?? '已注销', 'avatar' => $r['avatar'] ?? null],
+                'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon']],
+            ];
+        }
+        json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    public static function reviewResource(array $p): void
+    {
+        $me = require_staff();
+        $id = (int) ($p['id'] ?? 0);
+        $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
+        if (!$r) fail('资源不存在', 404);
+
+        $action = s_inp('action', 20);
+        $reason = s_inp('reason', 200);
+
+        if ($action === 'approve') {
+            if ($r['status'] === 'approved') fail('该资源已通过审核');
+            DB::update('resources', ['status' => 'approved', 'reject_reason' => null, 'updated_at' => now_str()], 'id = ?', [$id]);
+            DB::exec('UPDATE resource_categories SET resource_count = resource_count + 1 WHERE id = ?', [(int) $r['category_id']]);
+            DB::exec('UPDATE users SET resource_count = resource_count + 1 WHERE id = ?', [(int) $r['user_id']]);
+            $award = pts('approved', 50);
+            add_points((int) $r['user_id'], $award, '资源审核通过');
+            notify((int) $r['user_id'], 'system', '资源审核通过 🎉', '《' . $r['title'] . '》已上线，奖励 ' . $award . ' 积分', '/resource.html?id=' . $id);
+            audit_log('resource.approve', 'resource:' . $id, $r['title']);
+        } elseif ($action === 'reject') {
+            if ($reason === '') fail('请填写拒绝原因');
+            DB::update('resources', ['status' => 'rejected', 'reject_reason' => $reason, 'updated_at' => now_str()], 'id = ?', [$id]);
+            notify((int) $r['user_id'], 'system', '资源未通过审核', '《' . $r['title'] . '》：' . $reason, '/resource.html?id=' . $id);
+            audit_log('resource.reject', 'resource:' . $id, $reason);
+        } elseif ($action === 'hide') {
+            DB::update('resources', ['status' => 'hidden'], 'id = ?', [$id]);
+            audit_log('resource.hide', 'resource:' . $id, $r['title']);
+        } else {
+            fail('未知操作');
+        }
+
+        json_out(['ok' => true]);
+    }
+
+    public static function updateResource(array $p): void
+    {
+        require_staff();
+        $id = (int) ($p['id'] ?? 0);
+        $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
+        if (!$r) fail('资源不存在', 404);
+
+        $data = [];
+        if (inp('featured') !== null) $data['is_featured'] = b_inp('featured') ? 1 : 0;
+        if (inp('points') !== null) $data['points'] = max(0, i_inp('points', (int) $r['points']));
+        if (inp('title') !== null) $data['title'] = s_inp('title', 100);
+        if (!$data) fail('没有需要更新的内容');
+        $data['updated_at'] = now_str();
+
+        DB::update('resources', $data, 'id = ?', [$id]);
+        audit_log('resource.update', 'resource:' . $id, json_encode(array_keys($data)));
+        json_out(['ok' => true]);
+    }
+
+    public static function deleteResource(array $p): void
+    {
+        require_admin();
+        $id = (int) ($p['id'] ?? 0);
+        $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
+        if (!$r) fail('资源不存在', 404);
+        ResourceController::purge($r);
+        audit_log('resource.delete', 'resource:' . $id, $r['title']);
+        json_out(['ok' => true]);
+    }
+
+    /* ---------------- 帖子管理 ---------------- */
+    public static function topics(array $p): void
+    {
+        require_staff();
+        [$page, $size, $offset] = page_params(15, 100);
+        $q = s_inp('q', 60);
+
+        $where = ["t.status <> 'deleted'"];
+        $params = [];
+        if ($q !== '') {
+            $where[] = '(t.title LIKE ? OR u.username LIKE ?)';
+            $like = '%' . $q . '%';
+            array_push($params, $like, $like);
+        }
+        $whereSql = implode(' AND ', $where);
+
+        $total = (int) DB::val("SELECT COUNT(*) FROM topics t LEFT JOIN users u ON u.id = t.user_id WHERE $whereSql", $params);
+        $rows = DB::all(
+            "SELECT t.*, u.username, b.name AS board_name, b.icon AS board_icon
+             FROM topics t
+             LEFT JOIN users u ON u.id = t.user_id
+             JOIN boards b ON b.id = t.board_id
+             WHERE $whereSql ORDER BY t.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            $params
+        );
+
+        $items = [];
+        foreach ($rows as $t) {
+            $items[] = [
+                'id' => (int) $t['id'], 'title' => $t['title'], 'views' => (int) $t['views'],
+                'replies' => (int) $t['reply_count'], 'likes' => (int) $t['like_count'],
+                'pinned' => (bool) $t['pinned'], 'digest' => (bool) $t['digest'], 'locked' => (bool) $t['locked'],
+                'status' => $t['status'], 'author' => $t['username'] ?? '已注销',
+                'board' => ['name' => $t['board_name'], 'icon' => $t['board_icon']],
+                'createdAt' => $t['created_at'],
+            ];
+        }
+        json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    public static function updateTopic(array $p): void
+    {
+        require_staff();
+        $id = (int) ($p['id'] ?? 0);
+        if (!DB::val('SELECT 1 FROM topics WHERE id = ?', [$id])) fail('帖子不存在', 404);
+
+        $data = [];
+        foreach (['pinned', 'digest', 'locked'] as $f) {
+            if (inp($f) !== null) $data[$f] = b_inp($f) ? 1 : 0;
+        }
+        if (inp('status') !== null) {
+            $s = s_inp('status', 20);
+            if (!in_array($s, ['published', 'hidden'], true)) fail('状态不合法');
+            $data['status'] = $s;
+        }
+        if (!$data) fail('没有需要更新的内容');
+        $data['updated_at'] = now_str();
+
+        DB::update('topics', $data, 'id = ?', [$id]);
+        audit_log('topic.update', 'topic:' . $id, json_encode($data, JSON_UNESCAPED_UNICODE));
+        json_out(['ok' => true]);
+    }
+
+    public static function deleteTopic(array $p): void
+    {
+        require_staff();
+        $id = (int) ($p['id'] ?? 0);
+        $t = DB::one('SELECT * FROM topics WHERE id = ?', [$id]);
+        if (!$t) fail('帖子不存在', 404);
+
+        DB::exec("UPDATE topics SET status = 'deleted' WHERE id = ?", [$id]);
+        DB::exec('UPDATE boards SET topic_count = CASE WHEN topic_count > 0 THEN topic_count - 1 ELSE 0 END WHERE id = ?', [(int) $t['board_id']]);
+        DB::exec('UPDATE users SET topic_count = CASE WHEN topic_count > 0 THEN topic_count - 1 ELSE 0 END WHERE id = ?', [(int) $t['user_id']]);
+        audit_log('topic.delete', 'topic:' . $id, $t['title']);
+        json_out(['ok' => true]);
+    }
+
+    /* ---------------- 公告 ---------------- */
+    public static function announcements(array $p): void
+    {
+        require_staff();
+        json_out(['items' => DB::all('SELECT * FROM announcements ORDER BY id DESC')]);
+    }
+
+    public static function createAnnouncement(array $p): void
+    {
+        require_staff();
+        $title = s_inp('title', 100);
+        $content = s_inp('content', 1000);
+        $level = in_array(inp('level'), ['info', 'success', 'warning'], true) ? inp('level') : 'info';
+        if ($title === '' || $content === '') fail('标题与内容不能为空');
+
+        $id = DB::insert('announcements', [
+            'title' => $title, 'content' => $content, 'level' => $level,
+            'active' => 1, 'created_at' => now_str(),
+        ]);
+        audit_log('announcement.create', 'announcement:' . $id, $title);
+        json_out(['id' => $id], 201);
+    }
+
+    public static function updateAnnouncement(array $p): void
+    {
+        require_staff();
+        $id = (int) ($p['id'] ?? 0);
+        $a = DB::one('SELECT * FROM announcements WHERE id = ?', [$id]);
+        if (!$a) fail('公告不存在', 404);
+
+        $data = [];
+        if (inp('title') !== null) $data['title'] = s_inp('title', 100);
+        if (inp('content') !== null) $data['content'] = s_inp('content', 1000);
+        if (inp('level') !== null) $data['level'] = s_inp('level', 20);
+        if (inp('active') !== null) $data['active'] = b_inp('active') ? 1 : 0;
+        if (!$data) fail('没有需要更新的内容');
+
+        DB::update('announcements', $data, 'id = ?', [$id]);
+        json_out(['ok' => true]);
+    }
+
+    public static function deleteAnnouncement(array $p): void
+    {
+        require_staff();
+        DB::exec('DELETE FROM announcements WHERE id = ?', [(int) ($p['id'] ?? 0)]);
+        json_out(['ok' => true]);
+    }
+
+    /* ---------------- 分类 / 板块 ---------------- */
+    public static function categories(array $p): void
+    {
+        require_staff();
+        json_out([
+            'categories' => DB::all('SELECT * FROM resource_categories ORDER BY sort ASC, id ASC'),
+            'boards'     => DB::all('SELECT * FROM boards ORDER BY sort ASC, id ASC'),
+        ]);
+    }
+
+    public static function createCategory(array $p): void
+    {
+        require_admin();
+        $name = s_inp('name', 40);
+        $slug = strtolower(preg_replace('/[^a-z0-9\-]/', '', s_inp('slug', 40)));
+        if ($name === '' || $slug === '') fail('名称与标识不能为空');
+        if (DB::val('SELECT 1 FROM resource_categories WHERE slug = ? OR name = ?', [$slug, $name])) fail('分类已存在');
+
+        $id = DB::insert('resource_categories', [
+            'name' => $name, 'slug' => $slug, 'icon' => s_inp('icon', 16) ?: '📦',
+            'description' => s_inp('description', 200), 'color' => s_inp('color', 20) ?: '#7c5cff',
+            'sort' => i_inp('sort', 99), 'resource_count' => 0,
+        ]);
+        audit_log('category.create', 'category:' . $id, $name);
+        json_out(['id' => $id], 201);
+    }
+
+    public static function updateCategory(array $p): void
+    {
+        require_admin();
+        $id = (int) ($p['id'] ?? 0);
+        $c = DB::one('SELECT * FROM resource_categories WHERE id = ?', [$id]);
+        if (!$c) fail('分类不存在', 404);
+
+        $data = [];
+        if (inp('name') !== null) $data['name'] = s_inp('name', 40);
+        if (inp('icon') !== null) $data['icon'] = s_inp('icon', 16);
+        if (inp('description') !== null) $data['description'] = s_inp('description', 200);
+        if (inp('color') !== null) $data['color'] = s_inp('color', 20);
+        if (inp('sort') !== null) $data['sort'] = i_inp('sort', (int) $c['sort']);
+        if (!$data) fail('没有需要更新的内容');
+
+        DB::update('resource_categories', $data, 'id = ?', [$id]);
+        json_out(['ok' => true]);
+    }
+
+    public static function deleteCategory(array $p): void
+    {
+        require_admin();
+        $id = (int) ($p['id'] ?? 0);
+        $used = (int) DB::val('SELECT COUNT(*) FROM resources WHERE category_id = ?', [$id]);
+        if ($used > 0) fail("该分类下还有 {$used} 个资源，无法删除");
+        DB::exec('DELETE FROM resource_categories WHERE id = ?', [$id]);
+        json_out(['ok' => true]);
+    }
+
+    public static function createBoard(array $p): void
+    {
+        require_admin();
+        $name = s_inp('name', 40);
+        $slug = strtolower(preg_replace('/[^a-z0-9\-]/', '', s_inp('slug', 40)));
+        if ($name === '' || $slug === '') fail('名称与标识不能为空');
+        if (DB::val('SELECT 1 FROM boards WHERE slug = ? OR name = ?', [$slug, $name])) fail('板块已存在');
+
+        $id = DB::insert('boards', [
+            'name' => $name, 'slug' => $slug, 'icon' => s_inp('icon', 16) ?: '💬',
+            'description' => s_inp('description', 200), 'color' => s_inp('color', 20) ?: '#22d3ee',
+            'sort' => i_inp('sort', 99), 'topic_count' => 0, 'post_count' => 0,
+        ]);
+        audit_log('board.create', 'board:' . $id, $name);
+        json_out(['id' => $id], 201);
+    }
+
+    public static function updateBoard(array $p): void
+    {
+        require_admin();
+        $id = (int) ($p['id'] ?? 0);
+        $b = DB::one('SELECT * FROM boards WHERE id = ?', [$id]);
+        if (!$b) fail('板块不存在', 404);
+
+        $data = [];
+        if (inp('name') !== null) $data['name'] = s_inp('name', 40);
+        if (inp('description') !== null) $data['description'] = s_inp('description', 200);
+        if (inp('icon') !== null) $data['icon'] = s_inp('icon', 16);
+        if (inp('color') !== null) $data['color'] = s_inp('color', 20);
+        if (inp('sort') !== null) $data['sort'] = i_inp('sort', (int) $b['sort']);
+        if (!$data) fail('没有需要更新的内容');
+
+        DB::update('boards', $data, 'id = ?', [$id]);
+        json_out(['ok' => true]);
+    }
+
+    public static function deleteBoard(array $p): void
+    {
+        require_admin();
+        $id = (int) ($p['id'] ?? 0);
+        $used = (int) DB::val('SELECT COUNT(*) FROM topics WHERE board_id = ?', [$id]);
+        if ($used > 0) fail("该板块下还有 {$used} 个帖子，无法删除");
+        DB::exec('DELETE FROM boards WHERE id = ?', [$id]);
+        json_out(['ok' => true]);
+    }
+
+    /* ---------------- 日志 ---------------- */
+    public static function logs(array $p): void
+    {
+        require_admin();
+        [$page, $size, $offset] = page_params(20, 100);
+        $total = (int) DB::val('SELECT COUNT(*) FROM admin_logs');
+        $rows = DB::all('SELECT * FROM admin_logs ORDER BY id DESC LIMIT ' . (int) $size . ' OFFSET ' . (int) $offset);
+        json_out(['items' => $rows, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    /* ---------------- 批量操作 ---------------- */
+    /**
+     * POST admin/batch
+     * { type: resources|topics|users, action: approve|reject|delete|ban|unban|pin|digest|lock, ids: [] }
+     */
+    public static function batch(array $p): void
+    {
+        $me = require_staff();
+        $isAdmin = $me['role'] === 'admin';
+
+        $type   = trim((string) inp('type', ''));
+        $action = trim((string) inp('action', ''));
+        $ids    = inp('ids', []);
+        $reason = trim((string) inp('reason', ''));
+
+        if (!is_array($ids)) fail('参数格式不正确');
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($v) => $v > 0)));
+        if (!$ids) fail('请先选择要操作的记录');
+        if (count($ids) > 200) fail('单次最多处理 200 条');
+
+        $ok = 0;
+        $failed = [];
+
+        foreach ($ids as $id) {
+            try {
+                if ($type === 'resources') {
+                    self::batchResource($id, $action, $reason, $me);
+                } elseif ($type === 'topics') {
+                    self::batchTopic($id, $action, $me);
+                } elseif ($type === 'users') {
+                    if (!$isAdmin) fail('仅管理员可管理账号');
+                    self::batchUser($id, $action, $me);
+                } else {
+                    fail('未知的操作对象');
+                }
+                $ok++;
+            } catch (Throwable $e) {
+                $failed[] = ['id' => $id, 'error' => $e->getMessage()];
+            }
+        }
+
+        audit_log('batch.' . $type . '.' . $action, '', $ok . ' 成功 / ' . count($failed) . ' 失败');
+        json_out(['ok' => true, 'affected' => $ok, 'failed' => $failed]);
+    }
+
+    private static function batchResource(int $id, string $action, string $reason, array $me): void
+    {
+        $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
+        if (!$r) fail('资源不存在');
+
+        if ($action === 'approve') {
+            if ($r['status'] === 'approved') return;
+            DB::update('resources', ['status' => 'approved', 'reject_reason' => null, 'updated_at' => now_str()], 'id = ?', [$id]);
+            DB::exec('UPDATE resource_categories SET resource_count = resource_count + 1 WHERE id = ?', [(int) $r['category_id']]);
+            DB::exec('UPDATE users SET resource_count = resource_count + 1 WHERE id = ?', [(int) $r['user_id']]);
+            $award = pts('approved', 50);
+            add_points((int) $r['user_id'], $award, '资源审核通过');
+            notify((int) $r['user_id'], 'system', '资源审核通过 🎉', '《' . $r['title'] . '》已上线', '/resource.html?id=' . $id);
+            return;
+        }
+
+        if ($action === 'reject') {
+            if ($reason === '') $reason = '未通过审核';
+            DB::update('resources', ['status' => 'rejected', 'reject_reason' => $reason, 'updated_at' => now_str()], 'id = ?', [$id]);
+            notify((int) $r['user_id'], 'system', '资源未通过审核', '《' . $r['title'] . '》：' . $reason, '/resource.html?id=' . $id);
+            return;
+        }
+
+        if ($action === 'delete') {
+            if ($r['status'] === 'approved') {
+                DB::exec('UPDATE resource_categories SET resource_count = CASE WHEN resource_count > 0 THEN resource_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['category_id']]);
+                DB::exec('UPDATE users SET resource_count = CASE WHEN resource_count > 0 THEN resource_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['user_id']]);
+            }
+            if (!empty($r['file_path'])) {
+                Storage::deleteByPath($r['file_path']);
+            }
+            DB::exec('DELETE FROM resources WHERE id = ?', [$id]);
+            return;
+        }
+
+        fail('不支持的操作：' . $action);
+    }
+
+    private static function batchTopic(int $id, string $action, array $me): void
+    {
+        $t = DB::one('SELECT id, title, user_id FROM topics WHERE id = ?', [$id]);
+        if (!$t) fail('帖子不存在');
+
+        $map = [
+            'delete' => ['status' => 'deleted'],
+            'pin'    => ['pinned' => 1],
+            'unpin'  => ['pinned' => 0],
+            'digest' => ['digest' => 1],
+            'undigest' => ['digest' => 0],
+            'lock'   => ['locked' => 1],
+            'unlock' => ['locked' => 0],
+        ];
+        if (!isset($map[$action])) fail('不支持的操作：' . $action);
+
+        DB::update('topics', $map[$action], 'id = ?', [$id]);
+    }
+
+    private static function batchUser(int $id, string $action, array $me): void
+    {
+        $u = DB::one('SELECT id, username, role FROM users WHERE id = ?', [$id]);
+        if (!$u) fail('用户不存在');
+        if ((int) $u['id'] === (int) $me['id']) fail('不能对自己执行该操作');
+
+        if ($action === 'ban') {
+            if ($u['role'] === 'admin') fail('不能封禁管理员');
+            DB::update('users', ['status' => 'banned'], 'id = ?', [$id]);
+            return;
+        }
+        if ($action === 'unban') {
+            DB::update('users', ['status' => 'active'], 'id = ?', [$id]);
+            return;
+        }
+        if ($action === 'delete') {
+            if ($u['role'] === 'admin') fail('不能删除管理员');
+            DB::exec('DELETE FROM users WHERE id = ?', [$id]);
+            return;
+        }
+        fail('不支持的操作：' . $action);
+    }
+}

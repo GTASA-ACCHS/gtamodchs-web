@@ -1,0 +1,243 @@
+-- ============================================================
+--  Nebula Hub PHP 版 · MySQL 结构
+--  字符集 utf8mb4，引擎 InnoDB，不使用外键（应用层维护关联）
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS users (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username       VARCHAR(50)  NOT NULL,
+  email          VARCHAR(120) NOT NULL,
+  password       VARCHAR(255) NOT NULL,
+  avatar         VARCHAR(255) DEFAULT NULL,
+  bio            VARCHAR(255) DEFAULT NULL,
+  signature      VARCHAR(255) DEFAULT NULL,
+  role           VARCHAR(20)  NOT NULL DEFAULT 'user',
+  points         INT          NOT NULL DEFAULT 0,
+  status         VARCHAR(20)  NOT NULL DEFAULT 'active',
+  ban_reason     VARCHAR(255) DEFAULT NULL,
+  topic_count    INT NOT NULL DEFAULT 0,
+  reply_count    INT NOT NULL DEFAULT 0,
+  resource_count INT NOT NULL DEFAULT 0,
+  last_login_at  DATETIME DEFAULT NULL,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_username (username),
+  UNIQUE KEY uk_email (email),
+  KEY idx_role (role),
+  KEY idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS resource_categories (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name           VARCHAR(50) NOT NULL,
+  slug           VARCHAR(50) NOT NULL,
+  icon           VARCHAR(16) NOT NULL DEFAULT '📦',
+  description    VARCHAR(255) DEFAULT NULL,
+  color          VARCHAR(20) NOT NULL DEFAULT '#7c5cff',
+  sort           INT NOT NULL DEFAULT 0,
+  resource_count INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_slug (slug),
+  UNIQUE KEY uk_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS boards (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name        VARCHAR(50) NOT NULL,
+  slug        VARCHAR(50) NOT NULL,
+  icon        VARCHAR(16) NOT NULL DEFAULT '💬',
+  description VARCHAR(255) DEFAULT NULL,
+  color       VARCHAR(20) NOT NULL DEFAULT '#22d3ee',
+  sort        INT NOT NULL DEFAULT 0,
+  topic_count INT NOT NULL DEFAULT 0,
+  post_count  INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_slug (slug),
+  UNIQUE KEY uk_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS resources (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title          VARCHAR(200) NOT NULL,
+  summary        VARCHAR(500) DEFAULT NULL,
+  content        MEDIUMTEXT,
+  category_id    INT UNSIGNED NOT NULL,
+  user_id        INT UNSIGNED NOT NULL,
+  file_path      VARCHAR(255) DEFAULT NULL,
+  file_name      VARCHAR(255) DEFAULT NULL,
+  file_size      BIGINT NOT NULL DEFAULT 0,
+  file_type      VARCHAR(20) DEFAULT NULL,
+  external_url   VARCHAR(500) DEFAULT NULL,
+  version        VARCHAR(50) DEFAULT NULL,
+  license        VARCHAR(80) DEFAULT NULL,
+  points         INT NOT NULL DEFAULT 0,
+  tags           VARCHAR(255) DEFAULT NULL,
+  status         VARCHAR(20) NOT NULL DEFAULT 'pending',
+  reject_reason  VARCHAR(255) DEFAULT NULL,
+  is_featured    TINYINT NOT NULL DEFAULT 0,
+  download_count INT NOT NULL DEFAULT 0,
+  view_count     INT NOT NULL DEFAULT 0,
+  like_count     INT NOT NULL DEFAULT 0,
+  comment_count  INT NOT NULL DEFAULT 0,
+  rating_sum     INT NOT NULL DEFAULT 0,
+  rating_count   INT NOT NULL DEFAULT 0,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_status (status),
+  KEY idx_category (category_id),
+  KEY idx_user (user_id),
+  KEY idx_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS resource_comments (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  resource_id INT UNSIGNED NOT NULL,
+  user_id     INT UNSIGNED NOT NULL,
+  parent_id   INT UNSIGNED DEFAULT NULL,
+  content     TEXT NOT NULL,
+  rating      TINYINT DEFAULT NULL,
+  status      VARCHAR(20) NOT NULL DEFAULT 'visible',
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_resource (resource_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS downloads (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  resource_id INT UNSIGNED NOT NULL,
+  user_id     INT UNSIGNED NOT NULL,
+  points      INT NOT NULL DEFAULT 0,
+  ip          VARCHAR(64) DEFAULT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_user (user_id),
+  KEY idx_resource (resource_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id     INT UNSIGNED NOT NULL,
+  resource_id INT UNSIGNED NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, resource_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS topics (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  board_id      INT UNSIGNED NOT NULL,
+  user_id       INT UNSIGNED NOT NULL,
+  title         VARCHAR(255) NOT NULL,
+  content       MEDIUMTEXT NOT NULL,
+  status        VARCHAR(20) NOT NULL DEFAULT 'published',
+  pinned        TINYINT NOT NULL DEFAULT 0,
+  digest        TINYINT NOT NULL DEFAULT 0,
+  locked        TINYINT NOT NULL DEFAULT 0,
+  views         INT NOT NULL DEFAULT 0,
+  like_count    INT NOT NULL DEFAULT 0,
+  reply_count   INT NOT NULL DEFAULT 0,
+  last_reply_at DATETIME DEFAULT NULL,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_board (board_id),
+  KEY idx_created (created_at),
+  KEY idx_last (last_reply_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS replies (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  topic_id   INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  reply_to   INT UNSIGNED DEFAULT NULL,
+  content    TEXT NOT NULL,
+  floor      INT NOT NULL DEFAULT 1,
+  like_count INT NOT NULL DEFAULT 0,
+  status     VARCHAR(20) NOT NULL DEFAULT 'visible',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_topic (topic_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS likes (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id     INT UNSIGNED NOT NULL,
+  target_type VARCHAR(20) NOT NULL,
+  target_id   INT UNSIGNED NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_like (user_id, target_type, target_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NOT NULL,
+  type       VARCHAR(20) NOT NULL DEFAULT 'system',
+  title      VARCHAR(200) NOT NULL,
+  content    VARCHAR(500) DEFAULT NULL,
+  link       VARCHAR(255) DEFAULT NULL,
+  is_read    TINYINT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_user (user_id, is_read)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS announcements (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title      VARCHAR(200) NOT NULL,
+  content    TEXT NOT NULL,
+  level      VARCHAR(20) NOT NULL DEFAULT 'info',
+  active     TINYINT NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS point_logs (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NOT NULL,
+  amount     INT NOT NULL,
+  balance    INT NOT NULL DEFAULT 0,
+  reason     VARCHAR(200) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS checkins (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NOT NULL,
+  day        DATE NOT NULL,
+  points     INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_checkin (user_id, day)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS admin_logs (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  admin_id   INT UNSIGNED NOT NULL,
+  admin_name VARCHAR(50) DEFAULT NULL,
+  action     VARCHAR(80) NOT NULL,
+  target     VARCHAR(120) DEFAULT NULL,
+  detail     VARCHAR(500) DEFAULT NULL,
+  ip         VARCHAR(64) DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS settings (
+  skey   VARCHAR(64) NOT NULL,
+  svalue TEXT,
+  PRIMARY KEY (skey)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NOT NULL,
+  token      VARCHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used_at    DATETIME DEFAULT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_token (token),
+  KEY idx_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

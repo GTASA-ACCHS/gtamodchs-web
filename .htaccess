@@ -1,0 +1,81 @@
+# ============================================================
+#  Nebula Hub PHP 版 · Apache 配置
+#  若主机不支持某些指令导致 500，请逐段注释排查
+# ============================================================
+
+# 默认首页
+DirectoryIndex index.html index.php
+
+# 关闭目录列表
+Options -Indexes
+
+# 禁止直接访问敏感目录（源码 / 配置 / 运行时数据）
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(app|config|storage)(/|$) - [F,L]
+  RewriteRule ^uploads/files(/|$) - [F,L]
+</IfModule>
+
+# 禁止访问以点开头的文件（.env、.git 等）
+<FilesMatch "^\.">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# 404 页面（子目录部署请改为 /子目录/404.html）
+ErrorDocument 404 /404.html
+
+# 静态资源缓存策略
+# 关键：HTML 与 JS/CSS 必须"每次使用前验证"（no-cache 仍会缓存，只是先发 304 询问），
+# 否则覆盖升级后浏览器还在用旧脚本 —— 表现为"后台点了新菜单却跳回默认页"。
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/html                "access plus 0 seconds"
+  ExpiresByType application/javascript   "access plus 0 seconds"
+  ExpiresByType text/javascript          "access plus 0 seconds"
+  ExpiresByType text/css                 "access plus 0 seconds"
+
+  # 图片、字体内容不变，可以放心长缓存
+  ExpiresByType image/svg+xml            "access plus 7 days"
+  ExpiresByType image/png                "access plus 7 days"
+  ExpiresByType image/jpeg               "access plus 7 days"
+  ExpiresByType image/webp               "access plus 7 days"
+  ExpiresByType font/woff2               "access plus 30 days"
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+# 部分主机的 mime.types 不全，会把 .js 当成 text/plain 返回，
+# 导致浏览器拒绝执行 ES module —— 表现为"页面空白、CSS 正常"。
+<IfModule mod_mime.c>
+  AddType application/javascript .js
+  AddType text/css .css
+  AddType image/svg+xml .svg
+  AddType image/webp .webp
+  AddType font/woff2 .woff2
+</IfModule>
+
+# ---------------- SEO：sitemap / robots / 详情页 meta 注入 ----------------
+# 静态 HTML 无法输出动态 meta，这里把它们交给 seo.php 在服务端补齐，
+# 页面视觉与交互仍由原来的 JS 负责。若主机不支持重写，会退回纯静态页，只是少了 SEO 信息。
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  RewriteRule ^sitemap\.xml$ seo.php?type=sitemap [L,QSA]
+  RewriteRule ^robots\.txt$ seo.php?type=robots [L,QSA]
+
+  RewriteCond %{QUERY_STRING} (^|&)id=([0-9]+)
+  RewriteRule ^resource\.html$ seo.php?type=render&file=resource.html&id=%2 [L,QSA]
+
+  RewriteCond %{QUERY_STRING} (^|&)id=([0-9]+)
+  RewriteRule ^post\.html$ seo.php?type=render&file=post.html&id=%2 [L,QSA]
+</IfModule>

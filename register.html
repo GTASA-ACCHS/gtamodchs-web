@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>document.documentElement.setAttribute("data-pending","1")</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>注册 — Nebula Hub</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-page="register">
+<div class="auth-wrap">
+  <aside class="auth-visual">
+    <a class="brand" href="index.html" style="position:relative;z-index:1">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.4" transform="rotate(-28 12 12)"/></svg></span>
+      <span>Nebula <span class="hl">Hub</span></span>
+    </a>
+    <div>
+      <div class="auth-quote">
+        <h2>加入<br>创造者的社区</h2>
+        <p>注册即送 100 积分，可直接下载资源。<br>上传作品还能持续获得下载分成。</p>
+      </div>
+      <div class="auth-feats">
+        <div class="auth-feat"><span class="fi">🎁</span><span>注册奖励 100 积分，立即可用</span></div>
+        <div class="auth-feat"><span class="fi">📈</span><span>资源被下载可持续获得积分收益</span></div>
+        <div class="auth-feat"><span class="fi">🏅</span><span>积分升级等级，解锁社区荣誉</span></div>
+      </div>
+    </div>
+    <div class="text-3" style="font-size:12px;position:relative;z-index:1">© 2026 Nebula Hub</div>
+  </aside>
+
+  <main class="auth-panel">
+    <div class="auth-card">
+      <h1 class="auth-title">创建账号</h1>
+      <p class="auth-sub">30 秒完成注册，立即开始探索</p>
+
+      <form class="auth-form" id="auth-form" novalidate>
+        <div class="field">
+          <label class="label" for="f-username">用户名 <span class="req">*</span></label>
+          <input class="input input-lg" id="f-username" name="username" type="text" placeholder="3-20 位，中英文/数字/下划线" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label class="label" for="f-email">邮箱 <span class="req">*</span></label>
+          <input class="input input-lg" id="f-email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label class="label" for="f-pwd">密码 <span class="req">*</span></label>
+          <input class="input input-lg" id="f-pwd" name="password" type="password" placeholder="至少 8 位，含字母与数字" autocomplete="new-password" required>
+          <div class="progress" style="margin-top:2px"><i id="pwd-bar" style="width:0;transition:width .25s"></i></div>
+        </div>
+        <div class="field">
+          <label class="label" for="f-pwd2">确认密码 <span class="req">*</span></label>
+          <input class="input input-lg" id="f-pwd2" name="password2" type="password" placeholder="再次输入密码" autocomplete="new-password" required>
+        </div>
+        <label class="checkbox"><input type="checkbox" id="agree" checked> 我已阅读并同意 <a href="help.html" style="color:#c4b5fd">社区规则</a></label>
+        <button class="btn btn-primary btn-lg btn-block" type="submit" id="submit-btn">注册并登录</button>
+      </form>
+
+      <div class="auth-alt">已有账号？<a href="login.html">直接登录 →</a></div>
+    </div>
+  </main>
+</div>
+<script type="module" src="js/auth.js"></script>
+</body>
+</html>

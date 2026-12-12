@@ -1,0 +1,204 @@
+-- ============================================================
+--  Nebula Hub PHP 版 · SQLite 结构（本地开发 / 无 MySQL 环境）
+--  与 MySQL 版字段完全一致，仅类型与自增写法不同
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS users (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  username       TEXT NOT NULL UNIQUE,
+  email          TEXT NOT NULL UNIQUE,
+  password       TEXT NOT NULL,
+  avatar         TEXT,
+  bio            TEXT,
+  signature      TEXT,
+  role           TEXT NOT NULL DEFAULT 'user',
+  points         INTEGER NOT NULL DEFAULT 0,
+  status         TEXT NOT NULL DEFAULT 'active',
+  ban_reason     TEXT,
+  topic_count    INTEGER NOT NULL DEFAULT 0,
+  reply_count    INTEGER NOT NULL DEFAULT 0,
+  resource_count INTEGER NOT NULL DEFAULT 0,
+  last_login_at  TEXT,
+  created_at     TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS resource_categories (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  name           TEXT NOT NULL UNIQUE,
+  slug           TEXT NOT NULL UNIQUE,
+  icon           TEXT NOT NULL DEFAULT '📦',
+  description    TEXT,
+  color          TEXT NOT NULL DEFAULT '#7c5cff',
+  sort           INTEGER NOT NULL DEFAULT 0,
+  resource_count INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS boards (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT NOT NULL UNIQUE,
+  slug        TEXT NOT NULL UNIQUE,
+  icon        TEXT NOT NULL DEFAULT '💬',
+  description TEXT,
+  color       TEXT NOT NULL DEFAULT '#22d3ee',
+  sort        INTEGER NOT NULL DEFAULT 0,
+  topic_count INTEGER NOT NULL DEFAULT 0,
+  post_count  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS resources (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  title          TEXT NOT NULL,
+  summary        TEXT,
+  content        TEXT,
+  category_id    INTEGER NOT NULL,
+  user_id        INTEGER NOT NULL,
+  file_path      TEXT,
+  file_name      TEXT,
+  file_size      INTEGER NOT NULL DEFAULT 0,
+  file_type      TEXT,
+  external_url   TEXT,
+  version        TEXT,
+  license        TEXT,
+  points         INTEGER NOT NULL DEFAULT 0,
+  tags           TEXT,
+  status         TEXT NOT NULL DEFAULT 'pending',
+  reject_reason  TEXT,
+  is_featured    INTEGER NOT NULL DEFAULT 0,
+  download_count INTEGER NOT NULL DEFAULT 0,
+  view_count     INTEGER NOT NULL DEFAULT 0,
+  like_count     INTEGER NOT NULL DEFAULT 0,
+  comment_count  INTEGER NOT NULL DEFAULT 0,
+  rating_sum     INTEGER NOT NULL DEFAULT 0,
+  rating_count   INTEGER NOT NULL DEFAULT 0,
+  created_at     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at     TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS resource_comments (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  resource_id INTEGER NOT NULL,
+  user_id     INTEGER NOT NULL,
+  parent_id   INTEGER,
+  content     TEXT NOT NULL,
+  rating      INTEGER,
+  status      TEXT NOT NULL DEFAULT 'visible',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS downloads (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  resource_id INTEGER NOT NULL,
+  user_id     INTEGER NOT NULL,
+  points      INTEGER NOT NULL DEFAULT 0,
+  ip          TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id     INTEGER NOT NULL,
+  resource_id INTEGER NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  PRIMARY KEY (user_id, resource_id)
+);
+
+CREATE TABLE IF NOT EXISTS topics (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  board_id      INTEGER NOT NULL,
+  user_id       INTEGER NOT NULL,
+  title         TEXT NOT NULL,
+  content       TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'published',
+  pinned        INTEGER NOT NULL DEFAULT 0,
+  digest        INTEGER NOT NULL DEFAULT 0,
+  locked        INTEGER NOT NULL DEFAULT 0,
+  views         INTEGER NOT NULL DEFAULT 0,
+  like_count    INTEGER NOT NULL DEFAULT 0,
+  reply_count   INTEGER NOT NULL DEFAULT 0,
+  last_reply_at TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS replies (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  topic_id   INTEGER NOT NULL,
+  user_id    INTEGER NOT NULL,
+  reply_to   INTEGER,
+  content    TEXT NOT NULL,
+  floor      INTEGER NOT NULL DEFAULT 1,
+  like_count INTEGER NOT NULL DEFAULT 0,
+  status     TEXT NOT NULL DEFAULT 'visible',
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS likes (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL,
+  target_type TEXT NOT NULL,
+  target_id   INTEGER NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE (user_id, target_type, target_id)
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,
+  type       TEXT NOT NULL DEFAULT 'system',
+  title      TEXT NOT NULL,
+  content    TEXT,
+  link       TEXT,
+  is_read    INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS announcements (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  title      TEXT NOT NULL,
+  content    TEXT NOT NULL,
+  level      TEXT NOT NULL DEFAULT 'info',
+  active     INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS point_logs (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,
+  amount     INTEGER NOT NULL,
+  balance    INTEGER NOT NULL DEFAULT 0,
+  reason     TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS checkins (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,
+  day        TEXT NOT NULL,
+  points     INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE (user_id, day)
+);
+
+CREATE TABLE IF NOT EXISTS admin_logs (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  admin_id   INTEGER NOT NULL,
+  admin_name TEXT,
+  action     TEXT NOT NULL,
+  target     TEXT,
+  detail     TEXT,
+  ip         TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  skey   TEXT PRIMARY KEY,
+  svalue TEXT
+);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,
+  token      TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  used_at    TEXT,
+  created_at TEXT NOT NULL
+);

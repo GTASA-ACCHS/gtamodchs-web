@@ -1,0 +1,671 @@
+<?php
+/**
+ * 资源：列表 / 详情 / 上传 / 下载 / 评论 / 点赞 / 收藏
+ */
+class ResourceController
+{
+    private const EXT_WHITELIST = [
+        'zip', 'rar', '7z', 'tar', 'gz', 'tgz',
+        'pdf', 'epub', 'mobi', 'txt', 'md', 'json', 'csv',
+        'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'key',
+        'psd', 'ai', 'sketch', 'fig', 'xd', 'indd',
+        'blend', 'fbx', 'obj', 'glb', 'gltf', 'stl', 'max',
+        'mp4', 'mov', 'mp3', 'wav', 'aac', 'flac', 'srt',
+        'ttf', 'otf', 'woff', 'woff2', 'svg',
+        'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif',
+        'aep', 'prproj', 'prfpset', 'mogrt', 'lottie',
+    ];
+
+    public const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'];
+
+    private static function baseSelect(): string
+    {
+        return "SELECT r.*, c.name AS cat_name, c.slug AS cat_slug, c.icon AS cat_icon, c.color AS cat_color,
+                       u.username AS author_username, u.avatar AS author_avatar, u.role AS author_role,
+                       u.points AS author_points, u.signature AS author_signature
+                FROM resources r
+                JOIN resource_categories c ON c.id = r.category_id
+                LEFT JOIN users u ON u.id = r.user_id";
+    }
+
+    public static function map($r, ?array $viewer = null): array
+    {
+        if (!$r) return [];
+        $rating = ((int) $r['rating_count'] > 0) ? round((int) $r['rating_sum'] / (int) $r['rating_count'], 1) : 0;
+        $tags = [];
+        if (!empty($r['tags'])) {
+            foreach (explode(',', $r['tags']) as $t) {
+                $t = trim($t);
+                if ($t !== '') $tags[] = $t;
+            }
+        }
+        $out = [
+            'id'            => (int) $r['id'],
+            'title'         => $r['title'],
+            'summary'       => $r['summary'],
+            'content'       => $r['content'],
+            'excerpt'       => plain_text($r['content'] ?: $r['summary'], 150),
+            'version'       => $r['version'],
+            'license'       => $r['license'],
+            'points'        => (int) $r['points'],
+            'tags'          => $tags,
+            'status'        => $r['status'],
+            'rejectReason'  => $r['reject_reason'],
+            'featured'      => (bool) $r['is_featured'],
+            'fileName'      => $r['file_name'],
+            'fileSize'      => (int) $r['file_size'],
+            'fileType'      => $r['file_type'],
+            'hasFile'       => !empty($r['file_path']),
+            'externalUrl'   => $r['external_url'],
+            'downloadCount' => (int) $r['download_count'],
+            'viewCount'     => (int) $r['view_count'],
+            'likeCount'     => (int) $r['like_count'],
+            'commentCount'  => (int) $r['comment_count'],
+            'rating'        => $rating,
+            'ratingCount'   => (int) $r['rating_count'],
+            'createdAt'     => $r['created_at'],
+            'updatedAt'     => $r['updated_at'],
+            'author'        => [
+                'id'        => (int) ($r['user_id'] ?? 0),
+                'username'  => $r['author_username'] ?? '已注销',
+                'avatar'    => $r['author_avatar'] ?? null,
+                'role'      => $r['author_role'] ?? 'user',
+                'points'    => (int) ($r['author_points'] ?? 0),
+                'signature' => $r['author_signature'] ?? null,
+            ],
+            'category'      => [
+                'id'    => (int) $r['category_id'],
+                'name'  => $r['cat_name'] ?? '',
+                'slug'  => $r['cat_slug'] ?? '',
+                'icon'  => $r['cat_icon'] ?? '📦',
+                'color' => $r['cat_color'] ?? '#7c5cff',
+            ],
+            'mine'          => $viewer ? ((int) $viewer['id'] === (int) $r['user_id']) : false,
+        ];
+        if ($viewer) {
+            $out['liked'] = (bool) ($r['liked'] ?? false);
+            $out['favorited'] = (bool) ($r['favorited'] ?? false);
+            $out['downloaded'] = (bool) ($r['downloaded'] ?? false);
+        }
+        return $out;
+    }
+
+    /** 资源列表 */
+    public static function index(array $p): void
+    {
+        require_installed();
+        [$page, $size, $offset] = page_params(12, 60);
+
+        $q = s_inp('q', 60);
+        $category = s_inp('category', 40);
+        $tag = s_inp('tag', 30);
+        $sort = s_inp('sort', 20) ?: 'latest';
+        $featured = b_inp('featured');
+
+        $where = ["r.status = 'approved'"];
+        $params = [];
+        if ($q !== '') {
+            $where[] = '(r.title LIKE ? OR r.summary LIKE ? OR r.tags LIKE ?)';
+            $like = '%' . $q . '%';
+            array_push($params, $like, $like, $like);
+        }
+        if ($category !== '') {
+            if (ctype_digit($category)) {
+                $where[] = 'c.id = ?';
+                $params[] = (int) $category;
+            } else {
+                $where[] = 'c.slug = ?';
+                $params[] = $category;
+            }
+        }
+        if ($tag !== '') {
+            $where[] = 'r.tags LIKE ?';
+            $params[] = '%' . $tag . '%';
+        }
+        if ($featured) $where[] = 'r.is_featured = 1';
+
+        $orders = [
+            'latest'    => 'r.created_at DESC',
+            'hot'       => '(r.download_count * 2 + r.view_count * 0.2 + r.like_count * 8) DESC',
+            'downloads' => 'r.download_count DESC',
+            'rating'    => 'CASE WHEN r.rating_count > 0 THEN r.rating_sum * 1.0 / r.rating_count ELSE 0 END DESC, r.rating_count DESC',
+            'views'     => 'r.view_count DESC',
+        ];
+        $orderBy = $orders[$sort] ?? $orders['latest'];
+        $whereSql = implode(' AND ', $where);
+
+        $total = (int) DB::val(
+            "SELECT COUNT(*) FROM resources r JOIN resource_categories c ON c.id = r.category_id WHERE $whereSql",
+            $params
+        );
+
+        $rows = DB::all(
+            self::baseSelect() . " WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . " OFFSET " . (int) $offset,
+            $params
+        );
+
+        $items = [];
+        foreach ($rows as $r) {
+            $m = self::map($r);
+            unset($m['content']);
+            $items[] = $m;
+        }
+
+        json_out([
+            'items'    => $items,
+            'total'    => $total,
+            'page'     => $page,
+            'pageSize' => $size,
+            'pages'    => max(1, (int) ceil($total / $size)),
+        ]);
+    }
+
+    /** 分类 */
+    public static function categories(array $p): void
+    {
+        require_installed();
+        $rows = DB::all(
+            "SELECT c.*, (SELECT COUNT(*) FROM resources r WHERE r.category_id = c.id AND r.status = 'approved') AS cnt
+             FROM resource_categories c ORDER BY c.sort ASC, c.id ASC"
+        );
+        $items = [];
+        foreach ($rows as $c) {
+            $items[] = [
+                'id' => (int) $c['id'], 'name' => $c['name'], 'slug' => $c['slug'],
+                'icon' => $c['icon'], 'description' => $c['description'], 'color' => $c['color'],
+                'count' => (int) $c['cnt'],
+            ];
+        }
+        json_out(['items' => $items]);
+    }
+
+    /** 热门标签 */
+    public static function tags(array $p): void
+    {
+        require_installed();
+        $rows = DB::all("SELECT tags FROM resources WHERE status = 'approved' AND tags IS NOT NULL AND tags <> ''");
+        $map = [];
+        foreach ($rows as $r) {
+            foreach (explode(',', $r['tags']) as $t) {
+                $t = trim($t);
+                if ($t === '') continue;
+                $map[$t] = ($map[$t] ?? 0) + 1;
+            }
+        }
+        arsort($map);
+        $items = [];
+        foreach (array_slice($map, 0, 28, true) as $name => $count) {
+            $items[] = ['name' => $name, 'count' => $count];
+        }
+        json_out(['items' => $items]);
+    }
+
+    /** 详情 */
+    public static function show(array $p): void
+    {
+        require_installed();
+        $id = (int) ($p['id'] ?? 0);
+        $viewer = current_user();
+        $uid = (int) ($viewer['id'] ?? 0);
+
+        $r = DB::one(self::baseSelect() . ' WHERE r.id = ?', [$id]);
+        if (!$r) fail('资源不存在', 404);
+        if ($r['status'] !== 'approved' && !is_staff($viewer) && $uid !== (int) $r['user_id']) {
+            fail('资源不存在或未公开', 404);
+        }
+
+        if ($uid) {
+            $r['liked'] = (bool) DB::val("SELECT 1 FROM likes WHERE user_id = ? AND target_type = 'resource' AND target_id = ?", [$uid, $id]);
+            $r['favorited'] = (bool) DB::val('SELECT 1 FROM favorites WHERE user_id = ? AND resource_id = ?', [$uid, $id]);
+            $r['downloaded'] = (bool) DB::val('SELECT 1 FROM downloads WHERE user_id = ? AND resource_id = ?', [$uid, $id]);
+        }
+
+        DB::exec('UPDATE resources SET view_count = view_count + 1 WHERE id = ?', [$id]);
+        $r['view_count'] = (int) $r['view_count'] + 1;
+
+        $comments = DB::all(
+            "SELECT cm.*, u.username, u.avatar, u.role, u.points
+             FROM resource_comments cm LEFT JOIN users u ON u.id = cm.user_id
+             WHERE cm.resource_id = ? AND cm.status = 'visible'
+             ORDER BY cm.created_at DESC, cm.id DESC",
+            [$id]
+        );
+        $cItems = [];
+        foreach ($comments as $c) {
+            $cItems[] = [
+                'id'        => (int) $c['id'],
+                'content'   => $c['content'],
+                'rating'    => $c['rating'] !== null ? (int) $c['rating'] : null,
+                'createdAt' => $c['created_at'],
+                'user'      => [
+                    'id' => (int) $c['user_id'], 'username' => $c['username'] ?? '已注销',
+                    'avatar' => $c['avatar'] ?? null, 'role' => $c['role'] ?? 'user',
+                    'points' => (int) ($c['points'] ?? 0),
+                ],
+                'mine'      => $uid === (int) $c['user_id'],
+            ];
+        }
+
+        $related = DB::all(
+            self::baseSelect() . " WHERE r.status = 'approved' AND r.category_id = ? AND r.id <> ? ORDER BY r.download_count DESC LIMIT 4",
+            [$r['category_id'], $id]
+        );
+        $relItems = [];
+        foreach ($related as $x) {
+            $m = self::map($x);
+            unset($m['content']);
+            $relItems[] = $m;
+        }
+
+        json_out(['resource' => self::map($r, $viewer), 'comments' => $cItems, 'related' => $relItems]);
+    }
+
+    /** 下载（鉴权 + 扣积分 + 分成） */
+    /** file_path 是否是对象存储键（区别于 uploads/ 下的本地相对路径） */
+    private static function isRemoteKey(string $path): bool
+    {
+        if ($path === '' || !Storage::isRemote()) return false;
+        $prefix = Storage::config()['prefix'];
+        return $prefix !== '' && str_starts_with($path, $prefix . '/');
+    }
+
+    public static function file(array $p): void
+    {
+        require_installed();
+        $viewer = require_login();
+        $id = (int) ($p['id'] ?? 0);
+        $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
+        if (!$r || $r['status'] !== 'approved') fail('资源不存在', 404);
+
+        if (!empty($r['external_url']) && empty($r['file_path'])) {
+            json_out(['externalUrl' => $r['external_url']]);
+        }
+        if (empty($r['file_path'])) fail('该资源暂未提供下载文件', 404);
+
+        // 远程对象存储：不做本地文件校验，稍后 302 到存储/CDN
+        $isRemote = Storage::isRemote() && self::isRemoteKey($r['file_path']);
+
+        $abs = null;
+        if (!$isRemote) {
+            $abs = realpath(ROOT . '/uploads/' . $r['file_path']);
+            $base = realpath(ROOT . '/uploads');
+            if (!$abs || !$base || strpos($abs, $base) !== 0 || !is_file($abs)) {
+                fail('文件已丢失，请联系管理员', 404);
+            }
+        }
+
+        $uid = (int) $viewer['id'];
+        $owner = ((int) $r['user_id'] === $uid);
+        $staff = is_staff($viewer);
+        $already = (bool) DB::val('SELECT 1 FROM downloads WHERE user_id = ? AND resource_id = ?', [$uid, $id]);
+        $pointsOff = !Settings::bool('points.enabled', true);
+        $price = ($owner || $staff || $already || $pointsOff) ? 0 : (int) $r['points'];
+
+        if ($price > 0) {
+            $balance = (int) DB::val('SELECT points FROM users WHERE id = ?', [$uid]);
+            if ($balance < $price) fail("积分不足，需要 {$price} 积分（当前 {$balance}）", 402);
+        }
+
+        DB::begin();
+        try {
+            if ($price > 0) {
+                add_points($uid, -$price, '下载资源：' . mb_substr($r['title'], 0, 30, 'UTF-8'));
+                add_points((int) $r['user_id'], max(1, (int) round($price * 0.8)), '资源被下载：' . mb_substr($r['title'], 0, 30, 'UTF-8'));
+            }
+            if (!$already) {
+                DB::insert('downloads', [
+                    'resource_id' => $id,
+                    'user_id'     => $uid,
+                    'points'      => $price,
+                    'ip'          => client_ip(),
+                    'created_at'  => now_str(),
+                ]);
+            }
+            DB::exec('UPDATE resources SET download_count = download_count + 1 WHERE id = ?', [$id]);
+            DB::commit();
+        } catch (Throwable $ex) {
+            DB::rollback();
+            throw $ex;
+        }
+
+        if ($isRemote) {
+            $url = Storage::downloadUrl($r['file_path']);
+            header('Cache-Control: no-store');
+            header('Location: ' . $url, true, 302);
+            exit;
+        }
+
+        self::stream_file($abs, $r['file_name'] ?: basename($abs), $r['file_type']);
+    }
+
+    private static function stream_file(string $abs, string $name, ?string $type): void
+    {
+        if (function_exists('set_time_limit')) @set_time_limit(0);
+        while (ob_get_level() > 0) @ob_end_clean();
+
+        $mime = 'application/octet-stream';
+        if ($type) {
+            $map = [
+                'pdf' => 'application/pdf', 'zip' => 'application/zip', 'rar' => 'application/vnd.rar',
+                'txt' => 'text/plain; charset=utf-8', 'md' => 'text/markdown; charset=utf-8',
+                'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
+                'gif' => 'image/gif', 'webp' => 'image/webp', 'svg' => 'image/svg+xml',
+                'mp4' => 'video/mp4', 'mp3' => 'audio/mpeg',
+            ];
+            $mime = $map[strtolower($type)] ?? $mime;
+        }
+
+        $ascii = preg_replace('/[^\x20-\x7e]/', '_', $name);
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . filesize($abs));
+        header('Content-Disposition: attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=0, must-revalidate');
+        readfile($abs);
+        exit;
+    }
+
+    /** 发布资源（文件或外链） */
+    public static function create(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+
+        $title = s_inp('title', 100);
+        $summary = s_inp('summary', 300);
+        $content = s_inp('content', 30000);
+        $categoryId = i_inp('categoryId', i_inp('category', 0));
+        $points = max(0, min(999, i_inp('points', 0)));
+        $tags = s_inp('tags', 200);
+        $version = s_inp('version', 40);
+        $license = s_inp('license', 60);
+        $externalUrl = s_inp('externalUrl', 500);
+
+        if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
+        if (mb_strlen($summary, 'UTF-8') < 10) fail('简介至少 10 个字');
+        if (mb_strlen($content, 'UTF-8') < 20) fail('详细说明至少 20 个字');
+        if (!DB::val('SELECT 1 FROM resource_categories WHERE id = ?', [$categoryId])) fail('请选择正确的分类');
+        if ($externalUrl !== '' && !preg_match('#^https?://#i', $externalUrl)) fail('外链地址需以 http(s):// 开头');
+
+        // 每日投稿次数
+        assert_daily_quota('resources', (int) $u['id'], Settings::int('limit.resource_per_day', 5), '投稿');
+
+        // 敏感词
+        $title = sensitive_filter($title);
+        $summary = sensitive_filter($summary);
+        $content = sensitive_filter($content);
+
+        $filePath = null;
+        $fileName = null;
+        $fileSize = 0;
+        $fileType = '';
+
+        // 浏览器直传到对象存储后回传的对象键
+        $objectKey = s_inp('objectKey', 300);
+        $objectName = s_inp('objectName', 200);
+        $objectSize = i_inp('objectSize', 0);
+
+        if (!empty($_FILES['file']) && is_array($_FILES['file']) && ($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $f = $_FILES['file'];
+            if ($f['error'] !== UPLOAD_ERR_OK) {
+                $msg = match ($f['error']) {
+                    UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => '文件超过服务器上传限制（请检查 php.ini 的 upload_max_filesize / post_max_size）',
+                    UPLOAD_ERR_PARTIAL => '文件上传中断，请重试',
+                    UPLOAD_ERR_NO_TMP_DIR => '服务器缺少临时目录',
+                    UPLOAD_ERR_CANT_WRITE => '服务器写入失败，请检查 uploads 目录权限',
+                    default => '文件上传失败（错误码 ' . $f['error'] . '）',
+                };
+                fail($msg);
+            }
+            $maxMb = Settings::int('upload.max_mb', (int) ($GLOBALS['__cfg']['max_upload_mb'] ?? 50));
+            if ($maxMb < 1) $maxMb = 1;
+            if ($f['size'] > $maxMb * 1024 * 1024) fail("文件超过大小限制（最大 {$maxMb}MB）");
+
+            $ext = safe_ext($f['name']);
+            $allow = allowed_upload_ext();
+            if (!in_array($ext, $allow, true)) {
+                fail('不支持的文件类型：' . ($ext ?: '未知') . '（允许：' . implode(' / ', array_slice($allow, 0, 12)) . ' 等）');
+            }
+
+            $sub = 'files/' . date('Y-m');
+            $dir = upload_dir($sub);
+            if (!is_dir($dir) && !@mkdir($dir, 0755, true)) fail('上传目录不可写，请检查 uploads 权限', 500);
+
+            $stored = random_name() . ($ext ? '.' . $ext : '');
+            $dest = $dir . '/' . $stored;
+            if (!@move_uploaded_file($f['tmp_name'], $dest)) fail('文件保存失败，请检查目录权限', 500);
+
+            $filePath = $sub . '/' . $stored;
+            $fileName = mb_substr(basename($f['name']), 0, 160, 'UTF-8');
+            $fileSize = (int) $f['size'];
+            $fileType = $ext;
+        }
+
+        // 直传结果：文件已在对象存储里，这里只收对象键。
+        // 注意必须放在"没有文件就报错"的校验之前 —— 否则直传成功的请求也会被拦下。
+        if ($filePath === null && $objectKey !== '' && Storage::isRemote() && self::isRemoteKey($objectKey)) {
+            $filePath = $objectKey;
+            $fileName = $objectName !== '' ? $objectName : basename($objectKey);
+            $fileSize = max(0, $objectSize);
+            $fileType = safe_ext($objectKey);
+        }
+
+        // 本地文件、直传对象、外链，三者必须有其一
+        if ($filePath === null && $externalUrl === '') {
+            fail('请上传资源文件或填写外链地址');
+        }
+
+        $staff = is_staff($u);
+        $auto = Settings::bool('resource.auto_approve');
+
+        $status = ($staff || $auto) ? 'approved' : 'pending';
+
+        $rid = DB::insert('resources', [
+            'title'         => $title,
+            'summary'       => $summary,
+            'content'       => $content,
+            'category_id'   => $categoryId,
+            'user_id'       => (int) $u['id'],
+            'file_path'     => $filePath,
+            'file_name'     => $fileName,
+            'file_size'     => $fileSize,
+            'file_type'     => $fileType,
+            'external_url'  => $externalUrl ?: null,
+            'version'       => $version,
+            'license'       => $license,
+            'points'        => $points,
+            'tags'          => $tags,
+            'status'        => $status,
+            'created_at'    => now_str(),
+            'updated_at'    => now_str(),
+        ]);
+
+        if ($staff) {
+            DB::exec('UPDATE resource_categories SET resource_count = resource_count + 1 WHERE id = ?', [$categoryId]);
+            DB::exec('UPDATE users SET resource_count = resource_count + 1 WHERE id = ?', [(int) $u['id']]);
+        } else {
+            $staffRows = DB::all("SELECT id FROM users WHERE role IN ('admin','moderator') AND status = 'active'");
+            foreach ($staffRows as $s) {
+                notify((int) $s['id'], 'system', '新的资源投稿', $u['username'] . ' 投稿了《' . $title . '》', '/admin.html#resources');
+            }
+        }
+
+        json_out([
+            'id'      => $rid,
+            'status'  => $status,
+            'message' => $staff ? '发布成功' : '已提交审核，通过后将获得积分奖励',
+        ], 201);
+    }
+
+    /** 编辑 */
+    public static function update(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $id = (int) ($p['id'] ?? 0);
+        $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
+        if (!$r) fail('资源不存在', 404);
+        if (!can_manage($u, (int) $r['user_id'])) fail('无权修改该资源', 403);
+
+        $title = inp('title') !== null ? s_inp('title', 100) : $r['title'];
+        $summary = inp('summary') !== null ? s_inp('summary', 300) : $r['summary'];
+        $content = inp('content') !== null ? s_inp('content', 30000) : $r['content'];
+        $points = inp('points') !== null ? max(0, min(999, i_inp('points', (int) $r['points']))) : (int) $r['points'];
+        $categoryId = inp('categoryId') !== null ? i_inp('categoryId', (int) $r['category_id']) : (int) $r['category_id'];
+        $tags = inp('tags') !== null ? s_inp('tags', 200) : $r['tags'];
+
+        if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
+
+        DB::update('resources', [
+            'title'       => $title,
+            'summary'     => $summary,
+            'content'     => $content,
+            'points'      => $points,
+            'category_id' => $categoryId,
+            'tags'        => $tags,
+            'updated_at'  => now_str(),
+        ], 'id = ?', [$id]);
+
+        json_out(['ok' => true]);
+    }
+
+    /** 删除 */
+    public static function destroy(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $id = (int) ($p['id'] ?? 0);
+        $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
+        if (!$r) fail('资源不存在', 404);
+        if (!can_manage($u, (int) $r['user_id'])) fail('无权删除该资源', 403);
+
+        self::purge($r);
+        json_out(['ok' => true]);
+    }
+
+    /** 删除资源及其关联数据与文件 */
+    public static function purge(array $r): void
+    {
+        $id = (int) $r['id'];
+        if (!empty($r['file_path'])) {
+            // 本地文件或对象存储对象（直传的文件在远端，只 unlink 会留下孤儿）
+            Storage::deleteByPath($r['file_path']);
+        }
+        DB::exec('DELETE FROM resource_comments WHERE resource_id = ?', [$id]);
+        DB::exec('DELETE FROM downloads WHERE resource_id = ?', [$id]);
+        DB::exec('DELETE FROM favorites WHERE resource_id = ?', [$id]);
+        DB::exec("DELETE FROM likes WHERE target_type = 'resource' AND target_id = ?", [$id]);
+        DB::exec('DELETE FROM resources WHERE id = ?', [$id]);
+        DB::exec('UPDATE resource_categories SET resource_count = CASE WHEN resource_count > 0 THEN resource_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['category_id']]);
+        DB::exec('UPDATE users SET resource_count = CASE WHEN resource_count > 0 THEN resource_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['user_id']]);
+    }
+
+    /** 点赞 */
+    public static function like(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $uid = (int) $u['id'];
+        $id = (int) ($p['id'] ?? 0);
+        $r = DB::one("SELECT id, user_id, title FROM resources WHERE id = ? AND status = 'approved'", [$id]);
+        if (!$r) fail('资源不存在', 404);
+
+        $exists = DB::one("SELECT id FROM likes WHERE user_id = ? AND target_type = 'resource' AND target_id = ?", [$uid, $id]);
+        if ($exists) {
+            DB::exec('DELETE FROM likes WHERE id = ?', [(int) $exists['id']]);
+            DB::exec('UPDATE resources SET like_count = CASE WHEN like_count > 0 THEN like_count - 1 ELSE 0 END WHERE id = ?', [$id]);
+            $liked = false;
+        } else {
+            DB::insert('likes', ['user_id' => $uid, 'target_type' => 'resource', 'target_id' => $id, 'created_at' => now_str()]);
+            DB::exec('UPDATE resources SET like_count = like_count + 1 WHERE id = ?', [$id]);
+            $liked = true;
+            if ((int) $r['user_id'] !== $uid) {
+                add_points((int) $r['user_id'], pts('like', 2), '资源被点赞');
+                notify((int) $r['user_id'], 'like', '你的资源收到了新点赞', $u['username'] . ' 赞了《' . $r['title'] . '》', '/resource.html?id=' . $id);
+            }
+        }
+        $count = (int) DB::val('SELECT like_count FROM resources WHERE id = ?', [$id]);
+        json_out(['liked' => $liked, 'count' => $count]);
+    }
+
+    /** 收藏 */
+    public static function favorite(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $uid = (int) $u['id'];
+        $id = (int) ($p['id'] ?? 0);
+        if (!DB::val('SELECT 1 FROM resources WHERE id = ?', [$id])) fail('资源不存在', 404);
+
+        $exists = DB::val('SELECT 1 FROM favorites WHERE user_id = ? AND resource_id = ?', [$uid, $id]);
+        if ($exists) {
+            DB::exec('DELETE FROM favorites WHERE user_id = ? AND resource_id = ?', [$uid, $id]);
+            json_out(['favorited' => false]);
+        }
+        DB::insert('favorites', ['user_id' => $uid, 'resource_id' => $id, 'created_at' => now_str()]);
+        json_out(['favorited' => true]);
+    }
+
+    /** 发表评论 */
+    public static function commentCreate(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $id = (int) ($p['id'] ?? 0);
+        $content = s_inp('content', 2000);
+        if (mb_strlen($content, 'UTF-8') < 2) fail('评论内容太短');
+
+        assert_daily_quota('resource_comments', (int) $u['id'], Settings::int('limit.comment_per_day', 50), '评论');
+        $content = sensitive_filter($content);
+
+        $r = DB::one('SELECT id, user_id, title FROM resources WHERE id = ?', [$id]);
+        if (!$r) fail('资源不存在', 404);
+
+        $rating = null;
+        $rawRating = i_inp('rating', 0);
+        if ($rawRating > 0) $rating = max(1, min(5, $rawRating));
+
+        $cid = DB::insert('resource_comments', [
+            'resource_id' => $id,
+            'user_id'     => (int) $u['id'],
+            'content'     => $content,
+            'rating'      => $rating,
+            'status'      => 'visible',
+            'created_at'  => now_str(),
+        ]);
+
+        DB::exec('UPDATE resources SET comment_count = comment_count + 1 WHERE id = ?', [$id]);
+        if ($rating) {
+            DB::exec('UPDATE resources SET rating_sum = rating_sum + ?, rating_count = rating_count + 1 WHERE id = ?', [$rating, $id]);
+        }
+        if ((int) $r['user_id'] !== (int) $u['id']) {
+            notify((int) $r['user_id'], 'comment', '你的资源收到新评论', $u['username'] . '：' . mb_substr($content, 0, 40, 'UTF-8'), '/resource.html?id=' . $id);
+        }
+
+        json_out([
+            'id'        => $cid,
+            'content'   => $content,
+            'rating'    => $rating,
+            'createdAt' => now_str(),
+        ], 201);
+    }
+
+    /** 删除评论 */
+    public static function commentDelete(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $cid = (int) ($p['cid'] ?? 0);
+        $c = DB::one('SELECT * FROM resource_comments WHERE id = ?', [$cid]);
+        if (!$c) fail('评论不存在', 404);
+        if (!can_manage($u, (int) $c['user_id'])) fail('无权删除', 403);
+
+        DB::exec("UPDATE resource_comments SET status = 'hidden' WHERE id = ?", [$cid]);
+        DB::exec('UPDATE resources SET comment_count = CASE WHEN comment_count > 0 THEN comment_count - 1 ELSE 0 END WHERE id = ?', [(int) $c['resource_id']]);
+        if ($c['rating']) {
+            DB::exec('UPDATE resources SET rating_sum = CASE WHEN rating_sum >= ? THEN rating_sum - ? ELSE 0 END, rating_count = CASE WHEN rating_count > 0 THEN rating_count - 1 ELSE 0 END WHERE id = ?',
+                [(int) $c['rating'], (int) $c['rating'], (int) $c['resource_id']]);
+        }
+        json_out(['ok' => true]);
+    }
+}

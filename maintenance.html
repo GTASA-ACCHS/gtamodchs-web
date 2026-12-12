@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>维护中 — 请稍后再来</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pages.css">
+<style>
+  .mnt-wrap {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 40px 20px;
+    text-align: center;
+    position: relative;
+  }
+  .mnt-card { max-width: 520px; position: relative; z-index: 1; }
+  .mnt-mark {
+    width: 64px; height: 64px; margin: 0 auto 26px;
+    border-radius: 18px;
+    display: grid; place-items: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    color: var(--brand);
+  }
+  .mnt-title {
+    font-size: clamp(24px, 4vw, 34px);
+    font-weight: 750; letter-spacing: -.03em;
+    margin-bottom: 14px;
+  }
+  .mnt-text {
+    font-size: 14.5px; line-height: 1.9;
+    color: var(--text-2); margin-bottom: 10px;
+    white-space: pre-wrap;
+  }
+  .mnt-sub { font-size: 12.5px; color: var(--text-3); margin-top: 22px; }
+  .mnt-dots { display: flex; gap: 6px; justify-content: center; margin-top: 30px; }
+  .mnt-dots i {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--brand); opacity: .25;
+    animation: mntPulse 1.6s ease-in-out infinite;
+  }
+  .mnt-dots i:nth-child(2) { animation-delay: .2s; }
+  .mnt-dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes mntPulse {
+    0%, 100% { opacity: .2; transform: scale(.9); }
+    50% { opacity: .9; transform: scale(1.1); }
+  }
+  @media (prefers-reduced-motion: reduce) { .mnt-dots i { animation: none; opacity: .5; } }
+</style>
+</head>
+<body>
+<div class="mnt-wrap">
+  <div class="mnt-card">
+    <div class="mnt-mark">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3a9 9 0 1 0 9 9"/>
+        <path d="M21 3v5h-5"/>
+        <circle cx="12" cy="12" r="2.6"/>
+      </svg>
+    </div>
+    <div class="mnt-title" id="mnt-title">站点正在维护</div>
+    <div class="mnt-text" id="mnt-text">我们正在升级站点，请稍后再来。</div>
+    <div class="mnt-dots"><i></i><i></i><i></i></div>
+    <div class="mnt-sub" id="mnt-sub">升级通常很快完成，感谢耐心等待</div>
+  </div>
+</div>
+
+<script type="module">
+  const $ = (s) => document.querySelector(s);
+  try {
+    const res = await fetch('api.php?p=site/meta', { credentials: 'same-origin', cache: 'no-store' });
+    const d = await res.json();
+    if (d && d.name) document.title = '维护中 — ' + d.name;
+    if (d && d.maintenance && d.maintenance.message) {
+      $('#mnt-text').textContent = d.maintenance.message;
+    }
+    if (d && !d.maintenance) {
+      // 维护已关闭：直接回首页
+      location.replace('index.html');
+    }
+  } catch (_) { /* 拿不到就显示默认文案 */ }
+  document.documentElement.setAttribute('data-ready', '1');
+</script>
+</body>
+</html>

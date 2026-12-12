@@ -1,0 +1,19 @@
+{
+  "id": "aurora",
+  "name": "星云暗夜",
+  "author": "Nebula Hub",
+  "version": "1.0.0",
+  "description": "深空底色、玻璃卡片与星云光晕。站点默认主题，样式内置于 core，无法删除。",
+  "builtin": true,
+  "supports": ["dark"],
+  "defaultMode": "dark",
+  "preview": {
+    "bg": "#07080d",
+    "surface": "#12141d",
+    "accent": "#7c5cff",
+    "text": "#eef0f7",
+    "darkBg": "#07080d",
+    "darkSurface": "#12141d"
+  },
+  "notes": "样式由 css/base.css 提供，本目录仅用于在后台登记与展示。"
+}

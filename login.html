@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>document.documentElement.setAttribute("data-pending","1")</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 — Nebula Hub</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-page="login">
+<div class="auth-wrap">
+  <aside class="auth-visual">
+    <a class="brand" href="index.html" style="position:relative;z-index:1">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.4" transform="rotate(-28 12 12)"/></svg></span>
+      <span>Nebula <span class="hl">Hub</span></span>
+    </a>
+    <div>
+      <div class="auth-quote">
+        <h2>回来继续<br>你的探索</h2>
+        <p>资源、讨论、积分与创作收益，都在这里等你。<br>每一次下载，都是对作者的一次支持。</p>
+      </div>
+      <div class="auth-feats">
+        <div class="auth-feat"><span class="fi">✦</span><span>20+ 精选资源，全部人工审核</span></div>
+        <div class="auth-feat"><span class="fi">✦</span><span>下载产生的积分 80% 归创作者</span></div>
+        <div class="auth-feat"><span class="fi">✦</span><span>6 个技术板块，真实不灌水的讨论</span></div>
+      </div>
+    </div>
+    <div class="text-3" style="font-size:12px;position:relative;z-index:1">© 2026 Nebula Hub</div>
+  </aside>
+
+  <main class="auth-panel">
+    <div class="auth-card">
+      <h1 class="auth-title">登录账号</h1>
+      <p class="auth-sub">使用用户名或邮箱登录 Nebula Hub</p>
+
+      <form class="auth-form" id="auth-form" novalidate>
+        <div class="field">
+          <label class="label" for="f-login">用户名 / 邮箱</label>
+          <input class="input input-lg" id="f-login" name="login" type="text" placeholder="admin 或 you@example.com" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label class="label" for="f-pwd">密码</label>
+          <input class="input input-lg" id="f-pwd" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" required>
+        </div>
+        <div class="row between">
+          <label class="checkbox"><input type="checkbox" checked> 7 天内免登录</label>
+          <a href="help.html" style="font-size:12.5px;color:var(--text-3)">忘记密码？</a>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" type="submit" id="submit-btn">登录</button>
+      </form>
+
+      <div class="auth-alt">
+        <a href="forgot.html">忘记密码？</a>
+        <span class="text-3" style="margin:0 6px">·</span>
+        还没有账号？<a href="register.html">免费注册 →</a></div>
+
+      <div class="demo-accounts">
+        <div class="demo-title">演示账号（点击自动填充）</div>
+        <div class="demo-btns">
+          <button data-demo="admin|Admin@123456">管理员</button>
+          <button data-demo="moderator|Mod@123456">版主</button>
+          <button data-demo="alice|Alice@123456">普通用户</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script type="module" src="js/auth.js"></script>
+</body>
+</html>

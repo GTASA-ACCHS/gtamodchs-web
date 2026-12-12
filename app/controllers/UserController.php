@@ -1,0 +1,316 @@
+<?php
+/**
+ * 用户：资料 / 通知 / 积分 / 收藏 / 作品
+ */
+class UserController
+{
+    public static function profile(array $u, ?array $viewer): array
+    {
+        $uid = (int) $u['id'];
+        $checkinDays = (int) DB::val('SELECT COUNT(*) FROM checkins WHERE user_id = ?', [$uid]);
+        $likesReceived = (int) DB::val(
+            'SELECT (SELECT COALESCE(SUM(like_count),0) FROM resources WHERE user_id = ?)
+                  + (SELECT COALESCE(SUM(like_count),0) FROM topics WHERE user_id = ?)',
+            [$uid, $uid]
+        );
+        $downloads = (int) DB::val('SELECT COUNT(*) FROM downloads WHERE user_id = ?', [$uid]);
+        $isMe = $viewer && (int) $viewer['id'] === $uid;
+        $isAdmin = $viewer && $viewer['role'] === 'admin';
+
+        $out = [
+            'id'            => $uid,
+            'username'      => $u['username'],
+            'avatar'        => $u['avatar'],
+            'bio'           => $u['bio'],
+            'signature'     => $u['signature'],
+            'role'          => $u['role'],
+            'points'        => (int) $u['points'],
+            'level'         => level_of($u['points']),
+            'topicCount'    => (int) $u['topic_count'],
+            'replyCount'    => (int) $u['reply_count'],
+            'resourceCount' => (int) $u['resource_count'],
+            'createdAt'     => $u['created_at'],
+            'checkinDays'   => $checkinDays,
+            'likesReceived' => $likesReceived,
+            'downloadCount' => $downloads,
+            'isMe'          => $isMe,
+        ];
+        if ($isMe || $isAdmin) $out['email'] = $u['email'];
+        return $out;
+    }
+
+    public static function me(array $p): void
+    {
+        $u = require_login();
+        json_out(['user' => self::profile($u, $u)]);
+    }
+
+    public static function updateMe(array $p): void
+    {
+        $u = require_login();
+        $data = [];
+        if (inp('bio') !== null) $data['bio'] = s_inp('bio', 200);
+        if (inp('signature') !== null) $data['signature'] = s_inp('signature', 100);
+        if (!$data) fail('没有需要更新的内容');
+        DB::update('users', $data, 'id = ?', [(int) $u['id']]);
+        json_out(['ok' => true]);
+    }
+
+    public static function avatar(array $p): void
+    {
+        $u = require_login();
+        if (empty($_FILES['avatar']) || ($_FILES['avatar']['error'] ?? 0) !== UPLOAD_ERR_OK) {
+            fail('请选择头像图片');
+        }
+        $f = $_FILES['avatar'];
+        if ($f['size'] > 3 * 1024 * 1024) fail('头像不能超过 3MB');
+        $ext = safe_ext($f['name']);
+        if (!in_array($ext, ResourceController::IMAGE_EXT, true)) fail('头像仅支持 PNG / JPG / WEBP / GIF');
+
+        $dir = upload_dir('avatars');
+        $name = random_name() . '.' . $ext;
+        if (!@move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) fail('头像保存失败，请检查 uploads 目录权限', 500);
+
+        $old = $u['avatar'];
+        DB::update('users', ['avatar' => 'avatars/' . $name], 'id = ?', [(int) $u['id']]);
+        if ($old && str_starts_with($old, 'avatars/')) {
+            $abs = ROOT . '/uploads/' . $old;
+            if (is_file($abs)) @unlink($abs);
+        }
+        json_out(['avatar' => 'avatars/' . $name]);
+    }
+
+    public static function password(array $p): void
+    {
+        $u = require_login();
+        $oldPwd = (string) inp('oldPassword', '');
+        $newPwd = (string) inp('newPassword', '');
+        if (!password_verify($oldPwd, $u['password'])) fail('原密码不正确');
+        if (strlen($newPwd) < 8 || !preg_match('/[a-zA-Z]/', $newPwd) || !preg_match('/\d/', $newPwd)) {
+            fail('新密码需 8 位以上且含字母与数字');
+        }
+        DB::update('users', ['password' => password_hash($newPwd, PASSWORD_BCRYPT)], 'id = ?', [(int) $u['id']]);
+        json_out(['ok' => true]);
+    }
+
+    public static function notifications(array $p): void
+    {
+        $u = require_login();
+        [$page, $size, $offset] = page_params(20, 60);
+        $uid = (int) $u['id'];
+        $total = (int) DB::val('SELECT COUNT(*) FROM notifications WHERE user_id = ?', [$uid]);
+        $rows = DB::all(
+            'SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT ' . (int) $size . ' OFFSET ' . (int) $offset,
+            [$uid]
+        );
+        $items = [];
+        foreach ($rows as $n) {
+            $items[] = [
+                'id'        => (int) $n['id'],
+                'type'      => $n['type'],
+                'title'     => $n['title'],
+                'content'   => $n['content'],
+                'link'      => $n['link'],
+                'read'      => (bool) $n['is_read'],
+                'createdAt' => $n['created_at'],
+            ];
+        }
+        json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    public static function readNotifications(array $p): void
+    {
+        $u = require_login();
+        $id = i_inp('id', 0);
+        if ($id) {
+            DB::exec('UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?', [$id, (int) $u['id']]);
+        } else {
+            DB::exec('UPDATE notifications SET is_read = 1 WHERE user_id = ?', [(int) $u['id']]);
+        }
+        json_out(['ok' => true]);
+    }
+
+    public static function points(array $p): void
+    {
+        $u = require_login();
+        [$page, $size, $offset] = page_params(20, 60);
+        $uid = (int) $u['id'];
+        $total = (int) DB::val('SELECT COUNT(*) FROM point_logs WHERE user_id = ?', [$uid]);
+        $rows = DB::all(
+            'SELECT * FROM point_logs WHERE user_id = ? ORDER BY id DESC LIMIT ' . (int) $size . ' OFFSET ' . (int) $offset,
+            [$uid]
+        );
+        $items = [];
+        foreach ($rows as $r) {
+            $items[] = [
+                'id' => (int) $r['id'], 'amount' => (int) $r['amount'], 'balance' => (int) $r['balance'],
+                'reason' => $r['reason'], 'createdAt' => $r['created_at'],
+            ];
+        }
+        json_out([
+            'balance' => (int) DB::val('SELECT points FROM users WHERE id = ?', [$uid]),
+            'items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size,
+            'pages' => max(1, (int) ceil($total / $size)),
+        ]);
+    }
+
+    public static function favorites(array $p): void
+    {
+        $u = require_login();
+        [$page, $size, $offset] = page_params(12, 60);
+        $uid = (int) $u['id'];
+        $total = (int) DB::val(
+            "SELECT COUNT(*) FROM favorites f JOIN resources r ON r.id = f.resource_id WHERE f.user_id = ? AND r.status = 'approved'",
+            [$uid]
+        );
+        $rows = DB::all(
+            "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon, c.slug AS cat_slug, c.color AS cat_color,
+                    u.username AS author_name, u.avatar AS author_avatar, f.created_at AS fav_at
+             FROM favorites f
+             JOIN resources r ON r.id = f.resource_id
+             JOIN resource_categories c ON c.id = r.category_id
+             LEFT JOIN users u ON u.id = r.user_id
+             WHERE f.user_id = ? AND r.status = 'approved'
+             ORDER BY f.created_at DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            [$uid]
+        );
+        $items = [];
+        foreach ($rows as $r) {
+            $items[] = [
+                'id'       => (int) $r['id'],
+                'title'    => $r['title'],
+                'summary'  => $r['summary'],
+                'points'   => (int) $r['points'],
+                'downloads' => (int) $r['download_count'],
+                'rating'   => (int) $r['rating_count'] > 0 ? round((int) $r['rating_sum'] / (int) $r['rating_count'], 1) : 0,
+                'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon'], 'slug' => $r['cat_slug'], 'color' => $r['cat_color']],
+                'author'   => ['username' => $r['author_name'] ?? '已注销', 'avatar' => $r['author_avatar'] ?? null],
+                'favoritedAt' => $r['fav_at'],
+                'createdAt'   => $r['created_at'],
+            ];
+        }
+        json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    public static function myResources(array $p): void
+    {
+        $u = require_login();
+        [$page, $size, $offset] = page_params(12, 60);
+        $uid = (int) $u['id'];
+        $total = (int) DB::val('SELECT COUNT(*) FROM resources WHERE user_id = ?', [$uid]);
+        $rows = DB::all(
+            "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon
+             FROM resources r JOIN resource_categories c ON c.id = r.category_id
+             WHERE r.user_id = ? ORDER BY r.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            [$uid]
+        );
+        $items = [];
+        foreach ($rows as $r) {
+            $items[] = [
+                'id' => (int) $r['id'], 'title' => $r['title'], 'summary' => $r['summary'],
+                'status' => $r['status'], 'points' => (int) $r['points'],
+                'downloads' => (int) $r['download_count'], 'views' => (int) $r['view_count'],
+                'rejectReason' => $r['reject_reason'],
+                'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon']],
+                'createdAt' => $r['created_at'],
+            ];
+        }
+        json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    public static function myDownloads(array $p): void
+    {
+        $u = require_login();
+        [$page, $size, $offset] = page_params(12, 60);
+        $uid = (int) $u['id'];
+        $total = (int) DB::val('SELECT COUNT(*) FROM downloads WHERE user_id = ?', [$uid]);
+        $rows = DB::all(
+            "SELECT d.*, r.title, r.points, u.username AS author
+             FROM downloads d
+             JOIN resources r ON r.id = d.resource_id
+             LEFT JOIN users u ON u.id = r.user_id
+             WHERE d.user_id = ? ORDER BY d.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            [$uid]
+        );
+        $items = [];
+        foreach ($rows as $d) {
+            $items[] = [
+                'id' => (int) $d['id'], 'resourceId' => (int) $d['resource_id'],
+                'title' => $d['title'], 'author' => $d['author'] ?? '已注销',
+                'points' => (int) $d['points'], 'createdAt' => $d['created_at'],
+            ];
+        }
+        json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    /** 他人主页 */
+    public static function show(array $p): void
+    {
+        require_installed();
+        $name = $p['username'] ?? '';
+        $u = DB::one("SELECT * FROM users WHERE username = ? AND status = 'active'", [$name]);
+        if (!$u) fail('用户不存在', 404);
+        json_out(['user' => self::profile($u, current_user())]);
+    }
+
+    public static function userResources(array $p): void
+    {
+        require_installed();
+        $name = $p['username'] ?? '';
+        $u = DB::one('SELECT id FROM users WHERE username = ?', [$name]);
+        if (!$u) fail('用户不存在', 404);
+        [$page, $size, $offset] = page_params(12, 60);
+        $uid = (int) $u['id'];
+
+        $total = (int) DB::val("SELECT COUNT(*) FROM resources WHERE user_id = ? AND status = 'approved'", [$uid]);
+        $rows = DB::all(
+            "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon, c.color AS cat_color, c.slug AS cat_slug
+             FROM resources r JOIN resource_categories c ON c.id = r.category_id
+             WHERE r.user_id = ? AND r.status = 'approved'
+             ORDER BY r.created_at DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            [$uid]
+        );
+        $items = [];
+        foreach ($rows as $r) {
+            $items[] = [
+                'id' => (int) $r['id'], 'title' => $r['title'], 'summary' => $r['summary'],
+                'points' => (int) $r['points'], 'downloads' => (int) $r['download_count'],
+                'rating' => (int) $r['rating_count'] > 0 ? round((int) $r['rating_sum'] / (int) $r['rating_count'], 1) : 0,
+                'tags' => $r['tags'] ? array_map('trim', explode(',', $r['tags'])) : [],
+                'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon'], 'color' => $r['cat_color'], 'slug' => $r['cat_slug']],
+                'author' => ['username' => $name],
+                'createdAt' => $r['created_at'],
+            ];
+        }
+        json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    public static function userTopics(array $p): void
+    {
+        require_installed();
+        $name = $p['username'] ?? '';
+        $u = DB::one('SELECT id FROM users WHERE username = ?', [$name]);
+        if (!$u) fail('用户不存在', 404);
+        [$page, $size, $offset] = page_params(15, 60);
+        $uid = (int) $u['id'];
+
+        $total = (int) DB::val("SELECT COUNT(*) FROM topics WHERE user_id = ? AND status = 'published'", [$uid]);
+        $rows = DB::all(
+            "SELECT t.*, b.name AS board_name, b.slug AS board_slug, b.icon AS board_icon
+             FROM topics t JOIN boards b ON b.id = t.board_id
+             WHERE t.user_id = ? AND t.status = 'published'
+             ORDER BY COALESCE(t.last_reply_at, t.created_at) DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            [$uid]
+        );
+        $items = [];
+        foreach ($rows as $t) {
+            $items[] = [
+                'id' => (int) $t['id'], 'title' => $t['title'], 'views' => (int) $t['views'],
+                'replies' => (int) $t['reply_count'], 'likes' => (int) $t['like_count'],
+                'board' => ['name' => $t['board_name'], 'slug' => $t['board_slug'], 'icon' => $t['board_icon']],
+                'createdAt' => $t['created_at'], 'lastReplyAt' => $t['last_reply_at'] ?: $t['created_at'],
+            ];
+        }
+        json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+}

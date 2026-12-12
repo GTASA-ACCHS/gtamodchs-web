@@ -1,0 +1,643 @@
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast } from './api.js';
+// 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
+// 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
+// 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
+let themeModPromise = null;
+
+function themeModule() {
+  if (!themeModPromise) {
+    themeModPromise = import('./theme.js').catch((e) => {
+      console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
+      return {
+        applyTheme: async () => {},
+        markReady: () => document.documentElement.setAttribute('data-ready', '1'),
+        armReadyFallback: () => {},
+        resolveMode: () => 'light',
+        currentTheme: () => ({ theme: 'aurora', mode: 'light' }),
+      };
+    });
+  }
+  return themeModPromise;
+}
+
+// 顶层兜底：不依赖 theme.js，2.5 秒后一定解除隐藏
+setTimeout(() => document.documentElement.setAttribute('data-ready', '1'), 2500);
+
+export { escapeHtml, timeAgo, fmtNum };
+
+/* ---------------- 图标 ---------------- */
+export const defaultIcon = (name, size = 18) => {
+  const p = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    close: '<path d="M18 6 6 18M6 6l12 12"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/>',
+    star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2 2 9.3l6.9-1z"/>',
+    heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+    chat: '<path d="M21 11.5a8.4 8.4 0 0 1-8.4 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.8a8.4 8.4 0 0 1-.9-3.8A8.4 8.4 0 0 1 12.4 3h.4a8.4 8.4 0 0 1 8.2 8.2z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.7 7.5l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    fire: '<path d="M12 2s4 4 4 8a4 4 0 0 1-8 0c0-1 .5-2 1-2.5C8 10 6 12 6 15a6 6 0 0 0 12 0c0-6-6-8-6-13z"/>',
+    layers: '<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+    sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8M17.7 6.3l-2.8 2.8M9.1 14.9l-2.8 2.8"/>',
+  }[name] || '';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+};
+
+/* ---------------- 主题接口 ----------------
+   主题可以通过 setIcon / setRenderer 替换这些渲染结果，
+   所有页面无需改动，因为页面拿到的是这里导出的包装函数。 */
+const RENDERERS = { resCard: null, featCard: null, catIcon: null, brandMark: null };
+let iconImpl = defaultIcon;
+let siteAssets = {};
+
+/** 站点素材（站长在后台「外观」里上传的 Logo / 大图 / 背景 / 图标） */
+export function setSiteAssets(a) { siteAssets = a && typeof a === 'object' ? a : {}; }
+export function getAssets() { return siteAssets; }
+
+export function setIcon(fn) { iconImpl = typeof fn === 'function' ? fn : defaultIcon; }
+export function setRenderer(name, fn) {
+  if (!(name in RENDERERS)) return;
+  RENDERERS[name] = typeof fn === 'function' ? fn : null;
+}
+export function hasRenderer(name) { return !!RENDERERS[name]; }
+
+export function icon(name, size = 18) { return iconImpl(name, size); }
+
+/** 品牌标记（导航与页脚共用），主题可替换成自己的图形 */
+export const defaultBrandMark = `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.4" transform="rotate(-28 12 12)"/></svg>`;
+export function brandMark() {
+  // 站长上传的 Logo 优先级最高：换主题也应该保留自己的品牌
+  if (siteAssets.logo && siteAssets.logo.url) {
+    return `<img class="brand-img" src="${siteAssets.logo.url}" alt="">`;
+  }
+  return RENDERERS.brandMark ? RENDERERS.brandMark() : defaultBrandMark;
+}
+
+/** 分类图标：默认直接用数据库里的 emoji，主题可换成 SVG 图标集 */
+export function catIcon(emoji, cat) {
+  if (RENDERERS.catIcon) return RENDERERS.catIcon(cat || {});
+  return escapeHtml(emoji || '');
+}
+
+/* ---------------- 头像 / 等级 ---------------- */
+const GRADS = [
+  ['#7c5cff', '#22d3ee'], ['#f472b6', '#fb923c'], ['#34d399', '#22d3ee'],
+  ['#fbbf24', '#f472b6'], ['#60a5fa', '#a78bfa'], ['#fb7185', '#fbbf24'],
+];
+function gradOf(name) {
+  let h = 0;
+  for (let i = 0; i < String(name || '').length; i++) h = (h * 31 + name.charCodeAt(i)) % 997;
+  return GRADS[h % GRADS.length];
+}
+export function avatarUrl(u) {
+  if (!u?.avatar) return '';
+  return u.avatar.startsWith('http') ? u.avatar : 'uploads/' + u.avatar;
+}
+export function avatarHtml(u, cls = '') {
+  if (!u) return `<span class="avatar ${cls}">?</span>`;
+  const url = avatarUrl(u);
+  const name = escapeHtml(u.username || '?');
+  if (url) return `<span class="avatar ${cls}"><img src="${url}" alt="${name}" loading="lazy"></span>`;
+  const [a, b] = gradOf(u.username);
+  const initial = String(u.username || '?').slice(0, 1).toUpperCase();
+  return `<span class="avatar ${cls}" style="--av-a:${a};--av-b:${b}">${initial}</span>`;
+}
+
+export function levelBadge(points) {
+  const lv = levelOf(points);
+  return `<span class="tag" style="color:${lv.color};border-color:${lv.color}33;background:${lv.color}14">Lv${lv.lv} ${lv.name}</span>`;
+}
+
+export function stars(rating, size = 12) {
+  const r = Math.round(Number(rating) * 2) / 2 || 0;
+  let h = '';
+  for (let i = 1; i <= 5; i++) {
+    const on = r >= i;
+    const half = !on && r >= i - 0.5;
+    h += `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${on || half ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>`;
+  }
+  return `<span class="stars" style="color:#fbbf24;display:inline-flex;gap:1px">${h}</span>`;
+}
+
+/* ---------------- 站点信息 ---------------- */
+let siteMetaCache = null;
+export async function getSiteMeta() {
+  if (siteMetaCache) return siteMetaCache;
+  try {
+    siteMetaCache = await api('/api/site/meta');
+  } catch (e) {
+    // 503：可能是未安装，也可能是维护中，按后端标记分流
+    if (e && e.status === 503) {
+      if (e.data && e.data.maintenance) {
+        location.replace('maintenance.html');
+      } else {
+        location.replace('install.php');
+      }
+      return { name: 'Nebula Hub', slogan: '', description: '' };
+    }
+    siteMetaCache = { name: 'Nebula Hub', slogan: '', description: '高质量资源下载与技术社区' };
+  }
+  return siteMetaCache;
+}
+
+/* ---------------- 主题引导 ---------------- */
+/**
+ * 不分导航布局的页面（后台、登录/注册）也调一次，
+ * 保证主题、明暗与"防闪烁隐藏"都被正确解除。
+ */
+export async function bootTheme() {
+  try {
+    const meta = await getSiteMeta();
+    setSiteAssets(meta && meta.assets);
+    applyAssets();
+    const t = await themeModule();
+    await t.applyTheme(meta);
+  } catch (e) { /* 主题失败不影响页面 */ console.warn('[theme]', e); }
+  document.documentElement.setAttribute('data-ready', '1');
+}
+
+/** 应用 SEO：标题、描述、关键词、站长验证 */
+function applySeo(meta) {
+  if (!meta) return;
+  const seo = meta.seo || {};
+  const name = meta.name || '';
+
+  // 首页用 SEO 标题；内页保留自身的页面名，只替换品牌
+  const isHome = /(^|\/)(index\.html)?$/.test(location.pathname);
+  if (isHome && seo.title) {
+    document.title = meta.slogan ? `${seo.title} — ${meta.slogan}` : seo.title;
+  } else if (name && name !== 'Nebula Hub') {
+    document.title = document.title.replace(/Nebula Hub/g, name);
+  }
+
+  const setMeta = (attr, key, val) => {
+    if (!val) return;
+    let el = document.querySelector(`meta[${attr}="${key}"]`);
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute(attr, key);
+      document.head.appendChild(el);
+    }
+    el.setAttribute('content', val);
+  };
+  setMeta('name', 'description', seo.description || meta.description);
+  setMeta('name', 'keywords', seo.keywords);
+  if (seo.verify) setMeta('name', 'google-site-verification', seo.verify);
+}
+
+/** 公告弹窗：按会话 / 每天 / 仅一次 控制频率 */
+function maybeShowNotice(meta) {
+  const n = meta && meta.notice;
+  if (!n || !n.content) return;
+
+  const stamp = String(n.content).length + '-' + String(n.content).slice(0, 24);
+  const key = 'nb_notice_' + stamp;
+  const today = new Date().toISOString().slice(0, 10);
+
+  try {
+    if (n.freq === 'once' && localStorage.getItem(key)) return;
+    if (n.freq === 'day' && localStorage.getItem(key) === today) return;
+    if (n.freq === 'session' && sessionStorage.getItem(key)) return;
+    localStorage.setItem(key, n.freq === 'day' ? today : '1');
+    sessionStorage.setItem(key, '1');
+  } catch (_) { /* 隐私模式忽略 */ }
+
+  setTimeout(() => {
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = `
+      <div class="modal notice-modal" style="max-width:460px">
+        <div class="modal-title">${escapeHtml(n.title || '站点公告')}</div>
+        <div class="notice-body">${escapeHtml(n.content).replace(/\n/g, '<br>')}</div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" data-ok>知道了</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.querySelector('[data-ok]').onclick = close;
+    mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  }, 600);
+}
+
+/** 把站长上传的 favicon / 页面背景应用到文档 */
+export function applyAssets() {
+  const fav = siteAssets.favicon;
+  if (fav && fav.url) {
+    let link = document.querySelector('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.type = fav.ext === 'svg' ? 'image/svg+xml' : 'image/png';
+    link.href = fav.url;
+  }
+
+  const bg = siteAssets.background;
+  if (bg && bg.url) {
+    document.documentElement.style.setProperty('--site-bg-image', `url("${bg.url}")`);
+  } else {
+    document.documentElement.style.removeProperty('--site-bg-image');
+  }
+}
+
+/* ---------------- 当前用户 ---------------- */
+let meCache = null;
+let mePromise = null;
+
+export async function getMe(force = false) {
+  if (!force && meCache) return meCache;
+  if (!force && mePromise) return mePromise;
+  mePromise = api('/api/auth/me')
+    .then((d) => { meCache = d.user; return meCache; })
+    .catch(() => { meCache = null; return null; })
+    .finally(() => { mePromise = null; });
+  return mePromise;
+}
+export function setMe(u) { meCache = u; }
+export function isStaff(u) { return !!u && (u.role === 'admin' || u.role === 'moderator'); }
+
+export function requireLogin() {
+  const next = encodeURIComponent(location.pathname + location.search);
+  location.href = `/login.html?next=${next}`;
+  return false;
+}
+
+/* ---------------- 布局 ---------------- */
+const LINKS = [
+  ['home', 'index.html', '首页'],
+  ['resources', 'resources.html', '资源库'],
+  ['forum', 'forum.html', '论坛'],
+  ['leaderboard', 'leaderboard.html', '排行榜'],
+];
+
+export async function initLayout(active = '') {
+  const navHost = document.getElementById('site-nav');
+  const [me, meta] = await Promise.all([getMe(), getSiteMeta()]);
+
+  // 维护模式：非管理员直接去维护页（site/meta 是放行的，所以必须主动判断）
+  if (meta && meta.maintenance && meta.maintenance.enabled && !isStaff(me)) {
+    location.replace('maintenance.html');
+    return me;
+  }
+
+  setSiteAssets(meta && meta.assets);
+  applyAssets();
+  try {
+    const t = await themeModule();
+    await t.applyTheme(meta);
+  } catch (e) { console.warn('[theme] 应用失败，沿用默认样式', e); }
+
+  const brandName = meta?.name || 'Nebula Hub';
+  const brandHTML = brandName === 'Nebula Hub'
+    ? 'Nebula <span class="hl">Hub</span>'
+    : escapeHtml(brandName);
+  const siteDesc = meta?.description || '高质量资源与技术社区';
+  if (brandName !== 'Nebula Hub') {
+    document.title = document.title.replace(/Nebula Hub/g, brandName);
+  }
+
+  if (navHost) {
+    navHost.innerHTML = `
+      <header class="nav">
+        <div class="nav-inner">
+          <a class="brand" href="index.html">
+            <span class="brand-mark">${brandMark()}</span>
+            <span>${brandHTML}</span>
+          </a>
+          <nav class="nav-links">
+            ${LINKS.map(([k, href, label]) => `<a class="nav-link ${active === k ? 'active' : ''}" href="${href}">${label}</a>`).join('')}
+          </nav>
+          <form class="nav-search" id="nav-search">
+            ${icon('search', 15).replace('<svg', '<svg class="icon"')}
+            <input type="search" name="q" placeholder="搜索资源、帖子…" autocomplete="off">
+            <kbd>/</kbd>
+          </form>
+          <div class="nav-actions" id="nav-actions"></div>
+          <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="菜单">${icon('menu', 20)}</button>
+        </div>
+      </header>
+      <div class="mobile-nav" id="mobile-nav">
+        ${LINKS.map(([k, href, label]) => `<a class="${active === k ? 'active' : ''}" href="${href}">${label}</a>`).join('')}
+        <a href="publish.html">发布资源</a>
+        <div id="mobile-actions" style="margin-top:6px;display:flex;gap:8px"></div>
+      </div>`;
+
+    renderActions(me);
+
+    document.getElementById('nav-search')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = new FormData(e.target).get('q')?.toString().trim();
+      if (q) location.href = `search.html?q=${encodeURIComponent(q)}`;
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+        e.preventDefault();
+        document.getElementById('nav-search')?.querySelector('input')?.focus();
+      }
+    });
+
+    const mt = document.getElementById('menu-toggle');
+    const mn = document.getElementById('mobile-nav');
+    mt?.addEventListener('click', () => {
+      mn.classList.toggle('open');
+      mt.innerHTML = mn.classList.contains('open') ? icon('close', 20) : icon('menu', 20);
+    });
+  }
+
+  const footHost = document.getElementById('site-footer');
+  if (footHost) {
+    footHost.innerHTML = `
+      <footer class="footer">
+        <div class="container">
+          <div class="footer-grid">
+            <div>
+              <a class="brand" href="index.html" style="margin-bottom:12px">
+                <span class="brand-mark">${brandMark()}</span>
+                <span>${brandHTML}</span>
+              </a>
+              <p class="text-3" style="font-size:13px;max-width:280px;margin-top:10px">${escapeHtml(siteDesc)}</p>
+            </div>
+            <div>
+              <div class="footer-title">资源</div>
+              <a href="resources.html?sort=latest">最新发布</a>
+              <a href="resources.html?sort=hot">热门资源</a>
+              <a href="publish.html">我要投稿</a>
+            </div>
+            <div>
+              <div class="footer-title">社区</div>
+              <a href="forum.html">全部板块</a>
+              <a href="leaderboard.html">贡献榜</a>
+              <a href="forum.html?board=notice">站务公告</a>
+            </div>
+            <div>
+              <div class="footer-title">关于</div>
+              <a href="forum.html?board=notice">社区规则</a>
+              <a href="help.html">帮助中心</a>
+              <a href="admin.html">管理后台</a>
+            </div>
+          </div>
+          <div class="footer-bottom">
+            <span>
+              ${escapeHtml(meta?.copyright || ('© ' + new Date().getFullYear() + ' ' + brandName + ' · 保留所有权利'))}
+              ${meta?.icp ? ` · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener" class="footer-icp">${escapeHtml(meta.icp)}</a>` : ''}
+              ${meta?.email ? ` · <a href="mailto:${escapeHtml(meta.email)}" class="footer-icp">${escapeHtml(meta.email)}</a>` : ''}
+            </span>
+            <span class="mono" style="font-size:12px">${escapeHtml(meta?.slogan || '')}</span>
+          </div>
+          ${meta?.footerHtml ? `<div class="footer-custom">${meta.footerHtml}</div>` : ''}
+        </div>
+      </footer>`;
+  }
+
+  applySeo(meta);
+  maybeShowNotice(meta);
+
+  observeReveal();
+  document.documentElement.setAttribute('data-ready', '1');
+  return me;
+}
+
+function renderActions(me) {
+  const host = document.getElementById('nav-actions');
+  const mobile = document.getElementById('mobile-actions');
+
+  if (!me) {
+    if (host) host.innerHTML = `
+      <a class="btn btn-ghost btn-sm" href="login.html">登录</a>
+      <a class="btn btn-primary btn-sm" href="register.html">注册</a>`;
+    if (mobile) mobile.innerHTML = `<a class="btn btn-ghost btn-block" href="login.html">登录</a><a class="btn btn-primary btn-block" href="register.html">注册</a>`;
+    return;
+  }
+
+  if (host) {
+    host.innerHTML = `
+      <a class="points-chip" href="user.html#points" title="我的积分">✦ <span id="nav-points">${fmtNum(me.points)}</span></a>
+      <a class="icon-btn" href="notifications.html" title="通知" id="nav-bell">${icon('bell', 18)}<span class="dot hidden" id="nav-bell-dot"></span></a>
+      <div class="user-menu">
+        <button class="user-menu-btn" id="user-menu-btn">
+          ${avatarHtml(me, 'sm')}
+          <span style="font-size:13px;font-weight:600;max-width:90px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(me.username)}</span>
+          ${icon('down', 14)}
+        </button>
+        <div class="dropdown" id="user-dropdown">
+          <div class="dropdown-head">
+            <div style="font-weight:650">${escapeHtml(me.username)}</div>
+            <div class="text-3" style="font-size:12px">${levelBadge(me.points)}</div>
+          </div>
+          <a class="dropdown-item" href="user.html">${icon('user', 16)} 个人中心</a>
+          <a class="dropdown-item" href="user.html#resources">${icon('layers', 16)} 我的投稿</a>
+          <a class="dropdown-item" href="notifications.html">${icon('bell', 16)} 消息通知</a>
+          <a class="dropdown-item" href="publish.html">${icon('upload', 16)} 发布资源</a>
+          <div class="dropdown-sep"></div>
+          ${isStaff(me) ? `<a class="dropdown-item" href="admin.html">${icon('settings', 16)} 管理后台</a>` : ''}
+          <button class="dropdown-item" id="logout-btn" style="width:100%;background:none;border:none">${icon('logout', 16)} 退出登录</button>
+        </div>
+      </div>`;
+    const btn = document.getElementById('user-menu-btn');
+    const dd = document.getElementById('user-dropdown');
+    btn?.addEventListener('click', (e) => { e.stopPropagation(); dd.classList.toggle('open'); });
+    document.addEventListener('click', () => dd?.classList.remove('open'));
+    dd?.addEventListener('click', (e) => e.stopPropagation());
+    document.getElementById('logout-btn')?.addEventListener('click', async () => {
+      await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      location.href = 'index.html';
+    });
+  }
+  if (mobile) {
+    mobile.innerHTML = `<a class="btn btn-soft btn-block" href="user.html">${escapeHtml(me.username)} · 个人中心</a>
+      ${isStaff(me) ? '<a class="btn btn-soft btn-block" href="admin.html">管理后台</a>' : ''}
+      <button class="btn btn-ghost btn-block" id="m-logout">退出</button>`;
+    document.getElementById('m-logout')?.addEventListener('click', async () => {
+      await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      location.href = 'index.html';
+    });
+  }
+
+  // 未读通知
+  api('/api/auth/me').then((d) => {
+    if (d.unread > 0) document.getElementById('nav-bell-dot')?.classList.remove('hidden');
+  }).catch(() => {});
+}
+
+/* ---------------- 通用组件 ---------------- */
+export function pagination(el, { page, pages }, onChange) {
+  if (!el) return;
+  if (!pages || pages <= 1) { el.innerHTML = ''; return; }
+  const btn = (p, label, disabled, active) =>
+    `<button class="page-btn ${active ? 'active' : ''} ${disabled ? 'disabled' : ''}" data-p="${p}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+
+  const nums = [];
+  const push = (n) => nums.push(n);
+  push(1);
+  for (let i = page - 1; i <= page + 1; i++) if (i > 1 && i < pages) push(i);
+  if (pages > 1) push(pages);
+  const uniq = [...new Set(nums)].sort((a, b) => a - b);
+
+  let h = btn(page - 1, '‹', page <= 1, false);
+  let prev = 0;
+  for (const n of uniq) {
+    if (prev && n - prev > 1) h += `<span class="text-3" style="padding:0 4px">…</span>`;
+    h += btn(n, n, false, n === page);
+    prev = n;
+  }
+  h += btn(page + 1, '›', page >= pages, false);
+  el.innerHTML = h;
+  el.querySelectorAll('.page-btn:not(.disabled)').forEach((b) => {
+    b.addEventListener('click', () => onChange(Number(b.dataset.p)));
+  });
+}
+
+export function observeReveal() {
+  const els = [...document.querySelectorAll('.reveal:not(.in)')];
+  if (!els.length) return;
+
+  // 已在视口内的元素直接显示，避免依赖 IO 回调时序
+  els.forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.top < window.innerHeight * 0.96 && r.bottom > -60) el.classList.add('in');
+  });
+
+  const rest = els.filter((e) => !e.classList.contains('in'));
+  if (rest.length && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.04, rootMargin: '0px 0px -30px 0px' });
+    rest.forEach((e) => io.observe(e));
+  } else {
+    rest.forEach((e) => e.classList.add('in'));
+  }
+
+  // 兜底：任何情况下 2.4s 后全部可见
+  setTimeout(() => els.forEach((e) => e.classList.add('in')), 2400);
+}
+
+export function skeletonCards(n = 6, h = 210) {
+  return Array.from({ length: n }, () =>
+    `<div class="card card-pad" style="height:${h}px;display:flex;flex-direction:column;gap:10px">
+      <div class="skeleton" style="width:60%;height:14px"></div>
+      <div class="skeleton" style="width:90%;height:12px"></div>
+      <div class="skeleton" style="width:75%;height:12px"></div>
+      <div style="flex:1"></div>
+      <div class="skeleton" style="width:40%;height:12px"></div>
+    </div>`).join('');
+}
+
+export function confirmDialog({ title = '确认操作', message = '', confirmText = '确认', danger = false }) {
+  return new Promise((resolve) => {
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = `
+      <div class="modal">
+        <div class="modal-title">${escapeHtml(title)}</div>
+        <div class="modal-sub">${escapeHtml(message)}</div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" data-x>取消</button>
+          <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-ok>${escapeHtml(confirmText)}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+    const close = (v) => { mask.remove(); resolve(v); };
+    mask.querySelector('[data-x]').onclick = () => close(false);
+    mask.querySelector('[data-ok]').onclick = () => close(true);
+    mask.addEventListener('click', (e) => { if (e.target === mask) close(false); });
+  });
+}
+
+export function timeAgoText(t) { return timeAgo(t); }
+
+export { toast };
+
+/* ---------------- 资源卡（列表通用） ---------------- */
+export function defaultResCard(r) {
+  const free = !r.points;
+  const cat = r.category || { name: '', icon: '📦', color: '#7c5cff' };
+  const author = r.author || { username: '匿名' };
+  return `
+    <a class="res-card card card-hover reveal" href="resource.html?id=${r.id}" style="--c:${cat.color}">
+      <div class="res-cover">
+        <span class="res-emoji">${cat.icon}</span>
+        <span class="res-badges">
+          <span class="res-price ${free ? 'free' : ''}">${free ? '免费' : r.points + ' 积分'}</span>
+          <span class="res-cat">${escapeHtml(cat.name)}</span>
+        </span>
+      </div>
+      <div class="res-body">
+        <div class="res-title">${escapeHtml(r.title)}</div>
+        <div class="res-summary">${escapeHtml(r.summary || '')}</div>
+        ${(r.tags && r.tags.length) ? `<div class="res-tags">${r.tags.slice(0, 3).map((t) => `<span class="tag" style="font-size:10.5px;padding:2px 7px">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+      </div>
+      <div class="res-foot">
+        <span class="res-author">
+          ${avatarHtml(author, 'sm')}
+          <span>${escapeHtml(author.username)}</span>
+        </span>
+        <span class="res-stats">
+          <i title="下载">${icon('download', 13)} ${fmtNum(r.downloadCount ?? r.downloads)}</i>
+          ${r.rating ? `<i title="评分" class="rating-num">★ ${r.rating}</i>` : ''}
+        </span>
+      </div>
+    </a>`;
+}
+
+/* ---------------- 资源卡（可被主题替换） ---------------- */
+export function resCard(r) {
+  return RENDERERS.resCard ? RENDERERS.resCard(r) : defaultResCard(r);
+}
+
+/* ---------------- 通用表单弹窗 ---------------- */
+export function formModal({ title = '', subtitle = '', fields = [], submitText = '保存', onSubmit }) {
+  return new Promise((resolve) => {
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = `
+      <div class="modal" style="max-width:560px">
+        <div class="modal-title">${escapeHtml(title)}</div>
+        ${subtitle ? `<div class="modal-sub">${escapeHtml(subtitle)}</div>` : ''}
+        <div class="stack gap-12">
+          ${fields.map((f) => `
+            <div class="field">
+              <label class="label">${escapeHtml(f.label || '')}</label>
+              ${f.type === 'textarea'
+                ? `<textarea class="textarea" data-f="${f.name}" rows="${f.rows || 5}" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.value ?? '')}</textarea>`
+                : `<input class="input" data-f="${f.name}" type="${f.type || 'text'}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(f.value ?? '')}">`}
+            </div>`).join('')}
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" data-x>取消</button>
+          <button class="btn btn-primary" data-ok>${escapeHtml(submitText)}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+    const close = (v) => { mask.remove(); resolve(v); };
+    mask.querySelector('[data-x]').onclick = () => close(null);
+    mask.addEventListener('click', (e) => { if (e.target === mask) close(null); });
+    mask.querySelector('[data-ok]').onclick = async () => {
+      const v = {};
+      mask.querySelectorAll('[data-f]').forEach((el) => { v[el.dataset.f] = el.value.trim(); });
+      const btn = mask.querySelector('[data-ok]');
+      btn.disabled = true;
+      try {
+        const r = await onSubmit(v);
+        close(r === undefined ? true : r);
+      } catch (e) {
+        toast(e.message, 'error');
+        btn.disabled = false;
+      }
+    };
+    setTimeout(() => mask.querySelector('[data-f]')?.focus(), 60);
+  });
+}

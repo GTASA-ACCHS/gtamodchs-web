@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>document.documentElement.setAttribute("data-pending","1")</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebula Hub — 资源无限 · 思想有声</title>
+<meta name="description" content="Nebula Hub 是面向创作者与技术人的资源下载站与社区论坛：高质量设计素材、开发工具、电子书、AI 资源，以及真实的技术讨论。">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+<div id="site-nav"></div>
+
+<main>
+  <!-- Hero -->
+    <section class="hero-banner" id="hero">
+    <div class="hero-banner-media" id="hero-media" aria-hidden="true"></div>
+    <div class="hero-banner-veil" aria-hidden="true"></div>
+    <div class="container hero-banner-body">
+      <span class="pill"><span class="live-dot"></span>已有 <b id="hero-members">—</b> 位创作者加入</span>
+      <h1 class="hero-title">资源无限<br><span class="grad">思想有声</span></h1>
+      <p class="hero-lead">一个把「下载」与「讨论」放在一起的地方。这里有经审核的高质量资源，也有愿意认真交流的人。</p>
+
+      <form class="hero-search" id="hero-search">
+        <span class="s-ico">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <input name="q" placeholder="搜索资源、模板、电子书或帖子…" autocomplete="off">
+        <button class="btn btn-primary" type="submit">搜索</button>
+      </form>
+
+      <div class="hero-tags">
+        <span>热门：</span>
+        <a href="resources.html?q=Figma">Figma</a>
+        <a href="resources.html?q=React">React</a>
+        <a href="resources.html?q=提示词">提示词</a>
+        <a href="resources.html?q=PPT">PPT 模板</a>
+        <a href="forum.html?board=frontend">前端</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="hero-stats-strip">
+    <div class="container">
+      <div class="hero-stats" id="hero-stats">
+        <div class="stat"><span class="stat-num" data-count="0">0</span><span class="stat-label">精选资源</span></div>
+        <div class="stat"><span class="stat-num" data-count="0">0</span><span class="stat-label">社区成员</span></div>
+        <div class="stat"><span class="stat-num" data-count="0">0</span><span class="stat-label">讨论主题</span></div>
+        <div class="stat"><span class="stat-num" data-count="0">0</span><span class="stat-label">累计下载</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 分类 -->
+  <section class="container reveal" style="margin-top:8px">
+    <div class="section-head" style="margin-bottom:14px">
+      <div>
+        <div class="section-title"><span class="bar"></span>按分类浏览</div>
+        <div class="section-sub">8 个分类，覆盖设计、开发、AI 与素材</div>
+      </div>
+      <a class="more-link" href="resources.html">全部资源 →</a>
+    </div>
+    <div class="cat-grid" id="cat-grid"></div>
+  </section>
+
+  <!-- 精选 -->
+  <section class="container reveal" style="margin-top:52px">
+    <div class="section-head">
+      <div>
+        <div class="section-title"><span class="bar"></span>编辑精选</div>
+        <div class="section-sub">由团队人工挑选，质量经过验证</div>
+      </div>
+      <a class="more-link" href="resources.html?featured=1">查看更多 →</a>
+    </div>
+    <div class="featured-grid" id="featured"></div>
+  </section>
+
+  <!-- 主体：资源 + 论坛 + 侧栏 -->
+  <section class="container reveal" style="margin-top:52px">
+    <div class="layout-2col">
+      <div class="stack gap-24" style="min-width:0">
+        <div>
+          <div class="section-head">
+            <div>
+              <div class="section-title"><span class="bar"></span>最新资源</div>
+              <div class="section-sub">刚刚通过审核的优质内容</div>
+            </div>
+            <a class="more-link" href="resources.html?sort=latest">全部 →</a>
+          </div>
+          <div class="res-grid" id="latest-resources"></div>
+        </div>
+
+        <div>
+          <div class="section-head">
+            <div>
+              <div class="section-title"><span class="bar"></span>社区动态</div>
+              <div class="section-sub">来自 6 个板块的真实讨论</div>
+            </div>
+            <a class="more-link" href="forum.html">进入论坛 →</a>
+          </div>
+          <div class="card" style="padding:4px 18px">
+            <div class="topic-list" id="latest-topics"></div>
+          </div>
+        </div>
+
+        <div class="cta">
+          <div>
+            <h2>把你的作品放到这里</h2>
+            <p>上传资源即可获得积分奖励，被下载还能持续产生收益。审核通过后立刻上线。</p>
+          </div>
+          <a class="btn btn-primary btn-lg" href="publish.html">发布资源</a>
+        </div>
+      </div>
+
+      <aside class="side-stack">
+        <div class="checkin-card">
+          <h4>每日签到</h4>
+          <p>连续签到累积积分，用于下载他人资源</p>
+          <div class="checkin-row">
+            <div>
+              <div style="font-size:22px;font-weight:750;color:#fcd34d" id="checkin-days">—</div>
+              <div class="text-3" style="font-size:11.5px">累计签到天数</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="checkin-btn">签到 +10</button>
+          </div>
+        </div>
+
+        <div class="side-card card">
+          <div class="side-title"><span class="dot-i"></span> 站务公告</div>
+          <div id="ann-list"></div>
+        </div>
+
+        <div class="side-card card">
+          <div class="side-title"><span class="dot-i" style="background:#fbbf24;box-shadow:0 0 8px #fbbf24"></span> 活跃创作者</div>
+          <div id="active-users"></div>
+        </div>
+
+        <div class="side-card card">
+          <div class="side-title"><span class="dot-i" style="background:#22d3ee;box-shadow:0 0 8px #22d3ee"></span> 热门标签</div>
+          <div class="tag-cloud" id="tag-cloud"></div>
+        </div>
+
+        <div class="side-card card">
+          <div class="side-title"><span class="dot-i" style="background:#34d399;box-shadow:0 0 8px #34d399"></span> 热门下载</div>
+          <div id="hot-list" class="stack gap-8"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div id="site-footer"></div>
+<script type="module" src="js/home.js"></script>
+</body>
+</html>

@@ -1,0 +1,449 @@
+/* ============================================================
+   樱色日常 · Sakura
+   日系杂志排版：暖白纸面 / 细线分隔 / 一点樱红
+   ------------------------------------------------------------
+   设计取舍（与内置"星云暗夜"的差异）：
+   · 去掉全部径向光晕与玻璃模糊 —— 这是"AI 感"的主要来源
+   · 渐变一律改纯色 —— 紫青渐变是最典型的模板味
+   · 圆角从 16/22px 收到 11/15px，卡片改为细描边 + 极淡阴影
+   · 只保留一个高饱和强调色（樱红），其余是中性灰阶
+   · 标题字重与字距收敛，靠留白和字级对比建立层次
+   ============================================================ */
+
+/* ---------- 令牌：亮色（默认） ---------- */
+[data-theme="sakura"] {
+  --bg: #fbfaf9;
+  --bg-soft: #f5f2f1;
+
+  --surface: #ffffff;
+  --surface-2: #f6f3f3;
+  --surface-3: #ede8e8;
+
+  --border: #eae4e5;
+  --border-strong: #d8d0d2;
+
+  --text: #2b2630;
+  --text-2: #6b6373;
+  --text-3: #9d95a3;
+
+  --brand: #d94f6d;
+  --brand-2: #e8798f;
+  --brand-rgb: 217 79 109;
+  --cyan: #4a90b8;
+  --cyan-rgb: 74 144 184;
+
+  /* 通道反转：全站原本的"白色叠加"自动变成"墨色叠加" */
+  --white: 43 38 48;
+  --ink: 255 255 255;
+  --deep: 251 250 249;
+  --deep-2: 245 242 241;
+
+  /* 材质全部关闭 */
+  --aurora-opacity: 0;
+  --nav-blur: none;
+  --card-blur: none;
+  --shadow: 0 1px 2px rgba(43, 38, 48, 0.06);
+  --chrome: rgba(251, 250, 249, 0.9);
+  --chrome-solid: #ffffff;
+  --overlay: rgba(251, 250, 249, 0.94);
+  --code-bg: #f7f4f4;
+
+  /* 圆角收敛 */
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius: 11px;
+  --radius-lg: 15px;
+
+  /* 正文与语义文字色：浅底上必须压深 */
+  --prose: #3d3644;
+  --text-brand: #c2405c;
+  --text-green: #23795a;
+  --text-amber: #9a6b0a;
+  --text-red: #c2405c;
+  --text-cyan: #2b7a96;
+  --code-fg: #4a4350;
+
+  --font: "Hiragino Sans GB", "PingFang SC", "Noto Sans SC", -apple-system,
+    "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+/* ---------- 令牌：暗色 ---------- */
+[data-theme="sakura"][data-mode="dark"] {
+  --bg: #17141c;
+  --bg-soft: #1c1823;
+
+  --surface: #201c26;
+  --surface-2: #262130;
+  --surface-3: #2d2738;
+
+  --border: #2e2836;
+  --border-strong: #3d3548;
+
+  --text: #f0ecf4;
+  --text-2: #b3abbe;
+  --text-3: #7e768a;
+
+  --brand: #ff7d9e;
+  --brand-2: #ffa3ba;
+  --brand-rgb: 255 125 158;
+  --cyan: #6fb3d6;
+  --cyan-rgb: 111 179 214;
+
+  --white: 255 255 255;
+  --ink: 0 0 0;
+  --deep: 23 20 28;
+
+  --prose: #ddd6e6;
+  --text-brand: #ffa3ba;
+  --text-green: #6ee7b7;
+  --text-amber: #fcd34d;
+  --text-red: #ffa1b2;
+  --text-cyan: #7dd3e8;
+  --code-fg: #cfc6da;
+  --deep-2: 18 15 22;
+
+  --shadow: 0 12px 32px -22px rgba(0, 0, 0, 0.9);
+  --chrome: rgba(23, 20, 28, 0.86);
+  --chrome-solid: #201c26;
+  --overlay: rgba(18, 15, 22, 0.94);
+  --code-bg: #131019;
+}
+
+/* ---------- 全局：纸面感与字形 ---------- */
+[data-theme="sakura"] body {
+  background: var(--bg);
+  letter-spacing: 0.005em;
+}
+
+/* 细网点替代星云光晕：几乎看不见，只让大面积留白不至于"死白" */
+[data-theme="sakura"] body::before {
+  background-image: radial-gradient(rgb(var(--white) / 0.032) 1px, transparent 1px);
+  background-size: 26px 26px;
+  opacity: 1;
+}
+
+[data-theme="sakura"] h1,
+[data-theme="sakura"] h2,
+[data-theme="sakura"] h3,
+[data-theme="sakura"] .section-title,
+[data-theme="sakura"] .detail-title,
+[data-theme="sakura"] .post-title {
+  letter-spacing: -0.012em;
+  font-weight: 700;
+}
+
+/* ---------- 导航 ---------- */
+[data-theme="sakura"] .nav {
+  background: var(--chrome);
+  border-bottom: 1px solid var(--border);
+}
+[data-theme="sakura"] .brand { font-weight: 700; }
+[data-theme="sakura"] .brand-mark {
+  background: var(--brand);
+  border-radius: 7px;
+  box-shadow: none;
+}
+[data-theme="sakura"] .brand span.hl {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: var(--brand);
+  -webkit-text-fill-color: var(--brand);
+}
+[data-theme="sakura"] .nav-search input {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+[data-theme="sakura"] .nav-search input:focus {
+  background: var(--surface);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / 0.1);
+}
+
+/* ---------- 卡片：细描边 + 极淡阴影 ---------- */
+[data-theme="sakura"] .card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  backdrop-filter: none;
+}
+[data-theme="sakura"] .card-hover:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 6px 20px -14px rgba(43, 38, 48, 0.5);
+  transform: translateY(-2px);
+}
+[data-theme="sakura"][data-mode="dark"] .card-hover:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 10px 26px -18px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- 按钮：渐变改纯色 ---------- */
+[data-theme="sakura"] .btn-primary {
+  background: var(--brand);
+  color: #fff;
+  box-shadow: none;
+}
+[data-theme="sakura"] .btn-primary:hover {
+  background: color-mix(in srgb, var(--brand) 86%, #000);
+  box-shadow: none;
+  filter: none;
+}
+[data-theme="sakura"] .btn-soft {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+[data-theme="sakura"] .btn-danger {
+  background: rgb(var(--red-rgb) / 0.1);
+  border-color: rgb(var(--red-rgb) / 0.26);
+  color: #c2405c;
+}
+[data-theme="sakura"][data-mode="dark"] .btn-danger { color: #ff9aae; }
+
+/* ---------- 表单 ---------- */
+[data-theme="sakura"] .input,
+[data-theme="sakura"] .textarea,
+[data-theme="sakura"] .select {
+  background: var(--surface);
+  border-color: var(--border);
+}
+[data-theme="sakura"] .input:focus,
+[data-theme="sakura"] .textarea:focus,
+[data-theme="sakura"] .select:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / 0.1);
+  background: var(--surface);
+}
+
+/* ---------- 标签 / 徽标 ---------- */
+[data-theme="sakura"] .tag {
+  background: var(--surface-2);
+  border-color: var(--border);
+  border-radius: 5px;
+  font-weight: 500;
+}
+[data-theme="sakura"] .chip {
+  background: var(--surface);
+  border-color: var(--border);
+}
+[data-theme="sakura"] .chip.active {
+  background: rgb(var(--brand-rgb) / 0.09);
+  border-color: rgb(var(--brand-rgb) / 0.4);
+  color: var(--brand);
+}
+
+/* ---------- 区块标题：一根粉色短线 ---------- */
+[data-theme="sakura"] .section-title .bar {
+  width: 2px;
+  border-radius: 1px;
+  background: var(--brand);
+}
+
+/* ---------- 分页 / 进度 ---------- */
+[data-theme="sakura"] .page-btn.active {
+  background: var(--brand);
+  border-color: transparent;
+  color: #fff;
+}
+[data-theme="sakura"] .progress > i { background: var(--brand); }
+
+/* ---------- 分类卡 ---------- */
+[data-theme="sakura"] .cat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+[data-theme="sakura"] .cat-card:hover { border-color: rgb(var(--brand-rgb) / 0.4); }
+[data-theme="sakura"] .cat-ico {
+  background: rgb(var(--brand-rgb) / 0.07);
+  border: 1px solid rgb(var(--brand-rgb) / 0.14);
+  border-radius: 7px;
+  color: var(--brand);
+}
+[data-theme="sakura"] .cat-ico svg { width: 18px; height: 18px; }
+
+/* ---------- 资源卡：封面去艳色 ---------- */
+[data-theme="sakura"] .res-cover {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+[data-theme="sakura"] .res-emoji { filter: grayscale(1); opacity: 0.35; }
+[data-theme="sakura"] .res-emoji svg {
+  width: 44px; height: 44px;
+  color: var(--brand);
+  opacity: 1;
+  filter: none;
+}
+[data-theme="sakura"] .res-emoji.is-svg { filter: none; opacity: 1; }
+[data-theme="sakura"] .res-price {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  border-radius: 5px;
+}
+[data-theme="sakura"] .res-price.free { color: #2f8f6b; border-color: rgb(var(--green-rgb) / 0.3); }
+[data-theme="sakura"][data-mode="dark"] .res-price.free { color: #6ee7b7; }
+[data-theme="sakura"] .res-cat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+/* ---------- 精选卡 ---------- */
+[data-theme="sakura"] .feat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+[data-theme="sakura"] .feat-ico {
+  background: rgb(var(--brand-rgb) / 0.07);
+  border: 1px solid rgb(var(--brand-rgb) / 0.14);
+}
+[data-theme="sakura"] .feat-ico svg { color: var(--brand); }
+
+/* ---------- 详情页 / 个人中心：去掉彩色光斑 ---------- */
+[data-theme="sakura"] .detail-hero,
+[data-theme="sakura"] .profile-hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+[data-theme="sakura"] .detail-hero::before,
+[data-theme="sakura"] .profile-hero::before,
+[data-theme="sakura"] .auth-visual::before,
+[data-theme="sakura"] .auth-visual::after {
+  display: none;
+}
+[data-theme="sakura"] .detail-ico {
+  background: rgb(var(--brand-rgb) / 0.07);
+  border-color: rgb(var(--brand-rgb) / 0.16);
+  box-shadow: none;
+  color: var(--brand);
+}
+[data-theme="sakura"] .download-box {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+[data-theme="sakura"] .dl-file { background: var(--surface-2); }
+
+/* ---------- 论坛列表 ---------- */
+[data-theme="sakura"] .t-row:hover { background: rgb(var(--white) / 0.02); }
+[data-theme="sakura"] .t-row:hover .t-title { color: var(--brand); }
+[data-theme="sakura"] .badge-pin { color: #b8860b; background: rgb(var(--amber-rgb) / 0.1); border-color: rgb(var(--amber-rgb) / 0.28); }
+[data-theme="sakura"] .badge-digest { color: #2f8f6b; background: rgb(var(--green-rgb) / 0.1); border-color: rgb(var(--green-rgb) / 0.26); }
+[data-theme="sakura"][data-mode="dark"] .badge-pin { color: #fcd34d; }
+[data-theme="sakura"][data-mode="dark"] .badge-digest { color: #6ee7b7; }
+
+/* ---------- 页脚 ---------- */
+[data-theme="sakura"] .footer {
+  background: transparent;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- 管理后台 ---------- */
+[data-theme="sakura"] .admin-side {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+[data-theme="sakura"] .admin-nav-item.active {
+  background: rgb(var(--brand-rgb) / 0.08);
+  border-color: rgb(var(--brand-rgb) / 0.26);
+  color: var(--brand);
+}
+[data-theme="sakura"] .kpi,
+[data-theme="sakura"] .admin-section {
+  background: var(--surface);
+  border-color: var(--border);
+}
+[data-theme="sakura"] .kpi::after { display: none; }
+[data-theme="sakura"] .admin-card-title .bar { background: var(--brand); }
+
+/* ---------- 弹窗与下拉 ---------- */
+[data-theme="sakura"] .modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.4);
+}
+[data-theme="sakura"] .dropdown {
+  background: var(--chrome-solid);
+  border: 1px solid var(--border);
+}
+[data-theme="sakura"] .modal-mask { background: rgba(43, 38, 48, 0.36); }
+[data-theme="sakura"][data-mode="dark"] .modal-mask { background: rgba(0, 0, 0, 0.6); }
+
+/* ---------- 代码块 ---------- */
+[data-theme="sakura"] .md-body .code-block {
+  background: var(--code-bg);
+  border-color: var(--border);
+}
+[data-theme="sakura"] .md-body .code-block code { color: #5a5160; }
+[data-theme="sakura"][data-mode="dark"] .md-body .code-block code { color: #cfc6da; }
+[data-theme="sakura"] .md-body code {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--brand);
+}
+
+/* ---------- 空状态 / 骨架屏 ---------- */
+[data-theme="sakura"] .skeleton,
+[data-theme="sakura"] .sk {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%);
+}
+
+/* ---------- 一点二次元的小动作 ---------- */
+/* 卡片头像的彩色渐变在亮色下过艳，收敛为同色系 */
+[data-theme="sakura"] .avatar {
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--av-a), var(--av-b));
+  border: 1px solid rgb(var(--white) / 0.08);
+}
+[data-theme="sakura"] .avatar.sm,
+[data-theme="sakura"] .avatar.lg,
+[data-theme="sakura"] .avatar.xl { border-radius: 9px; }
+
+/* 主按钮圆角与导航按钮统一 */
+[data-theme="sakura"] .btn { border-radius: 9px; }
+[data-theme="sakura"] .btn-sm { border-radius: 7px; }
+[data-theme="sakura"] .btn-lg { border-radius: 11px; }
+
+/* 滚动条 */
+[data-theme="sakura"] ::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 99px;
+}
+
+/* ---------- 大图 Hero 的二次元调校 ---------- */
+[data-theme="sakura"] .hero-title {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  text-shadow: 0 2px 24px rgba(20, 14, 20, 0.45);
+}
+[data-theme="sakura"] .hero-banner.no-media .hero-title { text-shadow: none; }
+
+/* 紫青渐变 -> 樱粉纯色 */
+[data-theme="sakura"] .hero-title .grad,
+[data-theme="sakura"] .brand span.hl {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: var(--brand);
+  -webkit-text-fill-color: var(--brand);
+}
+
+/* 蒙层偏暖，别用纯黑压图 */
+[data-theme="sakura"] .hero-banner-veil {
+  background:
+    linear-gradient(
+      92deg,
+      rgba(38, 28, 33, 0.84) 0%,
+      rgba(38, 28, 33, 0.6) 34%,
+      rgba(38, 28, 33, 0.26) 58%,
+      rgba(38, 28, 33, 0.06) 80%,
+      transparent 100%
+    ),
+    linear-gradient(180deg, transparent 0%, transparent 70%, var(--bg) 100%);
+}
+[data-theme="sakura"] .hero-banner.no-media .hero-banner-veil { background: none; }
+[data-theme="sakura"] .hero-banner.no-media .hero-banner-media { background: var(--bg); }
+[data-theme="sakura"] .hero-banner { min-height: 495px; }
+[data-theme="sakura"] .hero-banner.no-media { min-height: 470px; }
+[data-theme="sakura"] .hero-banner .hero-tags { color: var(--text-3); }
+
+/* 横幅按钮去掉发光 */
+[data-theme="sakura"] .hero-banner .btn-primary { box-shadow: none; }
