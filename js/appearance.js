@@ -45,10 +45,16 @@ function applyAppearance(cfg) {
   /* 热门标签 */
   const tagsBox = $('.hero-tags');
   if (tagsBox && Array.isArray(hero.tags)) {
-    const links = hero.tags.map((t) =>
-      `<a href="resources.html?q=${encodeURIComponent(t)}">${escapeText(t)}</a>`
-    ).join('');
-    tagsBox.innerHTML = `<span>热门：</span>${links}`;
+    if (!hero.tags.length) {
+      // 站长清空了标签：整行隐藏，只留「热门：」没有意义
+      tagsBox.style.display = 'none';
+    } else {
+      tagsBox.style.display = '';
+      const links = hero.tags.map((t) =>
+        `<a href="resources.html?q=${encodeURIComponent(t)}">${escapeText(t)}</a>`
+      ).join('');
+      tagsBox.innerHTML = `<span>热门：</span>${links}`;
+    }
   }
 
   /* 背景图与遮罩 */

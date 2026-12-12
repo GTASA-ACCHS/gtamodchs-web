@@ -252,10 +252,17 @@ class Appearance
     }
 
     /** 深合并：只覆盖传入的键，未传的保持原值 */
+    /** 列表型字段：整体替换，不能按下标深度合并 */
+    private const LIST_KEYS = ['tags'];
+
     private static function merge(array $base, array $over): array
     {
         foreach ($over as $k => $v) {
-            if (is_array($v) && isset($base[$k]) && is_array($base[$k])) {
+            if (in_array($k, self::LIST_KEYS, true) && is_array($v)) {
+                // 否则 ["A","B"] 会与旧值 ["A","B","C"] 按下标合并，
+                // 尾部 "C" 永远删不掉；传空数组也会被当成"没改"。
+                $base[$k] = array_values($v);
+            } elseif (is_array($v) && isset($base[$k]) && is_array($base[$k])) {
                 $base[$k] = self::merge($base[$k], $v);
             } else {
                 $base[$k] = $v;
