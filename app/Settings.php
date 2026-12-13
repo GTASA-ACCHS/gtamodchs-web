@@ -39,6 +39,9 @@ class Settings
             'notice.content'  => '',
             'notice.freq'     => 'session',      // session | day | once
 
+            /* ---------- 独立页面（二级域名） ---------- */
+            'pages.root_domain' => '',           // 主域名，如 gtamod.com（不含协议与 www）
+
             /* ---------- 论坛展示 ---------- */
             'forum.rules'     => "发帖前先搜索，避免重复\n标题清晰，正文给足上下文\n禁止侵权、破解与广告\n对事不对人，友善表达",
             'forum.rules_link'=> 'post.html?id=1',

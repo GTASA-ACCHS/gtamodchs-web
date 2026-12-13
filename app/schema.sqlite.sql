@@ -202,3 +202,22 @@ CREATE TABLE IF NOT EXISTS password_resets (
   used_at    TEXT,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS pages (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug            TEXT NOT NULL UNIQUE,
+  title           TEXT NOT NULL,
+  summary         TEXT,
+  content         TEXT,
+  custom_css      TEXT,
+  seo_title       TEXT,
+  seo_description TEXT,
+  seo_keywords    TEXT,
+  status          TEXT NOT NULL DEFAULT 'draft',
+  password_hash   TEXT,
+  pinned          INTEGER NOT NULL DEFAULT 0,
+  view_count      INTEGER NOT NULL DEFAULT 0,
+  author_id       INTEGER NOT NULL DEFAULT 0,
+  created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);

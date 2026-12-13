@@ -2,6 +2,8 @@
   Nebula Hub  PHP 版  v1.0.0
   资源下载站 + 技术论坛（含安装向导）
 ==================================================
+  当前版本：v1.9.0
+==================================================
 
 【适用环境】
   PHP 8.0+（推荐 8.1/8.2）
@@ -9,6 +11,65 @@
   扩展：pdo_mysql、mbstring、fileinfo
   不需要 Node.js、不需要 SSH、不需要 URL 重写
   支持根目录与子目录（如 /hub/）部署
+
+--------------------------------------------------
+【独立页面 · 二级域名】（v1.9.0 新增）
+--------------------------------------------------
+  后台 → 内容 → 页面管理：可以创建绑定二级域名的独立页面，
+  访问地址为 <子域名>.<主域名>，例如 help.gtamod.com。
+
+  一、三步启用：
+    1) 后台 → 页面管理 → 主域名设置，填入你的主域名，如 gtamod.com
+       （只填域名本身，不要带 https:// 与 www）。
+    2) DNS 添加一条泛解析：主机记录 * ，类型 A/AAAA，指向服务器 IP。
+    3) Web 服务器把所有 *.主域名.com 的请求交给站点根目录的 page.php。
+       page.php 会按访问域名自动找到对应页面并渲染，无需为每个页面建文件。
+       具体 Nginx / Apache / 宝塔配置见下面的「服务器配置」。
+
+  二、页面可编辑内容：
+    · 基本信息：标题、子域名标识、摘要（子域名自动拼接成完整地址）
+    · 正文：Markdown 编辑器（图标工具栏 + 实时预览，支持标题、列表、
+      代码块、引用、表格等）
+    · SEO：独立的标题 / 描述 / 关键词，写入页面 <title> 与 meta，利于搜索收录
+    · 自定义样式：只作用于本页面的 CSS，可单独美化某个页面
+    · 发布控制：发布 / 下线、访问密码、置顶
+      下线后该子域名显示 404；设密码后访客需输入密码才能查看。
+
+  三、服务器配置（关键）：
+    〔Nginx〕泛域名 server + 统一交 page.php：
+      server {
+        listen 80;
+        server_name gtamod.com *.gtamod.com;
+        root /网站根目录;
+        index index.html index.php;
+        location / {
+          if ($http_host ~ "^[^.]+\.gtamod\.com$") { rewrite ^ /page.php last; }
+          try_files $uri $uri/ =404;
+        }
+        location ~ \.php$ {
+          include fastcgi_params;
+          fastcgi_pass 127.0.0.1:9000;
+          fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        }
+      }
+
+    〔Apache〕在泛解析的 VirtualHost 中设置：
+      ServerName gtamod.com
+      ServerAlias *.gtamod.com
+      并在站点 .htaccess 的 RewriteEngine 段加入：
+      RewriteCond %{HTTP_HOST} !^www\. [NC]
+      RewriteCond %{HTTP_HOST} ^[^.]+\.gtamod\.com$ [NC]
+      RewriteRule ^$ page.php [L]
+
+    〔宝塔面板〕网站 → 设置 → 域名管理，添加 *.gtamod.com；
+      再把上面的规则填入「伪静态」即可。
+
+  四、注意事项：
+    · 主域名只需配置一次，所有页面共用；改主域名后页面地址自动跟着变。
+    · 子域名标识只能用小写字母、数字、连字符；admin / api / www 等保留字不可占用。
+    · 完整二级域名需要 DNS 泛解析 + 服务器端配合；若主机不支持，
+      可退而用在线文件编辑手动调整 page.php 的域名判断逻辑。
+    · 需要 HTTPS 时，为 *.gtamod.com 申请通配符证书（Let's Encrypt 支持）。
 
 --------------------------------------------------
 【三步部署】

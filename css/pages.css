@@ -1599,3 +1599,7 @@
   padding: 14px 16px;
   font-family: var(--mono); font-size: 13px; line-height: 1.75;
 }
+
+/* 独立页面：Markdown 预览区 */
+.md-preview { display: block; background: var(--surface); }
+.md-preview.md-body { font-size: 14px; }

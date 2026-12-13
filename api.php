@@ -14,7 +14,7 @@ $__controllers = [
     'AuthController', 'ResourceController', 'ForumController', 'UserController',
     'AdminController', 'SiteController', 'InstallController', 'ThemeController',
     'SettingsController', 'UploadController', 'DeployController', 'FileController',
-    'AppearanceController',
+    'AppearanceController', 'PageController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -153,6 +153,16 @@ Router::delete('admin/boards/{id}', 'AdminController::deleteBoard');
 Router::get('admin/logs', 'AdminController::logs');
 Router::post('admin/batch', 'AdminController::batch');
 
+/* ---------------- 独立页面（二级域名） ---------------- */
+Router::get('admin/pages/config', 'PageController::config');
+Router::post('admin/pages/config', 'PageController::saveConfig');
+Router::get('admin/pages', 'PageController::index');
+Router::get('admin/pages/{id}', 'PageController::show');
+Router::post('admin/pages', 'PageController::create');
+Router::patch('admin/pages/{id}', 'PageController::update');
+Router::delete('admin/pages/{id}', 'PageController::destroy');
+Router::post('admin/pages/{id}/toggle', 'PageController::toggle');
+
 /* ---------------- 代码部署 ---------------- */
 Router::get('admin/deploy/status', 'DeployController::status');
 Router::post('admin/deploy/secret', 'DeployController::makeSecret');
@@ -194,6 +204,7 @@ Router::delete('admin/assets/{slot}', 'ThemeController::removeAsset');
 Router::post('upload/sign', 'UploadController::sign');
 Router::get('upload/storage', 'UploadController::storage');
 Router::get('site/appearance', 'AppearanceController::show');
+Router::get('pages/{slug}', 'PageController::publicShow');
 Router::get('site/meta', 'SiteController::meta');
 Router::get('site/asset', 'SiteController::asset');
 Router::get('site/overview', 'SiteController::overview');

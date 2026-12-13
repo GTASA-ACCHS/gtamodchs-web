@@ -4,7 +4,7 @@
  */
 
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.8.8');
+define('APP_VERSION', '1.9.0');
 
 require_once ROOT . '/app/helpers.php';
 require_once ROOT . '/app/Database.php';
@@ -13,6 +13,7 @@ require_once ROOT . '/app/Auth.php';
 require_once ROOT . '/app/Settings.php';
 require_once ROOT . '/app/Storage.php';
 require_once ROOT . '/app/Appearance.php';
+require_once ROOT . '/app/Pages.php';
 require_once ROOT . '/app/Mailer.php';
 require_once ROOT . '/app/Backup.php';
 require_once ROOT . '/app/Theme.php';
@@ -95,6 +96,9 @@ function site_meta(): array
             'regHint'    => Settings::get('reg.hint', ''),
             'checkin'    => Settings::bool('checkin.enabled', true),
             'points'     => Settings::bool('points.enabled', true),
+        ],
+        'pages'       => [
+            'rootDomain' => Settings::get('pages.root_domain', ''),
         ],
         'forum'       => [
             'rules'      => array_values(array_filter(array_map(

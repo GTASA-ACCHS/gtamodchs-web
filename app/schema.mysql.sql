@@ -241,3 +241,24 @@ CREATE TABLE IF NOT EXISTS password_resets (
   UNIQUE KEY uk_token (token),
   KEY idx_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pages (
+  id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  slug            VARCHAR(40) NOT NULL,
+  title           VARCHAR(200) NOT NULL,
+  summary         VARCHAR(500) DEFAULT NULL,
+  content         LONGTEXT,
+  custom_css      LONGTEXT,
+  seo_title       VARCHAR(200) DEFAULT NULL,
+  seo_description VARCHAR(500) DEFAULT NULL,
+  seo_keywords    VARCHAR(500) DEFAULT NULL,
+  status          VARCHAR(16) NOT NULL DEFAULT 'draft',
+  password_hash   VARCHAR(255) DEFAULT NULL,
+  pinned          TINYINT(1) NOT NULL DEFAULT 0,
+  view_count      INT UNSIGNED NOT NULL DEFAULT 0,
+  author_id       INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_slug (slug)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,4 +1,4 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf } from './api.js';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js';
 import { getMe, avatarHtml, isStaff, confirmDialog, icon, bootTheme } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
@@ -37,6 +37,7 @@ const VIEWS = {
   categories: renderCategories,
   boards: renderBoards,
   announcements: renderAnnouncements,
+  pages: renderPages,
   logs: renderLogs,
   themes: renderThemes,
   settings: renderSettings,
@@ -797,6 +798,277 @@ async function renderAnnouncements() {
       renderAnnouncements();
     },
   }));
+}
+
+/* ---------------- 独立页面（二级域名） ---------------- */
+let pagesState = { page: 1, q: '', status: '' };
+
+async function renderPages() {
+  if (!isAdmin) {
+    main.innerHTML = `<div class="empty" style="margin-top:40px"><div class="empty-ico">🔒</div><div class="empty-title">仅管理员可管理页面</div></div>`;
+    return;
+  }
+  const cfg = await get('/api/admin/pages/config');
+  const params = new URLSearchParams({ page: pagesState.page, pageSize: 20 });
+  if (pagesState.q) params.set('q', pagesState.q);
+  if (pagesState.status) params.set('status', pagesState.status);
+  const d = await get('/api/admin/pages?' + params.toString());
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div><div class="admin-title">页面管理</div><div class="admin-sub">创建独立页面，绑定二级域名（xxx.${escapeHtml(cfg.rootDomain)}）</div></div>
+      <button class="btn btn-primary btn-sm" id="page-new">+ 新建页面</button>
+    </div>
+
+    <div class="admin-section" style="margin-bottom:16px">
+      <div class="admin-card-title"><span class="bar"></span>主域名设置</div>
+      <div class="row gap-8 wrap" style="align-items:flex-end">
+        <div class="field" style="flex:1;min-width:220px">
+          <label class="label">主域名（不带 https:// 与 www）</label>
+          <input class="input" id="root-domain" value="${escapeHtml(cfg.rootDomain)}" placeholder="例如 gtamod.com">
+        </div>
+        <button class="btn btn-soft btn-sm" id="root-save" style="margin-bottom:2px">保存域名</button>
+      </div>
+      <div class="text-3" style="font-size:11.5px;margin-top:8px">
+        ${cfg.configured
+          ? '页面地址格式：<code>' + escapeHtml(cfg.rootDomain) + '</code> 的子域名。需在 DNS 添加泛解析 <code>*.' + escapeHtml(cfg.rootDomain) + '</code> 指向服务器，并把所有子域名的请求交给 <code>page.php</code> 处理（配置见「说明.txt」）。'
+          : '⚠️ 请先填写主域名，否则页面地址无法正确生成。'}
+      </div>
+    </div>
+
+    <div class="admin-section">
+      <div class="row between gap-12 wrap" style="margin-bottom:12px">
+        <div class="row gap-8 wrap">
+          <input class="input" id="page-q" placeholder="搜索标题 / 子域名" value="${escapeHtml(pagesState.q)}" style="width:200px">
+          <select class="input" id="page-status" style="width:130px">
+            <option value="">全部状态</option>
+            <option value="published" ${pagesState.status === 'published' ? 'selected' : ''}>已发布</option>
+            <option value="draft" ${pagesState.status === 'draft' ? 'selected' : ''}>草稿/下线</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" id="page-filter">筛选</button>
+        </div>
+        <div class="text-3" style="font-size:12px">共 ${d.total} 个页面</div>
+      </div>
+      ${d.items.length ? `
+      <div class="table-wrap" style="border:none">
+        <table class="table">
+          <thead><tr><th>页面</th><th>访问地址</th><th>状态</th><th>浏览</th><th style="text-align:right">操作</th></tr></thead>
+          <tbody>${d.items.map((pg) => `<tr>
+            <td>
+              <div class="row gap-6">${pg.pinned ? '<span title="置顶">📌</span>' : ''}<strong>${escapeHtml(pg.title)}</strong></div>
+              ${pg.summary ? `<div class="text-3" style="font-size:11px">${escapeHtml(pg.summary.slice(0, 50))}</div>` : ''}
+            </td>
+            <td><a class="mono" href="${escapeHtml(pg.url)}" target="_blank" rel="noopener" style="font-size:11.5px;color:var(--brand)">${escapeHtml(pg.slug)}.${escapeHtml(cfg.rootDomain)} ↗</a></td>
+            <td>
+              <span class="tag ${pg.status === 'published' ? 'tag-green' : 'tag-gray'}">${pg.status === 'published' ? '已发布' : '草稿'}</span>
+              ${pg.has_password ? '<span class="tag tag-amber" style="margin-left:4px">🔒</span>' : ''}
+            </td>
+            <td class="mono text-3">${pg.view_count}</td>
+            <td style="text-align:right;white-space:nowrap">
+              <button class="mini-btn" data-pedit="${pg.id}">编辑</button>
+              <button class="mini-btn" data-ptoggle="${pg.id}">${pg.status === 'published' ? '下线' : '发布'}</button>
+              <button class="mini-btn danger" data-pdel="${pg.id}" data-t="${escapeHtml(pg.title)}">删除</button>
+            </td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>
+      <div class="pagination" id="page-pager"></div>
+      ` : `<div class="empty" style="padding:40px"><div class="empty-ico">🌐</div><div class="empty-title">还没有独立页面</div><div>点右上角「新建页面」创建第一个二级域名页面</div></div>`}
+    </div>`;
+
+  if (d.items.length) renderPager(d, $('#page-pager'), (p) => { pagesState.page = p; renderPages(); });
+
+  // 搜索与筛选
+  $('#page-filter')?.addEventListener('click', () => {
+    pagesState.q = $('#page-q').value.trim();
+    pagesState.status = $('#page-status').value;
+    pagesState.page = 1;
+    renderPages();
+  });
+  $('#page-q')?.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $('#page-filter').click(); });
+
+  // 主域名保存
+  $('#root-save')?.addEventListener('click', async () => {
+    const v = $('#root-domain').value.trim();
+    try {
+      await post('/api/admin/pages/config', { rootDomain: v });
+      toast('主域名已保存', 'success');
+      renderPages();
+    } catch (e) { toast(e.message, 'error'); }
+  });
+
+  $('#page-new')?.addEventListener('click', () => openPageEditor(null));
+  document.querySelectorAll('[data-pedit]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      const d = await get('/api/admin/pages/' + b.dataset.pedit);
+      openPageEditor(d.page);
+    } catch (e) { toast(e.message, 'error'); }
+  }));
+  document.querySelectorAll('[data-ptoggle]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      const r = await post('/api/admin/pages/' + b.dataset.ptoggle + '/toggle', {});
+      toast(r.status === 'published' ? '已发布' : '已下线', 'success');
+      renderPages();
+    } catch (e) { toast(e.message, 'error'); }
+  }));
+  document.querySelectorAll('[data-pdel]').forEach((b) => b.addEventListener('click', async () => {
+    const ok = await confirmDialog({ title: '删除页面', message: `确定删除「${b.dataset.t}」吗？此操作不可恢复。`, confirmText: '删除', danger: true });
+    if (!ok) return;
+    try { await del('/api/admin/pages/' + b.dataset.pdel); toast('已删除', 'success'); renderPages(); }
+    catch (e) { toast(e.message, 'error'); }
+  }));
+}
+
+/** 页面编辑器（新建 / 编辑） */
+function openPageEditor(pg) {
+  const isNew = !pg;
+  const p = pg || { title: '', slug: '', summary: '', content: '', custom_css: '', seo_title: '', seo_description: '', seo_keywords: '', status: 'draft', pinned: 0, has_password: 0 };
+  main.innerHTML = `
+    <div class="admin-head">
+      <div><div class="admin-title">${isNew ? '新建页面' : '编辑页面 · ' + escapeHtml(p.title)}</div>
+        <div class="admin-sub">${isNew ? '创建一个绑定二级域名的独立页面' : escapeHtml(p.url || '')}</div></div>
+      <button class="btn btn-ghost btn-sm" id="page-back">← 返回列表</button>
+    </div>
+    <form id="page-form" class="stack gap-16">
+      <div class="admin-section">
+        <div class="admin-card-title"><span class="bar"></span>基本信息</div>
+        <div class="form-grid-2">
+          <div class="field"><label class="label">页面标题 *</label><input class="input" name="title" value="${escapeHtml(p.title)}" placeholder="例如：帮助中心" required></div>
+          <div class="field">
+            <label class="label">子域名标识 * <span class="text-3" style="font-weight:400">（小写字母/数字/连字符）</span></label>
+            <input class="input mono" name="slug" value="${escapeHtml(p.slug)}" placeholder="例如：help" required>
+            <div class="text-3" style="font-size:11px;margin-top:4px">访问地址：<span id="slug-preview">${escapeHtml(p.slug || 'xxx')}.${escapeHtml(pagesState.lastRoot || '')}</span></div>
+          </div>
+        </div>
+        <div class="field" style="margin-top:14px"><label class="label">摘要 / 简介</label><input class="input" name="summary" value="${escapeHtml(p.summary || '')}" placeholder="一句话介绍这个页面"></div>
+      </div>
+
+      <div class="admin-section">
+        <div class="row between gap-12" style="margin-bottom:10px">
+          <div class="admin-card-title" style="margin:0"><span class="bar"></span>正文内容（Markdown）</div>
+          <div class="row gap-6">
+            <button type="button" class="btn btn-ghost btn-sm" id="md-preview-toggle">预览</button>
+          </div>
+        </div>
+        <div class="md-editor">
+          <div class="editor-bar">
+            <button type="button" data-md="h2" title="二级标题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5v14M12 5v14M4 12h8"/><path d="M16 9h5m-2.5-2v6"/></svg><span>标题</span></button>
+            <button type="button" data-md="bold" title="加粗"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 5h6a4 4 0 0 1 0 8H7zM7 13h7a4 4 0 0 1 0 8H7z"/></svg><span>加粗</span></button>
+            <button type="button" data-md="list" title="无序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>列表</span></button>
+            <button type="button" data-md="code" title="代码块"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg><span>代码</span></button>
+            <button type="button" data-md="quote" title="引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11H5V7h6v6c0 3-2 5-5 5"/><path d="M20 11h-5V7h6v6c0 3-2 5-5 5"/></svg><span>引用</span></button>
+            <span class="sep"></span>
+            <button type="button" id="md-preview-btn" title="切换预览"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>预览</span></button>
+          </div>
+          <textarea name="content" class="md-input" rows="14" placeholder="用 Markdown 编写页面正文，支持标题、列表、代码块、表格等…">${escapeHtml(p.content || '')}</textarea>
+          <div class="md-preview md-body" id="md-preview" style="display:none;padding:16px;min-height:240px"></div>
+        </div>
+      </div>
+
+      <div class="admin-section">
+        <div class="admin-card-title"><span class="bar"></span>SEO 设置 <span class="text-3" style="font-weight:400;font-size:11px">（留空则使用标题与摘要）</span></div>
+        <div class="field"><label class="label">SEO 标题</label><input class="input" name="seo_title" value="${escapeHtml(p.seo_title || '')}" placeholder="浏览器标签与搜索结果标题"></div>
+        <div class="field" style="margin-top:12px"><label class="label">SEO 描述</label><input class="input" name="seo_description" value="${escapeHtml(p.seo_description || '')}" placeholder="搜索结果摘要，建议 60-120 字"></div>
+        <div class="field" style="margin-top:12px"><label class="label">SEO 关键词</label><input class="input" name="seo_keywords" value="${escapeHtml(p.seo_keywords || '')}" placeholder="多个关键词用逗号分隔"></div>
+      </div>
+
+      <div class="admin-section">
+        <div class="admin-card-title"><span class="bar"></span>自定义样式 <span class="text-3" style="font-weight:400;font-size:11px">（只作用于本页面的 CSS）</span></div>
+        <textarea name="custom_css" class="textarea mono" rows="5" placeholder="例如：h1 { color: #fff; }">${escapeHtml(p.custom_css || '')}</textarea>
+      </div>
+
+      <div class="admin-section">
+        <div class="admin-card-title"><span class="bar"></span>发布控制</div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="label">状态</label>
+            <select class="input" name="status">
+              <option value="draft" ${p.status !== 'published' ? 'selected' : ''}>草稿 / 下线（访客无法访问）</option>
+              <option value="published" ${p.status === 'published' ? 'selected' : ''}>已发布（立即可访问）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label">访问密码 <span class="text-3" style="font-weight:400">${p.has_password && !isNew ? '（当前已设密码，留空保持不变）' : ''}</span></label>
+            <input class="input" name="password" type="text" placeholder="${p.has_password && !isNew ? '留空保持不变' : '留空则不设密码'}">
+            ${p.has_password && !isNew ? `<label class="row gap-6" style="font-size:12px;margin-top:6px"><input type="checkbox" name="clear_password" value="1"> 清除密码</label>` : ''}
+          </div>
+        </div>
+        <label class="row gap-6" style="font-size:13px;margin-top:12px"><input type="checkbox" name="pinned" value="1" ${p.pinned ? 'checked' : ''}> 置顶（列表中优先显示）</label>
+      </div>
+
+      <div class="row gap-10" style="justify-content:flex-end">
+        <button type="button" class="btn btn-ghost" id="page-cancel">取消</button>
+        <button type="submit" class="btn btn-primary" id="page-save">${isNew ? '创建页面' : '保存修改'}</button>
+      </div>
+    </form>`;
+
+  // 记录主域名供预览
+  get('/api/admin/pages/config').then((c) => { pagesState.lastRoot = c.rootDomain; $('#slug-preview').textContent = ($('[name=slug]').value || 'xxx') + '.' + c.rootDomain; }).catch(() => {});
+  $('[name=slug]')?.addEventListener('input', (e) => {
+    const v = e.target.value.toLowerCase().replace(/[^a-z0-9\-]/g, '');
+    e.target.value = v;
+    $('#slug-preview').textContent = (v || 'xxx') + '.' + (pagesState.lastRoot || '');
+  });
+
+  $('#page-back')?.addEventListener('click', renderPages);
+  $('#page-cancel')?.addEventListener('click', renderPages);
+
+  // Markdown 工具栏
+  const ta = $('[name=content]');
+  const applyMd = (kind) => {
+    const start = ta.selectionStart, end = ta.selectionEnd;
+    let sel = ta.value.slice(start, end);
+    let insert = '', caret = 0;
+    if (kind === 'h2') { insert = '## ' + sel; caret = 3 + sel.length; }
+    else if (kind === 'bold') { if (!sel) sel = '粗体文字'; insert = '**' + sel + '**'; caret = 2 + sel.length; }
+    else if (kind === 'list') { insert = sel.split('\n').map((l) => '- ' + l).join('\n'); caret = insert.length; }
+    else if (kind === 'code') { if (!sel) sel = '代码'; insert = '```\n' + sel + '\n```'; caret = 4; }
+    else if (kind === 'quote') { insert = sel.split('\n').map((l) => '> ' + l).join('\n'); caret = insert.length; }
+    ta.value = ta.value.slice(0, start) + insert + ta.value.slice(end);
+    ta.focus();
+    ta.setSelectionRange(start + caret, start + caret);
+    if ($('#md-preview').style.display !== 'none') renderPreview();
+  };
+  main.querySelectorAll('[data-md]').forEach((b) => b.addEventListener('click', () => applyMd(b.dataset.md)));
+
+  const renderPreview = () => { $('#md-preview').innerHTML = md(ta.value) || '<span class="text-3">（空内容）</span>'; };
+  const togglePreview = () => {
+    const pv = $('#md-preview');
+    const showing = pv.style.display !== 'none';
+    pv.style.display = showing ? 'none' : 'block';
+    ta.style.display = showing ? 'block' : 'none';
+    $('#md-preview-toggle').textContent = showing ? '预览' : '编辑';
+    const btn = $('#md-preview-btn');
+    btn.innerHTML = showing
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>预览</span>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 4-1L19 8l-3-3L5 16z"/><path d="M14 6l3 3"/></svg><span>编辑</span>';
+    if (!showing) renderPreview();
+  };
+  $('#md-preview-toggle')?.addEventListener('click', togglePreview);
+  $('#md-preview-btn')?.addEventListener('click', togglePreview);
+
+  $('#page-form')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    const vals = {};
+    ['title','slug','summary','content','custom_css','seo_title','seo_description','seo_keywords','status','password'].forEach((k) => {
+      const el = f.elements[k];
+      if (el) vals[k] = el.value.trim();
+    });
+    vals.pinned = f.elements.pinned.checked ? '1' : '0';
+    if (f.elements.clear_password) vals.clear_password = f.elements.clear_password.checked ? '1' : '0';
+    const btn = $('#page-save');
+    btn.disabled = true; btn.textContent = '保存中…';
+    try {
+      if (isNew) await post('/api/admin/pages', vals);
+      else await patch('/api/admin/pages/' + p.id, vals);
+      toast(isNew ? '页面已创建' : '已保存', 'success');
+      renderPages();
+    } catch (e) {
+      toast(e.message, 'error');
+      btn.disabled = false; btn.textContent = isNew ? '创建页面' : '保存修改';
+    }
+  });
 }
 
 /* ---------------- 日志 ---------------- */

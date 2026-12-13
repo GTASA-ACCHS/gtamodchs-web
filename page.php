@@ -1,0 +1,141 @@
+<?php
+/**
+ * 独立页面渲染入口（二级域名）
+ * 服务器需把 *.主域名.com 的泛解析全部指向站点根目录，由本文件按 Host 查库渲染。
+ */
+require __DIR__ . '/app/bootstrap.php';
+require_once ROOT . '/app/Pages.php';
+require_installed();
+ensure_pages_table();
+
+$root = pages_root_domain();
+$slug = pages_subdomain_from_host((string) ($_SERVER['HTTP_HOST'] ?? ''), $root);
+
+/**
+ * 输出一个完整的 HTML 页面（含内联样式，独立于主站主题）
+ */
+function page_render(string $title, string $body, string $css = '', string $desc = '', string $keywords = '', int $status = 200): void
+{
+    http_response_code($status);
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+    $name = e(Settings::get('site.name') ?: ($GLOBALS['__cfg']['site']['name'] ?? 'Nebula Hub'));
+    $title = e($title);
+    $desc = e($desc);
+    $keywords = e($keywords);
+    $css = pages_clean_css($css);
+    echo <<<HTML
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{$title}</title>
+<meta name="description" content="{$desc}">
+<meta name="keywords" content="{$keywords}">
+<meta property="og:title" content="{$title}">
+<meta property="og:description" content="{$desc}">
+<style>
+:root{--bg:#0d0b14;--surface:#151221;--text:#e8e6f0;--muted:#9d98ad;--line:#292438;--brand:#a78bfa;--brand2:#f472b6}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(900px 500px at 12% -8%,rgba(167,139,250,.12),transparent 60%),radial-gradient(700px 480px at 100% 0%,rgba(244,114,182,.09),transparent 55%),var(--bg);color:var(--text);font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+.wrap{max-width:820px;margin:0 auto;padding:56px 22px 90px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-bottom:28px}
+.brand b{font-weight:700;background:linear-gradient(90deg,var(--brand),var(--brand2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.article{background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);border:1px solid var(--line);border-radius:18px;padding:38px 40px;box-shadow:0 24px 70px rgba(0,0,0,.3)}
+.article h1{font-size:30px;line-height:1.35;margin:0 0 10px;letter-spacing:-.02em;background:linear-gradient(90deg,#fff,var(--brand));-webkit-background-clip:text;background-clip:text;color:transparent}
+.summary{color:var(--muted);margin:0 0 26px;font-size:15px}
+.md-body h2{font-size:21px;margin:34px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.md-body h3{font-size:18px;margin:26px 0 10px}
+.md-body h4{font-size:16px;margin:22px 0 8px}
+.md-body p{margin:0 0 16px;color:#d9d6e4}
+.md-body a{color:var(--brand);text-decoration:none;border-bottom:1px solid rgba(167,139,250,.35)}
+.md-body a:hover{color:var(--brand2)}
+.md-body ul,.md-body ol{padding-left:22px;margin:0 0 16px;color:#d9d6e4}
+.md-body li{margin:6px 0}
+.md-body code{background:rgba(167,139,250,.12);color:#c9b8ff;padding:2px 6px;border-radius:5px;font-size:13px}
+.code-block{position:relative;background:#0a0810;border:1px solid var(--line);border-radius:10px;padding:16px 18px;overflow:auto;margin:0 0 18px}
+.code-block code{background:none;color:#cdd6f4;padding:0;font-size:13px}
+.code-lang{position:absolute;top:8px;right:12px;font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+blockquote{margin:0 0 18px;padding:10px 18px;border-left:3px solid var(--brand);background:rgba(167,139,250,.06);border-radius:0 8px 8px 0;color:var(--muted)}
+blockquote p{margin:0}
+hr{border:none;border-top:1px solid var(--line);margin:30px 0}
+.md-table{overflow:auto;margin:0 0 18px}
+.md-table table{border-collapse:collapse;width:100%;font-size:14px}
+.md-table th,.md-table td{border:1px solid var(--line);padding:9px 12px;text-align:left}
+.md-table th{background:rgba(167,139,250,.08);color:#fff}
+.foot{text-align:center;color:#5f5a70;font-size:11px;margin-top:26px}
+.gate{max-width:420px;margin:80px auto;text-align:center}
+.gate .lock{font-size:38px;margin-bottom:14px}
+.gate h1{font-size:20px;margin:0 0 8px}
+.gate p{color:var(--muted);font-size:13px;margin:0 0 22px}
+.gate input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:14px;outline:none;margin-bottom:12px}
+.gate input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(167,139,250,.12)}
+.gate button{width:100%;padding:12px;border:none;border-radius:10px;background:linear-gradient(90deg,var(--brand),var(--brand2));color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+.err{text-align:center;padding:80px 20px;color:var(--muted)}
+.err .big{font-size:52px;margin-bottom:16px}
+.err h1{color:var(--text);font-size:22px;margin:0 0 10px}
+@media(max-width:640px){.wrap{padding:30px 14px 60px}.article{padding:24px 20px;border-radius:14px}.article h1{font-size:24px}}
+{$css}
+</style>
+</head>
+<body>
+<div class="wrap">
+{$body}
+<div class="foot">Powered by {$name}</div>
+</div>
+</body>
+</html>
+HTML;
+    exit;
+}
+
+if ($slug === null) {
+    page_render(
+        '页面不存在',
+        '<div class="err"><div class="big">🧭</div><h1>这里没有可用的页面</h1><p>请确认你访问的是正确的子域名，或联系站点管理员。</p></div>',
+        '', '', '', 404
+    );
+}
+
+ensure_pages_table();
+$row = DB::one("SELECT * FROM pages WHERE slug = ? AND status = 'published'", [$slug]);
+if (!$row) {
+    page_render('页面不存在', '<div class="err"><div class="big">📄</div><h1>页面不存在或未发布</h1><p>子域名 <code>' . e($slug) . '</code> 尚未绑定已发布的页面。</p></div>', '', '', '', 404);
+}
+
+// 密码保护
+$sessKey = 'page_auth_' . $row['id'];
+if (!empty($row['password_hash'])) {
+    if (empty($_SESSION[$sessKey])) {
+        $pw = (string) ($_POST['password'] ?? '');
+        if ($pw !== '' && password_verify($pw, (string) $row['password_hash'])) {
+            $_SESSION[$sessKey] = 1;
+        } else {
+            $err = ($_SERVER['REQUEST_METHOD'] === 'POST') ? '<p style="color:#fb7185">密码不正确，请重试</p>' : '';
+            page_render(
+                '需要密码 — ' . $row['title'],
+                '<div class="gate"><div class="lock">🔒</div><h1>' . e($row['title']) . '</h1><p>这个页面受密码保护，请输入访问密码</p>' . $err . '
+                 <form method="post"><input type="password" name="password" placeholder="访问密码" autofocus required><button type="submit">进入页面</button></form></div>',
+                '', '', '', 200
+            );
+        }
+    }
+}
+
+// 浏览量 +1
+DB::exec('UPDATE pages SET view_count = view_count + 1 WHERE id = ?', [(int) $row['id']]);
+
+$seoTitle = (string) ($row['seo_title'] ?: $row['title']);
+$seoDesc = (string) ($row['seo_description'] ?: $row['summary'] ?: '');
+$seoKeywords = (string) ($row['seo_keywords'] ?: '');
+
+$body = '<div class="article">'
+    . '<div class="brand"><b>GTAmod中文组</b> · 独立页面</div>'
+    . '<h1>' . e($row['title']) . '</h1>'
+    . ($row['summary'] ? '<p class="summary">' . e($row['summary']) . '</p>' : '')
+    . '<div class="md-body">' . pages_md_to_html((string) $row['content']) . '</div>'
+    . '</div>';
+
+page_render($seoTitle, $body, (string) ($row['custom_css'] ?? ''), $seoDesc, $seoKeywords);
