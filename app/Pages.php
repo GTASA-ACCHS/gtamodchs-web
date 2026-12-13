@@ -21,6 +21,7 @@ function ensure_pages_table(): void
   title           TEXT NOT NULL,
   summary         TEXT,
   content         TEXT,
+  content_format  TEXT NOT NULL DEFAULT 'markdown',
   custom_css      TEXT,
   seo_title       TEXT,
   seo_description TEXT,
@@ -40,6 +41,7 @@ function ensure_pages_table(): void
   title           VARCHAR(200) NOT NULL,
   summary         VARCHAR(500) DEFAULT NULL,
   content         LONGTEXT,
+  content_format  VARCHAR(16) NOT NULL DEFAULT 'markdown',
   custom_css      LONGTEXT,
   seo_title       VARCHAR(200) DEFAULT NULL,
   seo_description VARCHAR(500) DEFAULT NULL,
@@ -54,6 +56,22 @@ function ensure_pages_table(): void
   PRIMARY KEY (id),
   UNIQUE KEY uk_slug (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        }
+
+        // 老站升级：v1.9.0 的 pages 表没有 content_format，补上默认 markdown
+        if ($driver === 'sqlite') {
+            $hasFormat = false;
+            foreach (DB::all('PRAGMA table_info(pages)') as $col) {
+                if (($col['name'] ?? '') === 'content_format') { $hasFormat = true; break; }
+            }
+            if (!$hasFormat) {
+                DB::conn()->exec("ALTER TABLE pages ADD COLUMN content_format TEXT NOT NULL DEFAULT 'markdown'");
+            }
+        } else {
+            $hasFormat = DB::val("SHOW COLUMNS FROM pages LIKE 'content_format'");
+            if (!$hasFormat) {
+                DB::conn()->exec("ALTER TABLE pages ADD COLUMN content_format VARCHAR(16) NOT NULL DEFAULT 'markdown' AFTER content");
+            }
         }
     } catch (Throwable $e) {
         app_log('ensure_pages_table failed: ' . $e->getMessage());

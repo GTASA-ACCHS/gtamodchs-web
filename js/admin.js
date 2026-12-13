@@ -922,7 +922,8 @@ async function renderPages() {
 /** 页面编辑器（新建 / 编辑） */
 function openPageEditor(pg) {
   const isNew = !pg;
-  const p = pg || { title: '', slug: '', summary: '', content: '', custom_css: '', seo_title: '', seo_description: '', seo_keywords: '', status: 'draft', pinned: 0, has_password: 0 };
+  const p = pg || { title: '', slug: '', summary: '', content: '', content_format: 'markdown', custom_css: '', seo_title: '', seo_description: '', seo_keywords: '', status: 'draft', pinned: 0, has_password: 0 };
+  let contentFormat = (p.content_format || 'markdown') === 'html' ? 'html' : 'markdown';
   main.innerHTML = `
     <div class="admin-head">
       <div><div class="admin-title">${isNew ? '新建页面' : '编辑页面 · ' + escapeHtml(p.title)}</div>
@@ -944,14 +945,19 @@ function openPageEditor(pg) {
       </div>
 
       <div class="admin-section">
-        <div class="row between gap-12" style="margin-bottom:10px">
-          <div class="admin-card-title" style="margin:0"><span class="bar"></span>正文内容（Markdown）</div>
-          <div class="row gap-6">
+        <div class="row between gap-12 wrap" style="margin-bottom:10px">
+          <div class="admin-card-title" style="margin:0"><span class="bar"></span><span id="content-title">正文内容（${contentFormat === 'html' ? 'HTML' : 'Markdown'}）</span></div>
+          <div class="row gap-6 wrap">
+            <div class="format-switch" role="group" aria-label="内容格式">
+              <button type="button" data-format="markdown" class="${contentFormat === 'markdown' ? 'active' : ''}">Markdown</button>
+              <button type="button" data-format="html" class="${contentFormat === 'html' ? 'active' : ''}">HTML</button>
+            </div>
             <button type="button" class="btn btn-ghost btn-sm" id="md-preview-toggle">预览</button>
           </div>
         </div>
+        <div class="text-3" id="format-hint" style="font-size:11px;margin:-2px 0 10px">${contentFormat === 'html' ? 'HTML 将原样输出，可粘贴完整 HTML 文档或片段；仅粘贴可信内容。' : '用 Markdown 编写正文，支持标题、列表、代码块、表格等。'}</div>
         <div class="md-editor">
-          <div class="editor-bar">
+          <div class="editor-bar" id="md-toolbar" style="${contentFormat === 'html' ? 'display:none' : ''}">
             <button type="button" data-md="h2" title="二级标题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5v14M12 5v14M4 12h8"/><path d="M16 9h5m-2.5-2v6"/></svg><span>标题</span></button>
             <button type="button" data-md="bold" title="加粗"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 5h6a4 4 0 0 1 0 8H7zM7 13h7a4 4 0 0 1 0 8H7z"/></svg><span>加粗</span></button>
             <button type="button" data-md="list" title="无序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>列表</span></button>
@@ -960,8 +966,9 @@ function openPageEditor(pg) {
             <span class="sep"></span>
             <button type="button" id="md-preview-btn" title="切换预览"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>预览</span></button>
           </div>
-          <textarea name="content" class="md-input" rows="14" placeholder="用 Markdown 编写页面正文，支持标题、列表、代码块、表格等…">${escapeHtml(p.content || '')}</textarea>
+          <textarea name="content" id="page-content-input" class="md-input" rows="14" placeholder="${contentFormat === 'html' ? '粘贴 HTML 代码，支持完整文档（含 head/body）或 HTML 片段…' : '用 Markdown 编写页面正文，支持标题、列表、代码块、表格等…'}">${escapeHtml(p.content || '')}</textarea>
           <div class="md-preview md-body" id="md-preview" style="display:none;padding:16px;min-height:240px"></div>
+          <iframe id="html-preview" title="HTML 预览" sandbox="allow-scripts" style="display:none;width:100%;height:420px;border:0;background:#fff"></iframe>
         </div>
       </div>
 
@@ -1027,25 +1034,58 @@ function openPageEditor(pg) {
     ta.value = ta.value.slice(0, start) + insert + ta.value.slice(end);
     ta.focus();
     ta.setSelectionRange(start + caret, start + caret);
-    if ($('#md-preview').style.display !== 'none') renderPreview();
+    if (ta.style.display === 'none') renderPreview();
   };
   main.querySelectorAll('[data-md]').forEach((b) => b.addEventListener('click', () => applyMd(b.dataset.md)));
 
-  const renderPreview = () => { $('#md-preview').innerHTML = md(ta.value) || '<span class="text-3">（空内容）</span>'; };
+  const isPreviewing = () => ta.style.display === 'none';
+  const renderPreview = () => {
+    if (contentFormat === 'html') {
+      const frame = $('#html-preview');
+      const raw = ta.value;
+      const isFull = /<!DOCTYPE\s+html|<html[\s>]/i.test(raw);
+      frame.srcdoc = isFull ? raw : '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;padding:18px;font:14px/1.7 system-ui;background:#fff;color:#111}img{max-width:100%}</style></head><body>' + (raw || '<span style="color:#999">（空内容）</span>') + '</body></html>';
+      $('#md-preview').style.display = 'none';
+      frame.style.display = 'block';
+    } else {
+      $('#md-preview').innerHTML = md(ta.value) || '<span class="text-3">（空内容）</span>';
+      $('#md-preview').style.display = 'block';
+      $('#html-preview').style.display = 'none';
+    }
+  };
   const togglePreview = () => {
-    const pv = $('#md-preview');
-    const showing = pv.style.display !== 'none';
-    pv.style.display = showing ? 'none' : 'block';
+    const showing = isPreviewing();
     ta.style.display = showing ? 'block' : 'none';
+    if (showing) {
+      $('#md-preview').style.display = 'none';
+      $('#html-preview').style.display = 'none';
+    } else {
+      renderPreview();
+    }
     $('#md-preview-toggle').textContent = showing ? '预览' : '编辑';
     const btn = $('#md-preview-btn');
     btn.innerHTML = showing
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>预览</span>'
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 4-1L19 8l-3-3L5 16z"/><path d="M14 6l3 3"/></svg><span>编辑</span>';
-    if (!showing) renderPreview();
   };
   $('#md-preview-toggle')?.addEventListener('click', togglePreview);
   $('#md-preview-btn')?.addEventListener('click', togglePreview);
+
+  // Markdown / HTML 格式切换
+  main.querySelectorAll('[data-format]').forEach((b) => b.addEventListener('click', () => {
+    contentFormat = b.dataset.format === 'html' ? 'html' : 'markdown';
+    main.querySelectorAll('[data-format]').forEach((x) => x.classList.toggle('active', x.dataset.format === contentFormat));
+    const htmlMode = contentFormat === 'html';
+    $('#md-toolbar').style.display = htmlMode ? 'none' : '';
+    $('#content-title').textContent = htmlMode ? '正文内容（HTML）' : '正文内容（Markdown）';
+    $('#format-hint').textContent = htmlMode
+      ? 'HTML 将原样输出，可粘贴完整 HTML 文档或片段；仅粘贴可信内容。'
+      : '用 Markdown 编写正文，支持标题、列表、代码块、表格等。';
+    ta.placeholder = htmlMode
+      ? '粘贴 HTML 代码，支持完整文档（含 head/body）或 HTML 片段…'
+      : '用 Markdown 编写页面正文，支持标题、列表、代码块、表格等…';
+    if (isPreviewing()) renderPreview();
+  }));
 
   $('#page-form')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -1055,6 +1095,7 @@ function openPageEditor(pg) {
       const el = f.elements[k];
       if (el) vals[k] = el.value.trim();
     });
+    vals.content_format = contentFormat;
     vals.pinned = f.elements.pinned.checked ? '1' : '0';
     if (f.elements.clear_password) vals.clear_password = f.elements.clear_password.checked ? '1' : '0';
     const btn = $('#page-save');

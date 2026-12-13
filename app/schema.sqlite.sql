@@ -209,6 +209,7 @@ CREATE TABLE IF NOT EXISTS pages (
   title           TEXT NOT NULL,
   summary         TEXT,
   content         TEXT,
+  content_format  TEXT NOT NULL DEFAULT 'markdown',
   custom_css      TEXT,
   seo_title       TEXT,
   seo_description TEXT,

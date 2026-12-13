@@ -248,6 +248,7 @@ CREATE TABLE IF NOT EXISTS pages (
   title           VARCHAR(200) NOT NULL,
   summary         VARCHAR(500) DEFAULT NULL,
   content         LONGTEXT,
+  content_format  VARCHAR(16) NOT NULL DEFAULT 'markdown',
   custom_css      LONGTEXT,
   seo_title       VARCHAR(200) DEFAULT NULL,
   seo_description VARCHAR(500) DEFAULT NULL,

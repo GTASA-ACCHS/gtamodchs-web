@@ -1603,3 +1603,9 @@
 /* 独立页面：Markdown 预览区 */
 .md-preview { display: block; background: var(--surface); }
 .md-preview.md-body { font-size: 14px; }
+
+/* 独立页面：Markdown / HTML 格式切换 */
+.format-switch { display:inline-flex; padding:3px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); }
+.format-switch button { border:0; background:transparent; color:var(--text-3); font-size:11px; font-weight:700; padding:5px 11px; border-radius:5px; transition:background .2s,color .2s; }
+.format-switch button.active { background:var(--brand); color:#fff; box-shadow:0 2px 8px rgb(var(--brand-rgb) / .25); }
+.format-switch button:not(.active):hover { color:var(--text); }

@@ -40,7 +40,7 @@ class PageController
 
         $total = (int) DB::val('SELECT COUNT(*) FROM pages WHERE ' . $where, $args);
         $rows = DB::all(
-            'SELECT id, slug, title, summary, status, pinned, view_count,
+            'SELECT id, slug, title, summary, content_format, status, pinned, view_count,
                     CASE WHEN password_hash IS NOT NULL AND password_hash <> "" THEN 1 ELSE 0 END AS has_password,
                     created_at, updated_at
              FROM pages WHERE ' . $where . '
@@ -151,7 +151,7 @@ class PageController
         ensure_pages_table();
         $slug = pages_clean_slug((string) ($p['slug'] ?? ''));
         if ($slug === '') fail('页面不存在', 404);
-        $row = DB::one("SELECT id, slug, title, summary, content, custom_css, seo_title,
+        $row = DB::one("SELECT id, slug, title, summary, content, content_format, custom_css, seo_title,
                                seo_description, seo_keywords, status, password_hash, view_count
                         FROM pages WHERE slug = ? AND status = 'published'", [$slug]);
         if (!$row) fail('页面不存在或未发布', 404);
@@ -177,6 +177,7 @@ class PageController
             'seoKeywords' => $row['seo_keywords'],
             'locked' => $locked,
             'authed' => $authed,
+            'contentFormat' => $row['content_format'] ?? 'markdown',
             'body' => $authed ? $row['content'] : null,
             'customCss' => $authed ? $row['custom_css'] : null,
             'viewCount' => (int) $row['view_count'],
@@ -191,6 +192,7 @@ class PageController
             'title' => $title,
             'summary' => s_inp('summary', 500),
             'content' => self::bigText('content'),
+            'content_format' => (string) inp('content_format', $old['content_format'] ?? 'markdown') === 'html' ? 'html' : 'markdown',
             'custom_css' => pages_clean_css(self::bigText('custom_css')),
             'seo_title' => s_inp('seo_title', 200),
             'seo_description' => s_inp('seo_description', 500),

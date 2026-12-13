@@ -130,12 +130,38 @@ DB::exec('UPDATE pages SET view_count = view_count + 1 WHERE id = ?', [(int) $ro
 $seoTitle = (string) ($row['seo_title'] ?: $row['title']);
 $seoDesc = (string) ($row['seo_description'] ?: $row['summary'] ?: '');
 $seoKeywords = (string) ($row['seo_keywords'] ?: '');
+$content = (string) ($row['content'] ?? '');
+$customCss = (string) ($row['custom_css'] ?? '');
+$isHtml = ($row['content_format'] ?? 'markdown') === 'html';
+
+// HTML 模式：完整文档直接输出（SEO 与脚本由文档自行管理），片段嵌入统一模板
+if ($isHtml && preg_match('/<!DOCTYPE\s+html|<html[\s>]/i', $content) === 1) {
+    if ($customCss !== '') {
+        $styleTag = '<style>' . pages_clean_css($customCss) . '</style>';
+        if (stripos($content, '</head>') !== false) {
+            $content = preg_replace('/<\/head>/i', $styleTag . '</head>', $content, 1);
+        } else {
+            $content = $styleTag . $content;
+        }
+    }
+    http_response_code(200);
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+    echo $content;
+    exit;
+}
+
+if ($isHtml) {
+    $inner = '<div class="html-body">' . $content . '</div>';
+} else {
+    $inner = '<div class="md-body">' . pages_md_to_html($content) . '</div>';
+}
 
 $body = '<div class="article">'
     . '<div class="brand"><b>GTAmod中文组</b> · 独立页面</div>'
     . '<h1>' . e($row['title']) . '</h1>'
     . ($row['summary'] ? '<p class="summary">' . e($row['summary']) . '</p>' : '')
-    . '<div class="md-body">' . pages_md_to_html((string) $row['content']) . '</div>'
+    . $inner
     . '</div>';
 
-page_render($seoTitle, $body, (string) ($row['custom_css'] ?? ''), $seoDesc, $seoKeywords);
+page_render($seoTitle, $body, $customCss, $seoDesc, $seoKeywords);
