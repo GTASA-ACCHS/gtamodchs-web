@@ -1817,7 +1817,8 @@
 .sv-sub { font-size:12px; color:var(--text-3); margin-top:3px; margin-bottom:14px; }
 .sv-picture { position:relative; border-radius:10px; overflow:hidden; border:1px solid var(--border); }
 .sv-picture canvas { display:block; }
-.sv-piece { pointer-events:none; }
+.sv-bg, .sv-gap { position:absolute; left:0; top:0; }
+.sv-piece { position:absolute; pointer-events:none; }
 .sv-hint { position:absolute; top:8px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.55); color:#fff; font-size:11px; padding:3px 10px; border-radius:20px; white-space:nowrap; }
 .sv-track { position:relative; height:42px; margin-top:14px; border-radius:22px; background:var(--surface-2); border:1px solid var(--border); overflow:hidden; touch-action:none; }
 .sv-fill { position:absolute; left:0; top:0; bottom:0; width:0; background:rgb(var(--brand-rgb) / .35); transition:background .2s; }
