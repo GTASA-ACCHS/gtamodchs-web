@@ -873,7 +873,18 @@ class AdminController
         if (!$c) fail('分类不存在', 404);
 
         $data = [];
-        if (inp('name') !== null) $data['name'] = s_inp('name', 40);
+        if (inp('name') !== null) {
+            $name = s_inp('name', 40);
+            if ($name === '') fail('分类名称不能为空');
+            if (DB::val('SELECT 1 FROM resource_categories WHERE name = ? AND id <> ?', [$name, $id])) fail('该分类名称已存在');
+            $data['name'] = $name;
+        }
+        if (inp('slug') !== null) {
+            $slug = strtolower(preg_replace('/[^a-z0-9\-]/', '', s_inp('slug', 40)));
+            if ($slug === '') fail('英文标识不能为空');
+            if (DB::val('SELECT 1 FROM resource_categories WHERE slug = ? AND id <> ?', [$slug, $id])) fail('该英文标识已被占用');
+            $data['slug'] = $slug;
+        }
         if (inp('icon') !== null) $data['icon'] = s_inp('icon', 16);
         if (inp('description') !== null) $data['description'] = s_inp('description', 200);
         if (inp('color') !== null) $data['color'] = s_inp('color', 20);
@@ -919,7 +930,18 @@ class AdminController
         if (!$b) fail('板块不存在', 404);
 
         $data = [];
-        if (inp('name') !== null) $data['name'] = s_inp('name', 40);
+        if (inp('name') !== null) {
+            $name = s_inp('name', 40);
+            if ($name === '') fail('板块名称不能为空');
+            if (DB::val('SELECT 1 FROM boards WHERE name = ? AND id <> ?', [$name, $id])) fail('该板块名称已存在');
+            $data['name'] = $name;
+        }
+        if (inp('slug') !== null) {
+            $slug = strtolower(preg_replace('/[^a-z0-9\-]/', '', s_inp('slug', 40)));
+            if ($slug === '') fail('英文标识不能为空');
+            if (DB::val('SELECT 1 FROM boards WHERE slug = ? AND id <> ?', [$slug, $id])) fail('该英文标识已被占用');
+            $data['slug'] = $slug;
+        }
         if (inp('description') !== null) $data['description'] = s_inp('description', 1000);
         if (inp('icon') !== null) $data['icon'] = s_inp('icon', 16);
         if (inp('color') !== null) $data['color'] = s_inp('color', 20);

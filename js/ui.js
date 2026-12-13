@@ -220,6 +220,9 @@ const BOARD_ICON_BY_SLUG = {
 const BOARD_ICON_BY_EMOJI = {
   '💬': 'chat', '⚛️': 'code', '🛠️': 'server', '🔧': 'server', '🎨': 'palette',
   '🙏': 'help', '❓': 'help', '📣': 'megaphone', '📢': 'megaphone', '🚀': 'sparkle',
+  // 资源分类里历史遗留的 emoji 图标，转成同一套线性图标，进图标选择器时能正确显示选中态
+  '📦': 'layers', '💻': 'code', '📚': 'book', '🎬': 'film', '🧊': 'cube',
+  '🤖': 'sparkle', '📊': 'sheet', '🎮': 'pad', '🖼️': 'image', '🖼': 'image',
 };
 export function boardIcon(board, size = 18) {
   const b = board || {};

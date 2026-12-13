@@ -1084,40 +1084,41 @@ async function openTopicEditor(id, afterSave) {
 }
 
 /* ---------------- 资源分类 / 论坛板块 ---------------- */
-/** 两个页面共用的新增 / 编辑表单；板块介绍用带格式工具栏的富文本 */
+/** 分类与板块共用同一套表单控件：名称 / 英文标识 / 图标选择器 / 主题色 / 描述 / 排序 */
 function openCatForm(kind, item = null) {
   const board = kind === 'board';
   const editing = !!item;
+  const noun = board ? '板块' : '分类';
   const fields = [
-    { name: 'name', label: board ? '板块名称' : '分类名称', placeholder: board ? '例如：素材交流' : '例如：摄影素材', default: item?.name || '' },
-  ];
-  if (!editing) {
-    fields.push({ name: 'slug', label: '英文标识', placeholder: '小写字母与连字符，如 share' });
-  }
-  fields.push(
-    board
-      ? { name: 'icon', label: '板块图标', type: 'icon', default: item?.icon || '' }
-      : { name: 'icon', label: '图标标识（可选）', placeholder: '留空则使用默认图标', default: item?.icon || '' },
-    board
-      ? { name: 'color', label: '主题色', type: 'color', default: item?.color || '#22d3ee' }
-      : { name: 'color', label: '主题色', placeholder: '#7c5cff', default: item?.color || '#7c5cff' },
+    { name: 'name', label: `${noun}名称`, placeholder: board ? '例如：素材交流' : '例如：摄影素材', default: item?.name || '' },
+    {
+      name: 'slug', label: '英文标识', placeholder: '小写字母、数字与连字符，如 share', default: item?.slug || '',
+      hint: board ? '用于论坛链接（forum.html?board=share），修改后旧链接会失效' : '用于资源库筛选（resources.html?category=share），修改后旧链接会失效',
+    },
+    { name: 'sort', label: '排序', type: 'number', default: String(item?.sort ?? 0), hint: '数字越小越靠前，默认 0' },
+    { name: 'icon', label: `${noun}图标`, type: 'icon', default: item?.icon || '' },
+    { name: 'color', label: '主题色', type: 'color', default: item?.color || (board ? '#22d3ee' : '#7c5cff') },
     board
       ? { name: 'description', label: '板块介绍', type: 'rich', placeholder: '一句话说明这个板块，可用工具栏加粗、斜体或插入链接', default: item?.description || '' }
-      : { name: 'description', label: '描述', placeholder: '一句话说明这个分类', default: item?.description || '' },
-  );
-
+      : { name: 'description', label: '分类说明', type: 'textarea', placeholder: '一句话说明这个分类，显示在资源库标题下方', default: item?.description || '', hint: '纯文本，最多 200 字' },
+  ];
   openFormModal({
     title: board
       ? (editing ? '编辑论坛板块' : '新增论坛板块')
       : (editing ? '编辑资源分类' : '新增资源分类'),
     fields,
+    wide: true,
     onSubmit: async (v) => {
+      const slug = String(v.slug || '').trim().toLowerCase();
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error('英文标识只能用小写字母、数字与连字符');
       if (board && (v.description || '').length > 1000) throw new Error('板块介绍过长，最多 1000 个字符');
+      if (!board && (v.description || '').length > 200) throw new Error('分类说明最多 200 字');
+      const payload = { ...v, slug, sort: v.sort === '' ? 0 : Number(v.sort) || 0 };
       if (editing) {
-        await patch(`/api/admin/${board ? 'boards' : 'categories'}/${item.id}`, v);
+        await patch(`/api/admin/${board ? 'boards' : 'categories'}/${item.id}`, payload);
         toast(board ? '板块已更新' : '分类已更新', 'success');
       } else {
-        await post(board ? '/api/admin/boards' : '/api/admin/categories', v);
+        await post(board ? '/api/admin/boards' : '/api/admin/categories', payload);
         toast(board ? '板块已创建' : '分类已创建', 'success');
       }
       board ? renderBoards() : renderCategories();
@@ -1137,16 +1138,23 @@ async function renderCategories() {
       <div class="admin-card-title"><span class="bar"></span>全部分类 (${d.categories.length})</div>
       <div class="table-wrap" style="border:none">
         <table class="table">
-          <thead><tr><th>分类</th><th>标识</th><th>资源</th><th style="text-align:right">操作</th></tr></thead>
+          <thead><tr><th>分类</th><th>标识</th><th>说明</th><th>资源</th><th>排序</th><th style="text-align:right">操作</th></tr></thead>
           <tbody>${d.categories.map((c) => `<tr>
             <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${c.color}18;border:1px solid ${c.color}35;margin-right:8px">${catIcon(c.icon, c)}</span>${escapeHtml(c.name)}</td>
             <td class="mono text-3" style="font-size:11.5px">${escapeHtml(c.slug)}</td>
+            <td class="text-3" style="font-size:11.5px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(c.description || '')}">${escapeHtml(c.description || '—')}</td>
             <td class="mono">${c.resource_count}</td>
-            <td style="text-align:right">${isAdmin ? `<button class="mini-btn danger" data-cdel="${c.id}" data-n="${c.resource_count}">删除</button>` : '—'}</td>
+            <td class="mono text-3">${c.sort}</td>
+            <td style="text-align:right">${isAdmin ? `<button class="mini-btn" data-cedit="${c.id}">编辑</button><button class="mini-btn danger" data-cdel="${c.id}" data-n="${c.resource_count}">删除</button>` : '—'}</td>
           </tr>`).join('')}</tbody>
         </table>
       </div>
     </div>`;
+
+  document.querySelectorAll('[data-cedit]').forEach((b) => b.addEventListener('click', () => {
+    const cat = d.categories.find((x) => String(x.id) === b.dataset.cedit);
+    if (cat) openCatForm('category', cat);
+  }));
 
   document.querySelectorAll('[data-cdel]').forEach((b) => b.addEventListener('click', async () => {
     if (Number(b.dataset.n) > 0) return toast('该分类下仍有资源，无法删除', 'error');
@@ -1171,11 +1179,13 @@ async function renderBoards() {
       <div class="admin-card-title"><span class="bar"></span>全部板块 (${d.boards.length})</div>
       <div class="table-wrap" style="border:none">
         <table class="table">
-          <thead><tr><th>板块</th><th>标识</th><th>主题 / 发言</th><th style="text-align:right">操作</th></tr></thead>
+          <thead><tr><th>板块</th><th>标识</th><th>介绍</th><th>主题 / 发言</th><th>排序</th><th style="text-align:right">操作</th></tr></thead>
           <tbody>${d.boards.map((b) => `<tr>
             <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${b.color}18;border:1px solid ${b.color}35;margin-right:8px">${boardIcon(b)}</span>${escapeHtml(b.name)}</td>
             <td class="mono text-3" style="font-size:11.5px">${escapeHtml(b.slug)}</td>
+            <td class="text-3" style="font-size:11.5px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(String(b.description || '').replace(/<[^>]*>/g, '') || '—')}</td>
             <td class="mono text-3" style="font-size:11.5px">${b.topic_count} / ${b.post_count}</td>
+            <td class="mono text-3">${b.sort}</td>
             <td style="text-align:right">${isAdmin ? `<button class="mini-btn" data-bedit="${b.id}">编辑</button><button class="mini-btn danger" data-bdel="${b.id}" data-n="${b.topic_count}">删除</button>` : '—'}</td>
           </tr>`).join('')}</tbody>
         </table>
@@ -1638,11 +1648,11 @@ function promptModal({ title, label, placeholder = '', value = '', type = 'text'
   });
 }
 
-function openFormModal({ title, fields, onSubmit }) {
+function openFormModal({ title, fields, onSubmit, wide = false }) {
   const mask = document.createElement('div');
   mask.className = 'modal-mask';
   mask.innerHTML = `
-    <div class="modal" style="max-width:520px">
+    <div class="modal" style="max-width:${wide ? 640 : 520}px">
       <div class="modal-title">${escapeHtml(title)}</div>
       <div class="modal-sub">填写后点击保存</div>
       <div class="stack gap-12">
@@ -1662,9 +1672,10 @@ function openFormModal({ title, fields, onSubmit }) {
                       : f.type === 'textarea'
                         ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
                         : `<input class="input" data-f="${f.name}" type="${f.type === 'number' ? 'number' : 'text'}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(String(f.default ?? ''))}">`}
+            ${f.hint ? `<div class="field-hint">${escapeHtml(f.hint)}</div>` : ''}
           </div>`).join('')}
       </div>
-      <div class="modal-actions">
+      <div class="modal-actions modal-actions-form">
         <button class="btn btn-ghost" data-x>取消</button>
         <button class="btn btn-primary" data-ok>保存</button>
       </div>
