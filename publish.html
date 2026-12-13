@@ -15,10 +15,13 @@
 
 <main class="page">
   <div class="container">
-    <div class="page-head">
-      <div class="crumbs"><a href="index.html">首页</a><span>/</span><a href="resources.html">资源库</a><span>/</span><span>发布资源</span></div>
-      <h1 class="page-title">发布资源</h1>
-      <p class="page-desc">填写完整信息有助于更快通过审核。审核通过奖励 50 积分，下载分成 80% 归你。</p>
+    <div class="page-head publish-page-head">
+      <div>
+        <div class="crumbs"><a href="index.html">首页</a><span>/</span><a href="resources.html">资源库</a><span>/</span><span>发布资源</span></div>
+        <h1 class="page-title">发布资源</h1>
+        <p class="page-desc">填写完整信息有助于更快通过审核。审核通过奖励 50 积分，下载分成 80% 归你。</p>
+      </div>
+      <a class="btn btn-soft btn-sm" href="user.html#resources">我的投稿 →</a>
     </div>
 
     <div class="publish-grid">
@@ -50,13 +53,25 @@
             <label class="label">详细说明（支持 Markdown）<span class="req">*</span></label>
             <div class="md-editor">
               <div class="editor-bar">
-                <button type="button" data-md="h2">H2</button>
-                <button type="button" data-md="bold">B</button>
-                <button type="button" data-md="list">列表</button>
-                <button type="button" data-md="code">代码</button>
-                <button type="button" data-md="quote">引用</button>
+                <button type="button" data-md="h2" title="二级标题">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5v14M12 5v14M4 12h8"/><path d="M16 9h5m-2.5-2v6"/></svg><span>标题</span>
+                </button>
+                <button type="button" data-md="bold" title="加粗（Ctrl+B）">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 5h6a4 4 0 0 1 0 8H7zM7 13h7a4 4 0 0 1 0 8H7z"/></svg><span>加粗</span>
+                </button>
+                <button type="button" data-md="list" title="无序列表">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>列表</span>
+                </button>
+                <button type="button" data-md="code" title="代码块">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg><span>代码</span>
+                </button>
+                <button type="button" data-md="quote" title="引用">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11H5V7h6v6c0 3-2 5-5 5"/><path d="M20 11h-5V7h6v6c0 3-2 5-5 5"/></svg><span>引用</span>
+                </button>
                 <span class="sep"></span>
-                <button type="button" id="md-preview-btn">预览</button>
+                <button type="button" id="md-preview-btn" title="切换预览">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>预览</span>
+                </button>
               </div>
               <textarea class="textarea" name="content" id="md-input" rows="12" placeholder="## 包含内容&#10;- 128 个组件&#10;- 深色 / 浅色双主题&#10;&#10;## 使用方法&#10;1. 导入 Figma 文件…" required></textarea>
             </div>
@@ -106,31 +121,6 @@
         </div>
       </form>
 
-      <aside class="side-stack">
-        <div class="side-card card">
-          <div class="side-title"><span class="dot-i"></span> 投稿指南</div>
-          <ol style="padding-left:16px;margin:0;font-size:12.5px;color:var(--text-2);line-height:1.9">
-            <li>标题写清「名称 + 版本 + 亮点」</li>
-            <li>简介说清适用场景，避免标题党</li>
-            <li>正文建议包含：内容清单、使用方法、授权说明</li>
-            <li>请勿上传破解、盗版或侵权内容</li>
-            <li>文件请自行压缩，避免超大体积</li>
-          </ol>
-        </div>
-        <div class="side-card card">
-          <div class="side-title"><span class="dot-i" style="background:#fbbf24;box-shadow:0 0 8px #fbbf24"></span> 你能获得</div>
-          <div class="stack gap-12">
-            <div class="row gap-8" style="font-size:12.5px;color:var(--text-2)"><span style="color:#6ee7b7">✓</span> 审核通过 +50 积分</div>
-            <div class="row gap-8" style="font-size:12.5px;color:var(--text-2)"><span style="color:#6ee7b7">✓</span> 每次下载 80% 积分分成</div>
-            <div class="row gap-8" style="font-size:12.5px;color:var(--text-2)"><span style="color:#6ee7b7">✓</span> 个人主页展示作品</div>
-            <div class="row gap-8" style="font-size:12.5px;color:var(--text-2)"><span style="color:#6ee7b7">✓</span> 被点赞额外 +2 积分</div>
-          </div>
-        </div>
-        <div class="side-card card">
-          <div class="side-title"><span class="dot-i" style="background:#22d3ee;box-shadow:0 0 8px #22d3ee"></span> 我的投稿</div>
-          <div id="my-res" class="stack gap-8"><span class="text-3" style="font-size:12px">加载中…</span></div>
-        </div>
-      </aside>
     </div>
   </div>
 </main>

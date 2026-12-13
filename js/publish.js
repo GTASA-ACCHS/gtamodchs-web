@@ -41,17 +41,21 @@ document.querySelectorAll('[data-md]').forEach((b) => {
   });
 });
 
+const EYE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+const PENCIL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 4-1L19 8l-3-3L5 16z"/><path d="M14 6l3 3"/></svg>';
+
 $('#md-preview-btn').addEventListener('click', () => {
+  const btn = $('#md-preview-btn');
   const show = preview.classList.contains('hidden');
   if (show) {
     preview.innerHTML = md(input.value) || '<p class="text-3">暂无内容</p>';
     preview.classList.remove('hidden');
     input.classList.add('hidden');
-    $('#md-preview-btn').textContent = '编辑';
+    btn.innerHTML = `${PENCIL_ICON}<span>编辑</span>`;
   } else {
     preview.classList.add('hidden');
     input.classList.remove('hidden');
-    $('#md-preview-btn').textContent = '预览';
+    btn.innerHTML = `${EYE_ICON}<span>预览</span>`;
   }
 });
 
@@ -140,26 +144,6 @@ function setFile(f) {
   }
 }
 
-
-/* 我的投稿 */
-get('/api/users/me/resources?pageSize=4').then((d) => {
-  const host = $('#my-res');
-  if (!d.items.length) {
-    host.innerHTML = `<span class="text-3" style="font-size:12px">还没有投稿记录</span>`;
-    return;
-  }
-  host.innerHTML = d.items.map((r) => {
-    const badge = r.status === 'approved' ? 'tag-green' : r.status === 'pending' ? 'tag-amber' : 'tag-red';
-    const label = r.status === 'approved' ? '已上线' : r.status === 'pending' ? '审核中' : '未通过';
-    return `<a class="res-row" href="resource.html?id=${r.id}" style="padding:9px 11px">
-      <span class="grow" style="min-width:0">
-        <span class="res-row-title" style="font-size:12.5px;display:block">${escapeHtml(r.title)}</span>
-        <span class="res-row-meta">${fmtDate(r.createdAt)} · ${r.downloads} 次下载</span>
-      </span>
-      <span class="tag ${badge}" style="font-size:10px;padding:1px 6px">${label}</span>
-    </a>`;
-  }).join('');
-}).catch(() => { $('#my-res').innerHTML = '<span class="text-3" style="font-size:12px">加载失败</span>'; });
 
 /* 提交 */
 $('#publish-form').addEventListener('submit', async (e) => {
