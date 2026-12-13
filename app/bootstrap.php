@@ -4,7 +4,7 @@
  */
 
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.9.3');
+define('APP_VERSION', '1.9.4');
 
 require_once ROOT . '/app/helpers.php';
 require_once ROOT . '/app/Database.php';
@@ -58,6 +58,39 @@ function require_installed(): void
 {
     if ($GLOBALS['__need_install']) {
         json_out(['error' => '站点尚未安装，请先完成安装向导', 'needInstall' => true], 503);
+    }
+}
+
+/**
+ * 老库升级：resources 表补封面图/横幅图两列（v1.9.4）
+ * 每次请求最多检测一次，缺列才 ALTER，已完成则零开销。
+ */
+function ensure_resource_images_columns(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $driver = $GLOBALS['__cfg']['db']['driver'] ?? 'mysql';
+        if ($driver === 'sqlite') {
+            $cols = [];
+            foreach (DB::all('PRAGMA table_info(resources)') as $c) $cols[] = $c['name'] ?? '';
+            if (!in_array('cover_image', $cols, true)) {
+                DB::conn()->exec('ALTER TABLE resources ADD COLUMN cover_image TEXT');
+            }
+            if (!in_array('banner_image', $cols, true)) {
+                DB::conn()->exec('ALTER TABLE resources ADD COLUMN banner_image TEXT');
+            }
+        } else {
+            if (!DB::val("SHOW COLUMNS FROM resources LIKE 'cover_image'")) {
+                DB::conn()->exec('ALTER TABLE resources ADD COLUMN cover_image VARCHAR(300) DEFAULT NULL AFTER content');
+            }
+            if (!DB::val("SHOW COLUMNS FROM resources LIKE 'banner_image'")) {
+                DB::conn()->exec('ALTER TABLE resources ADD COLUMN banner_image VARCHAR(300) DEFAULT NULL AFTER cover_image');
+            }
+        }
+    } catch (Throwable $e) {
+        app_log('ensure_resource_images_columns failed: ' . $e->getMessage());
     }
 }
 

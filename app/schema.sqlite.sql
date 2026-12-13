@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS resources (
   title          TEXT NOT NULL,
   summary        TEXT,
   content        TEXT,
+  cover_image    TEXT,
+  banner_image   TEXT,
   category_id    INTEGER NOT NULL,
   user_id        INTEGER NOT NULL,
   file_path      TEXT,

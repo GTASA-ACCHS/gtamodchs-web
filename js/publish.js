@@ -38,7 +38,52 @@ document.querySelectorAll('[data-md]').forEach((b) => {
     if (k === 'list') insert('- ', '', '列表项');
     if (k === 'code') insert('```\n', '\n```', '代码');
     if (k === 'quote') insert('> ', '');
+    if (k === 'bilibili') insert('\nbilibili:BV号或B站视频链接\n', '\n', 'bilibili:BV1xx411c7mD');
+    if (k === 'youtube') insert('\n', '\n', 'https://www.youtube.com/watch?v=视频ID');
+    if (k === 'details') insert('\n:::details 点击展开\n', '\n:::\n', '折叠内容');
+    if (k === 'tip') insert('\n:::tip 提示标题\n', '\n:::\n', '提示内容');
+    input.focus();
   });
+});
+
+/* 正文图片上传：复用对象存储直传的 images/ 前缀 */
+const imgInput = document.createElement('input');
+imgInput.type = 'file';
+imgInput.accept = 'image/png,image/jpeg,image/webp,image/gif,image/avif';
+imgInput.className = 'hidden';
+document.body.appendChild(imgInput);
+
+async function uploadImage(file) {
+  const sign = await post('/api/upload/sign', { filename: file.name, size: file.size, scope: 'image' });
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', sign.uploadUrl, true);
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error('图片上传失败（HTTP ' + xhr.status + '）'));
+    xhr.onerror = () => reject(new Error('无法连接对象存储，请检查 CORS'));
+    xhr.send(file);
+  });
+  return sign;
+}
+
+$('#md-img-btn')?.addEventListener('click', () => imgInput.click());
+imgInput.addEventListener('change', async () => {
+  const f = imgInput.files[0];
+  if (!f) return;
+  const btn = $('#md-img-btn');
+  const old = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span>上传中…</span>';
+  try {
+    const sign = await uploadImage(f);
+    insert(`\n![${f.name.replace(/[[\]]/g, '')}](${sign.objectKey})\n`, '\n', '');
+    toast('图片已插入，可继续编辑说明文字', 'success');
+  } catch (e) {
+    toast(e.message, 'error', 5000);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = old;
+    imgInput.value = '';
+  }
 });
 
 const EYE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -144,6 +189,62 @@ function setFile(f) {
   }
 }
 
+/* 封面图 / 横幅图上传（两种图都独立走 images/ 前缀直传） */
+function bindImagePicker(kind) {
+  const wrap = document.querySelector(`.img-picker[data-kind="${kind}"]`);
+  if (!wrap) return;
+  const fileInput = wrap.querySelector('input[type=file]');
+  const preview = wrap.querySelector('.img-preview');
+  const ph = wrap.querySelector('.img-ph');
+  const clearBtn = wrap.querySelector('.img-clear');
+  const status = wrap.querySelector('.img-status');
+  const keyInput = document.getElementById(kind + '-key');
+
+  function show(key, url) {
+    keyInput.value = key;
+    if (url) {
+      preview.src = url;
+      preview.classList.remove('hidden');
+      ph.classList.add('hidden');
+      clearBtn.classList.remove('hidden');
+    } else {
+      preview.classList.add('hidden');
+      preview.removeAttribute('src');
+      ph.classList.remove('hidden');
+      clearBtn.classList.add('hidden');
+      keyInput.value = '';
+    }
+  }
+
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    if (!/^image\//.test(f.type)) return toast('请选择图片文件', 'error');
+    const maxMb = Number(storageMode.maxMb) || 20;
+    if (f.size > maxMb * 1024 * 1024) return toast(`图片不能超过 ${maxMb}MB`, 'error');
+
+    if (!(storageMode.remote && storageMode.ready)) {
+      return toast('封面/横幅图需要启用对象存储（COS）后才能上传', 'error', 5000);
+    }
+    status.textContent = '上传中…';
+    try {
+      const sign = await uploadImage(f);
+      show(sign.objectKey, sign.publicUrl || URL.createObjectURL(f));
+      status.textContent = '✓ 已上传';
+    } catch (e) {
+      status.textContent = '✗ ' + e.message;
+      toast(e.message, 'error');
+    }
+  });
+
+  clearBtn.addEventListener('click', () => {
+    fileInput.value = '';
+    show('', '');
+    status.textContent = '';
+  });
+}
+bindImagePicker('cover');
+bindImagePicker('banner');
 
 /* 提交 */
 $('#publish-form').addEventListener('submit', async (e) => {
@@ -182,6 +283,8 @@ $('#publish-form').addEventListener('submit', async (e) => {
   payload.append('version', fd.get('version') || '');
   payload.append('license', fd.get('license') || '');
   payload.append('externalUrl', externalUrl);
+  payload.append('coverImage', fd.get('coverImage') || '');
+  payload.append('bannerImage', fd.get('bannerImage') || '');
 
   const btn = $('#submit-btn');
   const useRemote = selectedFile && storageMode.remote && storageMode.ready;

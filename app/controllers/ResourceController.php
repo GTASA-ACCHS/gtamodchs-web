@@ -18,6 +18,26 @@ class ResourceController
 
     public const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'];
 
+    /**
+     * 校验图片字段：允许外链 http(s)、images/ 前缀对象键，或空。
+     * 拒绝路径穿越，杜绝拿它读付费文件。
+     * 按值清洗（create/update 共用）。
+     */
+    private static function normalizeImage(?string $raw, string $field): string
+    {
+        $v = trim((string) $raw);
+        if ($v === '') return '';
+        if (mb_strlen($v, 'UTF-8') > 300) fail($field . ' 地址过长');
+        if (str_contains($v, '..') || str_contains($v, "\0")) fail($field . ' 地址无效');
+        if (preg_match('#^https?://#i', $v)) return $v;      // 外链
+        if (str_starts_with($v, 'images/')) return $v;       // 对象存储图片
+        if (!Storage::isRemote() && preg_match('#^[\w\-/]+\.[a-z0-9]+$#i', $v)) {
+            return $v;                                        // 本地 uploads/ 相对路径
+        }
+        fail($field . ' 格式不正确（需为 images/ 开头的对象键或 http(s) 外链）');
+        return '';
+    }
+
     private static function baseSelect(): string
     {
         return "SELECT r.*, c.name AS cat_name, c.slug AS cat_slug, c.icon AS cat_icon, c.color AS cat_color,
@@ -45,6 +65,10 @@ class ResourceController
             'summary'       => $r['summary'],
             'content'       => $r['content'],
             'excerpt'       => plain_text($r['content'] ?: $r['summary'], 150),
+            'coverImage'    => UploadController::imageUrl((string) ($r['cover_image'] ?? '')),
+            'bannerImage'   => UploadController::imageUrl((string) ($r['banner_image'] ?? '')),
+            'coverImageKey'  => (string) ($r['cover_image'] ?? ''),
+            'bannerImageKey' => (string) ($r['banner_image'] ?? ''),
             'version'       => $r['version'],
             'license'       => $r['license'],
             'points'        => (int) $r['points'],
@@ -260,6 +284,66 @@ class ResourceController
         json_out(['resource' => self::map($r, $viewer), 'comments' => $cItems, 'related' => $relItems]);
     }
 
+    /* ---------- 下载人机验证（滑块拼图，无第三方依赖 / 无 GD） ---------- */
+
+    /** 生成滑块挑战：缺口位置前端出图，后端只发令牌，不泄露答案 */
+    public static function verifyChallenge(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        throttle('verify_' . (int) $u['id'], 20, 60);
+        $token = bin2hex(random_bytes(16));
+        $_SESSION['slide_challenge'] = [
+            'token' => $token,
+            'at'    => microtime(true),
+            'exp'   => time() + 120,
+        ];
+        json_out(['token' => $token, 'serverTime' => (int) round(microtime(true) * 1000)]);
+    }
+
+    /** 校验拖动轨迹，通过则签发 5 分钟下载凭证 */
+    public static function verifyCheck(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $token = s_inp('token', 80);
+        $duration = max(0, i_inp('duration', 0));
+        $rawPoints = inp('points', []);
+        $points = is_array($rawPoints) ? array_slice($rawPoints, 0, 150) : [];
+
+        $c = $_SESSION['slide_challenge'] ?? null;
+        unset($_SESSION['slide_challenge']); // 挑战一次性消费，防重放
+        if (!$c || !hash_equals((string) ($c['token'] ?? ''), $token)) fail('验证已失效，请重试', 400);
+        if (time() > (int) ($c['exp'] ?? 0)) fail('验证超时，请重试', 400);
+
+        // 行为校验：真人拖动有采样点、有加减速；脚本瞬移没有
+        if (count($points) < 6) fail('轨迹异常，请按住滑块缓慢拖动到缺口', 403);
+        if ($duration < 300) fail('操作过快，请按住滑块拖动', 403);
+        if ($duration > 30000) fail('操作超时，请重试', 403);
+
+        $deltas = [];
+        for ($i = 1; $i < count($points); $i++) {
+            $d = abs((float) $points[$i] - (float) $points[$i - 1]);
+            if ($d > 0.3) $deltas[] = $d;
+        }
+        if (count($deltas) < 4) fail('轨迹异常，请按住滑块拖动', 403);
+        $avg = array_sum($deltas) / count($deltas);
+        $variance = 0.0;
+        foreach ($deltas as $d) $variance += ($d - $avg) * ($d - $avg);
+        $variance /= count($deltas);
+        // 完全匀速（方差极小）判为机器
+        if ($avg > 0 && $variance < 0.3) fail('轨迹异常，请重试', 403);
+
+        $_SESSION['dl_verify'] = ['at' => time(), 'exp' => time() + 300];
+        json_out(['ok' => true, 'expiresIn' => 300]);
+    }
+
+    private static function downloadVerified(): bool
+    {
+        $v = $_SESSION['dl_verify'] ?? null;
+        return $v && time() <= (int) ($v['exp'] ?? 0);
+    }
+
     /** 下载（鉴权 + 扣积分 + 分成） */
     /** file_path 是否是对象存储键（区别于 uploads/ 下的本地相对路径） */
     private static function isRemoteKey(string $path): bool
@@ -273,6 +357,8 @@ class ResourceController
     {
         require_installed();
         $viewer = require_login();
+        // 人机验证：未通过则拒绝下载（前端应先弹出滑块验证）
+        if (!self::downloadVerified()) fail('请先完成人机验证后再下载', 403);
         $id = (int) ($p['id'] ?? 0);
         $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
         if (!$r || $r['status'] !== 'approved') fail('资源不存在', 404);
@@ -380,6 +466,8 @@ class ResourceController
         $version = s_inp('version', 40);
         $license = s_inp('license', 60);
         $externalUrl = s_inp('externalUrl', 500);
+        $coverImage = self::normalizeImage(inp('coverImage'), '封面图');
+        $bannerImage = self::normalizeImage(inp('bannerImage'), '横幅图');
 
         if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
         if (mb_strlen($summary, 'UTF-8') < 10) fail('简介至少 10 个字');
@@ -464,6 +552,8 @@ class ResourceController
             'title'         => $title,
             'summary'       => $summary,
             'content'       => $content,
+            'cover_image'   => $coverImage ?: null,
+            'banner_image'  => $bannerImage ?: null,
             'category_id'   => $categoryId,
             'user_id'       => (int) $u['id'],
             'file_path'     => $filePath,
@@ -513,6 +603,12 @@ class ResourceController
         $points = inp('points') !== null ? max(0, min(999, i_inp('points', (int) $r['points']))) : (int) $r['points'];
         $categoryId = inp('categoryId') !== null ? i_inp('categoryId', (int) $r['category_id']) : (int) $r['category_id'];
         $tags = inp('tags') !== null ? s_inp('tags', 200) : $r['tags'];
+        $coverImage = inp('coverImage') !== null
+            ? self::normalizeImage((string) inp('coverImage'), '封面图')
+            : (string) ($r['cover_image'] ?? '');
+        $bannerImage = inp('bannerImage') !== null
+            ? self::normalizeImage((string) inp('bannerImage'), '横幅图')
+            : (string) ($r['banner_image'] ?? '');
 
         if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
 
@@ -520,6 +616,8 @@ class ResourceController
             'title'       => $title,
             'summary'     => $summary,
             'content'     => $content,
+            'cover_image'  => $coverImage ?: null,
+            'banner_image' => $bannerImage ?: null,
             'points'      => $points,
             'category_id' => $categoryId,
             'tags'        => $tags,

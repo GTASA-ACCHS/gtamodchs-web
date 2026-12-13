@@ -61,6 +61,8 @@ CREATE TABLE IF NOT EXISTS resources (
   title          VARCHAR(200) NOT NULL,
   summary        VARCHAR(500) DEFAULT NULL,
   content        MEDIUMTEXT,
+  cover_image    VARCHAR(300) DEFAULT NULL,
+  banner_image   VARCHAR(300) DEFAULT NULL,
   category_id    INT UNSIGNED NOT NULL,
   user_id        INT UNSIGNED NOT NULL,
   file_path      VARCHAR(255) DEFAULT NULL,

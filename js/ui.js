@@ -880,8 +880,10 @@ export function defaultResCard(r) {
   const author = r.author || { username: '匿名' };
   return `
     <a class="res-card card card-hover reveal" href="resource.html?id=${r.id}" style="--c:${cat.color}">
-      <div class="res-cover">
-        <span class="res-emoji">${catIcon(cat.icon, cat)}</span>
+      <div class="res-cover${r.coverImage ? ' has-img' : ''}">
+        ${r.coverImage
+          ? `<img class="res-cover-img" src="${escapeHtml(r.coverImage)}" alt="" loading="lazy">`
+          : `<span class="res-emoji">${catIcon(cat.icon, cat)}</span>`}
         <span class="res-badges">
           <span class="res-price ${free ? 'free' : ''}">${free ? '免费' : r.points + ' 积分'}</span>
           <span class="res-cat">${escapeHtml(cat.name)}</span>

@@ -7,7 +7,50 @@
  */
 class UploadController
 {
-    /** POST upload/sign  { filename, size } */
+    /** 图片专用后缀（封面/横幅/Markdown 正文配图） */
+    private const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg'];
+
+    /**
+     * 生成给前端直接 <img src> 用的地址。
+     * 私有桶走后端签名接口，本地存储指向 uploads/ 相对路径。
+     * 这样正文里只存稳定的对象键，永不因签名过期而裂图。
+     */
+    public static function imageUrl(string $key): string
+    {
+        $key = trim($key);
+        if ($key === '') return '';
+        if (preg_match('#^https?://#i', $key)) return $key; // 外链图片原样放行
+        // 对象存储下 images/ 前缀的图片走实时签名接口（私有桶无法直接 <img> 访问）
+        if (Storage::isRemote() && str_starts_with($key, 'images/')) {
+            return apiUrl('/api/image?key=' . rawurlencode($key));
+        }
+        if (Storage::isRemoteKey($key)) {
+            return apiUrl('/api/image?key=' . rawurlencode($key));
+        }
+        return 'uploads/' . ltrim($key, '/');
+    }
+
+    /**
+     * GET image?key=...  私有桶图片的实时签名跳转（不缓存）
+     * 只放行 images/ 前缀，杜绝拿它读付费资源文件。
+     */
+    public static function image(array $p): void
+    {
+        require_installed();
+        $key = (string) ($p['key'] ?? '');
+
+        // 路径穿越 / 非图片前缀，一律拒绝
+        if ($key === '' || str_contains($key, '..') || str_contains($key, "\0")) fail('图片地址无效', 400);
+        if (!Storage::isRemote()) fail('当前非对象存储模式', 404);
+        if (!str_starts_with($key, 'images/')) fail('只允许访问 images/ 下的图片', 403);
+
+        $url = Storage::downloadUrl($key, 7200);
+        header('Cache-Control: no-store');
+        header('Location: ' . $url, true, 302);
+        exit;
+    }
+
+    /** POST upload/sign  { filename, size, scope=file|image } */
     public static function sign(array $p): void
     {
         require_installed();
@@ -25,28 +68,41 @@ class UploadController
 
         $filename = s_inp('filename', 200);
         $size = max(0, i_inp('size', 0));
+        $scope = s_inp('scope', 10) === 'image' ? 'image' : 'file';
         if ($filename === '') fail('缺少文件名');
 
         $ext = safe_ext($filename);
-        $allow = allowed_upload_ext();
-        if (!in_array($ext, $allow, true)) {
-            fail('不支持的文件类型：' . ($ext ?: '未知') . '（允许：' . implode(' / ', array_slice($allow, 0, 10)) . ' 等）');
+        if ($scope === 'image') {
+            if (!in_array($ext, self::IMAGE_EXT, true)) {
+                fail('图片仅支持：' . implode(' / ', self::IMAGE_EXT));
+            }
+        } else {
+            $allow = allowed_upload_ext();
+            if (!in_array($ext, $allow, true)) {
+                fail('不支持的文件类型：' . ($ext ?: '未知') . '（允许：' . implode(' / ', array_slice($allow, 0, 10)) . ' 等）');
+            }
         }
 
-        $maxMb = max(1, Settings::int('upload.max_mb', 50));
+        $maxMb = max(1, Settings::int($scope === 'image' ? 'upload.image_max_mb' : 'upload.max_mb', 50));
         if ($size > 0 && $size > $maxMb * 1024 * 1024) {
             fail("文件超过大小限制（最大 {$maxMb}MB）");
         }
 
-        $key = Storage::makeKey($ext);
+        // 图片统一放 images/ 前缀，与付费资源文件隔离，便于签名接口单独放行
+        $key = $scope === 'image'
+            ? Storage::makeKey($ext, 'images')
+            : Storage::makeKey($ext);
         $cfg = Storage::config();
 
         json_out([
             'ok'        => true,
             'driver'    => 's3',
+            'scope'     => $scope,
             'objectKey' => $key,
             'uploadUrl' => Storage::presignPut($key),
-            'publicUrl' => Storage::publicUrl($key),
+            'publicUrl' => $scope === 'image'
+                ? self::imageUrl($key)
+                : Storage::publicUrl($key),
             'expires'   => $cfg['ttl'],
             'maxMb'     => $maxMb,
         ]);

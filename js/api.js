@@ -147,7 +147,7 @@ export function debounce(fn, ms = 300) {
 const HTML_ALLOWED_TAGS = new Set([
   'a', 'abbr', 'article', 'aside', 'audio', 'b', 'blockquote', 'br', 'caption', 'code', 'col', 'colgroup',
   'dd', 'del', 'details', 'div', 'dl', 'dt', 'em', 'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3', 'h4',
-  'h5', 'h6', 'header', 'hr', 'i', 'img', 'ins', 'kbd', 'li', 'main', 'mark', 'nav', 'ol', 'p', 'picture',
+  'h5', 'h6', 'header', 'hr', 'i', 'iframe', 'img', 'ins', 'kbd', 'li', 'main', 'mark', 'nav', 'ol', 'p', 'picture',
   'pre', 's', 'section', 'small', 'source', 'span', 'strong', 'sub', 'summary', 'sup', 'table', 'tbody',
   'td', 'tfoot', 'th', 'thead', 'tr', 'u', 'ul', 'video',
 ]);
@@ -158,7 +158,7 @@ const HTML_INLINE_TAGS = new Set([
 ]);
 
 const HTML_DROP_TAGS = new Set([
-  'applet', 'base', 'button', 'embed', 'form', 'frame', 'frameset', 'iframe', 'input', 'link', 'math', 'meta',
+  'applet', 'base', 'button', 'embed', 'form', 'frame', 'frameset', 'input', 'link', 'math', 'meta',
   'noscript', 'object', 'option', 'script', 'select', 'style', 'svg', 'template', 'textarea',
 ]);
 
@@ -167,6 +167,7 @@ const HTML_GLOBAL_ATTRS = new Set(['class', 'title', 'align', 'lang', 'dir']);
 const HTML_TAG_ATTRS = {
   a: ['href', 'target', 'rel'],
   img: ['src', 'alt', 'width', 'height', 'loading'],
+  iframe: ['src', 'frameborder', 'allow', 'allowfullscreen', 'scrolling', 'referrerpolicy'],
   video: ['src', 'poster', 'controls', 'width', 'height'],
   audio: ['src', 'controls'],
   source: ['src', 'type'],
@@ -217,7 +218,14 @@ function cleanHtmlAttributes(el, tag) {
     }
     if (name.startsWith('on')) { el.removeAttribute(name); return; }
     if (name === 'href' || name === 'src' || name === 'poster') {
-      if (!safeUrl(attr.value)) el.removeAttribute(name);
+      if (!safeUrl(attr.value)) { el.removeAttribute(name); return; }
+      // iframe 只允许媒体播放器白名单域名，杜绝用户手写 iframe 嵌入任意站点
+      if (tag === 'iframe' && name === 'src') {
+        let host = '';
+        try { host = new URL(attr.value, location.href).hostname.toLowerCase(); } catch { host = ''; }
+        const okHosts = ['player.bilibili.com', 'www.youtube-nocookie.com', 'youtube-nocookie.com'];
+        if (!okHosts.includes(host)) { el.removeAttribute(name); }
+      }
       return;
     }
     if (HTML_GLOBAL_ATTRS.has(name)) return;
@@ -271,8 +279,43 @@ const MD_BLOCK_HTML_TAGS = new Set([
   'td', 'tfoot', 'th', 'thead', 'tr', 'ul', 'video',
 ]);
 
+/** 把图片地址规整为可访问 URL：对象键走签名接口，外链原样，其余拒绝 */
+function safeImageUrl(raw) {
+  const u = String(raw || '').trim();
+  if (/^https?:\/\/[^\s)]+$/i.test(u)) return u;
+  if (u.startsWith('images/') || u.startsWith('files/')) return apiUrl('/api/image?key=' + encodeURIComponent(u));
+  if (/^uploads\/[\w\-./]+\.(png|jpe?g|webp|gif|avif|svg)$/i.test(u)) return u;
+  return '';
+}
+
+/** 识别整行视频链接，返回 iframe HTML；不是视频返回空串 */
+function videoEmbed(line) {
+  // 哔哩哔哩：bilibili:BV号 或完整/短链接
+  const bili =
+    line.match(/^bilibili[:：]\s*(BV[0-9A-Za-z]{10})/i) ||
+    line.match(/bilibili\.com\/video\/(BV[0-9A-Za-z]{10})/i) ||
+    line.match(/b23\.tv\/(BV[0-9A-Za-z]{10})/i);
+  if (bili) {
+    const bv = bili[1];
+    return `<div class="md-video"><iframe src="https://player.bilibili.com/player.html?bvid=${bv}&page=1&high_quality=1" scrolling="no" frameborder="0" allowfullscreen="true" referrerpolicy="no-referrer"></iframe></div>`;
+  }
+  // YouTube：watch?v= / youtu.be/ / embed/
+  const yt =
+    line.match(/(?:youtube\.com\/watch\?(?:[^#\s]*&)?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/i);
+  if (yt) {
+    return `<div class="md-video"><iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+  }
+  return '';
+}
+
 const inlineMd = (t) => t
   .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+  // 图片必须在链接之前处理，否则 ![alt](url) 里的 [alt](url) 会先被当成普通链接
+  .replace(/!\[([^\]\n]*)\]\(([^\s)]+)\)/g, (whole, alt, url) => {
+    const safe = safeImageUrl(url);
+    if (!safe) return escapeHtml(whole);
+    return `<img class="md-img" src="${escapeHtml(safe)}" alt="${escapeHtml(alt)}" loading="lazy">`;
+  })
   .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
   .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
   .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
@@ -353,6 +396,41 @@ export function md(src) {
 
     if (!line) { closeList(); closeQuote(); continue; }
     if (/^\u0000(CODE|RAW)\d+\u0000$/.test(line)) { closeList(); closeQuote(); out.push(line); continue; }
+
+    // 整行视频（B站 / YouTube）—— escapeHtml 后 & 变 &amp;，先把实体还原再识别
+    const videoLine = line.replace(/&amp;/g, '&').replace(/&quot;/g, '"');
+    const vf = videoEmbed(videoLine);
+    if (vf) { closeList(); closeQuote(); out.push(vf); continue; }
+
+    // 折叠块 / 提示框：:::details|tip|warn|danger 标题  ... :::
+    const fence = line.match(/^:::(details|tip|info|warn|warning|danger|success)\s*(.*)$/i);
+    if (fence) {
+      closeList(); closeQuote();
+      const kind = fence[1].toLowerCase();
+      const title = fence[2].trim();
+      const inner = [];
+      i++;
+      while (i < lines.length && !/^:::\s*$/.test(lines[i].trim())) {
+        inner.push(lines[i]);
+        i++;
+      }
+      // 递归前保护外层三种占位符，避免递归 md() 用自身映射错误还原
+      const guarded = inner.join('\n')
+        .replace(/\u0000CODE(\d+)\u0000/g, '\u0001code$1\u0001')
+        .replace(/\u0000RAW(\d+)\u0000/g, '\u0001raw$1\u0001')
+        .replace(/\u0000TAG(\d+)\u0000/g, '\u0001tag$1\u0001');
+      const innerHtml = md(guarded)
+        .replace(/\u0001code(\d+)\u0001/g, (_, n) => codes[Number(n)] ?? '')
+        .replace(/\u0001raw(\d+)\u0001/g, (_, n) => blocks[Number(n)] ?? '')
+        .replace(/\u0001tag(\d+)\u0001/g, (_, n) => tags[Number(n)] ?? '');
+      if (kind === 'details') {
+        out.push(`<details class="md-details"><summary>${inlineMd(title || '展开查看')}</summary><div class="md-details-body">${innerHtml}</div></details>`);
+      } else {
+        const cls = kind === 'warning' ? 'warn' : kind;
+        out.push(`<div class="md-callout md-callout-${cls}">${title ? `<div class="md-callout-title">${inlineMd(title)}</div>` : ''}<div class="md-callout-body">${innerHtml}</div></div>`);
+      }
+      continue;
+    }
 
     // 表格
     if (line.includes('|') && /^\|?.+\|.+\|?$/.test(line) && lines[i + 1] && /^\s*\|?[\s:-]+\|[\s:|-]*$/.test(lines[i + 1])) {

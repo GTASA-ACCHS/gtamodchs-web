@@ -48,6 +48,30 @@ function ok($data = ['ok' => true], int $status = 200): void
     json_out($data, $status);
 }
 
+/**
+ * 后端拼 api.php 入口地址（与前端 js/api.js 的 apiUrl 完全同构）
+ * apiUrl('/api/image?key=images/x.png') -> 'api.php?key=images%2Fx.png&p=image'
+ */
+function apiUrl(string $path): string
+{
+    $qi = strpos($path, '?');
+    $route = $qi >= 0 ? substr($path, 0, $qi) : $path;
+    $query = $qi >= 0 ? substr($path, $qi + 1) : '';
+    $route = preg_replace('#^/api/#', '', $route);
+    $route = ltrim($route, '/');
+
+    $parts = [];
+    if ($query !== '') {
+        foreach (explode('&', $query) as $pair) {
+            if ($pair === '') continue;
+            $kv = explode('=', $pair, 2);
+            $parts[] = rawurlencode($kv[0]) . '=' . rawurlencode($kv[1] ?? '');
+        }
+    }
+    $parts[] = 'p=' . rawurlencode($route);
+    return 'api.php?' . implode('&', $parts);
+}
+
 /** JSON 请求体 */
 function json_input(): array
 {

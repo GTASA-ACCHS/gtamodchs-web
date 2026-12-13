@@ -51,6 +51,7 @@ if (str_starts_with($path, 'install/')) {
 }
 
 require_installed();
+ensure_resource_images_columns();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，
@@ -96,6 +97,8 @@ Router::get('resources/{id}', 'ResourceController::show');
 Router::patch('resources/{id}', 'ResourceController::update');
 Router::delete('resources/{id}', 'ResourceController::destroy');
 Router::get('resources/{id}/file', 'ResourceController::file');
+Router::get('verify/challenge', 'ResourceController::verifyChallenge');
+Router::post('verify/check', 'ResourceController::verifyCheck');
 Router::post('resources/{id}/like', 'ResourceController::like');
 Router::post('resources/{id}/favorite', 'ResourceController::favorite');
 Router::post('resources/{id}/comments', 'ResourceController::commentCreate');
@@ -219,6 +222,7 @@ Router::delete('admin/assets/{slot}', 'ThemeController::removeAsset');
 /* ---------------- 站点 ---------------- */
 Router::post('upload/sign', 'UploadController::sign');
 Router::get('upload/storage', 'UploadController::storage');
+Router::get('image', 'UploadController::image');
 Router::get('site/appearance', 'AppearanceController::show');
 Router::get('pages/{slug}', 'PageController::publicShow');
 Router::get('site/meta', 'SiteController::meta');

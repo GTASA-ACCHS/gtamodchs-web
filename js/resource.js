@@ -1,5 +1,6 @@
 import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl } from './api.js';
 import { initLayout, avatarHtml, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal } from './ui.js';
+import { slideVerify } from './slide-verify.js';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -30,7 +31,8 @@ function render(d) {
   $('#crumb-title').textContent = r.title;
 
   $('#detail-root').innerHTML = `
-    <div class="detail-hero reveal" style="--c:${cat.color}">
+    <div class="detail-hero reveal${r.bannerImage ? ' has-banner' : ''}" style="--c:${cat.color}"${r.bannerImage ? `\n      data-banner="${escapeHtml(r.bannerImage)}"` : ''}>
+      ${r.bannerImage ? `<div class="detail-banner" style="background-image:url('${escapeHtml(r.bannerImage).replace(/'/g, '%27')}')"></div>` : ''}
       <div class="detail-top">
         <div class="detail-ico">${catIcon(cat.icon, cat)}</div>
         <div style="min-width:0;flex:1">
@@ -165,6 +167,8 @@ function bindActions(d) {
   $('#dl-btn')?.addEventListener('click', async () => {
     if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
     if (r.externalUrl && !r.hasFile) {
+      const ok = await slideVerify();
+      if (!ok) return;
       window.open(r.externalUrl, '_blank', 'noopener');
       return;
     }
@@ -180,6 +184,11 @@ function bindActions(d) {
       });
       if (!ok) return;
     }
+
+    // 人机验证：所有资源下载都需通过滑块拼图
+    const verified = await slideVerify();
+    if (!verified) return;
+
     window.location.href = apiUrl(`/api/resources/${r.id}/file`);
     setTimeout(() => {
       const el = $('#dl-count');
@@ -218,12 +227,15 @@ function bindActions(d) {
         { name: 'title', label: '标题', value: r.title },
         { name: 'summary', label: '一句话简介', value: r.summary || '' },
         { name: 'content', label: '详细说明（Markdown）', type: 'textarea', rows: 12, value: r.content || '' },
+        { name: 'coverImage', label: '封面图地址（images/ 对象键或 http(s) 外链，留空清除）', value: r.coverImageKey || '' },
+        { name: 'bannerImage', label: '顶部横幅地址（同上，留空清除）', value: r.bannerImageKey || '' },
         { name: 'points', label: '所需积分（0 为免费）', type: 'number', value: r.points },
       ],
       onSubmit: async (v) => {
         if (v.title.length < 4) throw new Error('标题至少 4 个字');
         await patch('/api/resources/' + r.id, {
           title: v.title, summary: v.summary, content: v.content, points: Number(v.points) || 0,
+          coverImage: v.coverImage || '', bannerImage: v.bannerImage || '',
         });
         toast('已保存', 'success');
         const nd = await get('/api/resources/' + r.id);
