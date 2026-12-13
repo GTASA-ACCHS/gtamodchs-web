@@ -11,6 +11,11 @@ ensure_pages_table();
 $root = pages_root_domain();
 $slug = pages_subdomain_from_host((string) ($_SERVER['HTTP_HOST'] ?? ''), $root);
 
+// 临时兼容：虚拟主机尚未配置子域名时，可用 /page.php?slug=xxx 访问
+if ($slug === null && isset($_GET['slug'])) {
+    $slug = pages_clean_slug((string) $_GET['slug']);
+}
+
 /**
  * 输出一个完整的 HTML 页面（含内联样式，独立于主站主题）
  */
