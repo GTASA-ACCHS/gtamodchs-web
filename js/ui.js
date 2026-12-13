@@ -98,7 +98,35 @@ const ICON_PATHS = {
   envelope: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
 };
 
+/* ---------------- 图片图标（GTA 系列彩色 Logo） ----------------
+   这六个是彩色位图标识，和上面的线性 SVG 图标体系不同：
+   · 保留原图配色，不用 currentColor 描边；
+   · 与线性图标共用同一个「标识字符串」，因此能直接存进分类/板块的 icon 字段；
+   · 需要通过站点根目录访问，故用相对根路径 /assets/icons/。 */
+const BITMAP_ICONS = {
+  'gta-iii': { file: 'gta-iii.png', label: 'GTA III' },
+  'gta-iv':  { file: 'gta-iv.png',  label: 'GTA IV' },
+  'gta-sa':  { file: 'gta-sa.png',  label: '圣安地列斯' },
+  'gta-v':   { file: 'gta-v.png',   label: 'GTA V' },
+  'gta-vi':  { file: 'gta-vi.png',  label: 'GTA VI' },
+  'gta-vc':  { file: 'gta-vc.png',  label: '罪恶都市' },
+};
+
+/** 是否为图片图标（供图标选择器、分类/板块渲染共用） */
+export function isBitmapIcon(name) {
+  return Object.prototype.hasOwnProperty.call(BITMAP_ICONS, String(name || ''));
+}
+export function bitmapIconLabel(name) {
+  return BITMAP_ICONS[name]?.label || String(name || '');
+}
+function bitmapIconHtml(name, size) {
+  const meta = BITMAP_ICONS[name];
+  if (!meta) return '';
+  return `<img class="ui-bitmap-icon" src="assets/icons/${meta.file}" alt="${escapeHtml(meta.label)}" width="${size}" height="${size}" style="width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle">`;
+}
+
 export const defaultIcon = (name, size = 18) => {
+  if (isBitmapIcon(name)) return bitmapIconHtml(name, size);
   const p = ICON_PATHS[name] || '';
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 };
@@ -168,8 +196,11 @@ const CAT_ICON_BY_EMOJI = {
   '🤖': 'sparkle', '📊': 'sheet', '🎮': 'pad', '📦': 'layers', '🎵': 'film',
 };
 export function catIcon(emoji, cat) {
+  const raw = String(emoji || '').trim();
+  // 位图标识优先：主题Renderer 也不接管它，保证 GTA Logo 在任何主题下都能显示
+  if (isBitmapIcon(raw)) return icon(raw, 20);
   if (RENDERERS.catIcon) return RENDERERS.catIcon(cat || {});
-  const name = CAT_ICON_BY_SLUG[cat?.slug] || CAT_ICON_BY_EMOJI[String(emoji || '').trim()];
+  const name = CAT_ICON_BY_SLUG[cat?.slug] || CAT_ICON_BY_EMOJI[raw];
   return name ? icon(name, 20) : escapeHtml(emoji || '');
 }
 
@@ -192,8 +223,10 @@ const BOARD_ICON_BY_EMOJI = {
 };
 export function boardIcon(board, size = 18) {
   const b = board || {};
-  if (RENDERERS.boardIcon) return RENDERERS.boardIcon(b, size);
   const raw = String(b.icon || '').trim();
+  // 位图标识优先，且不被主题 Renderer 接管
+  if (isBitmapIcon(raw)) return icon(raw, size);
+  if (RENDERERS.boardIcon) return RENDERERS.boardIcon(b, size);
   // 后台图标选择器保存的是图标标识（如 chat），老数据可能是 emoji
   const picked = raw ? (ICON_PATHS[raw] ? raw : BOARD_ICON_BY_EMOJI[raw]) : '';
   const name = picked || BOARD_ICON_BY_SLUG[b.slug] || 'grid';
@@ -893,18 +926,24 @@ const ICON_CHOICES = [
   ['settings', '设置'], ['gift', '福利'], ['inbox', '消息'], ['envelope', '邮件'],
   ['info', '说明'], ['alert', '提醒'], ['trend', '趋势'], ['pen', '写作'],
   ['write', '创作'], ['eye', '浏览'],
+  ['gta-iii', 'GTA III'], ['gta-iv', 'GTA IV'], ['gta-sa', '圣安地列斯'],
+  ['gta-v', 'GTA V'], ['gta-vi', 'GTA VI'], ['gta-vc', '罪恶都市'],
 ];
 
 function iconLabel(name) {
   const hit = ICON_CHOICES.find(([n]) => n === name);
-  return hit ? hit[1] : name;
+  return hit ? hit[1] : (isBitmapIcon(name) ? bitmapIconLabel(name) : name);
+}
+/** 图标标识是否可被选择器识别（线性或位图） */
+function isKnownIcon(name) {
+  return !!ICON_PATHS[name] || isBitmapIcon(name);
 }
 
 export function iconPickerField(name, value = '') {
   const raw = String(value || '').trim();
   // 老数据可能是 emoji，先映射成图标标识再参与选中态与保存
-  const current = ICON_PATHS[raw] ? raw : (BOARD_ICON_BY_EMOJI[raw] || '');
-  const known = !!ICON_PATHS[current];
+  const current = isKnownIcon(raw) ? raw : (BOARD_ICON_BY_EMOJI[raw] || '');
+  const known = !!current && isKnownIcon(current);
   return `
     <div class="icon-picker" data-icon-picker>
       <div class="icon-picker-head">
@@ -944,7 +983,7 @@ export function mountIconPicker(root) {
       grid.querySelectorAll('.icon-opt').forEach((b) => {
         b.classList.toggle('is-active', (b.dataset.value || '') === value);
       });
-      if (value && ICON_PATHS[value]) {
+      if (value && isKnownIcon(value)) {
         preview.innerHTML = icon(value, 20);
         label.textContent = iconLabel(value);
         code.textContent = value;
