@@ -119,6 +119,25 @@ export function brandMark() {
   return RENDERERS.brandMark ? RENDERERS.brandMark() : defaultBrandMark;
 }
 
+/* ---------------- 站内自带的品牌图 ----------------
+   仓库根目录的 gta-logo.png 是本站 Logo（后台与分享卡片已在用），
+   但前台导航此前只显示主题内置图形。这里在不改后端、不依赖上传的前提下
+   把它补到导航与页脚；文件不存在时静默回退，不出现碎图。 */
+let fileLogoOk = null;
+function swapBrandMarks() {
+  document.querySelectorAll('.brand-mark').forEach((el) => {
+    if (!el.querySelector('img')) el.innerHTML = '<img class="brand-img" src="gta-logo.png" alt="">';
+  });
+}
+export function applyFileLogo() {
+  if (siteAssets.logo && siteAssets.logo.url) return;   // 后台上传的优先
+  if (fileLogoOk !== null) { if (fileLogoOk) swapBrandMarks(); return; }
+  const probe = new Image();
+  probe.onload = () => { fileLogoOk = true; swapBrandMarks(); };
+  probe.onerror = () => { fileLogoOk = false; };
+  probe.src = 'gta-logo.png';
+}
+
 /** 分类图标：默认按 slug / emoji 映射到同一套线性图标，认不出时回退到数据库里的 emoji */
 const CAT_ICON_BY_SLUG = {
   'ui-kits': 'palette',
@@ -284,6 +303,7 @@ export async function bootTheme() {
     const t = await themeModule();
     await t.applyTheme(meta);
   } catch (e) { /* 主题失败不影响页面 */ console.warn('[theme]', e); }
+  applyFileLogo();
   document.documentElement.setAttribute('data-ready', '1');
 }
 
@@ -531,6 +551,7 @@ export async function initLayout(active = '') {
   applySeo(meta);
   maybeShowNotice(meta);
 
+  applyFileLogo();
   observeReveal();
   document.documentElement.setAttribute('data-ready', '1');
   return me;
