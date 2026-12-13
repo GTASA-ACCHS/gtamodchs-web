@@ -478,6 +478,114 @@ html.is-member .dash {
   .ud-grid { grid-template-columns: 1fr 1fr; }
 }
 
+/* ---------------- 后台：图标库 ----------------
+   标注式数字条 + 卡片网格：每张卡是一个可复制的标识，
+   内置图标只读，自定义图标带编辑 / 启停 / 删除。 */
+.ilc-stats {
+  display: flex; flex-wrap: wrap; margin-bottom: 16px;
+  border-top: 2px solid var(--ink-line-strong);
+  border-bottom: 1px solid var(--ink-line);
+}
+.ilc-stats > div {
+  flex: 1 1 118px; display: flex; flex-direction: column; gap: 4px;
+  padding: 12px 14px; border-left: 1px solid var(--ink-line);
+}
+.ilc-stats > div:first-child { border-left: none; padding-left: 4px; }
+.ilc-stats span { font-size: 11.5px; color: var(--text-3); }
+.ilc-stats b {
+  font-size: 20px; font-weight: 750; letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ilc-count {
+  font-style: normal; font-weight: 500; font-size: 11.5px;
+  color: var(--text-3); margin-left: 6px;
+}
+/* 工具条：搜索框吃掉剩余宽度，两个下拉保持自身宽度，窄屏再换行 */
+.admin-toolbar.ilc-toolbar { align-items: center; }
+.admin-toolbar.ilc-toolbar input.input { flex: 1 1 220px; min-width: 160px; }
+.admin-toolbar.ilc-toolbar select.input { flex: 0 0 auto; width: auto; min-width: 148px; }
+
+.icon-lib-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(166px, 1fr)); gap: 10px;
+}
+.ilc-card {
+  position: relative; display: flex; flex-direction: column; gap: 6px;
+  padding: 12px; background: var(--surface); border: 1px solid var(--ink-line);
+}
+.ilc-card::before {
+  content: ""; position: absolute; right: 0; top: 0; width: 10px; height: 10px;
+  border-top: 1px solid var(--ink-line-strong);
+  border-right: 1px solid var(--ink-line-strong);
+  pointer-events: none;
+}
+.ilc-card.is-off { opacity: .6; }
+.ilc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ilc-prev {
+  display: grid; place-items: center; width: 38px; height: 38px;
+  border: 1px solid var(--ink-line-strong); background: var(--ink-wash); color: var(--text);
+}
+.ilc-tag { font-size: 10px; color: var(--text-3); padding: 1px 6px; border: 1px solid var(--ink-line); }
+.ilc-tag.is-custom { color: var(--brand); border-color: color-mix(in srgb, var(--brand) 45%, var(--bg)); }
+.ilc-label { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ilc-code {
+  font: 11px/1.4 var(--mono); color: var(--text-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ilc-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11px; color: var(--text-3);
+}
+.ilc-off { color: var(--red); }
+.ilc-ops {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; padding-top: 8px;
+  border-top: 1px dashed var(--ink-line);
+}
+.ilc-ops-ro { border-top-style: solid; font-size: 10.5px; color: var(--text-3); }
+
+/* 新增 / 编辑弹窗 */
+.ilc-form-row { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.ilc-kind { display: flex; border: 1px solid var(--ink-line); }
+.ilc-kind button {
+  flex: 1; padding: 7px 4px; min-width: 0;
+  background: transparent; border: none; border-left: 1px solid var(--ink-line);
+  color: var(--text-3); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.ilc-kind button:first-child { border-left: none; }
+.ilc-kind button:hover { color: var(--text); }
+.ilc-kind button.is-active {
+  color: var(--brand); background: var(--ink-wash);
+  box-shadow: inset 0 -2px 0 var(--brand);
+}
+.ilc-preview-box {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border: 1px dashed var(--ink-line-strong); background: var(--ink-wash);
+}
+.ilc-preview {
+  display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px;
+  background: var(--surface); border: 1px solid var(--ink-line);
+}
+.ilc-preview-tip { font-size: 11.5px; color: var(--text-3); }
+.ilc-preview-none { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.ilc-upload { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ilc-upload span { font-size: 11.5px; color: var(--text-3); }
+@media (min-width: 560px) {
+  .ilc-form-row { grid-template-columns: 1fr 1fr; }
+}
+
+/* 图标选择器里：自定义分组标题 + 位图/Emoji 尺寸 */
+.icon-grid-title {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
+  margin-top: 2px; padding-top: 10px; border-top: 1px dashed var(--ink-line);
+  font-size: 11.5px; font-weight: 650; color: var(--text-2);
+}
+.icon-grid-title span {
+  font: 700 10px/1 var(--mono); color: var(--text-3);
+  padding: 2px 5px; border: 1px solid var(--ink-line);
+}
+.icon-opt img { width: 18px; height: 18px; object-fit: contain; }
+.ui-emoji-icon { display: inline-block; vertical-align: middle; }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition-duration: .01ms !important; }
 }

@@ -18,6 +18,7 @@ require_once ROOT . '/app/Mailer.php';
 require_once ROOT . '/app/Backup.php';
 require_once ROOT . '/app/Theme.php';
 require_once ROOT . '/app/Assets.php';
+require_once ROOT . '/app/Icons.php';
 
 // ---------- 配置 ----------
 $configFile = ROOT . '/config/config.php';

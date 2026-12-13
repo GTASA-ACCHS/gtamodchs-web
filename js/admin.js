@@ -1,5 +1,5 @@
 import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js';
-import { getMe, avatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker } from './ui.js';
+import { getMe, avatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -43,6 +43,7 @@ const VIEWS = {
   users: renderUsers,
   categories: renderCategories,
   boards: renderBoards,
+  icons: renderIcons,
   announcements: renderAnnouncements,
   pages: renderPages,
   logs: renderLogs,
@@ -543,7 +544,7 @@ async function renderUsers() {
     <div class="admin-head">
       <div><div class="admin-title">用户管理</div><div class="admin-sub">基础资料、账号状态、角色权限、发布记录与活跃信息</div></div>
     </div>
-    <div class="admin-toolbar admin-toolbar-multi">
+    <div class="admin-toolbar admin-toolbar-multi ilc-toolbar">
       <div class="row gap-8 wrap">
         <input class="input" id="u-q" placeholder="用户名 / 邮箱 / ID" style="height:34px;width:170px;font-size:12.5px">
         <select class="input" id="u-role" style="height:34px;width:104px;font-size:12.5px">
@@ -1206,6 +1207,313 @@ async function renderBoards() {
   }));
 
   $('#add-board')?.addEventListener('click', () => openCatForm('board'));
+}
+
+/* ---------------- 图标库 ----------------
+   内置的线性图标与 GTA 位图标识直接来自 js/ui.js，只读展示；
+   站长自己加的图标存 icon_library 表，由 ui.js 通过 site/icons 清单加载，
+   所以分类、板块等所有图标选择器都会自动带上它们。 */
+const ICON_SOURCES = [['all', '全部来源'], ['builtin', '内置图标'], ['custom', '自定义']];
+const ICON_KINDS = [['all', '全部类型'], ['svg', '线性 SVG'], ['bitmap', '位图标识'], ['image', '图片'], ['emoji', 'Emoji']];
+const ICON_KIND_TEXT = { svg: '线性', bitmap: '位图', image: '图片', emoji: 'Emoji' };
+
+let iconLib = { items: [], custom: [] };
+const iconFilters = { q: '', source: 'all', kind: 'all' };
+
+function iconCard(it) {
+  const off = it.source === 'custom' && !it.enabled;
+  return `<div class="ilc-card${off ? ' is-off' : ''}">
+    <div class="ilc-top">
+      <span class="ilc-prev">${icon(it.name, 22)}</span>
+      <span class="ilc-tag${it.source === 'custom' ? ' is-custom' : ''}">${it.source === 'custom' ? '自定义' : '内置'}</span>
+    </div>
+    <div class="ilc-label" title="${escapeHtml(it.label)}">${escapeHtml(it.label)}</div>
+    <code class="ilc-code" title="${escapeHtml(it.name)}">${escapeHtml(it.name)}</code>
+    <div class="ilc-meta"><span>${ICON_KIND_TEXT[it.kind] || it.kind}</span>${off ? '<span class="ilc-off">已停用</span>' : ''}</div>
+    ${it.source === 'custom'
+      ? `<div class="ilc-ops">
+          <button class="mini-btn" data-icon-act="edit" data-id="${it.id}">编辑</button>
+          <button class="mini-btn" data-icon-act="toggle" data-id="${it.id}">${it.enabled ? '停用' : '启用'}</button>
+          <button class="mini-btn danger" data-icon-act="del" data-id="${it.id}">删除</button>
+        </div>`
+      : '<div class="ilc-ops ilc-ops-ro">代码内置，不可修改</div>'}
+  </div>`;
+}
+
+function paintIconGrid() {
+  const grid = $('#icon-lib-grid');
+  if (!grid) return;
+  const q = iconFilters.q.trim().toLowerCase();
+  const shown = iconLib.items.filter((it) => {
+    if (iconFilters.source !== 'all' && it.source !== iconFilters.source) return false;
+    if (iconFilters.kind !== 'all' && it.kind !== iconFilters.kind) return false;
+    if (!q) return true;
+    return [it.name, it.label, it.keywords].join(' ').toLowerCase().includes(q);
+  });
+  const count = $('#icon-count');
+  if (count) count.textContent = `${shown.length} / ${iconLib.items.length}`;
+  grid.innerHTML = shown.length
+    ? shown.map(iconCard).join('')
+    : `<div class="empty" style="grid-column:1/-1;padding:34px 12px"><div class="empty-title">没有匹配的图标</div><div class="text-3" style="font-size:12px">换个关键词，或把来源 / 类型筛选放宽</div></div>`;
+}
+
+async function renderIcons() {
+  const data = await get('/api/admin/icons');
+  const builtin = builtinIcons();
+  const custom = (data.icons || []).map((it) => ({
+    id: it.id,
+    name: it.name,
+    label: it.label,
+    keywords: it.keywords || '',
+    kind: it.kind,
+    payload: it.payload,
+    sort: it.sort,
+    enabled: it.enabled,
+    source: 'custom',
+  }));
+
+  iconLib = {
+    custom,
+    items: [
+      ...builtin.map((b) => ({ name: b.name, label: b.label, kind: b.kind, source: 'builtin', enabled: 1, keywords: b.label })),
+      ...custom,
+    ],
+  };
+
+  const lineCount = builtin.filter((b) => b.kind === 'svg').length;
+  const bitmapCount = builtin.length - lineCount;
+  const offCount = custom.filter((it) => !it.enabled).length;
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <div class="admin-title">图标库</div>
+        <div class="admin-sub">资源分类、论坛板块等处的图标都在这里选；自定义图标会同步到所有图标选择器</div>
+      </div>
+      ${isAdmin ? `<button class="btn btn-primary btn-sm" id="add-icon">新增图标</button>` : ''}
+    </div>
+    <div class="ilc-stats">
+      <div><span>内置线性</span><b>${lineCount}</b></div>
+      <div><span>内置位图</span><b>${bitmapCount}</b></div>
+      <div><span>自定义</span><b>${custom.length}</b></div>
+      <div><span>已停用</span><b>${offCount}</b></div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>图标一览 <em class="ilc-count" id="icon-count"></em></div>
+      <div class="admin-toolbar admin-toolbar-multi ilc-toolbar">
+        <input class="input" id="icon-q" type="search" placeholder="搜索名称、标识或关键词" value="${escapeHtml(iconFilters.q)}" style="min-width:220px;flex:1">
+        <select class="input" id="icon-source">${ICON_SOURCES.map(([v, t]) => `<option value="${v}"${iconFilters.source === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+        <select class="input" id="icon-kind">${ICON_KINDS.map(([v, t]) => `<option value="${v}"${iconFilters.kind === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      </div>
+      <div class="icon-lib-grid" id="icon-lib-grid"></div>
+      <div class="field-hint" style="margin-top:12px">图标标识会存进分类 / 板块的 icon 字段；改标识等于换图标，已经用了旧标识的地方要重新选一次。</div>
+    </div>`;
+
+  paintIconGrid();
+
+  $('#icon-q')?.addEventListener('input', (e) => { iconFilters.q = e.target.value; paintIconGrid(); });
+  $('#icon-source')?.addEventListener('change', (e) => { iconFilters.source = e.target.value; paintIconGrid(); });
+  $('#icon-kind')?.addEventListener('change', (e) => { iconFilters.kind = e.target.value; paintIconGrid(); });
+  $('#add-icon')?.addEventListener('click', () => openIconForm());
+
+  $('#icon-lib-grid')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-icon-act]');
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    const item = iconLib.custom.find((x) => Number(x.id) === id);
+    if (!item) return;
+
+    if (btn.dataset.iconAct === 'edit') return openIconForm(item);
+
+    if (btn.dataset.iconAct === 'toggle') {
+      try {
+        await post(`/api/admin/icons/${id}/toggle`, { enabled: item.enabled ? 0 : 1 });
+        toast(item.enabled ? '已停用，选择器里不再显示' : '已启用', 'success');
+        await refreshIcons();
+        renderIcons();
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+
+    const ok = await confirmDialog({
+      title: '删除图标',
+      message: `确定删除「${item.label}」吗？已选了这个图标的分类 / 板块会回退到默认图标。`,
+      confirmText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await del(`/api/admin/icons/${id}`);
+      toast('已删除', 'success');
+      await refreshIcons();
+      renderIcons();
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+/** 预览用的粗略清洗：与后端白名单同向，只为把输入回显成图形 */
+function previewSvg(raw) {
+  let s = String(raw || '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<\s*(script|style|foreignObject|iframe|image|use)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|style|foreignObject|iframe|image|use)\b[^>]*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|xlink:href)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  s = s.replace(/^\s*<svg\b[^>]*>([\s\S]*)<\/svg>\s*$/i, '$1').trim();
+  if (!/<(path|circle|rect|line|polyline|polygon|ellipse)\b/i.test(s)) return '';
+  return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${s}</svg>`;
+}
+
+function openIconForm(item = null) {
+  const editing = !!item;
+  const startKind = item && ICON_KIND_TEXT[item.kind] ? item.kind : 'svg';
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask';
+  mask.innerHTML = `
+    <div class="modal" style="max-width:600px">
+      <div class="modal-title">${editing ? '编辑图标' : '新增图标'}</div>
+      <div class="modal-sub">自定义图标会出现在分类、板块等所有图标选择器里</div>
+      <div class="stack gap-12">
+        <div class="ilc-form-row">
+          <div class="field">
+            <label class="label">显示名称</label>
+            <input class="input" data-f="label" maxlength="20" value="${escapeHtml(item?.label || '')}" placeholder="例如：显卡">
+          </div>
+          <div class="field">
+            <label class="label">图标标识</label>
+            <input class="input mono" data-f="name" maxlength="30" value="${escapeHtml(item?.name || '')}" placeholder="gpu" spellcheck="false" autocomplete="off">
+            <div class="field-hint">小写字母、数字与连字符；分类 / 板块存的就是它</div>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label">图形</label>
+          <div class="ilc-kind" role="tablist">
+            <button type="button" data-kind="svg">SVG 线条</button>
+            <button type="button" data-kind="image">上传图片</button>
+            <button type="button" data-kind="emoji">Emoji</button>
+          </div>
+          <div data-pane="svg">
+            <textarea class="textarea mono" data-f="svg" rows="5" spellcheck="false" placeholder='&lt;path d="M4 7h16M4 12h10M4 17h13"/&gt;'>${escapeHtml(item?.kind === 'svg' ? (item.payload || '') : '')}</textarea>
+            <div class="field-hint">24×24 视口内的 path / circle / rect 等图形；颜色跟随主题描边</div>
+          </div>
+          <div data-pane="image" hidden>
+            <input type="hidden" data-f="image" value="${escapeHtml(item?.kind === 'image' ? (item.payload || '') : '')}">
+            <div class="ilc-upload">
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" data-icon-file hidden>
+              <button type="button" class="btn btn-ghost btn-sm" data-icon-pick>选择图片</button>
+              <span data-icon-filename>${item?.kind === 'image' ? '已上传，可重新选择' : 'PNG / JPG / WEBP / GIF / SVG，512KB 以内'}</span>
+            </div>
+          </div>
+          <div data-pane="emoji" hidden>
+            <input class="input" data-f="emoji" maxlength="4" value="${escapeHtml(item?.kind === 'emoji' ? (item.payload || '') : '')}" placeholder="🖥️">
+            <div class="field-hint">单个 Emoji，最多 4 个字符</div>
+          </div>
+        </div>
+        <div class="ilc-preview-box">
+          <span class="ilc-preview" data-icon-live></span>
+          <span class="ilc-preview-tip">实时预览 · 按实际大小渲染</span>
+        </div>
+        <div class="ilc-form-row">
+          <div class="field">
+            <label class="label">搜索关键词</label>
+            <input class="input" data-f="keywords" maxlength="100" value="${escapeHtml(item?.keywords || '')}" placeholder="显卡 gpu hardware">
+            <div class="field-hint">在图标选择器里搜这些词也能找到</div>
+          </div>
+          <div class="field">
+            <label class="label">排序</label>
+            <input class="input" type="number" data-f="sort" value="${Number(item?.sort ?? 0) || 0}">
+            <div class="field-hint">数字越小，在选择器里越靠前</div>
+          </div>
+        </div>
+        <label class="checkbox"><input type="checkbox" data-f="enabled" ${item && !item.enabled ? '' : 'checked'}> 在图标选择器里显示</label>
+      </div>
+      <div class="modal-actions modal-actions-form">
+        <button class="btn btn-ghost" data-x>取消</button>
+        <button class="btn btn-primary" data-ok>保存</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+
+  const pick = (s) => mask.querySelector(s);
+  const vals = () => {
+    const v = {};
+    mask.querySelectorAll('[data-f]').forEach((el) => { v[el.dataset.f] = String(el.value).trim(); });
+    return v;
+  };
+  let activeKind = startKind;
+
+  const paintPreview = () => {
+    const box = pick('[data-icon-live]');
+    const v = vals();
+    if (activeKind === 'image') {
+      box.innerHTML = v.image
+        ? `<img src="${escapeHtml(v.image)}" alt="" width="22" height="22" style="width:22px;height:22px;object-fit:contain">`
+        : '<span class="ilc-preview-none">未上传</span>';
+    } else if (activeKind === 'emoji') {
+      box.innerHTML = v.emoji ? `<span style="font-size:20px;line-height:1">${escapeHtml(v.emoji)}</span>` : '<span class="ilc-preview-none">空</span>';
+    } else {
+      const svg = previewSvg(v.svg);
+      box.innerHTML = svg || '<span class="ilc-preview-none">无图形</span>';
+    }
+  };
+
+  const setKind = (k) => {
+    activeKind = k;
+    mask.querySelectorAll('[data-kind]').forEach((b) => b.classList.toggle('is-active', b.dataset.kind === k));
+    mask.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== k; });
+    paintPreview();
+  };
+
+  mask.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => setKind(b.dataset.kind)));
+  mask.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('input', paintPreview));
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+
+  const close = () => mask.remove();
+  pick('[data-x]').onclick = close;
+
+  const fileInput = pick('[data-icon-file]');
+  pick('[data-icon-pick]').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.append('file', f);
+    try {
+      const d = await postForm('/api/admin/icons/upload', fd);
+      pick('[data-f="image"]').value = d.url;
+      pick('[data-icon-filename]').textContent = f.name;
+      paintPreview();
+      toast('图片已上传', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+
+  pick('[data-ok]').onclick = async () => {
+    const v = vals();
+    const body = {
+      name: v.name,
+      label: v.label,
+      keywords: v.keywords,
+      kind: activeKind,
+      payload: activeKind === 'svg' ? v.svg : activeKind === 'image' ? v.image : v.emoji,
+      sort: v.sort === '' ? 0 : Number(v.sort) || 0,
+      enabled: pick('[data-f="enabled"]').checked ? 1 : 0,
+    };
+    if (!body.name) return toast('请填写图标标识', 'error');
+    if (!body.label) return toast('请填写显示名称', 'error');
+    if (activeKind === 'image' && !body.payload) return toast('请先上传图标图片', 'error');
+    if (activeKind === 'emoji' && !body.payload) return toast('请填写一个 Emoji', 'error');
+    try {
+      if (editing) await patch(`/api/admin/icons/${item.id}`, body);
+      else await post('/api/admin/icons', body);
+      toast(editing ? '图标已更新' : '图标已创建', 'success');
+      close();
+      await refreshIcons();
+      renderIcons();
+    } catch (err) { toast(err.message, 'error'); }
+  };
+
+  setKind(startKind);
+  setTimeout(() => pick('[data-f="label"]')?.focus(), 30);
 }
 
 /* ---------------- 公告 ---------------- */

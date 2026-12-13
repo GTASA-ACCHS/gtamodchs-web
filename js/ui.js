@@ -125,7 +125,105 @@ function bitmapIconHtml(name, size) {
   return `<img class="ui-bitmap-icon" src="assets/icons/${meta.file}" alt="${escapeHtml(meta.label)}" width="${size}" height="${size}" style="width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle">`;
 }
 
+/* ---------------- 自定义图标（后台「图标库」维护） ----------------
+   后台可以加三种图标：SVG 线条、上传图片、单个 Emoji。
+   它们和内置图标共用同一个标识字符串，因此分类 / 板块 / 图标选择器
+   只要先拿到清单，就能像用内置图标一样用它们。
+   这里用顶层 await：ui.js 是所有页面模块的依赖，等清单就绪再渲染，
+   避免首屏先画默认图标、稍后又跳一下。 */
+const CUSTOM_ICON_CACHE = 'nebula.icons';
+const CUSTOM_ICON_TTL = 120 * 1000;
+let customIcons = {};
+let customIconList = [];
+
+function applyCustomIcons(list) {
+  const map = {};
+  const arr = [];
+  (Array.isArray(list) ? list : []).forEach((it) => {
+    const name = String(it?.name || '').trim();
+    if (!name || !/^[a-z0-9][a-z0-9-]*$/.test(name)) return;
+    const kind = ['svg', 'image', 'emoji'].includes(it.kind) ? it.kind : 'svg';
+    if (kind === 'image' && !it.url) return;
+    if (kind === 'svg' && !it.svg) return;
+    if (kind === 'emoji' && !it.text) return;
+    const item = {
+      name,
+      label: String(it.label || name),
+      keywords: String(it.keywords || ''),
+      kind,
+      svg: it.svg || '',
+      url: it.url || '',
+      text: it.text || '',
+    };
+    map[name] = item;
+    arr.push(item);
+  });
+  customIcons = map;
+  customIconList = arr;
+}
+
+async function loadCustomIcons() {
+  // 会话内缓存两分钟：翻页不再重复等接口，站长改完图标刷新即可看到
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(CUSTOM_ICON_CACHE) || 'null');
+    if (cached && Array.isArray(cached.list) && Date.now() - Number(cached.ts || 0) < CUSTOM_ICON_TTL) {
+      applyCustomIcons(cached.list);
+      return;
+    }
+  } catch (_) { /* 缓存坏了就当没有 */ }
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2000);
+    const res = await fetch('api.php?p=site/icons', { credentials: 'same-origin', signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data?.icons) ? data.icons : [];
+    applyCustomIcons(list);
+    try { sessionStorage.setItem(CUSTOM_ICON_CACHE, JSON.stringify({ ts: Date.now(), list })); } catch (_) {}
+  } catch (_) { /* 接口不可用时静默降级：只用内置图标 */ }
+}
+
+await loadCustomIcons();
+
+export function isCustomIcon(name) {
+  return Object.prototype.hasOwnProperty.call(customIcons, String(name || ''));
+}
+export function customIconLabel(name) {
+  return customIcons[name]?.label || String(name || '');
+}
+/** 当前可用的自定义图标清单（图标选择器 / 后台图标库用） */
+export function customIconsList() { return customIconList.slice(); }
+
+/** 内置图标清单：标识 + 中文名 + 是否位图，后台图标库页面展示用 */
+export function builtinIcons() {
+  return ICON_CHOICES.map(([name, label]) => ({
+    name,
+    label,
+    kind: isBitmapIcon(name) ? 'bitmap' : 'svg',
+  }));
+}
+
+/** 后台改完图标后清掉缓存重新拉一次 */
+export async function refreshIcons() {
+  try { sessionStorage.removeItem(CUSTOM_ICON_CACHE); } catch (_) {}
+  await loadCustomIcons();
+}
+
+function customIconHtml(name, size) {
+  const it = customIcons[name];
+  if (!it) return '';
+  if (it.kind === 'image') {
+    return `<img class="ui-bitmap-icon" src="${escapeHtml(it.url)}" alt="${escapeHtml(it.label)}" width="${size}" height="${size}" style="width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle">`;
+  }
+  if (it.kind === 'emoji') {
+    return `<span class="ui-emoji-icon" style="font-size:${Math.max(12, Math.round(size * 0.92))}px;line-height:1">${escapeHtml(it.text)}</span>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${it.svg}</svg>`;
+}
+
 export const defaultIcon = (name, size = 18) => {
+  if (isCustomIcon(name)) return customIconHtml(name, size);
   if (isBitmapIcon(name)) return bitmapIconHtml(name, size);
   const p = ICON_PATHS[name] || '';
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -197,8 +295,8 @@ const CAT_ICON_BY_EMOJI = {
 };
 export function catIcon(emoji, cat) {
   const raw = String(emoji || '').trim();
-  // 位图标识优先：主题Renderer 也不接管它，保证 GTA Logo 在任何主题下都能显示
-  if (isBitmapIcon(raw)) return icon(raw, 20);
+  // 位图 / 自定义图标优先：主题Renderer 也不接管它们，保证站长自己选的图标一定能显示
+  if (isBitmapIcon(raw) || isCustomIcon(raw)) return icon(raw, 20);
   if (RENDERERS.catIcon) return RENDERERS.catIcon(cat || {});
   const name = CAT_ICON_BY_SLUG[cat?.slug] || CAT_ICON_BY_EMOJI[raw];
   return name ? icon(name, 20) : escapeHtml(emoji || '');
@@ -227,11 +325,11 @@ const BOARD_ICON_BY_EMOJI = {
 export function boardIcon(board, size = 18) {
   const b = board || {};
   const raw = String(b.icon || '').trim();
-  // 位图标识优先，且不被主题 Renderer 接管
-  if (isBitmapIcon(raw)) return icon(raw, size);
+  // 位图与自定义图标优先，且不被主题 Renderer 接管
+  if (isBitmapIcon(raw) || isCustomIcon(raw)) return icon(raw, size);
   if (RENDERERS.boardIcon) return RENDERERS.boardIcon(b, size);
   // 后台图标选择器保存的是图标标识（如 chat），老数据可能是 emoji
-  const picked = raw ? (ICON_PATHS[raw] ? raw : BOARD_ICON_BY_EMOJI[raw]) : '';
+  const picked = raw ? (isKnownIcon(raw) ? raw : BOARD_ICON_BY_EMOJI[raw]) : '';
   const name = picked || BOARD_ICON_BY_SLUG[b.slug] || 'grid';
   return icon(name, size);
 }
@@ -946,11 +1044,13 @@ const ICON_CHOICES = [
 
 function iconLabel(name) {
   const hit = ICON_CHOICES.find(([n]) => n === name);
-  return hit ? hit[1] : (isBitmapIcon(name) ? bitmapIconLabel(name) : name);
+  if (hit) return hit[1];
+  if (isCustomIcon(name)) return customIconLabel(name);
+  return isBitmapIcon(name) ? bitmapIconLabel(name) : name;
 }
-/** 图标标识是否可被选择器识别（线性或位图） */
+/** 图标标识是否可被选择器识别（线性、位图或后台自定义） */
 function isKnownIcon(name) {
-  return !!ICON_PATHS[name] || isBitmapIcon(name);
+  return !!ICON_PATHS[name] || isBitmapIcon(name) || isCustomIcon(name);
 }
 
 export function iconPickerField(name, value = '') {
@@ -976,6 +1076,12 @@ export function iconPickerField(name, value = '') {
         <button type="button" class="icon-opt${current === n ? ' is-active' : ''}" data-value="${n}" data-keywords="${n} ${escapeHtml(label)}" title="${n} · ${escapeHtml(label)}">
           ${icon(n, 18)}<span>${escapeHtml(label)}</span>
         </button>`).join('')}
+        ${customIconList.length ? `
+        <div class="icon-grid-title">自定义图标<span>${customIconList.length}</span></div>
+        ${customIconList.map((it) => `
+        <button type="button" class="icon-opt${current === it.name ? ' is-active' : ''}" data-value="${escapeHtml(it.name)}" data-keywords="${escapeHtml([it.name, it.label, it.keywords, '自定义'].join(' '))}" title="${escapeHtml(it.name)} · ${escapeHtml(it.label)}">
+          ${icon(it.name, 18)}<span>${escapeHtml(it.label)}</span>
+        </button>`).join('')}` : ''}
       </div>
       <input type="hidden" data-f="${escapeHtml(name)}" value="${escapeHtml(current)}">
     </div>`;

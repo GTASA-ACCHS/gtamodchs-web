@@ -223,3 +223,16 @@ CREATE TABLE IF NOT EXISTS pages (
   created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   updated_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+CREATE TABLE IF NOT EXISTS icon_library (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL UNIQUE,
+  label      TEXT NOT NULL,
+  keywords   TEXT,
+  kind       TEXT NOT NULL DEFAULT 'svg',
+  payload    TEXT,
+  sort       INTEGER NOT NULL DEFAULT 0,
+  enabled    INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);

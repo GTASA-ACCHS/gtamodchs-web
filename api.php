@@ -14,7 +14,7 @@ $__controllers = [
     'AuthController', 'ResourceController', 'ForumController', 'UserController',
     'AdminController', 'SiteController', 'InstallController', 'ThemeController',
     'SettingsController', 'UploadController', 'DeployController', 'FileController',
-    'AppearanceController', 'PageController',
+    'AppearanceController', 'PageController', 'IconController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -57,6 +57,7 @@ require_installed();
    这样站长仍能登录后台关掉它，普通访客看到的是维护页。 */
 if (Settings::bool('maintenance.enabled')) {
     $allowPath = $path === 'site/meta'
+        || $path === 'site/icons'
         || $path === 'site/asset'
         || str_starts_with($path, 'auth/')
         || str_starts_with($path, 'admin/')
@@ -157,6 +158,14 @@ Router::delete('admin/boards/{id}', 'AdminController::deleteBoard');
 Router::get('admin/logs', 'AdminController::logs');
 Router::post('admin/batch', 'AdminController::batch');
 
+/* ---------------- 图标库 ---------------- */
+Router::get('admin/icons', 'IconController::index');
+Router::post('admin/icons', 'IconController::create');
+Router::post('admin/icons/upload', 'IconController::upload');
+Router::post('admin/icons/{id}/toggle', 'IconController::toggle');
+Router::patch('admin/icons/{id}', 'IconController::update');
+Router::delete('admin/icons/{id}', 'IconController::destroy');
+
 /* ---------------- 独立页面（二级域名） ---------------- */
 Router::get('admin/pages/config', 'PageController::config');
 Router::post('admin/pages/config', 'PageController::saveConfig');
@@ -210,6 +219,7 @@ Router::get('upload/storage', 'UploadController::storage');
 Router::get('site/appearance', 'AppearanceController::show');
 Router::get('pages/{slug}', 'PageController::publicShow');
 Router::get('site/meta', 'SiteController::meta');
+Router::get('site/icons', 'IconController::publicIndex');
 Router::get('site/asset', 'SiteController::asset');
 Router::get('site/overview', 'SiteController::overview');
 Router::get('site/announcements', 'SiteController::announcements');
