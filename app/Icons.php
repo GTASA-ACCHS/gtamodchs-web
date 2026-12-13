@@ -29,7 +29,7 @@ class Icons
         'filter', 'arrowRight', 'pen', 'bookmark', 'book', 'film', 'cube', 'sheet',
         'pad', 'compass', 'ban', 'inbox', 'file', 'gift', 'globe', 'lockOpen', 'image',
         'write', 'envelope',
-        'gta-iii', 'gta-iv', 'gta-sa', 'gta-v', 'gta-vi', 'gta-vc', 'gta-vcs',
+        'gta-iii', 'gta-iv', 'gta-sa', 'gta-v', 'gta-vi', 'gta-vc', 'gta-vcs', 'gta-lcs',
     ];
 
     /** SVG 只留纯图形标签，脚本、样式、外链一律丢弃 */

@@ -99,7 +99,7 @@ const ICON_PATHS = {
 };
 
 /* ---------------- 图片图标（GTA 系列彩色 Logo） ----------------
-   这七个是彩色位图标识，和上面的线性 SVG 图标体系不同：
+   这八个是彩色位图标识，和上面的线性 SVG 图标体系不同：
    · 保留原图配色，不用 currentColor 描边；
    · 与线性图标共用同一个「标识字符串」，因此能直接存进分类/板块的 icon 字段；
    · 需要通过站点根目录访问，故用相对根路径 /assets/icons/。 */
@@ -111,6 +111,7 @@ const BITMAP_ICONS = {
   'gta-vi':  { file: 'gta-vi.png',  label: 'GTA VI' },
   'gta-vc':  { file: 'gta-vc.png',  label: '罪恶都市' },
   'gta-vcs': { file: 'gta-vcs.png', label: '罪恶都市传奇' },
+  'gta-lcs': { file: 'gta-lcs.png', label: '自由城故事' },
 };
 
 /** 是否为图片图标（供图标选择器、分类/板块渲染共用） */
@@ -1041,7 +1042,7 @@ const ICON_CHOICES = [
   ['write', '创作'], ['eye', '浏览'],
   ['gta-iii', 'GTA III'], ['gta-iv', 'GTA IV'], ['gta-sa', '圣安地列斯'],
   ['gta-v', 'GTA V'], ['gta-vi', 'GTA VI'], ['gta-vc', '罪恶都市'],
-  ['gta-vcs', '罪恶都市传奇'],
+  ['gta-vcs', '罪恶都市传奇'], ['gta-lcs', '自由城故事'],
 ];
 
 function iconLabel(name) {
