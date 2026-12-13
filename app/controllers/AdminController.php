@@ -132,6 +132,61 @@ class AdminController
         json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
     }
 
+    /**
+     * 手动添加账号：管理员直接建号
+     * 不走注册开关与注册限流，校验规则与前台注册保持一致，初始积分单独记明细
+     */
+    public static function createUser(array $p): void
+    {
+        require_admin();
+
+        $username = trim(s_inp('username', 24));
+        $email = strtolower(trim(s_inp('email', 120)));
+        $password = (string) inp('password', '');
+        $role = s_inp('role', 20) ?: 'user';
+        $status = s_inp('status', 20) ?: 'active';
+        $points = max(0, i_inp('points', 0));
+        $bio = s_inp('bio', 200);
+        $signature = s_inp('signature', 200);
+
+        if (!preg_match('/^[a-zA-Z0-9_\x{4e00}-\x{9fa5}]{3,20}$/u', $username)) {
+            fail('用户名需 3-20 位，仅限中英文、数字、下划线');
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('邮箱格式不正确');
+        if (strlen($password) < 8 || strlen($password) > 64) fail('密码长度需 8-64 位');
+        if (!preg_match('/[a-zA-Z]/', $password) || !preg_match('/\d/', $password)) fail('密码需同时包含字母与数字');
+        if (!in_array($role, ['user', 'moderator', 'admin'], true)) fail('角色不合法');
+        if (!in_array($status, ['active', 'banned'], true)) fail('状态不合法');
+
+        if (DB::val('SELECT 1 FROM users WHERE username = ?', [$username])) fail('用户名已被占用', 409);
+        if (DB::val('SELECT 1 FROM users WHERE email = ?', [$email])) fail('邮箱已被占用', 409);
+
+        try {
+            $uid = DB::insert('users', [
+                'username'   => $username,
+                'email'      => $email,
+                'password'   => password_hash($password, PASSWORD_BCRYPT),
+                'role'       => $role,
+                'points'     => 0,
+                'status'     => $status,
+                'ban_reason' => $status === 'banned' ? '由管理员创建并预先封禁' : null,
+                'bio'        => $bio !== '' ? $bio : null,
+                'signature'  => $signature !== '' ? $signature : null,
+                'created_at' => now_str(),
+            ]);
+        } catch (Throwable $t) {
+            // 唯一索引兜底：并发下先查后插仍可能撞车
+            fail('用户名或邮箱已被占用', 409);
+        }
+
+        // 初始积分走 add_points，账号的积分明细里能看到来源（$force = true：后台操作不受积分开关影响）
+        if ($points > 0) add_points($uid, $points, '管理员创建账号时设置', true);
+
+        audit_log('user.create', 'user:' . $uid, $username . ' / ' . $role);
+        $u = DB::one('SELECT * FROM users WHERE id = ?', [$uid]);
+        json_out(['user' => public_user($u)], 201);
+    }
+
     /** 用户详情：基础资料 + 账号状态 + 发布记录 + 资源关联 + 注册与活跃信息 */
     public static function userDetail(array $p): void
     {

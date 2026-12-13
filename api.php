@@ -131,6 +131,7 @@ Router::get('users/{username}', 'UserController::show');
 /* ---------------- 管理后台 ---------------- */
 Router::get('admin/stats', 'AdminController::stats');
 Router::get('admin/users', 'AdminController::users');
+Router::post('admin/users', 'AdminController::createUser');
 Router::get('admin/users/{id}/detail', 'AdminController::userDetail');
 Router::patch('admin/users/{id}', 'AdminController::updateUser');
 Router::delete('admin/users/{id}', 'AdminController::deleteUser');

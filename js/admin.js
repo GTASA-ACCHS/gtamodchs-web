@@ -543,6 +543,7 @@ async function renderUsers() {
   main.innerHTML = `
     <div class="admin-head">
       <div><div class="admin-title">用户管理</div><div class="admin-sub">基础资料、账号状态、角色权限、发布记录与活跃信息</div></div>
+      ${isAdmin ? `<button class="btn btn-primary btn-sm" id="u-add">添加账号</button>` : ''}
     </div>
     <div class="admin-toolbar admin-toolbar-multi ilc-toolbar">
       <div class="row gap-8 wrap">
@@ -593,6 +594,7 @@ async function renderUsers() {
     main.querySelectorAll('.admin-toolbar input, .admin-toolbar select').forEach((el) => { el.value = ''; });
     q = role = status = active = registered = hasContent = ''; minPoints = -1; sort = 'newest'; page = 1; load();
   });
+  main.querySelector('#u-add')?.addEventListener('click', () => openUserCreate(load));
 
   async function load() {
     const p = new URLSearchParams({ page, pageSize: 15, sort });
@@ -718,6 +720,103 @@ async function renderUsers() {
   }
 
   await load();
+}
+
+/* ---------------- 手动添加账号 ---------------- */
+
+/** 随机初始密码：字母 + 数字 + 少量符号，避开 0/o、1/l 等易混字符 */
+function genPassword(len = 12) {
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const digit = '23456789';
+  const sym = '!@#%^*';
+  const all = lower + upper + digit + sym;
+  const pick = (s) => s[Math.floor(Math.random() * s.length)];
+  const chars = [pick(lower), pick(upper), pick(digit), pick(sym)];
+  while (chars.length < len) chars.push(pick(all));
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
+/** 建号成功后把登录信息摊给管理员，方便直接转发给对方 */
+function showCreatedAccount(username, email, password) {
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask';
+  mask.innerHTML = `
+    <div class="modal" style="max-width:460px">
+      <div class="modal-title">账号已创建</div>
+      <div class="modal-sub">密码只在这里显示一次，请把登录信息转告对方</div>
+      <div class="stack gap-12">
+        <div class="field"><label class="label">用户名</label><input class="input" readonly value="${escapeHtml(username)}"></div>
+        <div class="field"><label class="label">邮箱</label><input class="input" readonly value="${escapeHtml(email)}"></div>
+        <div class="field"><label class="label">初始密码</label><input class="input" readonly value="${escapeHtml(password)}"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" data-x>关闭</button>
+        <button class="btn btn-primary" data-copy>复制全部</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+  const close = () => mask.remove();
+  mask.querySelector('[data-x]').onclick = close;
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  mask.querySelector('[data-copy]').onclick = async () => {
+    const text = `用户名：${username}\n邮箱：${email}\n密码：${password}`;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch (_) {
+      // 非安全上下文 / 无焦点时退回到 execCommand
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { copied = document.execCommand('copy'); } catch (_) {}
+      ta.remove();
+    }
+    toast(copied ? '登录信息已复制' : '浏览器不允许自动复制，请手动选中密码复制', copied ? 'success' : 'error', 4000);
+  };
+}
+
+/** 管理员直接建号：不走注册开关与注册限流，校验规则与前台注册一致 */
+function openUserCreate(afterSave) {
+  openFormModal({
+    title: '添加账号',
+    fields: [
+      { name: 'username', label: '用户名', placeholder: '3-20 位，中英文 / 数字 / 下划线' },
+      { name: 'email', label: '邮箱', placeholder: 'name@example.com', hint: '登录与找回密码都用它，不能和已有账号重复' },
+      { name: 'password', label: '初始密码', default: genPassword(), hint: '至少 8 位且含字母与数字；已随机生成，可直接用，也能改成好记的' },
+      { name: 'role', label: '角色', type: 'select', half: true, options: '<option value="user" selected>用户</option><option value="moderator">版主</option><option value="admin">管理员</option>' },
+      { name: 'points', label: '初始积分', type: 'number', half: true, default: 0, hint: '会记入积分明细' },
+    ],
+    onSubmit: async (v) => {
+      if (v.role === 'admin') {
+        const ok = await confirmDialog({
+          title: '创建管理员账号',
+          message: `${v.username.trim() || '该账号'} 将获得后台全部权限（删号、改站点设置等）。确认创建？`,
+          confirmText: '确认创建',
+        });
+        if (!ok) return false;
+      }
+      const r = await post('/api/admin/users', {
+        username: v.username,
+        email: v.email,
+        password: v.password,
+        role: v.role,
+        status: v.status,
+        points: Number(v.points) || 0,
+        bio: v.bio,
+      });
+      toast(`已创建账号「${r.user.username}」`, 'success', 4000);
+      setTimeout(() => showCreatedAccount(r.user.username, r.user.email, v.password), 0);
+      afterSave();
+    },
+  });
 }
 
 /** 用户详情：基础资料 / 账号状态 / 发布记录 / 资源关联 / 注册与活跃 / 积分流水 */
@@ -1956,6 +2055,41 @@ function promptModal({ title, label, placeholder = '', value = '', type = 'text'
   });
 }
 
+/* ---------------- 通用表单弹窗 ---------------- */
+
+/** 单个字段：label + 控件 + 提示 */
+function fieldBox(f) {
+  return `
+    <div class="field">
+      <label class="label">${escapeHtml(f.label)}</label>
+      ${f.type === 'rich'
+        ? richTextField(f.name, f.default || '', f.placeholder || '')
+        : f.type === 'icon'
+          ? iconPickerField(f.name, f.default || '')
+          : f.type === 'color'
+            ? colorPickerField(f.name, f.default || '')
+            : f.type === 'select'
+              ? `<select class="input" data-f="${f.name}">${f.options || ''}</select>`
+              : f.type === 'checkbox'
+                ? `<label class="checkbox"><input type="checkbox" data-f="${f.name}" ${f.default ? 'checked' : ''}> ${escapeHtml(f.hint || '是')}</label>`
+                : f.type === 'textarea'
+                  ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
+                  : `<input class="input" data-f="${f.name}" type="${f.type === 'number' ? 'number' : 'text'}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(String(f.default ?? ''))}">`}
+      ${f.hint ? `<div class="field-hint">${escapeHtml(f.hint)}</div>` : ''}
+    </div>`;
+}
+
+/** 连续标记 half 的字段两两并排，其余各占一行（表单高时省纵向空间） */
+function fieldRows(fields) {
+  const rows = [];
+  for (const f of fields) {
+    const last = rows[rows.length - 1];
+    if (f.half && last && last.length === 1 && last[0].half) last.push(f);
+    else rows.push([f]);
+  }
+  return rows;
+}
+
 function openFormModal({ title, fields, onSubmit, wide = false }) {
   const mask = document.createElement('div');
   mask.className = 'modal-mask';
@@ -1964,24 +2098,9 @@ function openFormModal({ title, fields, onSubmit, wide = false }) {
       <div class="modal-title">${escapeHtml(title)}</div>
       <div class="modal-sub">填写后点击保存</div>
       <div class="stack gap-12">
-        ${fields.map((f) => `
-          <div class="field">
-            <label class="label">${escapeHtml(f.label)}</label>
-            ${f.type === 'rich'
-              ? richTextField(f.name, f.default || '', f.placeholder || '')
-              : f.type === 'icon'
-                ? iconPickerField(f.name, f.default || '')
-                : f.type === 'color'
-                  ? colorPickerField(f.name, f.default || '')
-                  : f.type === 'select'
-                    ? `<select class="input" data-f="${f.name}">${f.options || ''}</select>`
-                    : f.type === 'checkbox'
-                      ? `<label class="checkbox"><input type="checkbox" data-f="${f.name}" ${f.default ? 'checked' : ''}> ${escapeHtml(f.hint || '是')}</label>`
-                      : f.type === 'textarea'
-                        ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
-                        : `<input class="input" data-f="${f.name}" type="${f.type === 'number' ? 'number' : 'text'}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(String(f.default ?? ''))}">`}
-            ${f.hint ? `<div class="field-hint">${escapeHtml(f.hint)}</div>` : ''}
-          </div>`).join('')}
+        ${fieldRows(fields).map((row) => (row.length > 1
+          ? `<div class="row gap-12" style="align-items:flex-start">${row.map((f) => `<div style="flex:1;min-width:0">${fieldBox(f)}</div>`).join('')}</div>`
+          : fieldBox(row[0]))).join('')}
       </div>
       <div class="modal-actions modal-actions-form">
         <button class="btn btn-ghost" data-x>取消</button>
@@ -2002,7 +2121,8 @@ function openFormModal({ title, fields, onSubmit, wide = false }) {
       else v[el.dataset.f] = String(el.value).trim();
     });
     try {
-      await onSubmit(v);
+      const r = await onSubmit(v);
+      if (r === false) return; // 允许提交方取消（例如二次确认点了取消），弹窗保持打开
       close();
     } catch (e) { toast(e.message, 'error'); }
   };
