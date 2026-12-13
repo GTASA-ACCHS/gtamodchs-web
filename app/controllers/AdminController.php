@@ -72,23 +72,47 @@ class AdminController
         $q = s_inp('q', 60);
         $role = s_inp('role', 20);
         $status = s_inp('status', 20);
+        $sort = s_inp('sort', 20) ?: 'newest';
+        $active = s_inp('active', 20);      // 7d / 30d / never
+        $registered = s_inp('registered', 20); // 7d / 30d / 90d
+        $minPoints = i_inp('minPoints', -1);
+        $hasContent = s_inp('hasContent', 10); // resource / topic / none
 
         $where = ['1 = 1'];
         $params = [];
         if ($q !== '') {
-            $where[] = '(username LIKE ? OR email LIKE ?)';
+            $where[] = '(username LIKE ? OR email LIKE ? OR id = ?)';
             $like = '%' . $q . '%';
-            array_push($params, $like, $like);
+            array_push($params, $like, $like, (int) $q);
         }
         if ($role !== '') { $where[] = 'role = ?'; $params[] = $role; }
         if ($status !== '') { $where[] = 'status = ?'; $params[] = $status; }
+        if ($minPoints >= 0) { $where[] = 'points >= ?'; $params[] = $minPoints; }
+        if ($active === '7d') { $where[] = "last_login_at >= datetime('now','localtime','-7 days')"; }
+        elseif ($active === '30d') { $where[] = "last_login_at >= datetime('now','localtime','-30 days')"; }
+        elseif ($active === 'never') { $where[] = 'last_login_at IS NULL'; }
+        if ($registered === '7d') { $where[] = "created_at >= datetime('now','localtime','-7 days')"; }
+        elseif ($registered === '30d') { $where[] = "created_at >= datetime('now','localtime','-30 days')"; }
+        elseif ($registered === '90d') { $where[] = "created_at >= datetime('now','localtime','-90 days')"; }
+        if ($hasContent === 'resource') { $where[] = 'resource_count > 0'; }
+        elseif ($hasContent === 'topic') { $where[] = 'topic_count > 0'; }
+        elseif ($hasContent === 'none') { $where[] = 'resource_count = 0 AND topic_count = 0'; }
         $whereSql = implode(' AND ', $where);
+
+        $orderBy = match ($sort) {
+            'oldest'    => 'id ASC',
+            'points'    => 'points DESC',
+            'resources' => 'resource_count DESC',
+            'topics'    => 'topic_count DESC',
+            'active'    => 'last_login_at DESC',
+            default     => 'id DESC',
+        };
 
         $total = (int) DB::val("SELECT COUNT(*) FROM users WHERE $whereSql", $params);
         $rows = DB::all(
-            "SELECT id, username, email, avatar, role, points, status, ban_reason,
+            "SELECT id, username, email, avatar, bio, signature, role, points, status, ban_reason,
                     topic_count, reply_count, resource_count, created_at, last_login_at
-             FROM users WHERE $whereSql ORDER BY id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+             FROM users WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
             $params
         );
 
@@ -96,7 +120,8 @@ class AdminController
         foreach ($rows as $u) {
             $items[] = [
                 'id' => (int) $u['id'], 'username' => $u['username'], 'email' => $u['email'],
-                'avatar' => $u['avatar'], 'role' => $u['role'], 'points' => (int) $u['points'],
+                'avatar' => $u['avatar'], 'bio' => $u['bio'], 'signature' => $u['signature'],
+                'role' => $u['role'], 'points' => (int) $u['points'],
                 'status' => $u['status'], 'banReason' => $u['ban_reason'],
                 'topicCount' => (int) $u['topic_count'], 'replyCount' => (int) $u['reply_count'],
                 'resourceCount' => (int) $u['resource_count'],
@@ -105,6 +130,46 @@ class AdminController
             ];
         }
         json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    /** 用户详情：基础资料 + 账号状态 + 发布记录 + 资源关联 + 注册与活跃信息 */
+    public static function userDetail(array $p): void
+    {
+        require_staff();
+        $id = (int) ($p['id'] ?? 0);
+        $u = DB::one('SELECT * FROM users WHERE id = ?', [$id]);
+        if (!$u) fail('用户不存在', 404);
+
+        $resources = DB::all(
+            "SELECT r.id, r.title, r.status, r.points, r.download_count, r.created_at, c.name AS category
+             FROM resources r LEFT JOIN resource_categories c ON c.id = r.category_id
+             WHERE r.user_id = ? ORDER BY r.id DESC LIMIT 20", [$id]
+        );
+        $topics = DB::all(
+            "SELECT t.id, t.title, t.status, t.views, t.reply_count, t.created_at, b.name AS board
+             FROM topics t LEFT JOIN boards b ON b.id = t.board_id
+             WHERE t.user_id = ? ORDER BY t.id DESC LIMIT 20", [$id]
+        );
+        $recentPoints = DB::all(
+            'SELECT amount, balance, reason, created_at FROM point_logs WHERE user_id = ? ORDER BY id DESC LIMIT 10', [$id]
+        );
+        $checkins = DB::val('SELECT COUNT(*) FROM checkins WHERE user_id = ?', [$id]);
+
+        json_out([
+            'user' => [
+                'id' => (int) $u['id'], 'username' => $u['username'], 'email' => $u['email'],
+                'avatar' => $u['avatar'], 'bio' => $u['bio'], 'signature' => $u['signature'],
+                'role' => $u['role'], 'points' => (int) $u['points'], 'status' => $u['status'],
+                'banReason' => $u['ban_reason'], 'createdAt' => $u['created_at'],
+                'lastLoginAt' => $u['last_login_at'], 'level' => level_of($u['points']),
+                'topicCount' => (int) $u['topic_count'], 'replyCount' => (int) $u['reply_count'],
+                'resourceCount' => (int) $u['resource_count'],
+            ],
+            'resources' => $resources,
+            'topics' => $topics,
+            'pointLogs' => $recentPoints,
+            'checkinDays' => (int) $checkins,
+        ]);
     }
 
     public static function updateUser(array $p): void
@@ -116,6 +181,26 @@ class AdminController
 
         $admin = is_admin($me);
         $data = [];
+
+        // 基础资料：用户名 / 邮箱 / 简介 / 签名，管理员可改，需保证唯一
+        if (inp('username') !== null) {
+            if (!$admin) fail('仅管理员可修改用户名', 403);
+            $v = s_inp('username', 40);
+            if (mb_strlen($v, 'UTF-8') < 2) fail('用户名至少 2 个字');
+            if (!preg_match('/^[\w\x{4e00}-\x{9fa5}\-\.]+$/u', $v)) fail('用户名包含不支持的字符');
+            if (DB::val('SELECT 1 FROM users WHERE username = ? AND id <> ?', [$v, $id])) fail('用户名已被占用');
+            $data['username'] = $v;
+        }
+        if (inp('email') !== null) {
+            if (!$admin) fail('仅管理员可修改邮箱', 403);
+            $v = s_inp('email', 120);
+            if (!filter_var($v, FILTER_VALIDATE_EMAIL)) fail('邮箱格式不正确');
+            if (DB::val('SELECT 1 FROM users WHERE email = ? AND id <> ?', [$v, $id])) fail('邮箱已被占用');
+            $data['email'] = $v;
+        }
+        foreach (['bio' => 200, 'signature' => 200] as $field => $max) {
+            if (inp($field) !== null) $data[$field] = s_inp($field, $max);
+        }
 
         if (inp('role') !== null) {
             if (!$admin) fail('仅管理员可修改角色', 403);
@@ -218,6 +303,11 @@ class AdminController
         [$page, $size, $offset] = page_params(15, 100);
         $status = s_inp('status', 20) ?: 'pending';
         $q = s_inp('q', 60);
+        $categoryId = i_inp('categoryId', 0);
+        $featured = s_inp('featured', 10);   // 1 / 0
+        $hasFile = s_inp('hasFile', 10);    // 1 / 0
+        $authorId = i_inp('authorId', 0);
+        $sort = s_inp('sort', 20) ?: 'newest';
 
         $where = ['1 = 1'];
         $params = [];
@@ -227,7 +317,20 @@ class AdminController
             $like = '%' . $q . '%';
             array_push($params, $like, $like);
         }
+        if ($categoryId > 0) { $where[] = 'r.category_id = ?'; $params[] = $categoryId; }
+        if ($featured === '1') { $where[] = 'r.is_featured = 1'; }
+        elseif ($featured === '0') { $where[] = 'r.is_featured = 0'; }
+        if ($hasFile === '1') { $where[] = "r.file_path IS NOT NULL AND r.file_path <> ''"; }
+        elseif ($hasFile === '0') { $where[] = "(r.file_path IS NULL OR r.file_path = '')"; }
+        if ($authorId > 0) { $where[] = 'r.user_id = ?'; $params[] = $authorId; }
         $whereSql = implode(' AND ', $where);
+
+        $orderBy = match ($sort) {
+            'downloads' => 'r.download_count DESC',
+            'views'     => 'r.view_count DESC',
+            'oldest'    => 'r.id ASC',
+            default     => 'r.id DESC',
+        };
 
         $total = (int) DB::val("SELECT COUNT(*) FROM resources r LEFT JOIN users u ON u.id = r.user_id WHERE $whereSql", $params);
         $rows = DB::all(
@@ -235,7 +338,7 @@ class AdminController
              FROM resources r
              LEFT JOIN users u ON u.id = r.user_id
              JOIN resource_categories c ON c.id = r.category_id
-             WHERE $whereSql ORDER BY r.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+             WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
             $params
         );
 
@@ -243,6 +346,9 @@ class AdminController
         foreach ($rows as $r) {
             $items[] = [
                 'id' => (int) $r['id'], 'title' => $r['title'], 'summary' => $r['summary'],
+                'categoryId' => (int) $r['category_id'], 'content' => $r['content'],
+                'version' => $r['version'], 'license' => $r['license'],
+                'tags' => $r['tags'], 'userId' => (int) $r['user_id'],
                 'status' => $r['status'], 'points' => (int) $r['points'],
                 'fileName' => $r['file_name'], 'fileSize' => (int) $r['file_size'],
                 'hasFile' => !empty($r['file_path']), 'externalUrl' => $r['external_url'],
@@ -254,6 +360,64 @@ class AdminController
             ];
         }
         json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    /** 后台直接创建资源（仅管理员）：外链或已有对象键，文件请走前台上传流程 */
+    public static function createResource(array $p): void
+    {
+        $me = require_admin();
+        if (!is_admin($me)) fail('仅管理员可创建资源', 403);
+
+        $title = s_inp('title', 100);
+        $summary = s_inp('summary', 300);
+        $content = s_inp('content', 30000);
+        $categoryId = i_inp('categoryId');
+        $authorId = i_inp('authorId', (int) $me['id']);
+        $points = max(0, min(999, i_inp('points', 0)));
+        $externalUrl = s_inp('externalUrl', 500);
+        $objectKey = s_inp('objectKey', 300);
+        $status = s_inp('status', 20) ?: 'approved';
+        $featured = b_inp('featured') ? 1 : 0;
+
+        if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
+        if (mb_strlen($summary, 'UTF-8') < 10) fail('简介至少 10 个字');
+        if (!DB::val('SELECT 1 FROM resource_categories WHERE id = ?', [$categoryId])) fail('请选择正确的分类');
+        if (!DB::val('SELECT 1 FROM users WHERE id = ?', [$authorId])) fail('作者不存在');
+        if (!in_array($status, ['approved', 'pending', 'hidden'], true)) fail('状态不合法');
+        if ($externalUrl !== '' && !preg_match('#^https?://#i', $externalUrl)) fail('外链地址需以 http(s):// 开头');
+
+        $filePath = null;
+        $fileName = null;
+        if ($objectKey !== '' && Storage::isRemote() && self::isRemoteKey($objectKey)) {
+            $filePath = $objectKey;
+            $fileName = s_inp('objectName', 200) ?: basename($objectKey);
+        } elseif ($externalUrl === '') {
+            fail('请填写外链地址或提供对象存储键');
+        }
+
+        $rid = DB::insert('resources', [
+            'title' => $title, 'summary' => $summary, 'content' => $content,
+            'category_id' => $categoryId, 'user_id' => $authorId,
+            'file_path' => $filePath, 'file_name' => $fileName,
+            'external_url' => $externalUrl ?: null,
+            'version' => s_inp('version', 40), 'license' => s_inp('license', 60),
+            'points' => $points, 'tags' => s_inp('tags', 200),
+            'status' => $status, 'is_featured' => $featured,
+            'created_at' => now_str(), 'updated_at' => now_str(),
+        ]);
+        if ($status === 'approved') {
+            DB::exec('UPDATE resource_categories SET resource_count = resource_count + 1 WHERE id = ?', [$categoryId]);
+            DB::exec('UPDATE users SET resource_count = resource_count + 1 WHERE id = ?', [$authorId]);
+        }
+        audit_log('resource.create', 'resource:' . $rid, $title);
+        json_out(['ok' => true, 'id' => (int) $rid], 201);
+    }
+
+    /** 后台对象键合法性校验（与前台上传保持一致） */
+    private static function isRemoteKey(string $key): bool
+    {
+        $key = trim($key);
+        return $key !== '' && !str_contains($key, '..') && !str_starts_with($key, '/') && preg_match('#^[\w\-/\.]+$#', $key) === 1;
     }
 
     public static function reviewResource(array $p): void
@@ -292,15 +456,54 @@ class AdminController
 
     public static function updateResource(array $p): void
     {
-        require_staff();
+        $me = require_staff();
         $id = (int) ($p['id'] ?? 0);
         $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
         if (!$r) fail('资源不存在', 404);
 
+        $isAdmin = is_admin($me);
         $data = [];
         if (inp('featured') !== null) $data['is_featured'] = b_inp('featured') ? 1 : 0;
-        if (inp('points') !== null) $data['points'] = max(0, i_inp('points', (int) $r['points']));
-        if (inp('title') !== null) $data['title'] = s_inp('title', 100);
+        if (inp('points') !== null) $data['points'] = max(0, min(999, i_inp('points', (int) $r['points'])));
+        if (inp('title') !== null) {
+            $v = s_inp('title', 100);
+            if (mb_strlen($v, 'UTF-8') < 4) fail('标题至少 4 个字');
+            $data['title'] = $v;
+        }
+
+        // 以下为完整编辑字段，仅管理员可用
+        if ($isAdmin) {
+            if (inp('summary') !== null) {
+                $v = s_inp('summary', 300);
+                if (mb_strlen($v, 'UTF-8') < 10) fail('简介至少 10 个字');
+                $data['summary'] = $v;
+            }
+            if (inp('content') !== null) $data['content'] = s_inp('content', 30000);
+            if (inp('categoryId') !== null) {
+                $cid = i_inp('categoryId');
+                if (!DB::val('SELECT 1 FROM resource_categories WHERE id = ?', [$cid])) fail('分类不存在');
+                $data['category_id'] = $cid;
+            }
+            if (inp('authorId') !== null) {
+                $uid = i_inp('authorId');
+                if (!DB::val('SELECT 1 FROM users WHERE id = ?', [$uid])) fail('作者不存在');
+                $data['user_id'] = $uid;
+            }
+            if (inp('externalUrl') !== null) {
+                $v = s_inp('externalUrl', 500);
+                if ($v !== '' && !preg_match('#^https?://#i', $v)) fail('外链地址需以 http(s):// 开头');
+                $data['external_url'] = $v ?: null;
+            }
+            foreach (['version' => 40, 'license' => 60, 'tags' => 200] as $f => $max) {
+                if (inp($f) !== null) $data[$f] = s_inp($f, $max);
+            }
+            if (inp('status') !== null) {
+                $s = s_inp('status', 20);
+                if (!in_array($s, ['approved', 'pending', 'rejected', 'hidden'], true)) fail('状态不合法');
+                $data['status'] = $s;
+            }
+        }
+
         if (!$data) fail('没有需要更新的内容');
         $data['updated_at'] = now_str();
 
@@ -321,11 +524,51 @@ class AdminController
     }
 
     /* ---------------- 帖子管理 ---------------- */
+    /** 后台直接创建帖子：可指定作者、板块与标记，管理员可用 */
+    public static function createTopic(array $p): void
+    {
+        $me = require_admin();
+        if (!is_admin($me)) fail('仅管理员可创建帖子', 403);
+
+        $boardId = i_inp('boardId');
+        $authorId = i_inp('authorId', (int) $me['id']);
+        $title = s_inp('title', 100);
+        $content = s_inp('content', 50000);
+        $status = s_inp('status', 20) ?: 'published';
+        $pinned = b_inp('pinned') ? 1 : 0;
+        $digest = b_inp('digest') ? 1 : 0;
+        $locked = b_inp('locked') ? 1 : 0;
+
+        if (mb_strlen($title, 'UTF-8') < 6) fail('标题至少 6 个字');
+        if (mb_strlen($content, 'UTF-8') < 10) fail('正文至少 10 个字');
+        if (!DB::val('SELECT 1 FROM boards WHERE id = ?', [$boardId])) fail('板块不存在');
+        if (!DB::val('SELECT 1 FROM users WHERE id = ?', [$authorId])) fail('作者不存在');
+        if (!in_array($status, ['published', 'hidden'], true)) fail('状态不合法');
+        $tags = topic_tags_column() ? topic_tags_format(inp('tags')) : '';
+
+        $tid = DB::insert('topics', [
+            'board_id' => $boardId, 'user_id' => $authorId,
+            'title' => $title, 'content' => $content, 'tags' => $tags,
+            'status' => $status, 'pinned' => $pinned, 'digest' => $digest, 'locked' => $locked,
+            'views' => 0, 'like_count' => 0, 'reply_count' => 0,
+            'last_reply_at' => now_str(), 'created_at' => now_str(), 'updated_at' => now_str(),
+        ]);
+        DB::exec('UPDATE boards SET topic_count = topic_count + 1, post_count = post_count + 1 WHERE id = ?', [$boardId]);
+        DB::exec('UPDATE users SET topic_count = topic_count + 1 WHERE id = ?', [$authorId]);
+        audit_log('topic.create', 'topic:' . $tid, $title);
+        json_out(['ok' => true, 'id' => (int) $tid], 201);
+    }
+
     public static function topics(array $p): void
     {
         require_staff();
         [$page, $size, $offset] = page_params(15, 100);
         $q = s_inp('q', 60);
+        $boardId = i_inp('boardId', 0);
+        $tStatus = s_inp('status', 20);      // published / hidden
+        $marker = s_inp('marker', 20);       // pinned / digest / locked
+        $authorId = i_inp('authorId', 0);
+        $sort = s_inp('sort', 20) ?: 'newest';
 
         $where = ["t.status <> 'deleted'"];
         $params = [];
@@ -334,15 +577,28 @@ class AdminController
             $like = '%' . $q . '%';
             array_push($params, $like, $like);
         }
+        if ($boardId > 0) { $where[] = 't.board_id = ?'; $params[] = $boardId; }
+        if ($tStatus !== '') { $where[] = 't.status = ?'; $params[] = $tStatus; }
+        if ($marker === 'pinned') { $where[] = 't.pinned = 1'; }
+        elseif ($marker === 'digest') { $where[] = 't.digest = 1'; }
+        elseif ($marker === 'locked') { $where[] = 't.locked = 1'; }
+        if ($authorId > 0) { $where[] = 't.user_id = ?'; $params[] = $authorId; }
         $whereSql = implode(' AND ', $where);
+
+        $orderBy = match ($sort) {
+            'replies' => 't.reply_count DESC',
+            'views'   => 't.views DESC',
+            'oldest'  => 't.id ASC',
+            default   => 't.id DESC',
+        };
 
         $total = (int) DB::val("SELECT COUNT(*) FROM topics t LEFT JOIN users u ON u.id = t.user_id WHERE $whereSql", $params);
         $rows = DB::all(
-            "SELECT t.*, u.username, b.name AS board_name, b.icon AS board_icon
+            "SELECT t.*, u.username, u.id AS author_id, b.id AS board_id_value, b.name AS board_name, b.icon AS board_icon
              FROM topics t
              LEFT JOIN users u ON u.id = t.user_id
              JOIN boards b ON b.id = t.board_id
-             WHERE $whereSql ORDER BY t.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+             WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
             $params
         );
 
@@ -353,6 +609,8 @@ class AdminController
                 'replies' => (int) $t['reply_count'], 'likes' => (int) $t['like_count'],
                 'pinned' => (bool) $t['pinned'], 'digest' => (bool) $t['digest'], 'locked' => (bool) $t['locked'],
                 'status' => $t['status'], 'author' => $t['username'] ?? '已注销',
+                'authorId' => (int) ($t['author_id'] ?? 0),
+                'boardId' => (int) ($t['board_id_value'] ?? 0),
                 'board' => ['name' => $t['board_name'], 'icon' => $t['board_icon']],
                 'tags' => topic_tags_parse($t['tags'] ?? ''),
                 'createdAt' => $t['created_at'],
@@ -706,6 +964,7 @@ class AdminController
         $action = trim((string) inp('action', ''));
         $ids    = inp('ids', []);
         $reason = trim((string) inp('reason', ''));
+        $value  = inp('value', null);   // 批量设置的目标值（角色 / 积分等）
 
         if (!is_array($ids)) fail('参数格式不正确');
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($v) => $v > 0)));
@@ -723,7 +982,7 @@ class AdminController
                     self::batchTopic($id, $action, $me);
                 } elseif ($type === 'users') {
                     if (!$isAdmin) fail('仅管理员可管理账号');
-                    self::batchUser($id, $action, $me);
+                    self::batchUser($id, $action, $me, $value);
                 } else {
                     fail('未知的操作对象');
                 }
@@ -760,6 +1019,18 @@ class AdminController
             return;
         }
 
+        if ($action === 'hide') {
+            if ($r['status'] === 'approved') {
+                DB::exec('UPDATE resource_categories SET resource_count = CASE WHEN resource_count > 0 THEN resource_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['category_id']]);
+                DB::exec('UPDATE users SET resource_count = CASE WHEN resource_count > 0 THEN resource_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['user_id']]);
+            }
+            DB::update('resources', ['status' => 'hidden'], 'id = ?', [$id]);
+            return;
+        }
+
+        if ($action === 'feature') { DB::update('resources', ['is_featured' => 1], 'id = ?', [$id]); return; }
+        if ($action === 'unfeature') { DB::update('resources', ['is_featured' => 0], 'id = ?', [$id]); return; }
+
         if ($action === 'delete') {
             if ($r['status'] === 'approved') {
                 DB::exec('UPDATE resource_categories SET resource_count = CASE WHEN resource_count > 0 THEN resource_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['category_id']]);
@@ -794,7 +1065,7 @@ class AdminController
         DB::update('topics', $map[$action], 'id = ?', [$id]);
     }
 
-    private static function batchUser(int $id, string $action, array $me): void
+    private static function batchUser(int $id, string $action, array $me, $value = null): void
     {
         $u = DB::one('SELECT id, username, role FROM users WHERE id = ?', [$id]);
         if (!$u) fail('用户不存在');
@@ -802,11 +1073,23 @@ class AdminController
 
         if ($action === 'ban') {
             if ($u['role'] === 'admin') fail('不能封禁管理员');
-            DB::update('users', ['status' => 'banned'], 'id = ?', [$id]);
+            DB::update('users', ['status' => 'banned', 'ban_reason' => '批量封禁'], 'id = ?', [$id]);
             return;
         }
         if ($action === 'unban') {
-            DB::update('users', ['status' => 'active'], 'id = ?', [$id]);
+            DB::update('users', ['status' => 'active', 'ban_reason' => null], 'id = ?', [$id]);
+            return;
+        }
+        if ($action === 'setRole') {
+            $role = (string) $value;
+            if (!in_array($role, ['user', 'moderator', 'admin'], true)) fail('角色不合法');
+            DB::update('users', ['role' => $role], 'id = ?', [$id]);
+            return;
+        }
+        if ($action === 'addPoints') {
+            $delta = (int) $value;
+            if ($delta === 0) return;
+            add_points($id, $delta, '管理员批量调整');
             return;
         }
         if ($action === 'delete') {

@@ -130,13 +130,16 @@ Router::get('users/{username}', 'UserController::show');
 /* ---------------- 管理后台 ---------------- */
 Router::get('admin/stats', 'AdminController::stats');
 Router::get('admin/users', 'AdminController::users');
+Router::get('admin/users/{id}/detail', 'AdminController::userDetail');
 Router::patch('admin/users/{id}', 'AdminController::updateUser');
 Router::delete('admin/users/{id}', 'AdminController::deleteUser');
 Router::get('admin/resources', 'AdminController::resources');
+Router::post('admin/resources', 'AdminController::createResource');
 Router::post('admin/resources/{id}/review', 'AdminController::reviewResource');
 Router::patch('admin/resources/{id}', 'AdminController::updateResource');
 Router::delete('admin/resources/{id}', 'AdminController::deleteResource');
 Router::get('admin/topics', 'AdminController::topics');
+Router::post('admin/topics', 'AdminController::createTopic');
 Router::get('admin/topics/{id}', 'AdminController::showTopic');
 Router::patch('admin/topics/{id}', 'AdminController::updateTopic');
 Router::delete('admin/topics/{id}', 'AdminController::deleteTopic');

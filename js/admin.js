@@ -36,9 +36,11 @@ const canRole = isAdmin;
 /* ---------------- 路由 ---------------- */
 const VIEWS = {
   overview: renderOverview,
-  resources: renderResources,
+  content: renderContent,
+  // 旧链接兼容：统一落到内容管理的对应标签
+  resources: () => renderContent('resources'),
+  topics: () => renderContent('topics'),
   users: renderUsers,
-  topics: renderTopics,
   categories: renderCategories,
   boards: renderBoards,
   announcements: renderAnnouncements,
@@ -58,7 +60,9 @@ function currentView() {
 
 function syncNav() {
   const v = currentView();
-  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === v));
+  // 旧的资源/帖子地址统一高亮「内容管理」
+  const activeNav = (v === 'resources' || v === 'topics') ? 'content' : v;
+  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === activeNav));
 }
 
 async function route() {
@@ -130,6 +134,7 @@ function initBatch(scope, type, actions, reload) {
       const cfg = actions.find((a) => a.action === btn.dataset.batch) || {};
 
       let reason = '';
+      let value = null;
       if (cfg.reason) {
         reason = await promptModal({
           title: cfg.label + '所选 ' + ids.length + ' 条',
@@ -138,6 +143,17 @@ function initBatch(scope, type, actions, reload) {
         });
         if (reason === null) return;
         reason = reason.trim();
+      }
+      if (cfg.prompt) {
+        value = await promptModal({
+          title: cfg.prompt.title + '（' + ids.length + ' 人）',
+          label: cfg.prompt.label,
+          value: cfg.prompt.value || '',
+          type: cfg.prompt.type || 'text',
+        });
+        if (value === null) return;
+        value = value.trim();
+        if (!value) return toast('请输入有效的值', 'error');
       }
 
       if (cfg.confirm) {
@@ -152,7 +168,7 @@ function initBatch(scope, type, actions, reload) {
 
       bar.querySelectorAll('[data-batch]').forEach((b) => { b.disabled = true; });
       try {
-        const r = await post('/api/admin/batch', { type, action: cfg.action, ids, reason });
+        const r = await post('/api/admin/batch', { type, action: cfg.action, ids, reason, value });
         if (r.failed && r.failed.length) {
           toast(`完成 ${r.affected} 条，${r.failed.length} 条失败：${r.failed[0].error}`, 'error');
         } else {
@@ -296,14 +312,54 @@ function kpi(label, num, sub, color, ico) {
 }
 
 /* ---------------- 资源审核 ---------------- */
-async function renderResources() {
-  let status = sessionStorage.getItem('adminResStatus') || 'pending';
-  let page = 1;
-  let q = '';
+/** 内容管理：帖子 / 资源统一入口（左侧栏一个入口，主区域标签切换） */
+let contentTab = sessionStorage.getItem('adminContentTab') || 'topics';
+async function renderContent(forceTab) {
+  if (forceTab) contentTab = forceTab;
+  // 兼容从总览等处跳转过来的旧地址
+  if (location.hash === '#resources') contentTab = 'resources';
+  if (location.hash === '#topics') contentTab = 'topics';
 
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">资源审核</div><div class="admin-sub">审核投稿，决定上架或驳回</div></div>
+      <div><div class="admin-title">内容管理</div><div class="admin-sub">帖子与资源的创建、编辑、筛选与清理</div></div>
+    </div>
+    <div class="admin-tabs" id="content-tabs" role="tablist" aria-label="内容类型">
+      <button role="tab" data-tab="topics" aria-selected="false">${icon('chat', 15)} 帖子</button>
+      <button role="tab" data-tab="resources" aria-selected="false">${icon('layers', 15)} 资源 <span class="tab-count hidden" id="content-pending">0</span></button>
+    </div>
+    <div id="content-panel"></div>`;
+
+  const sync = () => {
+    document.querySelectorAll('#content-tabs button').forEach((b) => {
+      const on = b.dataset.tab === contentTab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  };
+  sync();
+  document.querySelectorAll('#content-tabs button').forEach((b) => b.addEventListener('click', () => {
+    contentTab = b.dataset.tab;
+    sessionStorage.setItem('adminContentTab', contentTab);
+    sync();
+    loadPanel();
+  }));
+  const panel = $('#content-panel');
+  const loadPanel = () => contentTab === 'resources' ? renderResources(panel) : renderTopics(panel);
+  await loadPanel();
+}
+
+async function renderResources(host = main) {
+  let status = sessionStorage.getItem('adminResStatus') || 'pending';
+  let page = 1;
+  let q = '';
+  let categoryId = 0, featured = '', hasFile = '', sort = 'newest';
+
+  const cats = await get('/api/admin/categories').catch(() => ({ categories: [] }));
+  const catOpts = (cats.categories || []).map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+  host.innerHTML = `
+    <div class="admin-toolbar">
       <div class="row gap-8 wrap">
         <div class="pill-select" id="status-tabs">
           <button data-s="pending">待审核</button>
@@ -312,21 +368,31 @@ async function renderResources() {
           <button data-s="hidden">已隐藏</button>
           <button data-s="all">全部</button>
         </div>
-        <input class="input" id="res-q" placeholder="搜索标题 / 作者" style="height:34px;width:180px;font-size:12.5px">
+        <input class="input" id="res-q" placeholder="搜索标题 / 作者" style="height:34px;width:170px;font-size:12.5px">
+        <select class="input" id="res-cat" style="height:34px;width:120px;font-size:12.5px"><option value="0">全部分类</option>${catOpts}</select>
+        <select class="input" id="res-featured" style="height:34px;width:104px;font-size:12.5px">
+          <option value="">精选状态</option><option value="1">仅精选</option><option value="0">非精选</option>
+        </select>
+        <select class="input" id="res-sort" style="height:34px;width:120px;font-size:12.5px">
+          <option value="newest">最新优先</option><option value="oldest">最早优先</option><option value="downloads">下载最多</option><option value="views">浏览最多</option>
+        </select>
       </div>
+      ${isAdmin ? '<button class="btn btn-primary btn-sm" id="res-create">＋ 新建资源</button>' : ''}
     </div>
     ${batchBarHTML([
       { action: 'approve', label: '批量通过', cls: 'ok' },
       { action: 'reject', label: '批量驳回', cls: 'danger', reason: true },
+      { action: 'feature', label: '设精选' },
+      { action: 'hide', label: '批量隐藏' },
       { action: 'delete', label: '批量删除', cls: 'danger', confirm: '删除后不可恢复，文件与评论一并清除。' },
     ])}
     <div id="res-table"></div>
     <div class="pagination" id="res-pager"></div>`;
 
-  const syncTabs = () => document.querySelectorAll('#status-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.s === status));
+  const syncTabs = () => host.querySelectorAll('#status-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.s === status));
   syncTabs();
 
-  document.querySelectorAll('#status-tabs button').forEach((b) => b.addEventListener('click', () => {
+  host.querySelectorAll('#status-tabs button').forEach((b) => b.addEventListener('click', () => {
     status = b.dataset.s;
     sessionStorage.setItem('adminResStatus', status);
     page = 1;
@@ -334,26 +400,28 @@ async function renderResources() {
     load();
   }));
 
-  $('#res-q').addEventListener('input', (e) => {
-    q = e.target.value.trim();
-    page = 1;
-    clearTimeout(window.__rt);
-    window.__rt = setTimeout(load, 300);
-  });
+  const debounced = (el, fn) => el.addEventListener('input', () => { page = 1; clearTimeout(window.__resT); window.__resT = setTimeout(fn, 300); });
+  debounced(host.querySelector('#res-q'), () => { q = host.querySelector('#res-q').value.trim(); load(); });
+  host.querySelector('#res-cat').addEventListener('change', (e) => { categoryId = Number(e.target.value); page = 1; load(); });
+  host.querySelector('#res-featured').addEventListener('change', (e) => { featured = e.target.value; page = 1; load(); });
+  host.querySelector('#res-sort').addEventListener('change', (e) => { sort = e.target.value; page = 1; load(); });
+  host.querySelector('#res-create')?.addEventListener('click', () => openResourceEditor(null, load, cats.categories || []));
 
   async function load() {
-    const p = new URLSearchParams({ status, page, pageSize: 15 });
+    const p = new URLSearchParams({ status, page, pageSize: 15, sort });
     if (q) p.set('q', q);
+    if (categoryId) p.set('categoryId', String(categoryId));
+    if (featured) p.set('featured', featured);
     const d = await get('/api/admin/resources?' + p.toString());
-    const host = $('#res-table');
+    const table = host.querySelector('#res-table');
 
     if (!d.items.length) {
-      host.innerHTML = `<div class="empty"><div class="empty-ico">${icon('layers', 22)}</div><div class="empty-title">没有符合条件的资源</div></div>`;
-      $('#res-pager').innerHTML = '';
+      table.innerHTML = `<div class="empty"><div class="empty-ico">${icon('layers', 22)}</div><div class="empty-title">没有符合条件的资源</div></div>`;
+      host.querySelector('#res-pager').innerHTML = '';
       return;
     }
 
-    host.innerHTML = `<div class="table-wrap"><table class="table">
+    table.innerHTML = `<div class="table-wrap"><table class="table">
       <thead><tr>
         <th class="tbl-check"><input type="checkbox" data-check-all title="全选"></th>
         <th>资源</th><th>作者</th><th>分类</th><th>积分</th><th>状态</th><th>提交时间</th><th style="text-align:right">操作</th>
@@ -361,9 +429,9 @@ async function renderResources() {
       <tbody>${d.items.map((r) => `
         <tr>
           <td class="tbl-check"><input type="checkbox" data-check-row="${r.id}"></td>
-          <td style="max-width:320px">
+          <td style="max-width:300px">
             <a href="resource.html?id=${r.id}" target="_blank" style="font-weight:560;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(r.title)}</a>
-            <div class="text-3" style="font-size:11px">${r.hasFile ? escapeHtml(r.fileName || '文件') : r.externalUrl ? '外链' : '无文件'} · ${fmtNum(r.downloads)} 下载</div>
+            <div class="text-3" style="font-size:11px">${r.hasFile ? escapeHtml(r.fileName || '文件') : r.externalUrl ? '外链' : '无文件'} · ${fmtNum(r.downloads)} 下载${r.featured ? ' · 精选' : ''}</div>
           </td>
           <td class="text-2">${escapeHtml(r.author.username)}</td>
           <td class="text-3">${catIcon(r.category.icon, r.category)} ${escapeHtml(r.category.name)}</td>
@@ -374,41 +442,47 @@ async function renderResources() {
             <div class="row gap-4" style="justify-content:flex-end">
               ${r.status !== 'approved' ? `<button class="mini-btn ok" data-approve="${r.id}">通过</button>` : ''}
               ${r.status === 'pending' ? `<button class="mini-btn danger" data-reject="${r.id}">驳回</button>` : ''}
+              ${isAdmin ? `<button class="mini-btn" data-edit-res="${r.id}">编辑</button>` : ''}
               <button class="mini-btn" data-feature="${r.id}" data-cur="${r.featured ? 1 : 0}">${r.featured ? '取消精选' : '设精选'}</button>
               ${isAdmin ? `<button class="mini-btn danger" data-del="${r.id}">删除</button>` : ''}
             </div>
           </td>
         </tr>`).join('')}</tbody></table></div>`;
 
-    bind();
-    initBatch(main, 'resources', [
+    bind(d);
+    initBatch(host, 'resources', [
       { action: 'approve', label: '批量通过', cls: 'ok' },
       { action: 'reject', label: '批量驳回', cls: 'danger', reason: true },
+      { action: 'feature', label: '设精选' },
+      { action: 'hide', label: '批量隐藏' },
       { action: 'delete', label: '批量删除', cls: 'danger', confirm: '删除后不可恢复，文件与评论一并清除。' },
     ], load);
-    window.__pager = d;
-    renderPager(d, $('#res-pager'), (pg) => { page = pg; load(); });
+    renderPager(d, host.querySelector('#res-pager'), (pg) => { page = pg; load(); });
   }
 
-  function bind() {
-    document.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', async () => {
+  function bind(d) {
+    host.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', async () => {
       try { await post(`/api/admin/resources/${b.dataset.approve}/review`, { action: 'approve' }); toast('已通过，作者获得 50 积分', 'success'); load(); }
       catch (e) { toast(e.message, 'error'); }
     }));
-    document.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', async () => {
+    host.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', async () => {
       const reason = await promptModal({ title: '驳回资源', label: '请填写驳回原因（会通知作者）', placeholder: '例如：缺少详细说明，或文件无法下载' });
       if (reason === null) return;
       if (!reason.trim()) return toast('请填写原因', 'error');
       try { await post(`/api/admin/resources/${b.dataset.reject}/review`, { action: 'reject', reason: reason.trim() }); toast('已驳回并通知作者', 'success'); load(); }
       catch (e) { toast(e.message, 'error'); }
     }));
-    document.querySelectorAll('[data-feature]').forEach((b) => b.addEventListener('click', async () => {
+    host.querySelectorAll('[data-feature]').forEach((b) => b.addEventListener('click', async () => {
       try {
         await patch(`/api/admin/resources/${b.dataset.feature}`, { featured: b.dataset.cur !== '1' });
         toast('已更新精选状态', 'success'); load();
       } catch (e) { toast(e.message, 'error'); }
     }));
-    document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+    host.querySelectorAll('[data-edit-res]').forEach((b) => b.addEventListener('click', () => {
+      const item = d.items.find((x) => x.id === Number(b.dataset.editRes));
+      openResourceEditor(item, load, cats.categories || []);
+    }));
+    host.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
       const ok = await confirmDialog({ title: '删除资源', message: '删除后不可恢复，作者与评论数据将一并清除。', confirmText: '删除', danger: true });
       if (!ok) return;
       try { await del(`/api/admin/resources/${b.dataset.del}`); toast('已删除', 'success'); load(); }
@@ -417,6 +491,37 @@ async function renderResources() {
   }
 
   await load();
+}
+
+/** 资源新建 / 完整编辑弹窗（管理员） */
+function openResourceEditor(item, afterSave, cats) {
+  const catOpts = cats.map((c) => `<option value="${c.id}" ${item && item.categoryId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+  openFormModal({
+    title: item ? `编辑资源 #${item.id}` : '新建资源',
+    fields: [
+      { name: 'title', label: '标题', default: item?.title || '', placeholder: '至少 4 个字' },
+      { name: 'summary', label: '简介', default: item?.summary || '', placeholder: '至少 10 个字' },
+      { name: 'content', label: '详细说明', type: 'textarea', default: item?.content || '' },
+      { name: 'categoryId', label: '分类', type: 'select', options: catOpts, default: String(item?.categoryId || '') },
+      { name: 'authorId', label: '作者 ID', type: 'number', default: String(item?.userId || '') },
+      { name: 'externalUrl', label: '外链地址', default: item?.externalUrl || '', placeholder: 'https://…（无文件时使用）' },
+      { name: 'points', label: '下载积分', type: 'number', default: String(item?.points || 0) },
+      { name: 'status', label: '状态', type: 'select', options: ['approved', 'pending', 'hidden'].map((s) => `<option value="${s}" ${item?.status === s ? 'selected' : ''}>${statusTag(s).replace(/<[^>]+>/g, '')}</option>`).join(''), default: item?.status || 'approved' },
+      { name: 'featured', label: '设为精选', type: 'checkbox', default: item?.featured ? '1' : '' },
+    ],
+    onSubmit: async (v) => {
+      const body = {
+        title: v.title, summary: v.summary, content: v.content,
+        categoryId: Number(v.categoryId), points: Number(v.points) || 0,
+        externalUrl: v.externalUrl, status: v.status, featured: v.featured === '1',
+      };
+      if (v.authorId) body.authorId = Number(v.authorId);
+      if (item) await patch(`/api/admin/resources/${item.id}`, body);
+      else await post('/api/admin/resources', body);
+      toast(item ? '资源已更新' : '资源已创建', 'success');
+      afterSave();
+    },
+  });
 }
 
 function statusTag(s) {
@@ -432,21 +537,40 @@ function statusTag(s) {
 /* ---------------- 用户管理 ---------------- */
 async function renderUsers() {
   let page = 1, q = '', role = '', status = '';
+  let active = '', registered = '', minPoints = -1, hasContent = '', sort = 'newest';
 
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">用户管理</div><div class="admin-sub">角色、状态与积分的集中管理</div></div>
+      <div><div class="admin-title">用户管理</div><div class="admin-sub">基础资料、账号状态、角色权限、发布记录与活跃信息</div></div>
+    </div>
+    <div class="admin-toolbar admin-toolbar-multi">
       <div class="row gap-8 wrap">
-        <input class="input" id="u-q" placeholder="搜索用户名 / 邮箱" style="height:34px;width:190px;font-size:12.5px">
-        <div class="pill-select" id="u-role">
-          <button data-r="">全部</button><button data-r="user">用户</button><button data-r="moderator">版主</button><button data-r="admin">管理员</button>
-        </div>
-        <div class="pill-select" id="u-status">
-          <button data-st="">状态</button><button data-st="active">正常</button><button data-st="banned">封禁</button>
-        </div>
+        <input class="input" id="u-q" placeholder="用户名 / 邮箱 / ID" style="height:34px;width:170px;font-size:12.5px">
+        <select class="input" id="u-role" style="height:34px;width:104px;font-size:12.5px">
+          <option value="">全部角色</option><option value="user">用户</option><option value="moderator">版主</option><option value="admin">管理员</option>
+        </select>
+        <select class="input" id="u-status" style="height:34px;width:104px;font-size:12.5px">
+          <option value="">全部状态</option><option value="active">正常</option><option value="banned">封禁</option>
+        </select>
+        <select class="input" id="u-active" style="height:34px;width:118px;font-size:12.5px">
+          <option value="">活跃度</option><option value="7d">近 7 天登录</option><option value="30d">近 30 天登录</option><option value="never">从未登录</option>
+        </select>
+        <select class="input" id="u-registered" style="height:34px;width:118px;font-size:12.5px">
+          <option value="">注册时间</option><option value="7d">近 7 天</option><option value="30d">近 30 天</option><option value="90d">近 90 天</option>
+        </select>
+        <select class="input" id="u-content" style="height:34px;width:112px;font-size:12.5px">
+          <option value="">发布情况</option><option value="resource">有资源</option><option value="topic">有帖子</option><option value="none">无发布</option>
+        </select>
+        <input class="input" id="u-minpoints" type="number" placeholder="最低积分" style="height:34px;width:96px;font-size:12.5px">
+        <select class="input" id="u-sort" style="height:34px;width:120px;font-size:12.5px">
+          <option value="newest">最新注册</option><option value="oldest">最早注册</option><option value="points">积分最高</option><option value="resources">资源最多</option><option value="topics">帖子最多</option><option value="active">最近活跃</option>
+        </select>
+        <button class="mini-btn" id="u-reset">重置筛选</button>
       </div>
     </div>
     ${batchBarHTML([
+      { action: 'setRole', label: '批量设角色', cls: 'batch-prompt', prompt: { title: '批量设置角色', label: '输入角色：user / moderator / admin', value: 'user' } },
+      { action: 'addPoints', label: '批量加减积分', cls: 'batch-prompt', prompt: { title: '批量调整积分', label: '输入增量（可为负数）', value: '10', type: 'number' } },
       { action: 'ban', label: '批量封禁', cls: 'danger', confirm: '所选账号将被禁止登录，已发布内容保留。' },
       { action: 'unban', label: '批量解封', cls: 'ok' },
       { action: 'delete', label: '批量删除', cls: 'danger', confirm: '账号及其全部内容会被删除，不可恢复。' },
@@ -454,57 +578,64 @@ async function renderUsers() {
     <div id="u-table"></div>
     <div class="pagination" id="u-pager"></div>`;
 
-  $('#u-q').addEventListener('input', (e) => { q = e.target.value.trim(); page = 1; clearTimeout(window.__ut); window.__ut = setTimeout(load, 300); });
-  document.querySelectorAll('#u-role button').forEach((b) => b.addEventListener('click', () => {
-    role = b.dataset.r; page = 1;
-    document.querySelectorAll('#u-role button').forEach((x) => x.classList.toggle('active', x === b));
-    load();
-  }));
-  document.querySelectorAll('#u-status button').forEach((b) => b.addEventListener('click', () => {
-    status = b.dataset.st; page = 1;
-    document.querySelectorAll('#u-status button').forEach((x) => x.classList.toggle('active', x === b));
-    load();
-  }));
-  document.querySelector('#u-role button').classList.add('active');
-  document.querySelector('#u-status button').classList.add('active');
+  const debounced = (el, fn) => el.addEventListener('input', () => { page = 1; clearTimeout(window.__ut); window.__ut = setTimeout(fn, 300); });
+  debounced(main.querySelector('#u-q'), () => { q = main.querySelector('#u-q').value.trim(); load(); });
+  debounced(main.querySelector('#u-minpoints'), () => { minPoints = Number(main.querySelector('#u-minpoints').value); if (!Number.isFinite(minPoints)) minPoints = -1; load(); });
+  const bindSel = (id, fn) => main.querySelector(id).addEventListener('change', (e) => { fn(e.target.value); page = 1; load(); });
+  bindSel('#u-role', (v) => { role = v; });
+  bindSel('#u-status', (v) => { status = v; });
+  bindSel('#u-active', (v) => { active = v; });
+  bindSel('#u-registered', (v) => { registered = v; });
+  bindSel('#u-content', (v) => { hasContent = v; });
+  bindSel('#u-sort', (v) => { sort = v; });
+  main.querySelector('#u-reset').addEventListener('click', () => {
+    main.querySelectorAll('.admin-toolbar input, .admin-toolbar select').forEach((el) => { el.value = ''; });
+    q = role = status = active = registered = hasContent = ''; minPoints = -1; sort = 'newest'; page = 1; load();
+  });
 
   async function load() {
-    const p = new URLSearchParams({ page, pageSize: 15 });
+    const p = new URLSearchParams({ page, pageSize: 15, sort });
     if (q) p.set('q', q);
     if (role) p.set('role', role);
     if (status) p.set('status', status);
+    if (active) p.set('active', active);
+    if (registered) p.set('registered', registered);
+    if (hasContent) p.set('hasContent', hasContent);
+    if (minPoints >= 0) p.set('minPoints', String(minPoints));
     const d = await get('/api/admin/users?' + p.toString());
 
     if (!d.items.length) {
-      $('#u-table').innerHTML = `<div class="empty"><div class="empty-ico">${icon('users', 22)}</div><div class="empty-title">没有匹配的用户</div></div>`;
-      $('#u-pager').innerHTML = '';
+      main.querySelector('#u-table').innerHTML = `<div class="empty"><div class="empty-ico">${icon('users', 22)}</div><div class="empty-title">没有匹配的用户</div></div>`;
+      main.querySelector('#u-pager').innerHTML = '';
       return;
     }
 
-    $('#u-table').innerHTML = `<div class="table-wrap"><table class="table">
+    main.querySelector('#u-table').innerHTML = `<div class="table-wrap"><table class="table">
       <thead><tr>
         <th class="tbl-check"><input type="checkbox" data-check-all title="全选"></th>
-        <th>用户</th><th>角色</th><th>积分</th><th>内容</th><th>状态</th><th>注册时间</th><th style="text-align:right">操作</th>
+        <th>用户 / 资料</th><th>角色权限</th><th>积分</th><th>发布记录</th><th>账号状态</th><th>注册 / 活跃</th><th style="text-align:right">操作</th>
       </tr></thead>
       <tbody>${d.items.map((u) => `
         <tr>
           <td class="tbl-check"><input type="checkbox" data-check-row="${u.id}"></td>
-          <td>
+          <td style="max-width:230px">
             <div class="row gap-8">
               ${avatarHtml(u, 'sm')}
               <div style="min-width:0">
-                <a href="user.html?u=${encodeURIComponent(u.username)}" target="_blank" style="font-weight:560;font-size:12.8px">${escapeHtml(u.username)}</a>
-                <div class="text-3" style="font-size:10.5px">${escapeHtml(u.email)}</div>
+                <button class="link-btn" data-detail="${u.id}" style="font-weight:560;font-size:12.8px">${escapeHtml(u.username)}</button>
+                <div class="text-3" style="font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">#${u.id} · ${escapeHtml(u.email)}</div>
+                ${u.bio ? `<div class="text-3" style="font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(u.bio)}">${escapeHtml(u.bio)}</div>` : ''}
               </div>
             </div>
           </td>
           <td>${roleSelect(u)}</td>
-          <td class="mono">${fmtNum(u.points)}</td>
-          <td class="text-3" style="font-size:11.5px">${u.resource_count ?? u.resourceCount ?? 0} 资源 · ${u.topic_count ?? u.topicCount ?? 0} 帖</td>
+          <td class="mono">${fmtNum(u.points)}<div class="text-3" style="font-size:10px">${escapeHtml(u.level?.name || '')}</div></td>
+          <td class="text-3" style="font-size:11.5px">${u.resourceCount ?? 0} 资源 · ${u.topicCount ?? 0} 帖<div>${u.replyCount ?? 0} 回复</div></td>
           <td>${u.status === 'banned' ? `<span class="tag tag-red" title="${escapeHtml(u.banReason || '')}">已封禁</span>` : '<span class="tag tag-green">正常</span>'}</td>
-          <td class="text-3" style="font-size:11.5px">${fmtDate(u.createdAt)}</td>
+          <td class="text-3" style="font-size:11px">注册 ${fmtDate(u.createdAt)}<div>活跃 ${u.lastLoginAt ? timeAgo(u.lastLoginAt) : '从未登录'}</div></td>
           <td>
             <div class="row gap-4" style="justify-content:flex-end">
+              <button class="mini-btn" data-detail="${u.id}">详情</button>
               ${u.status === 'active'
                 ? `<button class="mini-btn danger" data-ban="${u.id}">封禁</button>`
                 : `<button class="mini-btn ok" data-unban="${u.id}">解封</button>`}
@@ -517,11 +648,13 @@ async function renderUsers() {
 
     bind();
     initBatch(main, 'users', [
+      { action: 'setRole', label: '批量设角色', cls: 'batch-prompt', prompt: { title: '批量设置角色', label: '输入角色：user / moderator / admin', value: 'user' } },
+      { action: 'addPoints', label: '批量加减积分', cls: 'batch-prompt', prompt: { title: '批量调整积分', label: '输入增量（可为负数）', value: '10', type: 'number' } },
       { action: 'ban', label: '批量封禁', cls: 'danger', confirm: '所选账号将被禁止登录，已发布内容保留。' },
       { action: 'unban', label: '批量解封', cls: 'ok' },
       { action: 'delete', label: '批量删除', cls: 'danger', confirm: '账号及其全部内容会被删除，不可恢复。' },
     ], load);
-    renderPager(d, $('#u-pager'), (pg) => { page = pg; load(); });
+    renderPager(d, main.querySelector('#u-pager'), (pg) => { page = pg; load(); });
   }
 
   function roleSelect(u) {
@@ -534,24 +667,26 @@ async function renderUsers() {
   }
 
   function bind() {
-    document.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', async () => {
+    main.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => openUserDetail(Number(b.dataset.detail), load)));
+
+    main.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', async () => {
       try { await patch(`/api/admin/users/${s.dataset.role}`, { role: s.value }); toast('角色已更新', 'success'); }
       catch (e) { toast(e.message, 'error'); load(); }
     }));
 
-    document.querySelectorAll('[data-ban]').forEach((b) => b.addEventListener('click', async () => {
+    main.querySelectorAll('[data-ban]').forEach((b) => b.addEventListener('click', async () => {
       const reason = await promptModal({ title: '封禁账号', label: '封禁原因（用户会看到）', placeholder: '例如：发布侵权资源' });
       if (reason === null) return;
       try { await patch(`/api/admin/users/${b.dataset.ban}`, { status: 'banned', banReason: reason.trim() || '违反社区规则' }); toast('已封禁', 'success'); load(); }
       catch (e) { toast(e.message, 'error'); }
     }));
 
-    document.querySelectorAll('[data-unban]').forEach((b) => b.addEventListener('click', async () => {
+    main.querySelectorAll('[data-unban]').forEach((b) => b.addEventListener('click', async () => {
       try { await patch(`/api/admin/users/${b.dataset.unban}`, { status: 'active' }); toast('已解封', 'success'); load(); }
       catch (e) { toast(e.message, 'error'); }
     }));
 
-    document.querySelectorAll('[data-points]').forEach((b) => b.addEventListener('click', async () => {
+    main.querySelectorAll('[data-points]').forEach((b) => b.addEventListener('click', async () => {
       const v = await promptModal({ title: '调整积分', label: `当前 ${b.dataset.cur} 积分，输入新的积分值`, value: b.dataset.cur, type: 'number' });
       if (v === null) return;
       const n = Number(v);
@@ -560,7 +695,7 @@ async function renderUsers() {
       catch (e) { toast(e.message, 'error'); }
     }));
 
-    document.querySelectorAll('[data-udel]').forEach((b) => b.addEventListener('click', async () => {
+    main.querySelectorAll('[data-udel]').forEach((b) => b.addEventListener('click', async () => {
       const ok = await confirmDialog({ title: `删除账号 ${b.dataset.name}`, message: '该用户发布的所有资源、帖子、评论与积分记录都会被删除，且不可恢复。', confirmText: '确认删除', danger: true });
       if (!ok) return;
       try {
@@ -572,7 +707,7 @@ async function renderUsers() {
       catch (e) { toast(e.message, 'error'); }
     }));
 
-    document.querySelectorAll('[data-pwd]').forEach((b) => b.addEventListener('click', async () => {
+    main.querySelectorAll('[data-pwd]').forEach((b) => b.addEventListener('click', async () => {
       const v = await promptModal({ title: `重置 ${b.dataset.name} 的密码`, label: '输入新密码（至少 8 位）', placeholder: '不少于 8 位' });
       if (v === null) return;
       if (v.length < 8) return toast('密码至少 8 位', 'error');
@@ -584,13 +719,113 @@ async function renderUsers() {
   await load();
 }
 
+/** 用户详情：基础资料 / 账号状态 / 发布记录 / 资源关联 / 注册与活跃 / 积分流水 */
+async function openUserDetail(id, afterChange) {
+  let d;
+  try { d = await get(`/api/admin/users/${id}/detail`); }
+  catch (e) { return toast(e.message, 'error'); }
+  const u = d.user;
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask';
+  const row = (k, v) => `<div class="ud-row"><span>${k}</span><b>${v}</b></div>`;
+
+  mask.innerHTML = `
+    <div class="modal modal-wide" style="max-width:720px">
+      <div class="modal-title row gap-8">${avatarHtml(u, 'sm')} ${escapeHtml(u.username)} <span class="tag">#${u.id}</span></div>
+      <div class="modal-sub">基础资料、账号状态、发布记录与活跃信息</div>
+
+      <div class="ud-grid">
+        <section class="ud-card">
+          <h3>基础资料与账号状态</h3>
+          ${row('邮箱', escapeHtml(u.email))}
+          ${row('角色', u.role === 'admin' ? '管理员' : u.role === 'moderator' ? '版主' : '用户')}
+          ${row('等级', escapeHtml(u.level?.name || '') + '（' + fmtNum(u.points) + ' 积分）')}
+          ${row('账号状态', u.status === 'banned' ? `<span class="tag tag-red">已封禁</span>${u.banReason ? ' · ' + escapeHtml(u.banReason) : ''}` : '<span class="tag tag-green">正常</span>')}
+          ${row('简介', escapeHtml(u.bio || '—'))}
+          ${row('签名', escapeHtml(u.signature || '—'))}
+          ${isAdmin ? '<button class="mini-btn mt-8" data-edit-profile>编辑基础资料</button>' : ''}
+        </section>
+        <section class="ud-card">
+          <h3>注册与活跃</h3>
+          ${row('注册时间', fmtDate(u.createdAt))}
+          ${row('最近登录', u.lastLoginAt ? timeAgo(u.lastLoginAt) : '从未登录')}
+          ${row('累计签到', (d.checkinDays || 0) + ' 天')}
+          ${row('发布资源', (u.resourceCount || 0) + ' 个')}
+          ${row('发布主题', (u.topicCount || 0) + ' 篇')}
+          ${row('回复数', (u.replyCount || 0) + ' 条')}
+        </section>
+      </div>
+
+      <section class="ud-card mt-12">
+        <h3>发布记录 · 资源（近 20 条）</h3>
+        ${d.resources.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>资源</th><th>分类</th><th>状态</th><th>下载</th><th>时间</th></tr></thead><tbody>
+          ${d.resources.map((r) => `<tr><td><a href="resource.html?id=${r.id}" target="_blank">${escapeHtml(r.title)}</a></td><td>${escapeHtml(r.category || '—')}</td><td>${statusTag(r.status)}</td><td>${fmtNum(r.download_count)}</td><td class="text-3">${fmtDate(r.created_at)}</td></tr>`).join('')}
+        </tbody></table></div>` : '<div class="text-3" style="font-size:12.5px">暂无资源发布记录</div>'}
+      </section>
+
+      <section class="ud-card mt-12">
+        <h3>发布记录 · 帖子（近 20 条）</h3>
+        ${d.topics.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>帖子</th><th>板块</th><th>状态</th><th>浏览/回复</th><th>时间</th></tr></thead><tbody>
+          ${d.topics.map((t) => `<tr><td><a href="post.html?id=${t.id}" target="_blank">${escapeHtml(t.title)}</a></td><td>${escapeHtml(t.board || '—')}</td><td>${t.status === 'hidden' ? '隐藏' : '正常'}</td><td>${fmtNum(t.views)} / ${t.reply_count}</td><td class="text-3">${fmtDate(t.created_at)}</td></tr>`).join('')}
+        </tbody></table></div>` : '<div class="text-3" style="font-size:12.5px">暂无帖子发布记录</div>'}
+      </section>
+
+      <section class="ud-card mt-12">
+        <h3>积分流水（近 10 条）</h3>
+        ${d.pointLogs.length ? d.pointLogs.map((p) => `<div class="ud-row"><span>${escapeHtml(p.reason)} · ${fmtDate(p.created_at)}</span><b>${p.amount > 0 ? '+' : ''}${p.amount} → ${p.balance}</b></div>`).join('') : '<div class="text-3" style="font-size:12.5px">暂无积分记录</div>'}
+      </section>
+
+      <div class="modal-actions">
+        <button class="btn btn-ghost" data-x>关闭</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+  const close = () => mask.remove();
+  mask.querySelector('[data-x]').onclick = close;
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+
+  mask.querySelector('[data-edit-profile]')?.addEventListener('click', () => {
+    openFormModal({
+      title: `编辑 ${u.username} 的基础资料`,
+      fields: [
+        { name: 'username', label: '用户名', default: u.username },
+        { name: 'email', label: '邮箱', default: u.email },
+        { name: 'bio', label: '简介', type: 'textarea', default: u.bio || '' },
+        { name: 'signature', label: '签名', default: u.signature || '' },
+      ],
+      onSubmit: async (v) => {
+        await patch(`/api/admin/users/${id}`, { username: v.username, email: v.email, bio: v.bio, signature: v.signature });
+        toast('资料已更新', 'success');
+        close();
+        afterChange && afterChange();
+      },
+    });
+  });
+}
+
 /* ---------------- 帖子管理 ---------------- */
-async function renderTopics() {
+async function renderTopics(host = main) {
   let page = 1, q = '';
-  main.innerHTML = `
-    <div class="admin-head">
-      <div><div class="admin-title">帖子管理</div><div class="admin-sub">完整编辑、置顶、加精、锁定与清理</div></div>
-      <input class="input" id="t-q" placeholder="搜索标题 / 作者" style="height:34px;width:200px;font-size:12.5px">
+  let boardId = 0, tStatus = '', marker = '', sort = 'newest';
+  const cats = await get('/api/admin/categories').catch(() => ({ boards: [] }));
+  const boardOpts = (cats.boards || []).map((b) => `<option value="${b.id}">${escapeHtml(b.name)}</option>`).join('');
+
+  host.innerHTML = `
+    <div class="admin-toolbar">
+      <div class="row gap-8 wrap">
+        <input class="input" id="t-q" placeholder="搜索标题 / 作者" style="height:34px;width:160px;font-size:12.5px">
+        <select class="input" id="t-board" style="height:34px;width:120px;font-size:12.5px"><option value="0">全部板块</option>${boardOpts}</select>
+        <select class="input" id="t-status" style="height:34px;width:110px;font-size:12.5px">
+          <option value="">全部状态</option><option value="published">已发布</option><option value="hidden">已隐藏</option>
+        </select>
+        <select class="input" id="t-marker" style="height:34px;width:110px;font-size:12.5px">
+          <option value="">全部标记</option><option value="pinned">置顶</option><option value="digest">精华</option><option value="locked">锁定</option>
+        </select>
+        <select class="input" id="t-sort" style="height:34px;width:120px;font-size:12.5px">
+          <option value="newest">最新优先</option><option value="oldest">最早优先</option><option value="replies">回复最多</option><option value="views">浏览最多</option>
+        </select>
+      </div>
+      ${isAdmin ? '<button class="btn btn-primary btn-sm" id="t-create">＋ 新建帖子</button>' : ''}
     </div>
     ${batchBarHTML([
       { action: 'delete', label: '批量删除', cls: 'danger', confirm: '帖子及其回复将被删除，不可恢复。' },
@@ -602,18 +837,27 @@ async function renderTopics() {
     <div id="t-table"></div>
     <div class="pagination" id="t-pager"></div>`;
 
-  $('#t-q').addEventListener('input', (e) => { q = e.target.value.trim(); page = 1; clearTimeout(window.__tt); window.__tt = setTimeout(load, 300); });
+  const debounced = (el, fn) => el.addEventListener('input', () => { page = 1; clearTimeout(window.__tt); window.__tt = setTimeout(fn, 300); });
+  debounced(host.querySelector('#t-q'), () => { q = host.querySelector('#t-q').value.trim(); load(); });
+  host.querySelector('#t-board').addEventListener('change', (e) => { boardId = Number(e.target.value); page = 1; load(); });
+  host.querySelector('#t-status').addEventListener('change', (e) => { tStatus = e.target.value; page = 1; load(); });
+  host.querySelector('#t-marker').addEventListener('change', (e) => { marker = e.target.value; page = 1; load(); });
+  host.querySelector('#t-sort').addEventListener('change', (e) => { sort = e.target.value; page = 1; load(); });
+  host.querySelector('#t-create')?.addEventListener('click', () => openTopicCreator(load, cats.boards || []));
 
   async function load() {
-    const p = new URLSearchParams({ page, pageSize: 15 });
+    const p = new URLSearchParams({ page, pageSize: 15, sort });
     if (q) p.set('q', q);
+    if (boardId) p.set('boardId', String(boardId));
+    if (tStatus) p.set('status', tStatus);
+    if (marker) p.set('marker', marker);
     const d = await get('/api/admin/topics?' + p.toString());
     if (!d.items.length) {
-      $('#t-table').innerHTML = `<div class="empty"><div class="empty-ico">${icon('chat', 22)}</div><div class="empty-title">没有匹配的帖子</div></div>`;
-      $('#t-pager').innerHTML = '';
+      host.querySelector('#t-table').innerHTML = `<div class="empty"><div class="empty-ico">${icon('chat', 22)}</div><div class="empty-title">没有匹配的帖子</div></div>`;
+      host.querySelector('#t-pager').innerHTML = '';
       return;
     }
-    $('#t-table').innerHTML = `<div class="table-wrap"><table class="table">
+    host.querySelector('#t-table').innerHTML = `<div class="table-wrap"><table class="table">
       <thead><tr>
         <th class="tbl-check"><input type="checkbox" data-check-all title="全选"></th>
         <th>标题</th><th>作者</th><th>板块</th><th>数据</th><th>标记</th><th style="text-align:right">操作</th>
@@ -648,23 +892,49 @@ async function renderTopics() {
           </td>
         </tr>`).join('')}</tbody></table></div>`;
 
-    document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', async () => {
+    host.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', async () => {
       try { await patch(`/api/admin/topics/${b.dataset.t}`, { [b.dataset.f]: b.dataset.v === '1' }); toast('已更新', 'success'); load(); }
       catch (e) { toast(e.message, 'error'); }
     }));
-    document.querySelectorAll('[data-tdel]').forEach((b) => b.addEventListener('click', async () => {
+    host.querySelectorAll('[data-tdel]').forEach((b) => b.addEventListener('click', async () => {
       const ok = await confirmDialog({ title: '删除帖子', message: '帖子将被隐藏，不再出现在列表中。', confirmText: '删除', danger: true });
       if (!ok) return;
       try { await del(`/api/admin/topics/${b.dataset.tdel}`); toast('已删除', 'success'); load(); }
       catch (e) { toast(e.message, 'error'); }
     }));
+    host.querySelectorAll('[data-edit-topic]').forEach((b) => b.addEventListener('click', () => openTopicEditor(Number(b.dataset.editTopic), load)));
 
-    renderPager(d, $('#t-pager'), (pg) => { page = pg; load(); });
+    renderPager(d, host.querySelector('#t-pager'), (pg) => { page = pg; load(); });
   }
 
   await load();
+}
 
-  document.querySelectorAll('[data-edit-topic]').forEach((b) => b.addEventListener('click', () => openTopicEditor(Number(b.dataset.editTopic), load)));
+/** 后台新建帖子 */
+function openTopicCreator(afterSave, boards) {
+  const boardOpts = boards.map((b) => `<option value="${b.id}">${escapeHtml(b.name)}</option>`).join('');
+  openFormModal({
+    title: '新建帖子',
+    fields: [
+      { name: 'title', label: '标题', placeholder: '至少 6 个字' },
+      { name: 'content', label: '正文', type: 'textarea', placeholder: '至少 10 个字' },
+      { name: 'boardId', label: '板块', type: 'select', options: boardOpts },
+      { name: 'authorId', label: '作者 ID', type: 'number', default: String(me.id), hint: '留空则归到当前管理员' },
+      { name: 'tags', label: '标签', placeholder: '多个标签用逗号分隔' },
+      { name: 'status', label: '状态', type: 'select', options: '<option value="published">发布</option><option value="hidden">隐藏</option>' },
+      { name: 'pinned', label: '置顶', type: 'checkbox', hint: '设为置顶' },
+      { name: 'digest', label: '精华', type: 'checkbox', hint: '设为精华' },
+    ],
+    onSubmit: async (v) => {
+      await post('/api/admin/topics', {
+        title: v.title, content: v.content, boardId: Number(v.boardId),
+        authorId: Number(v.authorId) || me.id, tags: v.tags,
+        status: v.status || 'published', pinned: v.pinned === '1', digest: v.digest === '1',
+      });
+      toast('帖子已创建', 'success');
+      afterSave();
+    },
+  });
 }
 
 /** 数据库日期 → datetime-local 输入值 */
@@ -1385,9 +1655,13 @@ function openFormModal({ title, fields, onSubmit }) {
                 ? iconPickerField(f.name, f.default || '')
                 : f.type === 'color'
                   ? colorPickerField(f.name, f.default || '')
-                  : f.type === 'textarea'
-                    ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
-                    : `<input class="input" data-f="${f.name}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(f.default || '')}">`}
+                  : f.type === 'select'
+                    ? `<select class="input" data-f="${f.name}">${f.options || ''}</select>`
+                    : f.type === 'checkbox'
+                      ? `<label class="checkbox"><input type="checkbox" data-f="${f.name}" ${f.default ? 'checked' : ''}> ${escapeHtml(f.hint || '是')}</label>`
+                      : f.type === 'textarea'
+                        ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
+                        : `<input class="input" data-f="${f.name}" type="${f.type === 'number' ? 'number' : 'text'}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(String(f.default ?? ''))}">`}
           </div>`).join('')}
       </div>
       <div class="modal-actions">
@@ -1404,7 +1678,10 @@ function openFormModal({ title, fields, onSubmit }) {
   mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
   mask.querySelector('[data-ok]').onclick = async () => {
     const v = { ...readRichText(mask) };
-    mask.querySelectorAll('[data-f]').forEach((el) => { v[el.dataset.f] = el.value.trim(); });
+    mask.querySelectorAll('[data-f]').forEach((el) => {
+      if (el.type === 'checkbox') v[el.dataset.f] = el.checked ? '1' : '0';
+      else v[el.dataset.f] = String(el.value).trim();
+    });
     try {
       await onSubmit(v);
       close();
