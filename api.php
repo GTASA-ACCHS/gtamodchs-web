@@ -137,6 +137,7 @@ Router::post('admin/resources/{id}/review', 'AdminController::reviewResource');
 Router::patch('admin/resources/{id}', 'AdminController::updateResource');
 Router::delete('admin/resources/{id}', 'AdminController::deleteResource');
 Router::get('admin/topics', 'AdminController::topics');
+Router::get('admin/topics/{id}', 'AdminController::showTopic');
 Router::patch('admin/topics/{id}', 'AdminController::updateTopic');
 Router::delete('admin/topics/{id}', 'AdminController::deleteTopic');
 Router::get('admin/announcements', 'AdminController::announcements');

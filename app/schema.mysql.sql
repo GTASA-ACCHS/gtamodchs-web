@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS topics (
   user_id       INT UNSIGNED NOT NULL,
   title         VARCHAR(255) NOT NULL,
   content       MEDIUMTEXT NOT NULL,
+  tags          TEXT DEFAULT NULL,
   status        VARCHAR(20) NOT NULL DEFAULT 'published',
   pinned        TINYINT NOT NULL DEFAULT 0,
   digest        TINYINT NOT NULL DEFAULT 0,

@@ -36,6 +36,7 @@ function render(d) {
             ${topicBadges(t)}
           </div>
           <h1 class="post-title">${escapeHtml(t.title)}</h1>
+          ${(t.tags && t.tags.length) ? `<div class="row gap-6 wrap" style="margin-top:10px">${t.tags.map((tag) => `<span class="rf-chip">${icon('hash', 11)}${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
 
           <div class="rf-post-author">
             ${avatarHtml(t.author, '')}

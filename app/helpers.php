@@ -330,3 +330,66 @@ function site_base_url(): string
     $dir  = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
     return ($https ? 'https' : 'http') . '://' . $host . $dir;
 }
+
+/* ---------------- 主题标签（可选字段，旧库可懒迁移） ---------------- */
+
+/** topics.tags 列是否存在；不存在时尝试补建，失败时安全降级 */
+function topic_tags_column(): bool
+{
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    try {
+        if (DB::driver() === 'sqlite') {
+            $cols = DB::all('PRAGMA table_info(topics)');
+            foreach ($cols as $c) {
+                if (strtolower((string) ($c['name'] ?? '')) === 'tags') { $ok = true; return true; }
+            }
+        } else {
+            if (DB::all("SHOW COLUMNS FROM topics LIKE 'tags'")) { $ok = true; return true; }
+        }
+        DB::exec('ALTER TABLE topics ADD COLUMN tags TEXT');
+        $ok = true;
+    } catch (Throwable $e) {
+        app_log('topic tags column unavailable: ' . $e->getMessage());
+        $ok = false;
+    }
+    return $ok;
+}
+
+/** 从数据库逗号串解析标签 */
+function topic_tags_parse($raw): array
+{
+    $out = [];
+    $parts = preg_split('/[,，]/u', (string) ($raw ?? ''));
+    foreach (is_array($parts) ? $parts : [] as $t) {
+        $t = trim($t);
+        if ($t !== '' && !in_array($t, $out, true)) $out[] = mb_substr($t, 0, 20, 'UTF-8');
+    }
+    return array_slice($out, 0, 8);
+}
+
+/** 读取单条帖子的标签；旧库无列时返回空数组 */
+function topic_tags_read(int $id): array
+{
+    try {
+        return topic_tags_parse(DB::val('SELECT tags FROM topics WHERE id = ?', [$id]));
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+/** 规范化并校验标签输入，返回逗号串 */
+function topic_tags_format($input): string
+{
+    $arr = is_array($input) ? $input : preg_split('/[,，]/u', (string) $input);
+    if (!is_array($arr)) $arr = [];
+    $out = [];
+    foreach ($arr as $t) {
+        $t = trim((string) $t);
+        if ($t === '') continue;
+        if (mb_strlen($t, 'UTF-8') > 20) fail('单个标签最多 20 个字');
+        if (!in_array($t, $out, true)) $out[] = $t;
+    }
+    if (count($out) > 8) fail('最多设置 8 个标签');
+    return implode(',', $out);
+}

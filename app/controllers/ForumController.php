@@ -27,6 +27,7 @@ class ForumController
             'digest'    => (bool) $t['digest'],
             'locked'    => (bool) $t['locked'],
             'status'    => $t['status'],
+            'tags'      => is_array($t['tags'] ?? null) ? array_values($t['tags']) : topic_tags_parse($t['tags'] ?? ''),
             'createdAt' => $t['created_at'],
             'lastReplyAt' => $t['last_reply_at'] ?: $t['created_at'],
             'board'     => [
@@ -166,6 +167,7 @@ class ForumController
         if ($uid) {
             $t['liked'] = (bool) DB::val("SELECT 1 FROM likes WHERE user_id = ? AND target_type = 'topic' AND target_id = ?", [$uid, $id]);
         }
+        $t['tags'] = topic_tags_read($id);
 
         DB::exec('UPDATE topics SET views = views + 1 WHERE id = ?', [$id]);
         $t['views'] = (int) $t['views'] + 1;

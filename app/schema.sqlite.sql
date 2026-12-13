@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS topics (
   user_id       INTEGER NOT NULL,
   title         TEXT NOT NULL,
   content       TEXT NOT NULL,
+  tags          TEXT,
   status        TEXT NOT NULL DEFAULT 'published',
   pinned        INTEGER NOT NULL DEFAULT 0,
   digest        INTEGER NOT NULL DEFAULT 0,

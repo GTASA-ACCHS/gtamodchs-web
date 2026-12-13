@@ -589,7 +589,7 @@ async function renderTopics() {
   let page = 1, q = '';
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">帖子管理</div><div class="admin-sub">置顶、加精、锁定与清理</div></div>
+      <div><div class="admin-title">帖子管理</div><div class="admin-sub">完整编辑、置顶、加精、锁定与清理</div></div>
       <input class="input" id="t-q" placeholder="搜索标题 / 作者" style="height:34px;width:200px;font-size:12.5px">
     </div>
     ${batchBarHTML([
@@ -623,7 +623,8 @@ async function renderTopics() {
           <td class="tbl-check"><input type="checkbox" data-check-row="${t.id}"></td>
           <td style="max-width:340px">
             <a href="post.html?id=${t.id}" target="_blank" style="font-weight:560;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.title)}</a>
-            <div class="text-3" style="font-size:10.5px">${timeAgo(t.createdAt)}</div>
+            <div class="text-3" style="font-size:10.5px">#${t.id} · ${timeAgo(t.createdAt)}</div>
+            ${(t.tags && t.tags.length) ? `<div class="row gap-4 wrap mt-8">${t.tags.slice(0, 3).map((tag) => `<span class="tag" style="font-size:10px;padding:1px 6px">${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
           </td>
           <td class="text-2">${escapeHtml(t.author)}</td>
           <td class="text-3">${boardIcon(t.board)} ${escapeHtml(t.board.name)}</td>
@@ -638,6 +639,7 @@ async function renderTopics() {
           </td>
           <td>
             <div class="row gap-4" style="justify-content:flex-end">
+              ${me && me.role === 'admin' ? `<button class="mini-btn" data-edit-topic="${t.id}">编辑</button>` : ''}
               <button class="mini-btn" data-t="${t.id}" data-f="pinned" data-v="${t.pinned ? 0 : 1}">${t.pinned ? '取消置顶' : '置顶'}</button>
               <button class="mini-btn" data-t="${t.id}" data-f="digest" data-v="${t.digest ? 0 : 1}">${t.digest ? '取消精华' : '加精'}</button>
               <button class="mini-btn" data-t="${t.id}" data-f="locked" data-v="${t.locked ? 0 : 1}">${t.locked ? '解锁' : '锁定'}</button>
@@ -661,6 +663,154 @@ async function renderTopics() {
   }
 
   await load();
+
+  document.querySelectorAll('[data-edit-topic]').forEach((b) => b.addEventListener('click', () => openTopicEditor(Number(b.dataset.editTopic), load)));
+}
+
+/** 数据库日期 → datetime-local 输入值 */
+function localDateTime(v) {
+  if (!v) return '';
+  return String(v).replace(' ', 'T').slice(0, 16);
+}
+
+/** 管理员：打开帖子完整编辑弹窗 */
+async function openTopicEditor(id, afterSave) {
+  try {
+    const [t, boards, users] = await Promise.all([
+      get(`/api/admin/topics/${id}`),
+      get('/api/forum/boards').catch(() => ({ items: [] })),
+      get('/api/admin/users?pageSize=100').catch(() => ({ items: [] })),
+    ]);
+
+    const boardOpts = (boards.items || []).map((b) => `<option value="${b.id}" ${b.id === t.boardId ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('');
+    const userOpts = (users.items || []).map((u) => `<option value="${u.id}" ${u.id === t.authorId ? 'selected' : ''}>${escapeHtml(u.username)}（#${u.id}${u.status === 'banned' ? ' · 已封禁' : ''}）</option>`).join('');
+
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = `
+      <div class="modal topic-editor" style="max-width:720px">
+        <div class="row between" style="margin-bottom:6px">
+          <div class="modal-title" style="margin:0">编辑主题 #${t.id}</div>
+          <a href="post.html?id=${t.id}" target="_blank" class="btn btn-ghost btn-sm">${icon('link', 13)} 查看前台</a>
+        </div>
+        <div class="modal-sub">管理员可修改全部字段；保存后前台立即生效</div>
+
+        <div class="topic-editor-grid">
+          <section class="topic-editor-sec">
+            <div class="topic-editor-title">${icon('pen', 14)} 内容</div>
+            <div class="field">
+              <label class="label">标题 *</label>
+              <input class="input" data-edit="title" maxlength="100" value="${escapeHtml(t.title)}">
+              <span class="hint">6-100 字，当前 <b data-count="title">${t.title.length}</b> 字</span>
+            </div>
+            <div class="field">
+              <label class="label">标签 <span class="text-3" style="font-weight:400">用逗号分隔，最多 8 个</span></label>
+              <input class="input" data-edit="tags" value="${escapeHtml((t.tags || []).join(','))}" placeholder="例如：SQLite,性能优化">
+            </div>
+            <div class="field">
+              <label class="label">正文 * <span class="text-3" style="font-weight:400">支持 Markdown</span></label>
+              <textarea class="textarea" data-edit="content" rows="11">${escapeHtml(t.content)}</textarea>
+              <span class="hint">至少 10 字，当前 <b data-count="content">${t.content.length}</b> 字</span>
+            </div>
+          </section>
+
+          <section class="topic-editor-sec">
+            <div class="topic-editor-title">${icon('grid', 14)} 归属与状态</div>
+            <div class="field">
+              <label class="label">板块</label>
+              <select class="select" data-edit="boardId">${boardOpts || `<option value="${t.boardId}">${escapeHtml(t.boardName)}</option>`}</select>
+            </div>
+            <div class="field">
+              <label class="label">作者</label>
+              <select class="select" data-edit="authorId">${userOpts || `<option value="${t.authorId}">${escapeHtml(t.authorName)}</option>`}</select>
+              <span class="hint">更换作者会同步更新双方的主题计数；原回复仍归原作者</span>
+            </div>
+            <div class="field">
+              <label class="label">状态</label>
+              <select class="select" data-edit="status">
+                <option value="published" ${t.status === 'published' ? 'selected' : ''}>发布（前台可见）</option>
+                <option value="hidden" ${t.status === 'hidden' ? 'selected' : ''}>隐藏（仅管理者可见）</option>
+              </select>
+            </div>
+            <div class="row gap-16 wrap" style="margin-top:4px">
+              <label class="checkbox"><input type="checkbox" data-edit="pinned" ${t.pinned ? 'checked' : ''}> 置顶</label>
+              <label class="checkbox"><input type="checkbox" data-edit="digest" ${t.digest ? 'checked' : ''}> 精华</label>
+              <label class="checkbox"><input type="checkbox" data-edit="locked" ${t.locked ? 'checked' : ''}> 锁定回复</label>
+            </div>
+          </section>
+
+          <section class="topic-editor-sec">
+            <div class="topic-editor-title">${icon('clock', 14)} 时间与统计</div>
+            <div class="field">
+              <label class="label">发布时间 *</label>
+              <input class="input" type="datetime-local" data-edit="createdAt" value="${localDateTime(t.createdAt)}">
+            </div>
+            <div class="field">
+              <label class="label">最后回复时间 <span class="text-3" style="font-weight:400">留空则清除</span></label>
+              <input class="input" type="datetime-local" data-edit="lastReplyAt" value="${localDateTime(t.lastReplyAt)}">
+            </div>
+            <div class="row gap-8" style="margin-top:2px">
+              <div class="field grow"><label class="label">浏览量</label><input class="input" type="number" min="0" data-edit="views" value="${t.views}"></div>
+              <div class="field grow"><label class="label">点赞数</label><input class="input" type="number" min="0" data-edit="likes" value="${t.likes}"></div>
+              <div class="field grow"><label class="label">回复数</label><input class="input" type="number" min="0" data-edit="replies" value="${t.replies}"></div>
+            </div>
+            <div class="text-3" style="font-size:11px">最后更新：${escapeHtml(t.updatedAt || '—')} · 修改后自动记录审计日志</div>
+          </section>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn btn-ghost" data-x>取消</button>
+          <button class="btn btn-primary" data-ok>${icon('check', 14)} 保存修改</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+
+    const getVal = (name) => mask.querySelector(`[data-edit="${name}"]`).value.trim();
+    const titleInput = mask.querySelector('[data-edit="title"]');
+    const contentInput = mask.querySelector('[data-edit="content"]');
+    titleInput.addEventListener('input', () => { mask.querySelector('[data-count="title"]').textContent = titleInput.value.length; });
+    contentInput.addEventListener('input', () => { mask.querySelector('[data-count="content"]').textContent = contentInput.value.length; });
+
+    const close = () => mask.remove();
+    mask.querySelector('[data-x]').onclick = close;
+    mask.querySelector('[data-ok]').onclick = async () => {
+      const title = getVal('title');
+      const content = getVal('content');
+      if (title.length < 6 || title.length > 100) return toast('标题需为 6-100 字', 'error');
+      if (content.length < 10) return toast('正文至少 10 个字', 'error');
+      if (!getVal('createdAt')) return toast('请填写发布时间', 'error');
+      const tags = getVal('tags').split(/[,，]/).map((x) => x.trim()).filter(Boolean);
+      if (tags.length > 8 || tags.some((x) => x.length > 20)) return toast('最多 8 个标签，每个不超过 20 字', 'error');
+      const nums = ['views', 'likes', 'replies'].map((k) => Number(getVal(k)));
+      if (nums.some((n) => !Number.isFinite(n) || n < 0)) return toast('统计数据不能为负数', 'error');
+
+      const payload = {
+        title, content, tags,
+        boardId: Number(getVal('boardId')),
+        authorId: Number(getVal('authorId')),
+        status: getVal('status'),
+        pinned: mask.querySelector('[data-edit="pinned"]').checked,
+        digest: mask.querySelector('[data-edit="digest"]').checked,
+        locked: mask.querySelector('[data-edit="locked"]').checked,
+        createdAt: getVal('createdAt'),
+        lastReplyAt: getVal('lastReplyAt'),
+        views: nums[0], likes: nums[1], replies: nums[2],
+      };
+      const btn = mask.querySelector('[data-ok]');
+      btn.disabled = true;
+      try {
+        await patch(`/api/admin/topics/${id}`, payload);
+        toast('主题已更新', 'success');
+        close();
+        if (afterSave) await afterSave();
+      } catch (e) {
+        toast(e.message, 'error');
+        btn.disabled = false;
+      }
+    };
+  } catch (e) {
+    toast(e.message || '加载主题失败', 'error');
+  }
 }
 
 /* ---------------- 资源分类 / 论坛板块 ---------------- */

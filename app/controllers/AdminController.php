@@ -354,33 +354,168 @@ class AdminController
                 'pinned' => (bool) $t['pinned'], 'digest' => (bool) $t['digest'], 'locked' => (bool) $t['locked'],
                 'status' => $t['status'], 'author' => $t['username'] ?? '已注销',
                 'board' => ['name' => $t['board_name'], 'icon' => $t['board_icon']],
+                'tags' => topic_tags_parse($t['tags'] ?? ''),
                 'createdAt' => $t['created_at'],
             ];
         }
         json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
     }
 
-    public static function updateTopic(array $p): void
+    /** 后台读取单条帖子的完整可编辑字段 */
+    public static function showTopic(array $p): void
     {
         require_staff();
         $id = (int) ($p['id'] ?? 0);
-        if (!DB::val('SELECT 1 FROM topics WHERE id = ?', [$id])) fail('帖子不存在', 404);
+        $t = self::topicForAdmin($id);
+        if (!$t) fail('帖子不存在', 404);
+        json_out(self::adminTopicPayload($t));
+    }
+
+    /** 后台详情查询（带作者与板块名） */
+    private static function topicForAdmin(int $id): ?array
+    {
+        return DB::one(
+            "SELECT t.*, u.username AS author_name, b.name AS board_name, b.slug AS board_slug
+             FROM topics t
+             LEFT JOIN users u ON u.id = t.user_id
+             JOIN boards b ON b.id = t.board_id
+             WHERE t.id = ?",
+            [$id]
+        );
+    }
+
+    /** 后台统一输出结构，字段名与前台兼容 */
+    private static function adminTopicPayload(array $t): array
+    {
+        return [
+            'id'          => (int) $t['id'],
+            'title'       => (string) $t['title'],
+            'content'     => (string) $t['content'],
+            'boardId'     => (int) $t['board_id'],
+            'boardName'   => $t['board_name'] ?? '',
+            'boardSlug'   => $t['board_slug'] ?? '',
+            'authorId'    => (int) $t['user_id'],
+            'authorName'  => $t['author_name'] ?? '已注销',
+            'status'      => $t['status'],
+            'pinned'      => (bool) $t['pinned'],
+            'digest'      => (bool) $t['digest'],
+            'locked'      => (bool) $t['locked'],
+            'views'       => (int) $t['views'],
+            'likes'       => (int) $t['like_count'],
+            'replies'     => (int) $t['reply_count'],
+            'createdAt'   => $t['created_at'],
+            'updatedAt'   => $t['updated_at'],
+            'lastReplyAt' => $t['last_reply_at'],
+            'tags'        => is_array($t['tags'] ?? null) ? array_values($t['tags']) : topic_tags_parse($t['tags'] ?? ''),
+        ];
+    }
+
+    /** 后台编辑：管理员可改全部字段；版主仅保留原有标记/状态能力 */
+    public static function updateTopic(array $p): void
+    {
+        $me = require_staff();
+        $isAdmin = is_admin($me);
+        $id = (int) ($p['id'] ?? 0);
+        $old = self::topicForAdmin($id);
+        if (!$old) fail('帖子不存在', 404);
+
+        // 这些字段属于完整编辑，只有管理员可以提交
+        $adminOnly = ['title', 'content', 'boardId', 'authorId', 'tags', 'createdAt', 'views', 'likes', 'replies', 'lastReplyAt'];
+        if (!$isAdmin) {
+            foreach ($adminOnly as $f) {
+                if (inp($f) !== null) fail('只有管理员可以修改该字段', 403);
+            }
+        }
 
         $data = [];
-        foreach (['pinned', 'digest', 'locked'] as $f) {
-            if (inp($f) !== null) $data[$f] = b_inp($f) ? 1 : 0;
+
+        if (inp('title') !== null) {
+            $v = s_inp('title', 100);
+            if (mb_strlen($v, 'UTF-8') < 6) fail('标题至少 6 个字');
+            $data['title'] = $v;
+        }
+        if (inp('content') !== null) {
+            $v = s_inp('content', 200000);
+            if (mb_strlen($v, 'UTF-8') < 10) fail('正文至少 10 个字');
+            $data['content'] = $v;
+        }
+        if (inp('boardId') !== null) {
+            $bid = i_inp('boardId');
+            if ($bid <= 0 || !DB::val('SELECT 1 FROM boards WHERE id = ?', [$bid])) fail('板块不存在');
+            $data['board_id'] = $bid;
+        }
+        if (inp('authorId') !== null) {
+            $uid = i_inp('authorId');
+            if ($uid <= 0 || !DB::val('SELECT 1 FROM users WHERE id = ?', [$uid])) fail('作者不存在');
+            $data['user_id'] = $uid;
         }
         if (inp('status') !== null) {
             $s = s_inp('status', 20);
             if (!in_array($s, ['published', 'hidden'], true)) fail('状态不合法');
             $data['status'] = $s;
         }
+        foreach (['pinned', 'digest', 'locked'] as $f) {
+            if (inp($f) !== null) $data[$f] = b_inp($f) ? 1 : 0;
+        }
+        if (inp('tags') !== null) {
+            if (!topic_tags_column()) fail('标签存储不可用，请检查数据库结构');
+            $data['tags'] = topic_tags_format(inp('tags'));
+        }
+        if (inp('createdAt') !== null) {
+            $v = trim((string) inp('createdAt'));
+            if ($v === '') fail('发布时间不能为空');
+            $data['created_at'] = self::parseTopicDate($v, '发布时间');
+        }
+        if (inp('lastReplyAt') !== null) {
+            $v = trim((string) inp('lastReplyAt'));
+            $data['last_reply_at'] = $v === '' ? null : self::parseTopicDate($v, '最后回复时间');
+        }
+        foreach (['views' => 'views', 'likes' => 'like_count', 'replies' => 'reply_count'] as $in => $col) {
+            if (inp($in) !== null) {
+                $n = i_inp($in, -1);
+                if ($n < 0) fail('统计数据不能为负数');
+                $data[$col] = $n;
+            }
+        }
+
         if (!$data) fail('没有需要更新的内容');
         $data['updated_at'] = now_str();
 
-        DB::update('topics', $data, 'id = ?', [$id]);
-        audit_log('topic.update', 'topic:' . $id, json_encode($data, JSON_UNESCAPED_UNICODE));
-        json_out(['ok' => true]);
+        DB::begin();
+        try {
+            DB::update('topics', $data, 'id = ?', [$id]);
+
+            // 归属变更时同步冗余计数，后台列表与前台统计保持一致
+            if (isset($data['user_id']) && (int) $data['user_id'] !== (int) $old['user_id']) {
+                DB::exec('UPDATE users SET topic_count = CASE WHEN topic_count > 0 THEN topic_count - 1 ELSE 0 END WHERE id = ?', [(int) $old['user_id']]);
+                DB::exec('UPDATE users SET topic_count = topic_count + 1 WHERE id = ?', [(int) $data['user_id']]);
+            }
+            if (isset($data['board_id']) && (int) $data['board_id'] !== (int) $old['board_id']) {
+                DB::exec('UPDATE boards SET topic_count = CASE WHEN topic_count > 0 THEN topic_count - 1 ELSE 0 END WHERE id = ?', [(int) $old['board_id']]);
+                DB::exec('UPDATE boards SET topic_count = topic_count + 1 WHERE id = ?', [(int) $data['board_id']]);
+            }
+            DB::commit();
+        } catch (Throwable $e) {
+            DB::rollback();
+            throw $e;
+        }
+
+        $changed = array_keys($data);
+        audit_log('topic.update', 'topic:' . $id, json_encode(['fields' => $changed, 'title' => $data['title'] ?? $old['title']], JSON_UNESCAPED_UNICODE));
+        json_out(['ok' => true, 'topic' => self::adminTopicPayload(self::topicForAdmin($id))]);
+    }
+
+    /** 兼容 datetime-local 与数据库日期格式 */
+    private static function parseTopicDate(string $v, string $label): string
+    {
+        foreach (['Y-m-d\TH:i:s', 'Y-m-d\TH:i', 'Y-m-d H:i:s', 'Y-m-d H:i'] as $fmt) {
+            $d = DateTime::createFromFormat($fmt, $v);
+            $errors = DateTime::getLastErrors();
+            if ($d && (!$errors || ($errors['warning_count'] === 0 && $errors['error_count'] === 0)) && $d->format($fmt) === $v) {
+                return $d->format('Y-m-d H:i:s');
+            }
+        }
+        fail($label . '格式不合法');
     }
 
     public static function deleteTopic(array $p): void
