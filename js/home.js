@@ -20,8 +20,8 @@ function countUp(el, target, dur = 1100) {
 }
 
 /* ---------- 加载 ---------- */
-setupHero();
 setupDashboard(me);
+setupHero();
 
 try {
   const data = await get('/api/site/overview');
@@ -34,12 +34,14 @@ try {
 
 function setupHero() {
   const hero = document.getElementById('hero');
+  // 登录态不展示 Hero，也省掉首图请求
+  if (!hero || document.documentElement.classList.contains('is-member')) return;
   const media = document.getElementById('hero-media');
   const img = getAssets() && getAssets().hero;
   if (img && img.url && media) {
     media.style.backgroundImage = `url("${img.url}")`;
     media.style.opacity = '1';
-  } else if (hero) {
+  } else {
     hero.classList.add('no-media');
   }
 }
@@ -191,8 +193,17 @@ const NOTI_ICONS = { like: 'heart', reply: 'chat', comment: 'write', system: 'be
 
 function setupDashboard(user) {
   const host = document.getElementById('member-dashboard');
+  const root = document.documentElement;
+  if (!user) {
+    // 未登录：清掉首屏提示用的登录态标记，Hero 正常显示
+    root.classList.remove('is-member');
+    if (host) host.hidden = true;
+    return;
+  }
+
+  // 登录态：首页不再展示 Hero，工作台直接顶到导航下方
+  root.classList.add('is-member');
   if (!host) return;
-  if (!user) { host.hidden = true; return; }
 
   host.hidden = false;
   host.innerHTML = `

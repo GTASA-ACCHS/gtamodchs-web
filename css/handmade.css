@@ -253,6 +253,13 @@ blockquote { border-left: 3px solid var(--brand) !important; border-radius: 0 !i
 .dash { margin-top: 18px; }
 .dash[hidden] { display: none; }
 
+/* 登录态首页：不展示 Hero，工作台直接落在固定导航下方 */
+html.is-member #hero { display: none; }
+html.is-member .dash {
+  margin-top: 0;
+  padding-top: calc(var(--nav-h) + 28px);
+}
+
 .dash-head {
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
   padding: 0 2px 14px; border-bottom: 2px solid var(--ink-line-strong);

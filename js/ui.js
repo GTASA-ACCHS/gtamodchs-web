@@ -447,16 +447,25 @@ export function applyAssets() {
 let meCache = null;
 let mePromise = null;
 
+/* 登录态提示：供页面首屏同步判断用（服务端会话 Cookie 是 HttpOnly，脚本读不到） */
+const MEMBER_HINT = 'nebula.member';
+function rememberMember(u) {
+  try {
+    if (u) localStorage.setItem(MEMBER_HINT, '1');
+    else localStorage.removeItem(MEMBER_HINT);
+  } catch (_) { /* 隐私模式下忽略 */ }
+}
+
 export async function getMe(force = false) {
   if (!force && meCache) return meCache;
   if (!force && mePromise) return mePromise;
   mePromise = api('/api/auth/me')
-    .then((d) => { meCache = d.user; return meCache; })
+    .then((d) => { meCache = d.user; rememberMember(d.user); return meCache; })
     .catch(() => { meCache = null; return null; })
     .finally(() => { mePromise = null; });
   return mePromise;
 }
-export function setMe(u) { meCache = u; }
+export function setMe(u) { meCache = u; rememberMember(u); }
 export function isStaff(u) { return !!u && (u.role === 'admin' || u.role === 'moderator'); }
 
 export function requireLogin() {
@@ -650,6 +659,7 @@ function renderActions(me) {
     dd?.addEventListener('click', (e) => e.stopPropagation());
     document.getElementById('logout-btn')?.addEventListener('click', async () => {
       await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      rememberMember(null);
       location.href = 'index.html';
     });
   }
@@ -659,6 +669,7 @@ function renderActions(me) {
       <button class="btn btn-ghost btn-block" id="m-logout">退出</button>`;
     document.getElementById('m-logout')?.addEventListener('click', async () => {
       await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      rememberMember(null);
       location.href = 'index.html';
     });
   }
