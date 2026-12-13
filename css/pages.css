@@ -1559,3 +1559,35 @@
   .ap-panel { max-height: 520px; }
   .ap-preview iframe { height: 560px; }
 }
+
+/* ---------------- 发布页 Markdown 编辑器 ----------------
+   独立命名，避开后台文件编辑器同名 .editor-shell / .editor-bar 的 grid 布局 */
+.md-editor {
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgb(var(--white) / .025);
+}
+.md-editor:focus-within { border-color: rgb(var(--brand-rgb) / .6); box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / .12); }
+.md-editor .editor-bar {
+  display: flex; align-items: center; justify-content: flex-start;
+  gap: 4px; flex-wrap: wrap; flex: none;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.md-editor .editor-bar button {
+  padding: 5px 10px; border-radius: 6px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--text-2); font-size: 12px; line-height: 1.4;
+}
+.md-editor .editor-bar button:hover { background: var(--surface-2); color: var(--brand); border-color: var(--border); }
+.md-editor .editor-bar .sep { width: 1px; height: 14px; background: var(--border); margin: 0 4px; }
+.md-editor textarea {
+  display: block; width: 100%; min-height: 240px;
+  border: none; border-radius: 0; box-shadow: none !important;
+  background: transparent; resize: vertical;
+  padding: 14px 16px;
+  font-family: var(--mono); font-size: 13px; line-height: 1.75;
+}
