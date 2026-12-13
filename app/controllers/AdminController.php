@@ -273,7 +273,7 @@ class AdminController
             DB::exec('UPDATE users SET resource_count = resource_count + 1 WHERE id = ?', [(int) $r['user_id']]);
             $award = pts('approved', 50);
             add_points((int) $r['user_id'], $award, '资源审核通过');
-            notify((int) $r['user_id'], 'system', '资源审核通过 🎉', '《' . $r['title'] . '》已上线，奖励 ' . $award . ' 积分', '/resource.html?id=' . $id);
+            notify((int) $r['user_id'], 'system', '资源审核通过', '《' . $r['title'] . '》已上线，奖励 ' . $award . ' 积分', '/resource.html?id=' . $id);
             audit_log('resource.approve', 'resource:' . $id, $r['title']);
         } elseif ($action === 'reject') {
             if ($reason === '') fail('请填写拒绝原因');
@@ -464,7 +464,7 @@ class AdminController
         if (DB::val('SELECT 1 FROM resource_categories WHERE slug = ? OR name = ?', [$slug, $name])) fail('分类已存在');
 
         $id = DB::insert('resource_categories', [
-            'name' => $name, 'slug' => $slug, 'icon' => s_inp('icon', 16) ?: '📦',
+            'name' => $name, 'slug' => $slug, 'icon' => s_inp('icon', 16) ?: 'layers',
             'description' => s_inp('description', 200), 'color' => s_inp('color', 20) ?: '#7c5cff',
             'sort' => i_inp('sort', 99), 'resource_count' => 0,
         ]);
@@ -510,7 +510,7 @@ class AdminController
         if (DB::val('SELECT 1 FROM boards WHERE slug = ? OR name = ?', [$slug, $name])) fail('板块已存在');
 
         $id = DB::insert('boards', [
-            'name' => $name, 'slug' => $slug, 'icon' => s_inp('icon', 16) ?: '💬',
+            'name' => $name, 'slug' => $slug, 'icon' => s_inp('icon', 16) ?: 'chat',
             'description' => s_inp('description', 200), 'color' => s_inp('color', 20) ?: '#22d3ee',
             'sort' => i_inp('sort', 99), 'topic_count' => 0, 'post_count' => 0,
         ]);
@@ -614,7 +614,7 @@ class AdminController
             DB::exec('UPDATE users SET resource_count = resource_count + 1 WHERE id = ?', [(int) $r['user_id']]);
             $award = pts('approved', 50);
             add_points((int) $r['user_id'], $award, '资源审核通过');
-            notify((int) $r['user_id'], 'system', '资源审核通过 🎉', '《' . $r['title'] . '》已上线', '/resource.html?id=' . $id);
+            notify((int) $r['user_id'], 'system', '资源审核通过', '《' . $r['title'] . '》已上线', '/resource.html?id=' . $id);
             return;
         }
 

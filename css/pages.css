@@ -299,7 +299,7 @@
   overflow: hidden;
 }
 .checkin-card::after {
-  content: "✦"; position: absolute; right: -8px; bottom: -18px;
+  content: ""; position: absolute; right: -8px; bottom: -18px;
   font-size: 92px; opacity: .07; transform: rotate(12deg);
   pointer-events: none;
 }
@@ -1609,3 +1609,16 @@
 .format-switch button { border:0; background:transparent; color:var(--text-3); font-size:11px; font-weight:700; padding:5px 11px; border-radius:5px; transition:background .2s,color .2s; }
 .format-switch button.active { background:var(--brand); color:#fff; box-shadow:0 2px 8px rgb(var(--brand-rgb) / .25); }
 .format-switch button:not(.active):hover { color:var(--text); }
+
+/* ---------------- 线性 SVG 图标统一尺寸 ----------------
+   全站已不再用 emoji 表达状态；图标统一由 ui.js 输出，
+   这里只负责在不同容器里保持一致的视觉尺寸。 */
+.empty-ico svg { width:22px; height:22px; opacity:.85; }
+.nav-ico { display:inline-flex; flex:none; width:16px; height:16px; }
+.nav-ico svg, .set-tab svg, .file-status svg { width:14px; height:14px; vertical-align:-2px; }
+.editor-item .ico svg, .res-row-ico svg, .detail-ico svg { width:18px; height:18px; color:var(--text-2); }
+.noti-ico svg { width:17px; height:17px; color:var(--text-2); }
+.auth-feat .fi svg { width:14px; height:14px; }
+.chip svg { width:13px; height:13px; flex:none; }
+.topic-title svg { vertical-align:-2px; }
+.err .big svg, .gate .lock svg { width:30px; height:30px; }

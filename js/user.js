@@ -1,5 +1,5 @@
 import { get, api, post, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js';
-import { initLayout, avatarHtml, avatarUrl, icon, resCard, confirmDialog, isStaff } from './ui.js';
+import { initLayout, avatarHtml, avatarUrl, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -22,7 +22,7 @@ try {
   renderShell();
   loadTab(currentTab);
 } catch (e) {
-  $('#profile-root').innerHTML = `<div class="empty"><div class="empty-ico">👤</div><div class="empty-title">${escapeHtml(e.message)}</div><div><a href="index.html">返回首页</a></div></div>`;
+  $('#profile-root').innerHTML = `<div class="empty"><div class="empty-ico">${icon('user', 22)}</div><div class="empty-title">${escapeHtml(e.message)}</div><div><a href="index.html">返回首页</a></div></div>`;
 }
 
 function renderShell() {
@@ -140,7 +140,7 @@ async function loadTab(tab) {
       host.innerHTML = `<div class="card" style="padding:4px 18px"><div class="topic-list">${d.items.map((t) => `
         <a class="topic-row" href="post.html?id=${t.id}">
           <div class="grow">
-            <div class="topic-title">${t.board?.icon || '💬'} ${escapeHtml(t.title)}</div>
+            <div class="topic-title">${boardIcon(t.board || {}, 14)} ${escapeHtml(t.title)}</div>
             <div class="topic-meta">
               <span>${escapeHtml(t.board?.name || '')}</span><span>·</span>
               <span>${t.replies ?? t.replyCount} 回复</span><span>·</span>
@@ -225,12 +225,12 @@ async function loadTab(tab) {
       return;
     }
   } catch (e) {
-    host.innerHTML = `<div class="empty"><div class="empty-ico">⚠️</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+    host.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
   }
 }
 
 function empty(host, title, sub, link) {
-  host.innerHTML = `<div class="empty"><div class="empty-ico">✦</div><div class="empty-title">${escapeHtml(title)}</div>
+  host.innerHTML = `<div class="empty"><div class="empty-ico">${icon('inbox', 22)}</div><div class="empty-title">${escapeHtml(title)}</div>
     ${sub ? `<div>${escapeHtml(sub)}</div>` : ''}
     ${link ? `<a class="btn btn-primary btn-sm mt-16" href="${link}">去创建 →</a>` : ''}</div>`;
 }
@@ -239,7 +239,7 @@ function myResRow(r) {
   const badge = r.status === 'approved' ? 'tag-green' : r.status === 'pending' ? 'tag-amber' : r.status === 'rejected' ? 'tag-red' : 'tag-gray';
   const label = r.status === 'approved' ? '已上线' : r.status === 'pending' ? '审核中' : r.status === 'rejected' ? '未通过' : '已隐藏';
   return `<a class="res-row" href="resource.html?id=${r.id}">
-    <span class="res-row-ico" style="--c:#7c5cff">${r.category?.icon || '📦'}</span>
+    <span class="res-row-ico" style="--c:${r.category?.color || '#7c5cff'}">${catIcon(r.category?.icon || '', r.category)}</span>
     <span class="grow" style="min-width:0">
       <span class="res-row-title" style="display:block">${escapeHtml(r.title)}</span>
       <span class="res-row-meta">

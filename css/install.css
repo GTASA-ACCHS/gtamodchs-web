@@ -142,3 +142,8 @@
 /* 隐藏步骤 */
 .step-panel { display: none; }
 .step-panel.show { display: block; animation: fadeUp .35s both; }
+
+/* SVG 状态图标 */
+.check-ico svg { width:13px; height:13px; }
+.install-actions svg { width:13px; height:13px; vertical-align:-2px; margin-right:3px; }
+.tips-box svg { width:14px; height:14px; flex:none; color:#fbbf24; margin-top:1px; }

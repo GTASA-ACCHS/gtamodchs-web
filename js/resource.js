@@ -1,12 +1,12 @@
 import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl } from './api.js';
-import { initLayout, avatarHtml, stars, icon, getMe, isStaff, observeReveal, confirmDialog, formModal } from './ui.js';
+import { initLayout, avatarHtml, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
 const me = await initLayout('resources');
 
 if (!id) {
-  $('#detail-root').innerHTML = `<div class="empty"><div class="empty-ico">🧭</div><div class="empty-title">缺少资源编号</div><div><a href="resources.html">返回资源库</a></div></div>`;
+  $('#detail-root').innerHTML = `<div class="empty"><div class="empty-ico">${icon('compass', 22)}</div><div class="empty-title">缺少资源编号</div><div><a href="resources.html">返回资源库</a></div></div>`;
   throw new Error('no id');
 }
 
@@ -17,7 +17,7 @@ try {
   data = await get('/api/resources/' + id);
   render(data);
 } catch (e) {
-  $('#detail-root').innerHTML = `<div class="empty"><div class="empty-ico">🚫</div><div class="empty-title">${escapeHtml(e.message)}</div><div><a href="resources.html">返回资源库</a></div></div>`;
+  $('#detail-root').innerHTML = `<div class="empty"><div class="empty-ico">${icon('ban', 22)}</div><div class="empty-title">${escapeHtml(e.message)}</div><div><a href="resources.html">返回资源库</a></div></div>`;
 }
 
 function render(d) {
@@ -32,7 +32,7 @@ function render(d) {
   $('#detail-root').innerHTML = `
     <div class="detail-hero reveal" style="--c:${cat.color}">
       <div class="detail-top">
-        <div class="detail-ico">${cat.icon}</div>
+        <div class="detail-ico">${catIcon(cat.icon, cat)}</div>
         <div style="min-width:0;flex:1">
           <h1 class="detail-title">${escapeHtml(r.title)}</h1>
           <div class="detail-sub">
@@ -150,7 +150,7 @@ function render(d) {
 function relCard(x) {
   return `
     <a class="res-row" href="resource.html?id=${x.id}">
-      <span class="res-row-ico" style="--c:${x.category?.color}">${x.category?.icon || '📦'}</span>
+      <span class="res-row-ico" style="--c:${x.category?.color}">${catIcon(x.category?.icon || '', x.category)}</span>
       <span class="grow" style="min-width:0">
         <span class="res-row-title" style="display:block">${escapeHtml(x.title)}</span>
         <span class="res-row-meta">${fmtNum(x.downloadCount)} 次下载 · ${x.points ? x.points + ' 积分' : '免费'}</span>
@@ -248,7 +248,7 @@ function bindActions(d) {
 function renderComments(list) {
   const host = $('#comment-list');
   if (!list.length) {
-    host.innerHTML = `<div class="empty" style="padding:34px 16px;margin-top:10px"><div class="empty-ico">💬</div><div class="empty-title">还没有评论</div><div>成为第一个留下评价的人</div></div>`;
+    host.innerHTML = `<div class="empty" style="padding:34px 16px;margin-top:10px"><div class="empty-ico">${icon('chat', 22)}</div><div class="empty-title">还没有评论</div><div>成为第一个留下评价的人</div></div>`;
     return;
   }
   host.innerHTML = list.map((c) => `
@@ -258,7 +258,7 @@ function renderComments(list) {
         <div class="comment-head">
           <a class="comment-name" href="user.html?u=${encodeURIComponent(c.user.username)}">${escapeHtml(c.user.username)}</a>
           <span class="tag" style="font-size:10px;padding:1px 6px">${levelOf(c.user.points).name}</span>
-          ${c.rating ? `<span style="color:#fbbf24;font-size:11.5px">${'★'.repeat(c.rating)}</span>` : ''}
+          ${c.rating ? `<span style="color:var(--text-amber);display:inline-flex;align-items:center;gap:3px">${icon('star', 13)} ${c.rating}</span>` : ''}
           <span class="comment-time">${timeAgo(c.createdAt)}</span>
         </div>
         <div class="comment-body" style="white-space:pre-wrap">${escapeHtml(c.content)}</div>

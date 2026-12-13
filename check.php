@@ -38,14 +38,14 @@ $rows[] = [
 ];
 $rows[] = [
     'title'  => '同目录下是否有 api.php / index.html',
-    'value'  => ($apiHere ? 'api.php ✓ ' : 'api.php ✗ ') . ($indexHere ? 'index.html ✓' : 'index.html ✗'),
+    'value'  => ($apiHere ? 'api.php 正常 ' : 'api.php 缺失 ') . ($indexHere ? 'index.html 正常' : 'index.html 缺失'),
     'ok'     => $apiHere && $indexHere,
     'note'   => '',
 ];
 
 if (!$installHere && $subWithApp) {
     $rows[] = [
-        'title'  => '⚠ 发现程序在子目录里',
+        'title'  => '注意：发现程序在子目录里',
         'value'  => implode('、', $subWithApp),
         'ok'     => false,
         'note'   => '正确地址应为：' . rtrim(dirname($selfUrl), '/\\') . '/' . $subWithApp[0] . '/install.php',
@@ -331,7 +331,7 @@ if (!$installHere && $subWithApp) {
   function render() {
     host.innerHTML = rows.map((r) =>
       '<div style="padding:2px 0">'
-      + '<span style="color:' + (r.ok ? '#34d399' : '#fb7185') + '">' + (r.ok ? '✓' : '✗') + '</span> '
+      + '<span style="color:' + (r.ok ? '#34d399' : '#fb7185') + '">' + (r.ok ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>') + '</span> '
       + '<span style="color:#e6e9f0">' + r.name + '</span> '
       + '<span style="color:#8b93a6">' + r.detail + '</span>'
       + '</div>'

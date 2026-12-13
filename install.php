@@ -107,7 +107,7 @@ $env = InstallController::envChecks();
         <div class="check-list">
           <?php foreach ($env['checks'] as $c): ?>
           <div class="check-item <?= $c['ok'] ? 'ok' : 'bad' ?>">
-            <span class="check-ico"><?= $c['ok'] ? '✓' : '!' ?></span>
+            <span class="check-ico"><?= $c['ok'] ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 3 19.5h18z"/><path d="M12 10v4M12 17h.01"/></svg>' ?></span>
             <div>
               <div class="check-label"><?= e($c['label']) ?></div>
               <div class="check-hint"><?= e($c['hint']) ?></div>
@@ -120,9 +120,9 @@ $env = InstallController::envChecks();
         <div class="install-actions">
           <span style="font-size:12px" class="<?= $env['ok'] ? '' : 'text-3' ?>">
             <?php if ($env['ok']): ?>
-              <span style="color:#6ee7b7">✓ 环境检测通过，可以继续</span>
+              <span style="color:#6ee7b7"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> 环境检测通过，可以继续</span>
             <?php else: ?>
-              <span style="color:#fda4af">✕ 请先解决标红的问题</span>
+              <span style="color:#fda4af"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg> 请先解决标红的问题</span>
             <?php endif; ?>
           </span>
           <div class="right">
@@ -204,7 +204,7 @@ $env = InstallController::envChecks();
           </label>
 
           <div id="install-error" class="tips-box hidden" style="background:rgba(251,113,133,.08);border-color:rgba(251,113,133,.3);color:#fda4af">
-            <span>✕</span><span id="install-error-text"></span>
+            <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span><span id="install-error-text"></span>
           </div>
         </form>
 
@@ -222,14 +222,14 @@ $env = InstallController::envChecks();
           <div class="done-circle">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
           </div>
-          <div class="done-title">安装完成 🎉</div>
+          <div class="done-title">安装完成</div>
           <div class="done-sub">站点已经就绪，现在可以登录后台开始配置了</div>
         </div>
 
         <div class="summary" id="done-summary"></div>
 
         <div class="tips-box">
-          <span>⚠️</span>
+          <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 3 19.5h18z"/><path d="M12 10v4M12 17h.01"/></svg></span>
           <span>配置文件位于 <b class="mono">config/config.php</b>（含数据库密码，请勿公开）。建议把 <b class="mono">data</b> 无此目录；定期备份数据库与 <b class="mono">uploads/</b>。</span>
         </div>
 

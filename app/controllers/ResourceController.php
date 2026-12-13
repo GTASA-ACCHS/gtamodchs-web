@@ -77,7 +77,7 @@ class ResourceController
                 'id'    => (int) $r['category_id'],
                 'name'  => $r['cat_name'] ?? '',
                 'slug'  => $r['cat_slug'] ?? '',
-                'icon'  => $r['cat_icon'] ?? '📦',
+                'icon'  => $r['cat_icon'] ?? 'layers',
                 'color' => $r['cat_color'] ?? '#7c5cff',
             ],
             'mine'          => $viewer ? ((int) $viewer['id'] === (int) $r['user_id']) : false,

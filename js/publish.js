@@ -1,5 +1,5 @@
 import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate } from './api.js';
-import { initLayout, isStaff } from './ui.js';
+import { initLayout, isStaff, icon } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');
@@ -12,7 +12,7 @@ if (!me) {
 let cats = [];
 try {
   cats = (await get('/api/resources/categories')).items;
-  $('#cat-select').innerHTML = cats.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join('');
+  $('#cat-select').innerHTML = cats.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
 } catch (e) { toast(e.message, 'error'); }
 
 /* Markdown 工具栏 */
@@ -122,7 +122,7 @@ function setFile(f) {
     $('#dz-sub').textContent = `${f.name} · ${fmtSize(f.size)}，上限 ${limitMb}MB`;
     if (status) {
       status.className = 'file-status error';
-      status.textContent = `✗ ${f.name}（${fmtSize(f.size)}）超过上限 ${limitMb}MB，请压缩后再传`;
+      status.innerHTML = `${icon('close', 13)} ${escapeHtml(f.name)}（${fmtSize(f.size)}）超过上限 ${limitMb}MB，请压缩后再传`;
     }
     toast(`文件 ${fmtSize(f.size)} 超过上限 ${limitMb}MB`, 'error', 6000);
     return;
@@ -135,7 +135,7 @@ function setFile(f) {
   $('#dz-sub').textContent = `${fmtSize(f.size)} · 点击可更换`;
   if (status) {
     status.className = 'file-status ok';
-    status.textContent = `✓ 已选择：${f.name} · ${fmtSize(f.size)} · 点击「发布资源」即可提交`;
+    status.innerHTML = `${icon('check', 13)} 已选择：${escapeHtml(f.name)} · ${fmtSize(f.size)} · 点击「发布资源」即可提交`;
   }
   const tip = document.getElementById('storage-tip');
   if (tip && storageMode.remote && storageMode.ready) {
@@ -165,7 +165,7 @@ $('#publish-form').addEventListener('submit', async (e) => {
     const status = document.getElementById('file-status');
     if (status && !overLimit) {
       status.className = 'file-status error';
-      status.textContent = '✗ 还没有选中文件 —— 请点击上面这块虚线区域选择文件';
+      status.innerHTML = `${icon('close', 13)} 还没有选中文件 —— 请点击上面这块虚线区域选择文件`;
     }
     return toast(overLimit
       ? '文件超出大小上限，没有被选中。请压缩后重新选择'

@@ -6,7 +6,7 @@ const id = Number(qs('id')) || 0;
 const me = await initLayout('forum');
 
 if (!id) {
-  $('#post-root').innerHTML = `<div class="empty"><div class="empty-ico">🧭</div><div class="empty-title">缺少主题编号</div><div><a href="forum.html">返回论坛</a></div></div>`;
+  $('#post-root').innerHTML = `<div class="empty"><div class="empty-ico">${icon('compass', 22)}</div><div class="empty-title">缺少主题编号</div><div><a href="forum.html">返回论坛</a></div></div>`;
   throw new Error('no id');
 }
 
@@ -17,7 +17,7 @@ try {
   data = await get('/api/forum/topics/' + id);
   render(data);
 } catch (e) {
-  $('#post-root').innerHTML = `<div class="empty"><div class="empty-ico">🚫</div><div class="empty-title">${escapeHtml(e.message)}</div><div><a href="forum.html">返回论坛</a></div></div>`;
+  $('#post-root').innerHTML = `<div class="empty"><div class="empty-ico">${icon('ban', 22)}</div><div class="empty-title">${escapeHtml(e.message)}</div><div><a href="forum.html">返回论坛</a></div></div>`;
 }
 
 function render(d) {

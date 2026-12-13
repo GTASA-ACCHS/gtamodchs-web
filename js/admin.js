@@ -1,7 +1,12 @@
 import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js';
-import { getMe, avatarHtml, isStaff, confirmDialog, icon, bootTheme } from './ui.js';
+import { getMe, avatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
+
+// 后台导航图标统一由 ui.js 的线性 SVG 图标集渲染
+document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
+  el.innerHTML = icon(el.dataset.icon, 16);
+});
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
@@ -12,7 +17,7 @@ const me = await getMe(true);
 
 if (!me) location.replace('login.html?next=' + encodeURIComponent('admin.html'));
 if (me && !isStaff(me)) {
-  main.innerHTML = `<div class="empty" style="margin-top:60px"><div class="empty-ico">🔒</div><div class="empty-title">需要管理权限</div><div>当前账号（${escapeHtml(me.username)}）没有访问后台的权限</div><a class="btn btn-ghost btn-sm mt-16" href="index.html">返回首页</a></div>`;
+  main.innerHTML = `<div class="empty" style="margin-top:60px"><div class="empty-ico">${icon('lock', 22)}</div><div class="empty-title">需要管理权限</div><div>当前账号（${escapeHtml(me.username)}）没有访问后台的权限</div><a class="btn btn-ghost btn-sm mt-16" href="index.html">返回首页</a></div>`;
   throw new Error('forbidden');
 }
 
@@ -65,7 +70,7 @@ async function route() {
     if (v !== 'logs') refreshPendingBadge();
   } catch (e) {
     if (e.message !== 'forbidden') {
-      main.innerHTML = `<div class="empty"><div class="empty-ico">⚠️</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+      main.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
       toast(e.message, 'error');
     }
   }
@@ -231,7 +236,7 @@ async function renderOverview() {
           ${d.categories.map((c) => `
             <div>
               <div class="row between" style="font-size:12px;margin-bottom:5px">
-                <span>${c.icon} ${escapeHtml(c.name)}</span>
+                <span>${catIcon(c.icon, c)} ${escapeHtml(c.name)}</span>
                 <span class="mono text-3">${c.c}</span>
               </div>
               <div class="progress" style="height:5px"><i style="width:${(c.c / catMax) * 100}%;background:${c.color}"></i></div>
@@ -253,7 +258,7 @@ async function renderOverview() {
               <div class="text-3" style="font-size:11px">@${escapeHtml(r.username)} · ${timeAgo(r.created_at)}</div>
             </div>
             <button class="mini-btn ok" data-quick="${r.id}">通过</button>
-          </div>`).join('') : '<div class="text-3" style="font-size:12.5px">没有待审核资源 🎉</div>'}
+          </div>`).join('') : '<div class="text-3" style="font-size:12.5px">没有待审核资源</div>'}
       </div>
 
       <div class="admin-section">
@@ -343,7 +348,7 @@ async function renderResources() {
     const host = $('#res-table');
 
     if (!d.items.length) {
-      host.innerHTML = `<div class="empty"><div class="empty-ico">📦</div><div class="empty-title">没有符合条件的资源</div></div>`;
+      host.innerHTML = `<div class="empty"><div class="empty-ico">${icon('layers', 22)}</div><div class="empty-title">没有符合条件的资源</div></div>`;
       $('#res-pager').innerHTML = '';
       return;
     }
@@ -361,7 +366,7 @@ async function renderResources() {
             <div class="text-3" style="font-size:11px">${r.hasFile ? escapeHtml(r.fileName || '文件') : r.externalUrl ? '外链' : '无文件'} · ${fmtNum(r.downloads)} 下载</div>
           </td>
           <td class="text-2">${escapeHtml(r.author.username)}</td>
-          <td class="text-3">${r.category.icon} ${escapeHtml(r.category.name)}</td>
+          <td class="text-3">${catIcon(r.category.icon, r.category)} ${escapeHtml(r.category.name)}</td>
           <td>${r.points ? `<span class="tag tag-amber">${r.points}</span>` : '<span class="tag tag-green">免费</span>'}</td>
           <td>${statusTag(r.status)}</td>
           <td class="text-3" style="font-size:11.5px">${timeAgo(r.createdAt)}</td>
@@ -471,7 +476,7 @@ async function renderUsers() {
     const d = await get('/api/admin/users?' + p.toString());
 
     if (!d.items.length) {
-      $('#u-table').innerHTML = `<div class="empty"><div class="empty-ico">👥</div><div class="empty-title">没有匹配的用户</div></div>`;
+      $('#u-table').innerHTML = `<div class="empty"><div class="empty-ico">${icon('users', 22)}</div><div class="empty-title">没有匹配的用户</div></div>`;
       $('#u-pager').innerHTML = '';
       return;
     }
@@ -604,7 +609,7 @@ async function renderTopics() {
     if (q) p.set('q', q);
     const d = await get('/api/admin/topics?' + p.toString());
     if (!d.items.length) {
-      $('#t-table').innerHTML = `<div class="empty"><div class="empty-ico">💬</div><div class="empty-title">没有匹配的帖子</div></div>`;
+      $('#t-table').innerHTML = `<div class="empty"><div class="empty-ico">${icon('chat', 22)}</div><div class="empty-title">没有匹配的帖子</div></div>`;
       $('#t-pager').innerHTML = '';
       return;
     }
@@ -621,7 +626,7 @@ async function renderTopics() {
             <div class="text-3" style="font-size:10.5px">${timeAgo(t.createdAt)}</div>
           </td>
           <td class="text-2">${escapeHtml(t.author)}</td>
-          <td class="text-3">${t.board.icon} ${escapeHtml(t.board.name)}</td>
+          <td class="text-3">${boardIcon(t.board)} ${escapeHtml(t.board.name)}</td>
           <td class="text-3" style="font-size:11.5px">${fmtNum(t.views)} 浏览 · ${t.replies} 回复</td>
           <td>
             <div class="row gap-4 wrap">
@@ -667,7 +672,7 @@ function openCatForm(kind) {
     fields: [
       { name: 'name', label: board ? '板块名称' : '分类名称', placeholder: board ? '例如：素材交流' : '例如：摄影素材' },
       { name: 'slug', label: '英文标识', placeholder: '小写字母与连字符，如 share' },
-      { name: 'icon', label: '图标（emoji）', placeholder: board ? '💬' : '📷', default: board ? '💬' : '📦' },
+      { name: 'icon', label: '图标标识（可选）', placeholder: '留空则使用默认图标', default: '' },
       { name: 'color', label: '主题色', placeholder: board ? '#22d3ee' : '#7c5cff', default: board ? '#22d3ee' : '#7c5cff' },
       { name: 'description', label: '描述', placeholder: board ? '一句话说明这个板块' : '一句话说明这个分类' },
     ],
@@ -693,7 +698,7 @@ async function renderCategories() {
         <table class="table">
           <thead><tr><th>分类</th><th>标识</th><th>资源</th><th style="text-align:right">操作</th></tr></thead>
           <tbody>${d.categories.map((c) => `<tr>
-            <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${c.color}18;border:1px solid ${c.color}35;margin-right:8px">${c.icon}</span>${escapeHtml(c.name)}</td>
+            <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${c.color}18;border:1px solid ${c.color}35;margin-right:8px">${catIcon(c.icon, c)}</span>${escapeHtml(c.name)}</td>
             <td class="mono text-3" style="font-size:11.5px">${escapeHtml(c.slug)}</td>
             <td class="mono">${c.resource_count}</td>
             <td style="text-align:right">${isAdmin ? `<button class="mini-btn danger" data-cdel="${c.id}" data-n="${c.resource_count}">删除</button>` : '—'}</td>
@@ -727,7 +732,7 @@ async function renderBoards() {
         <table class="table">
           <thead><tr><th>板块</th><th>标识</th><th>主题 / 发言</th><th style="text-align:right">操作</th></tr></thead>
           <tbody>${d.boards.map((b) => `<tr>
-            <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${b.color}18;border:1px solid ${b.color}35;margin-right:8px">${b.icon}</span>${escapeHtml(b.name)}</td>
+            <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${b.color}18;border:1px solid ${b.color}35;margin-right:8px">${boardIcon(b)}</span>${escapeHtml(b.name)}</td>
             <td class="mono text-3" style="font-size:11.5px">${escapeHtml(b.slug)}</td>
             <td class="mono text-3" style="font-size:11.5px">${b.topic_count} / ${b.post_count}</td>
             <td style="text-align:right">${isAdmin ? `<button class="mini-btn danger" data-bdel="${b.id}" data-n="${b.topic_count}">删除</button>` : '—'}</td>
@@ -772,7 +777,7 @@ async function renderAnnouncements() {
             <button class="mini-btn danger" data-adel="${a.id}">删除</button>
           </div>
         </div>
-      </div>`).join('')}</div>` : `<div class="empty"><div class="empty-ico">📣</div><div class="empty-title">暂无公告</div></div>`}`;
+      </div>`).join('')}</div>` : `<div class="empty"><div class="empty-ico">${icon('megaphone', 22)}</div><div class="empty-title">暂无公告</div></div>`}`;
 
   document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
     try { await patch(`/api/admin/announcements/${b.dataset.toggle}`, { active: b.dataset.v === '1' }); toast('已更新', 'success'); renderAnnouncements(); }
@@ -805,7 +810,7 @@ let pagesState = { page: 1, q: '', status: '' };
 
 async function renderPages() {
   if (!isAdmin) {
-    main.innerHTML = `<div class="empty" style="margin-top:40px"><div class="empty-ico">🔒</div><div class="empty-title">仅管理员可管理页面</div></div>`;
+    main.innerHTML = `<div class="empty" style="margin-top:40px"><div class="empty-ico">${icon('lock', 22)}</div><div class="empty-title">仅管理员可管理页面</div></div>`;
     return;
   }
   const cfg = await get('/api/admin/pages/config');
@@ -832,7 +837,7 @@ async function renderPages() {
       <div class="text-3" style="font-size:11.5px;margin-top:8px">
         ${cfg.configured
           ? '页面地址格式：<code>' + escapeHtml(cfg.rootDomain) + '</code> 的子域名。需在 DNS 添加泛解析 <code>*.' + escapeHtml(cfg.rootDomain) + '</code> 指向服务器，并把所有子域名的请求交给 <code>page.php</code> 处理（配置见「说明.txt」）。'
-          : '⚠️ 请先填写主域名，否则页面地址无法正确生成。'}
+          : `${icon('alert', 13)} 请先填写主域名，否则页面地址无法正确生成。`}
       </div>
     </div>
 
@@ -855,13 +860,13 @@ async function renderPages() {
           <thead><tr><th>页面</th><th>访问地址</th><th>状态</th><th>浏览</th><th style="text-align:right">操作</th></tr></thead>
           <tbody>${d.items.map((pg) => `<tr>
             <td>
-              <div class="row gap-6">${pg.pinned ? '<span title="置顶">📌</span>' : ''}<strong>${escapeHtml(pg.title)}</strong></div>
+              <div class="row gap-6">${pg.pinned ? `<span title="置顶">${icon('pin', 12)}</span>` : ''}<strong>${escapeHtml(pg.title)}</strong></div>
               ${pg.summary ? `<div class="text-3" style="font-size:11px">${escapeHtml(pg.summary.slice(0, 50))}</div>` : ''}
             </td>
             <td><a class="mono" href="${escapeHtml(pg.url)}" target="_blank" rel="noopener" style="font-size:11.5px;color:var(--brand)">${escapeHtml(pg.slug)}.${escapeHtml(cfg.rootDomain)} ↗</a></td>
             <td>
               <span class="tag ${pg.status === 'published' ? 'tag-green' : 'tag-gray'}">${pg.status === 'published' ? '已发布' : '草稿'}</span>
-              ${pg.has_password ? '<span class="tag tag-amber" style="margin-left:4px">🔒</span>' : ''}
+              ${pg.has_password ? `<span class="tag tag-amber" style="margin-left:4px">${icon('lock', 12)}</span>` : ''}
             </td>
             <td class="mono text-3">${pg.view_count}</td>
             <td style="text-align:right;white-space:nowrap">
@@ -873,7 +878,7 @@ async function renderPages() {
         </table>
       </div>
       <div class="pagination" id="page-pager"></div>
-      ` : `<div class="empty" style="padding:40px"><div class="empty-ico">🌐</div><div class="empty-title">还没有独立页面</div><div>点右上角「新建页面」创建第一个二级域名页面</div></div>`}
+      ` : `<div class="empty" style="padding:40px"><div class="empty-ico">${icon('globe', 22)}</div><div class="empty-title">还没有独立页面</div><div>点右上角「新建页面」创建第一个二级域名页面</div></div>`}
     </div>`;
 
   if (d.items.length) renderPager(d, $('#page-pager'), (p) => { pagesState.page = p; renderPages(); });
@@ -1115,7 +1120,7 @@ function openPageEditor(pg) {
 /* ---------------- 日志 ---------------- */
 async function renderLogs() {
   if (!isAdmin) {
-    main.innerHTML = `<div class="empty" style="margin-top:40px"><div class="empty-ico">🔒</div><div class="empty-title">仅管理员可查看操作日志</div></div>`;
+    main.innerHTML = `<div class="empty" style="margin-top:40px"><div class="empty-ico">${icon('lock', 22)}</div><div class="empty-title">仅管理员可查看操作日志</div></div>`;
     return;
   }
   let page = 1;
@@ -1125,7 +1130,7 @@ async function renderLogs() {
   async function load() {
     const d = await get(`/api/admin/logs?page=${page}&pageSize=20`);
     if (!d.items.length) {
-      $('#log-table').innerHTML = `<div class="empty"><div class="empty-ico">🧾</div><div class="empty-title">还没有操作记录</div></div>`;
+      $('#log-table').innerHTML = `<div class="empty"><div class="empty-ico">${icon('list', 22)}</div><div class="empty-title">还没有操作记录</div></div>`;
       return;
     }
     $('#log-table').innerHTML = `<div class="table-wrap"><table class="table">
@@ -1520,7 +1525,7 @@ async function renderThemes() {
  */
 const SETTING_TABS = [
   {
-    id: 'basic', name: '基本', icon: '🏠',
+    id: 'basic', name: '基本', icon: 'grid',
     fields: [
       ['text', 'site.name', '站点名称', '显示在导航、浏览器标题、页脚。留空则沿用安装时填的名字'],
       ['text', 'site.slogan', '站点标语', '首页大图下方可用的短句'],
@@ -1532,7 +1537,7 @@ const SETTING_TABS = [
     ],
   },
   {
-    id: 'seo', name: 'SEO', icon: '🔍',
+    id: 'seo', name: 'SEO', icon: 'search',
     fields: [
       ['text', 'seo.title', '首页 SEO 标题', '留空则用站点名称。建议 30 字以内'],
       ['text', 'seo.keywords', '关键词', '逗号分隔，如：资源下载,设计素材,技术社区'],
@@ -1541,7 +1546,7 @@ const SETTING_TABS = [
     ],
   },
   {
-    id: 'ops', name: '运营', icon: '🎛',
+    id: 'ops', name: '运营', icon: 'settings',
     fields: [
       ['switch', 'reg.enabled', '允许注册', '关闭后新用户无法注册，已有用户不受影响'],
       ['text', 'reg.hint', '关闭注册的提示语', '访客尝试注册时会看到这句话'],
@@ -1568,7 +1573,7 @@ const SETTING_TABS = [
     ],
   },
   {
-    id: 'advanced', name: '进阶', icon: '🧩',
+    id: 'advanced', name: '进阶', icon: 'layers',
     fields: [
       ['switch', 'maintenance.enabled', '维护模式', '开启后前台显示维护页，仅管理员可访问'],
       ['textarea', 'maintenance.message', '维护提示文案', '', 2],
@@ -1589,7 +1594,7 @@ const SETTING_TABS = [
     ],
   },
   {
-    id: 'forum', name: '论坛', icon: '💬',
+    id: 'forum', name: '论坛', icon: 'chat',
     fields: [
       ['divider', '社区版规', '显示在论坛页右侧栏，一行一条；清空则不再显示条目'],
       ['textarea', 'forum.rules', '版规条目', '每行一条，建议 4-6 条', 6],
@@ -1601,7 +1606,7 @@ const SETTING_TABS = [
     ],
   },
   {
-    id: 'storage', name: '存储', icon: '☁',
+    id: 'storage', name: '存储', icon: 'server',
     fields: [
       ['divider', '存储位置', '大文件建议放对象存储：浏览器直传，不占本站空间与带宽'],
       ['select', 'storage.driver', '存储方式', '', [['local', '本站服务器（uploads 目录）'], ['s3', '对象存储（S3 兼容）']]],
@@ -1618,7 +1623,7 @@ const SETTING_TABS = [
     ],
   },
   {
-    id: 'mail', name: '邮件', icon: '✉',
+    id: 'mail', name: '邮件', icon: 'envelope',
     fields: [
       ['switch', 'smtp.enabled', '启用 SMTP', '开启后前台才会出现「忘记密码」'],
       ['text', 'smtp.host', 'SMTP 服务器', '如 smtp.qq.com / smtp.163.com'],
@@ -1713,7 +1718,7 @@ async function renderSettings() {
 
     <div class="set-tabs" id="set-tabs">
       ${SETTING_TABS.map((t, i) => `
-        <button class="set-tab ${i === 0 ? 'active' : ''}" data-tab="${t.id}">${t.icon} ${t.name}</button>
+        <button class="set-tab ${i === 0 ? 'active' : ''}" data-tab="${t.id}">${icon(t.icon, 14)} ${t.name}</button>
       `).join('')}
     </div>
 
@@ -1854,12 +1859,12 @@ async function renderSettings() {
     try {
       const r = await post('/api/admin/storage/test', {});
       out.style.color = 'var(--text-green)';
-      out.textContent = '✓ ' + (r.message || '连接正常');
+      out.innerHTML = `${icon('check', 13)} ${escapeHtml(r.message || '连接正常')}`;
     } catch (e) {
       out.style.color = 'var(--text-red)';
       const dbg = e.data && e.data.debug;
       if (dbg && typeof dbg === 'object') {
-        out.innerHTML = '<div style="font-weight:600;margin-bottom:6px">✗ ' + escapeHtml(e.message).replace(/\n/g, '<br>') + '</div>'
+        out.innerHTML = `<div style="font-weight:600;margin-bottom:6px">${icon('close', 13)} ` + escapeHtml(e.message).replace(/\n/g, '<br>') + '</div>'
           + '<pre style="margin:0;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);'
           + 'font-family:var(--mono);font-size:11.5px;line-height:1.7;white-space:pre-wrap;word-break:break-all;color:var(--text-2)">'
           + Object.entries(dbg).filter(([, v]) => v !== '' && v !== null)
@@ -1867,7 +1872,7 @@ async function renderSettings() {
               .join('\n')
           + '</pre>';
       } else {
-        out.textContent = '✗ ' + e.message;
+        out.innerHTML = `${icon('close', 13)} ` + escapeHtml(e.message);
       }
     }
     btn.disabled = false;
@@ -1917,7 +1922,7 @@ async function renderDeploy() {
   const last = d.last;
 
   const envBadge = (ok, label, bad) =>
-    `<span class="tag ${ok ? 'tag-green' : 'tag-amber'}" style="font-size:11px">${ok ? '✓' : '!'} ${escapeHtml(ok ? label : bad)}</span>`;
+    `<span class="tag ${ok ? 'tag-green' : 'tag-amber'}" style="font-size:11px">${ok ? icon('check', 12) : icon('alert', 12)} ${escapeHtml(ok ? label : bad)}</span>`;
 
   main.innerHTML = `
     <div class="admin-head">
@@ -2188,7 +2193,7 @@ async function renderFiles() {
       }
       list.innerHTML = d.items.map((it) => `
         <div class="editor-item ${it.type}" data-path="${escapeHtml(it.path)}" data-type="${it.type}">
-          <span class="ico">${it.type === 'dir' ? '📁' : (it.ext === 'php' ? '🐘' : it.ext === 'css' ? '🎨' : it.ext === 'js' ? '⚙' : '📄')}</span>
+          <span class="ico">${it.type === 'dir' ? icon('grid', 14) : (it.ext === 'php' ? icon('code', 14) : it.ext === 'css' ? icon('palette', 14) : icon('file', 14))}</span>
           <span class="nm">${escapeHtml(it.name)}</span>
           ${it.type === 'file' ? `<span class="sz">${(it.size / 1024).toFixed(1)}K</span>` : ''}
         </div>`).join('');

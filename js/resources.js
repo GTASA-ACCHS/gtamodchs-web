@@ -1,5 +1,5 @@
 import { get, escapeHtml, fmtNum, debounce, toast } from './api.js';
-import { initLayout, resCard, pagination, observeReveal, skeletonCards, icon } from './ui.js';
+import { initLayout, resCard, pagination, observeReveal, skeletonCards, icon, catIcon } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('resources');
@@ -21,7 +21,7 @@ const totalAll = cats.reduce((s, c) => s + c.count, 0);
 
 $('#cat-chips').innerHTML = [
   `<button class="chip ${!state.category ? 'active' : ''}" data-cat="">全部 <span class="n">${totalAll}</span></button>`,
-  ...cats.map((c) => `<button class="chip ${state.category === c.slug ? 'active' : ''}" data-cat="${c.slug}">${c.icon} ${escapeHtml(c.name)} <span class="n">${c.count}</span></button>`),
+  ...cats.map((c) => `<button class="chip ${state.category === c.slug ? 'active' : ''}" data-cat="${c.slug}">${catIcon(c.icon, c)} ${escapeHtml(c.name)} <span class="n">${c.count}</span></button>`),
 ].join('');
 
 $('#cat-chips').addEventListener('click', (e) => {
@@ -76,7 +76,7 @@ async function load() {
     const d = await get('/api/resources?' + params.toString());
     if (!d.items.length) {
       $('#list').innerHTML = `<div class="empty" style="grid-column:1/-1">
-        <div class="empty-ico">🔍</div>
+        <div class="empty-ico">${icon('search', 22)}</div>
         <div class="empty-title">没有找到相关资源</div>
         <div>换个关键词或分类试试看</div></div>`;
       $('#total-text').textContent = '0 个结果';
@@ -90,12 +90,12 @@ async function load() {
     const cat = cats.find((c) => c.slug === state.category);
     const desc = state.q
       ? `搜索「${state.q}」的结果`
-      : cat ? `${cat.icon} ${cat.name} · ${cat.description}` : '全部经过审核的高质量资源';
+      : cat ? `${cat.name} · ${cat.description}` : '全部经过审核的高质量资源';
     $('#list-desc').textContent = desc;
     document.title = (state.q ? `${state.q} 的搜索结果` : cat ? cat.name : '资源库') + ' — Nebula Hub';
 
     $('#active-filter').innerHTML = state.tag
-      ? `<span class="tag tag-brand"># ${escapeHtml(state.tag)} <button style="background:none;border:none;color:inherit;cursor:pointer;padding:0;margin-left:4px" id="clear-tag">✕</button></span>`
+      ? `<span class="tag tag-brand"># ${escapeHtml(state.tag)} <button style="background:none;border:none;color:inherit;cursor:pointer;padding:0;margin-left:4px;display:inline-flex" id="clear-tag" title="清除标签">${icon('close', 11)}</button></span>`
       : '';
     $('#clear-tag')?.addEventListener('click', () => { state.tag = ''; state.page = 1; load(); });
 
@@ -106,7 +106,7 @@ async function load() {
     });
     observeReveal();
   } catch ( e) {
-    $('#list').innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-ico">⚠️</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+    $('#list').innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
     toast(e.message, 'error');
   }
 }

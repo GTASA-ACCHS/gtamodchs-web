@@ -566,8 +566,12 @@
 .rf-listbar .legend { display: none; }
 @media (max-width: 720px) { .rf-listbar .legend { display: inline; } }
 
-/* 分类卡：统一图标尺寸 */
+/* 分类卡 / 精选卡 / 资源封面：统一图标尺寸 */
 .cat-ico svg, .feat-ico svg { width: 20px; height: 20px; }
+.res-emoji svg { width: 40px; height: 40px; }
+.empty-ico svg { width: 22px; height: 22px; opacity: .8; }
+.noti-ico svg { width: 17px; height: 17px; color: var(--text-2); }
+.detail-ico svg, .res-row-ico svg { width: 22px; height: 22px; color: color-mix(in srgb, var(--c, var(--brand)) 70%, var(--text)); }
 
 /* 移动端：主按钮不挤压标题 */
 @media (max-width: 600px) {

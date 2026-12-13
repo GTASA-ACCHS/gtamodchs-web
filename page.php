@@ -99,7 +99,7 @@ HTML;
 if ($slug === null) {
     page_render(
         '页面不存在',
-        '<div class="err"><div class="big">🧭</div><h1>这里没有可用的页面</h1><p>请确认你访问的是正确的子域名，或联系站点管理员。</p></div>',
+        '<div class="err"><div class="big"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8z"/></svg></div><h1>这里没有可用的页面</h1><p>请确认你访问的是正确的子域名，或联系站点管理员。</p></div>',
         '', '', '', 404
     );
 }
@@ -107,7 +107,7 @@ if ($slug === null) {
 ensure_pages_table();
 $row = DB::one("SELECT * FROM pages WHERE slug = ? AND status = 'published'", [$slug]);
 if (!$row) {
-    page_render('页面不存在', '<div class="err"><div class="big">📄</div><h1>页面不存在或未发布</h1><p>子域名 <code>' . e($slug) . '</code> 尚未绑定已发布的页面。</p></div>', '', '', '', 404);
+    page_render('页面不存在', '<div class="err"><div class="big"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><h1>页面不存在或未发布</h1><p>子域名 <code>' . e($slug) . '</code> 尚未绑定已发布的页面。</p></div>', '', '', '', 404);
 }
 
 // 密码保护
@@ -121,7 +121,7 @@ if (!empty($row['password_hash'])) {
             $err = ($_SERVER['REQUEST_METHOD'] === 'POST') ? '<p style="color:#fb7185">密码不正确，请重试</p>' : '';
             page_render(
                 '需要密码 — ' . $row['title'],
-                '<div class="gate"><div class="lock">🔒</div><h1>' . e($row['title']) . '</h1><p>这个页面受密码保护，请输入访问密码</p>' . $err . '
+                '<div class="gate"><div class="lock"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></div><h1>' . e($row['title']) . '</h1><p>这个页面受密码保护，请输入访问密码</p>' . $err . '
                  <form method="post"><input type="password" name="password" placeholder="访问密码" autofocus required><button type="submit">进入页面</button></form></div>',
                 '', '', '', 200
             );

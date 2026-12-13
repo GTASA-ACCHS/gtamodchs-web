@@ -81,11 +81,11 @@ export function apply() {
   // 分类图标
   setRenderer('catIcon', (cat) => svg(pathFor(cat)));
 
-  // 资源卡 / 精选卡里的 emoji 封面
+  // 资源卡封面：核心已输出 SVG 时保留，只有旧数据仍是 emoji 才替换
   setRenderer('resCard', (r) => {
     const html = defaultResCard(r);
     return html.replace(
-      /<span class="res-emoji">([\s\S]*?)<\/span>/,
+      /<span class="res-emoji">([^<]+)<\/span>/,
       (_m, emoji) => `<span class="res-emoji is-svg">${svg(pathFor({ icon: emoji }), 44)}</span>`
     );
   });

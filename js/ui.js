@@ -85,6 +85,18 @@ export const defaultIcon = (name, size = 18) => {
     cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/>',
     sheet: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.2h18M9.4 9.2V20"/>',
     pad: '<path d="M7.5 8h9a4 4 0 0 1 4 4v2.2a2.8 2.8 0 0 1-5 1.7L14 14.4h-4l-1.5 1.5a2.8 2.8 0 0 1-5-1.7V12a4 4 0 0 1 4-4z"/><path d="M8 11v2.4M6.8 12.2h2.4"/><circle cx="15.6" cy="11.4" r=".7"/><circle cx="17.2" cy="13" r=".7"/>',
+
+    /* ---- 空状态 / 提示 / 通知 ---- */
+    compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8z"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    inbox: '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7l-2 5H6z"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+    gift: '<rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 13h18M12 9v11"/><path d="M12 9S9.5 4.5 7 5.3C5.2 5.9 6.1 9 12 9zM12 9s2.5-4.5 5-3.7c1.8.6.9 3.7-5 3.7z"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.4 4 5.5 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.5-4-9s1.4-6.6 4-9z"/>',
+    lockOpen: '<rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 7.8-1.2"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 2-2 5 5"/>',
+    write: '<path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>',
+    envelope: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
   }[name] || '';
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 };
@@ -571,7 +583,7 @@ function renderActions(me) {
 
   if (host) {
     host.innerHTML = `
-      <a class="points-chip" href="user.html#points" title="我的积分">✦ <span id="nav-points">${fmtNum(me.points)}</span></a>
+      <a class="points-chip" href="user.html#points" title="我的积分">${icon('sparkle', 14)} <span id="nav-points">${fmtNum(me.points)}</span></a>
       <a class="icon-btn" href="notifications.html" title="通知" id="nav-bell">${icon('bell', 18)}<span class="dot hidden" id="nav-bell-dot"></span></a>
       <div class="user-menu">
         <button class="user-menu-btn" id="user-menu-btn">
@@ -717,7 +729,7 @@ export function defaultResCard(r) {
   return `
     <a class="res-card card card-hover reveal" href="resource.html?id=${r.id}" style="--c:${cat.color}">
       <div class="res-cover">
-        <span class="res-emoji">${cat.icon}</span>
+        <span class="res-emoji">${catIcon(cat.icon, cat)}</span>
         <span class="res-badges">
           <span class="res-price ${free ? 'free' : ''}">${free ? '免费' : r.points + ' 积分'}</span>
           <span class="res-cat">${escapeHtml(cat.name)}</span>
@@ -735,7 +747,7 @@ export function defaultResCard(r) {
         </span>
         <span class="res-stats">
           <i title="下载">${icon('download', 13)} ${fmtNum(r.downloadCount ?? r.downloads)}</i>
-          ${r.rating ? `<i title="评分" class="rating-num">★ ${r.rating}</i>` : ''}
+          ${r.rating ? `<i title="评分" class="rating-num">${icon('star', 12)} ${r.rating}</i>` : ''}
         </span>
       </div>
     </a>`;

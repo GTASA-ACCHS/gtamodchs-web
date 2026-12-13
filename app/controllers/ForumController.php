@@ -33,7 +33,7 @@ class ForumController
                 'id'    => (int) $t['board_id'],
                 'name'  => $t['board_name'] ?? '',
                 'slug'  => $t['board_slug'] ?? '',
-                'icon'  => $t['board_icon'] ?? '💬',
+                'icon'  => $t['board_icon'] ?? 'chat',
                 'color' => $t['board_color'] ?? '#22d3ee',
             ],
             'author'    => [

@@ -28,7 +28,7 @@ try {
 } catch (e) {
   console.error('[home] 首页渲染失败：', e);
   toast(e.message || '加载失败', 'error');
-  $('#latest-resources').innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-ico">⚠️</div><div class="empty-title">数据加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+  $('#latest-resources').innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">数据加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
 }
 
 function setupHero() {
@@ -168,7 +168,7 @@ function render(d) {
   $('#hot-list').innerHTML = d.hotResources.map((r, i) => `
     <a class="rf-rank" href="resource.html?id=${r.id}" style="--c:${r.cat_color}">
       <span class="rf-rank-n">${i + 1}</span>
-      <span class="rf-side-ico" style="font-size:13px">${r.cat_icon}</span>
+      <span class="rf-side-ico">${catIcon(r.cat_icon, { icon: r.cat_icon })}</span>
       <span style="min-width:0">
         <span class="rf-rank-name" style="display:block">${escapeHtml(r.title)}</span>
         <span class="rf-rank-meta">${fmtNum(r.download_count)} 次下载</span>
