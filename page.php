@@ -149,6 +149,15 @@ if ($isHtml && preg_match('/<!DOCTYPE\s+html|<html[\s>]/i', $content) === 1) {
             $content = $styleTag . $content;
         }
     }
+    // VCS 20周年预告页：后台 HTML 漏存内联脚本时，自动注入外部脚本
+    if ($slug === 'vcs' && strpos($content, 'id="miniPlayer"') !== false && stripos($content, '<script') === false) {
+        $scriptTag = '<script src="/js/vcs20th.js"></script>';
+        if (stripos($content, '</body>') !== false) {
+            $content = preg_replace('/<\/body>/i', $scriptTag . '</body>', $content, 1);
+        } else {
+            $content .= $scriptTag;
+        }
+    }
     http_response_code(200);
     header('Content-Type: text/html; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
