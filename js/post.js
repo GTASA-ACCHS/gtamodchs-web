@@ -1,5 +1,5 @@
 import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js';
-import { initLayout, avatarHtml, icon, isStaff, confirmDialog, formModal } from './ui.js';
+import { initLayout, avatarHtml, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -30,23 +30,23 @@ function render(d) {
   $('#post-root').innerHTML = `
     <div class="layout-2col">
       <div class="stack gap-16" style="min-width:0">
-        <article class="card card-pad">
-          <div class="row gap-8 wrap" style="margin-bottom:14px">
-            <a class="tag" href="forum.html?board=${b.slug}" style="color:${b.color};border-color:${b.color}40;background:${b.color}16">${b.icon} ${escapeHtml(b.name)}</a>
-            ${t.pinned ? '<span class="tag badge-pin">置顶</span>' : ''}
-            ${t.digest ? '<span class="tag badge-digest">精华</span>' : ''}
-            ${t.locked ? '<span class="tag tag-gray">已锁定</span>' : ''}
-            ${t.status !== 'published' ? '<span class="tag tag-red">已隐藏</span>' : ''}
+        <article class="card card-pad rf-post">
+          <div class="row gap-8 wrap" style="margin-bottom:12px">
+            <a class="rf-chip" style="--c:${b.color}" href="forum.html?board=${b.slug}">${boardIcon(b, 11)}${escapeHtml(b.name)}</a>
+            ${topicBadges(t)}
           </div>
           <h1 class="post-title">${escapeHtml(t.title)}</h1>
 
-          <div class="post-head">
+          <div class="rf-post-author">
             ${avatarHtml(t.author, '')}
             <div style="min-width:0">
-              <a href="user.html?u=${encodeURIComponent(t.author.username)}" style="font-weight:640;font-size:13.5px">${escapeHtml(t.author.username)}</a>
-              <div class="text-3" style="font-size:11.5px">${levelOf(t.author.points).name} · 发表于 ${fmtDate(t.createdAt, true)}</div>
+              <div class="row gap-8 wrap">
+                <a href="user.html?u=${encodeURIComponent(t.author.username)}" style="font-weight:640;font-size:13.5px">${escapeHtml(t.author.username)}</a>
+                <span class="tag">${escapeHtml(levelOf(t.author.points).name)}</span>
+                ${t.author.role !== 'user' ? `<span class="tag tag-brand">${t.author.role === 'admin' ? '管理员' : '版主'}</span>` : ''}
+              </div>
+              <div class="text-3" style="font-size:11.5px">发表于 ${fmtDate(t.createdAt, true)}</div>
             </div>
-            <div class="grow"></div>
             <div class="post-stats">
               <span class="row gap-4">${icon('eye', 14)} ${fmtNum(t.views)}</span>
               <span class="row gap-4">${icon('chat', 14)} ${fmtNum(t.replies)}</span>
@@ -57,33 +57,43 @@ function render(d) {
           <div class="md-body">${md(t.content)}</div>
 
           <div class="divider"></div>
-          <div class="row between wrap gap-12">
-            <button class="btn ${t.liked ? 'btn-primary' : 'btn-soft'} btn-sm" id="like-topic">
+          <div class="rf-actions">
+            <button class="rf-act ${t.liked ? 'is-on' : ''}" id="like-topic">
               ${icon('heart', 15)} <span id="like-count">${fmtNum(t.likes)}</span> 赞
             </button>
-            <div class="row gap-8 wrap">
+            <a class="rf-act" href="#replies">${icon('reply', 14)} 跳到回复</a>
+            <button class="rf-act" id="copy-link" title="复制主题链接">${icon('link', 14)} 复制链接</button>
+            <span class="spacer"></span>
+            <span class="rf-act-group">
               ${isStaff(me) ? `
-                <button class="btn btn-ghost btn-sm" data-mod="pinned">${t.pinned ? '取消置顶' : '置顶'}</button>
-                <button class="btn btn-ghost btn-sm" data-mod="digest">${t.digest ? '取消精华' : '设为精华'}</button>
-                <button class="btn btn-ghost btn-sm" data-mod="locked">${t.locked ? '解除锁定' : '锁定主题'}</button>` : ''}
-              ${(me && (t.mine || isStaff(me))) ? `<button class="btn btn-ghost btn-sm" id="edit-topic">编辑</button>
-              <button class="btn btn-danger btn-sm" id="del-topic">删除</button>` : ''}
-            </div>
+                <button class="rf-act" data-mod="pinned">${icon('pin', 13)}${t.pinned ? '取消置顶' : '置顶'}</button>
+                <button class="rf-act" data-mod="digest">${icon('award', 13)}${t.digest ? '取消精华' : '设为精华'}</button>
+                <button class="rf-act" data-mod="locked">${icon('lock', 13)}${t.locked ? '解除锁定' : '锁定'}</button>` : ''}
+              ${(me && (t.mine || isStaff(me))) ? `
+                <button class="rf-act" id="edit-topic">${icon('edit', 13)}编辑</button>
+                <button class="rf-act is-danger" id="del-topic">${icon('trash', 13)}删除</button>` : ''}
+            </span>
           </div>
         </article>
 
-        <div class="card card-pad">
-          <div class="section-title" style="font-size:16px;margin-bottom:4px"><span class="bar"></span>全部回复 <span class="text-3" style="font-weight:400;font-size:13px">${floorCount}</span></div>
+        <section class="card card-pad" id="replies-section">
+          <div class="rf-replies-head">
+            ${icon('chat', 16)}
+            <span class="rf-sec-title" style="font-size:15px">全部回复</span>
+            <span class="rf-sec-count">${floorCount}</span>
+            ${t.locked ? badge('locked') : ''}
+          </div>
           <div id="replies"></div>
-        </div>
+        </section>
 
-        <div class="card card-pad" id="reply-box">
-          <div class="row between wrap gap-8" style="margin-bottom:12px">
-            <div class="section-title" style="font-size:15px"><span class="bar"></span>写下你的回复</div>
-            <span class="text-3" style="font-size:11.5px" id="reply-to-hint"></span>
+        <section class="card card-pad" id="reply-box">
+          <div class="rf-replybox-head">
+            ${icon('pen', 16)}
+            <span class="rf-sec-title" style="font-size:15px">写下你的回复</span>
+            <span id="reply-target"></span>
           </div>
           <div id="reply-form-host"></div>
-        </div>
+        </section>
       </div>
 
       <aside class="side-stack">
@@ -93,16 +103,16 @@ function render(d) {
             ${avatarHtml(t.author, 'lg')}
             <div style="min-width:0">
               <a href="user.html?u=${encodeURIComponent(t.author.username)}" style="font-weight:650">${escapeHtml(t.author.username)}</a>
-              <div class="text-3" style="font-size:11.5px">${levelOf(t.author.points).name} · ${fmtNum(t.author.points)} 积分</div>
+              <div class="text-3" style="font-size:11.5px">${escapeHtml(levelOf(t.author.points).name)} · ${fmtNum(t.author.points)} 积分</div>
             </div>
           </div>
           ${t.author.signature ? `<div class="text-3" style="font-size:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);line-height:1.7">“${escapeHtml(t.author.signature)}”</div>` : ''}
         </div>
 
         <div class="side-card card">
-          <div class="side-title"><span class="dot-i"></span> 板块</div>
+          <div class="side-title">所在板块</div>
           <a class="row gap-12" href="forum.html?board=${b.slug}">
-            <span style="width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:18px;background:${b.color}18;border:1px solid ${b.color}33">${b.icon}</span>
+            <span class="rf-side-ico" style="width:38px;height:38px;--c:${b.color};font-size:13px">${boardIcon(b, 17)}</span>
             <span>
               <span style="display:block;font-weight:600;font-size:13px">${escapeHtml(b.name)}</span>
               <span class="text-3" style="font-size:11.5px">浏览更多主题</span>
@@ -111,57 +121,84 @@ function render(d) {
         </div>
 
         <div class="side-card card">
-          <div class="side-title"><span class="dot-i" style="background:#34d399;box-shadow:0 0 8px #34d399"></span> 快捷操作</div>
-          <a class="btn btn-primary btn-block btn-sm" href="new-topic.html">发布新主题</a>
-          <a class="btn btn-ghost btn-block btn-sm mt-8" href="resources.html">浏览资源库</a>
+          <div class="side-title">快捷操作</div>
+          <div class="stack gap-8">
+            <a class="btn btn-primary btn-block btn-sm" href="new-topic.html">${icon('pen', 14)} 发布新主题</a>
+            <a class="btn btn-ghost btn-block btn-sm" href="resources.html">${icon('layers', 14)} 浏览资源库</a>
+          </div>
         </div>
       </aside>
     </div>`;
 
-  renderReplies(d.replies);
+  renderReplies(d.replies, t);
   bindTopicActions(t);
   bindReplyForm(t);
 }
 
-function renderReplies(list) {
+function renderReplies(list, topic) {
   const host = $('#replies');
   if (!list.length) {
-    host.innerHTML = `<div class="empty" style="padding:34px 16px;margin-top:12px"><div class="empty-ico">🫧</div><div class="empty-title">还没有回复</div><div>抢占 1 楼</div></div>`;
+    host.innerHTML = `
+      <div class="rf-empty">
+        <span class="rf-empty-ico">${icon('chat', 18)}</span>
+        <div class="rf-empty-t">还没有回复</div>
+        <div class="rf-empty-s">抢占 1 楼，参与讨论</div>
+      </div>`;
     return;
   }
-  host.innerHTML = list.map((r) => `
-    <div class="reply-item" data-rid="${r.id}">
+
+  // 引用关系：接口只返回 replyTo 的 id，这里用已加载的回复列表还原上下文
+  const byId = new Map(list.map((r) => [r.id, r]));
+  const opId = topic.author?.id;
+
+  host.innerHTML = list.map((r) => {
+    const quoted = r.replyTo && byId.get(r.replyTo);
+    const isOp = opId && r.user?.id === opId;
+    return `
+    <article class="rf-reply" data-rid="${r.id}">
       ${avatarHtml(r.user, '')}
-      <div class="reply-main">
-        <div class="reply-head">
-          <a href="user.html?u=${encodeURIComponent(r.user.username)}" style="font-weight:620">${escapeHtml(r.user.username)}</a>
-          <span class="tag" style="font-size:10px;padding:1px 6px">${levelOf(r.user.points).name}</span>
-          ${r.user.role !== 'user' ? `<span class="tag tag-brand" style="font-size:10px;padding:1px 6px">${r.user.role === 'admin' ? '管理员' : '版主'}</span>` : ''}
-          <span class="text-3" style="font-size:11.5px">${timeAgo(r.createdAt)}</span>
+      <div class="rf-reply-main">
+        <div class="rf-reply-head">
+          <a class="rf-reply-name" href="user.html?u=${encodeURIComponent(r.user.username)}">${escapeHtml(r.user.username)}</a>
+          <span class="tag">${escapeHtml(levelOf(r.user.points).name)}</span>
+          ${isOp ? badge('op') : ''}
+          ${r.user.role !== 'user' ? `<span class="tag tag-brand">${r.user.role === 'admin' ? '管理员' : '版主'}</span>` : ''}
+          <span class="rf-reply-time">${icon('clock', 11)}${timeAgo(r.createdAt)}</span>
+          <span class="rf-reply-floor">#${r.floor}</span>
         </div>
-        <div class="reply-content">${escapeHtml(r.content)}</div>
-        <div class="reply-actions">
-          <button class="like-reply ${r.liked ? 'liked' : ''}" data-rid="${r.id}">♥ <span>${r.likes}</span></button>
-          <button class="reply-to" data-rid="${r.id}" data-user="${escapeHtml(r.user.username)}">回复</button>
-          ${(me && (r.mine || isStaff(me))) ? `<button class="del-reply" data-rid="${r.id}">删除</button>` : ''}
+        ${quoted ? `
+        <div class="rf-quote">
+          ${icon('quote', 12)}
+          <span class="q"><b>@${escapeHtml(quoted.user.username)}：</b>${escapeHtml(quoted.content.slice(0, 120))}</span>
+        </div>` : ''}
+        <div class="rf-reply-content">${escapeHtml(r.content)}</div>
+        <div class="rf-reply-actions">
+          <button class="rf-mini like-reply ${r.liked ? 'is-on' : ''}" data-rid="${r.id}" title="点赞">
+            ${icon('heart', 12)} <span>${r.likes}</span>
+          </button>
+          <button class="rf-mini reply-to" data-rid="${r.id}" data-user="${escapeHtml(r.user.username)}">${icon('reply', 12)} 回复</button>
+          ${(me && (r.mine || isStaff(me))) ? `<button class="rf-mini is-danger del-reply" data-rid="${r.id}">${icon('trash', 12)} 删除</button>` : ''}
         </div>
       </div>
-      <span class="floor-badge">#${r.floor}</span>
-    </div>`).join('');
+    </article>`;
+  }).join('');
 
   host.querySelectorAll('.like-reply').forEach((b) => b.addEventListener('click', async () => {
     if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
     try {
       const res = await post(`/api/forum/replies/${b.dataset.rid}/like`, {});
-      b.classList.toggle('liked', res.liked);
+      b.classList.toggle('is-on', res.liked);
       b.querySelector('span').textContent = res.count;
     } catch (e) { toast(e.message, 'error'); }
   }));
 
   host.querySelectorAll('.reply-to').forEach((b) => b.addEventListener('click', () => {
     replyTo = { id: Number(b.dataset.rid), user: b.dataset.user };
-    $('#reply-to-hint').innerHTML = `回复 <b style="color:#c4b5fd">@${escapeHtml(b.dataset.user)}</b> · <button style="background:none;border:none;color:var(--text-3);cursor:pointer;font-size:11.5px" id="cancel-reply">取消</button>`;
-    $('#cancel-reply').onclick = () => { replyTo = null; $('#reply-to-hint').textContent = ''; };
+    $('#reply-target').innerHTML = `
+      <span class="rf-target">${icon('reply', 12)} 回复 @${escapeHtml(b.dataset.user)}
+        <button id="cancel-reply" title="取消">${icon('close', 12)}</button>
+      </span>`;
+    $('#cancel-reply').onclick = () => { replyTo = null; $('#reply-target').innerHTML = ''; };
     $('#reply-content')?.focus();
     $('#reply-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }));
@@ -171,7 +208,7 @@ function renderReplies(list) {
     if (!ok) return;
     try {
       await del('/api/forum/replies/' + b.dataset.rid);
-      b.closest('.reply-item').remove();
+      b.closest('.rf-reply')?.remove();
       toast('已删除', 'success');
     } catch (e) { toast(e.message, 'error'); }
   }));
@@ -183,10 +220,27 @@ function bindTopicActions(t) {
     try {
       const r = await post(`/api/forum/topics/${t.id}/like`, {});
       const btn = $('#like-topic');
-      btn.classList.toggle('btn-primary', r.liked);
-      btn.classList.toggle('btn-soft', !r.liked);
+      btn.classList.toggle('is-on', r.liked);
       $('#like-count').textContent = fmtNum(r.count);
     } catch (e) { toast(e.message, 'error'); }
+  });
+
+  $('#copy-link')?.addEventListener('click', async () => {
+    const url = location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('链接已复制', 'success');
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); toast('链接已复制', 'success'); }
+      catch (e) { toast('复制失败，请手动复制地址栏链接', 'error'); }
+      ta.remove();
+    }
   });
 
   document.querySelectorAll('[data-mod]').forEach((b) => b.addEventListener('click', async () => {
@@ -233,25 +287,29 @@ function bindTopicActions(t) {
 function bindReplyForm(t) {
   const host = $('#reply-form-host');
   if (!me) {
-    host.innerHTML = `<div style="font-size:13px;color:var(--text-2)">登录后即可参与讨论 · <a href="login.html?next=${encodeURIComponent(location.pathname + location.search)}" style="color:#c4b5fd;font-weight:600">去登录 →</a></div>`;
+    host.innerHTML = `
+      <div class="rf-locked-note">
+        ${icon('info', 15)}
+        <span>登录后即可参与讨论 · <a href="login.html?next=${encodeURIComponent(location.pathname + location.search)}" style="color:var(--text-brand);font-weight:600">去登录</a></span>
+      </div>`;
     return;
   }
   if (t.locked && !isStaff(me)) {
-    host.innerHTML = `<div class="text-3" style="font-size:13px">该主题已被锁定，无法回复。</div>`;
+    host.innerHTML = `<div class="rf-locked-note">${icon('lock', 15)}该主题已被锁定，无法回复。</div>`;
     return;
   }
 
   host.innerHTML = `
-    <div class="row gap-8" style="margin-bottom:10px">
+    <div class="rf-replybox-who">
       ${avatarHtml(me, 'sm')}
-      <span class="text-3" style="font-size:12px">以 <b style="color:var(--text-2)">${escapeHtml(me.username)}</b> 的身份回复</span>
+      <span>以 <b>${escapeHtml(me.username)}</b> 的身份回复</span>
     </div>
     <div class="editor-shell">
       <textarea class="textarea" id="reply-content" rows="4" placeholder="友善讨论，理性表达。支持换行，Ctrl+Enter 快速发送…"></textarea>
     </div>
-    <div class="row between mt-12">
-      <span class="text-3" style="font-size:11.5px">回复可获得 +2 积分</span>
-      <button class="btn btn-primary btn-sm" id="reply-submit">发布回复</button>
+    <div class="rf-replybox-foot">
+      <span class="hint">${icon('info', 12)} 回复可获得 +2 积分</span>
+      <button class="btn btn-primary btn-sm" id="reply-submit">${icon('reply', 14)} 发布回复</button>
     </div>`;
 
   $('#reply-content').addEventListener('keydown', (e) => {
@@ -270,11 +328,11 @@ async function submitReply() {
     await post(`/api/forum/topics/${id}/replies`, { content, replyTo: replyTo?.id });
     toast('回复成功，+2 积分', 'success');
     replyTo = null;
-    $('#reply-to-hint').textContent = '';
+    $('#reply-target').innerHTML = '';
     box.value = '';
     const d = await get('/api/forum/topics/' + id);
     render(d);
-    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    $('#replies-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     toast(e.message, 'error');
     btn.disabled = false;

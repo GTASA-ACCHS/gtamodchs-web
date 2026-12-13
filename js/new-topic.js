@@ -1,5 +1,5 @@
-import { get, post, toast, escapeHtml, qs } from './api.js';
-import { initLayout } from './ui.js';
+import { get, post, toast, escapeHtml, qs, md } from './api.js';
+import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('forum');
@@ -8,41 +8,86 @@ if (!me) location.replace('login.html?next=' + encodeURIComponent('/new-topic.ht
 const boards = await get('/api/forum/boards').then((d) => d.items).catch(() => []);
 const preset = qs('board') || '';
 
+/* ---------- 板块单选 ---------- */
 $('#board-picker').innerHTML = boards.map((b) => `
-  <label class="board-card" style="--c:${b.color};cursor:pointer;padding:12px 14px">
-    <input type="radio" name="boardId" value="${b.id}" class="hidden" ${b.slug === preset ? 'checked' : ''} ${!preset && b.slug === 'general' ? 'checked' : ''}>
-    <span class="board-ico" style="width:36px;height:36px;font-size:16px">${b.icon}</span>
-    <span class="grow" style="min-width:0">
-      <span class="board-name" style="display:block;font-size:13px">${escapeHtml(b.name)}</span>
-      <span class="board-desc">${escapeHtml(b.description || '')}</span>
+  <label class="rf-picker-item ${b.slug === preset || (!preset && b.slug === 'general') ? 'is-checked' : ''}" style="--c:${b.color}">
+    <input type="radio" name="boardId" value="${b.id}" ${b.slug === preset || (!preset && b.slug === 'general') ? 'checked' : ''}>
+    <span class="rf-picker-ico">${boardIcon(b, 16)}</span>
+    <span style="min-width:0;flex:1">
+      <span class="rf-picker-name" style="display:block">${escapeHtml(b.name)}</span>
+      <span class="rf-picker-desc" style="display:block">${escapeHtml(b.description || '')}</span>
     </span>
-    <span class="text-3 mono" style="font-size:10.5px">${b.topicCount}</span>
+    <span class="rf-picker-n">${b.topicCount}</span>
+    <span class="rf-picker-check">${icon('check', 10)}</span>
   </label>`).join('');
 
-// 选中态
 function syncPicker() {
-  document.querySelectorAll('#board-picker .board-card').forEach((el) => {
-    const checked = el.querySelector('input').checked;
-    el.style.borderColor = checked ? 'rgba(124,92,255,.55)' : 'var(--border)';
-    el.style.background = checked ? 'rgba(124,92,255,.09)' : 'var(--surface)';
+  document.querySelectorAll('#board-picker .rf-picker-item').forEach((el) => {
+    el.classList.toggle('is-checked', el.querySelector('input').checked);
   });
 }
-syncPicker();
 document.querySelectorAll('#board-picker input').forEach((i) => i.addEventListener('change', syncPicker));
-document.querySelectorAll('#board-picker .board-card').forEach((el) => el.addEventListener('click', () => setTimeout(syncPicker, 0)));
 
-const ta = $('#content');
+/* ---------- 字数反馈 ---------- */
+const titleInput = $('#title');
+const contentInput = $('#content');
+const titleCount = $('#title-count');
+const contentCount = $('#content-count');
+
+function syncCounters() {
+  const tl = titleInput.value.trim().length;
+  titleCount.textContent = `${tl} / 100`;
+  titleCount.className = 'rf-counter' + (tl >= 10 ? ' is-ok' : tl >= 6 ? '' : ' is-warn');
+  contentCount.textContent = `${contentInput.value.trim().length} 字`;
+}
+titleInput.addEventListener('input', syncCounters);
+contentInput.addEventListener('input', syncCounters);
+syncCounters();
+
+/* ---------- 编辑器 ---------- */
+const map = {
+  bold: ['**', '**', '加粗'],
+  code: ['```\n', '\n```', '代码'],
+  list: ['- ', '', '列表项'],
+  quote: ['> ', '', '引用'],
+};
+
 document.querySelectorAll('[data-md]').forEach((b) => b.addEventListener('click', () => {
-  const s = ta.selectionStart, e = ta.selectionEnd;
-  const map = { bold: ['**', '**', '加粗'], code: ['```\n', '\n```', '代码'], list: ['- ', '', '列表项'], quote: ['> ', '', '引用'] };
+  const s = contentInput.selectionStart, e = contentInput.selectionEnd;
   const [before, after, ph] = map[b.dataset.md];
-  const sel = ta.value.slice(s, e) || ph;
-  ta.value = ta.value.slice(0, s) + before + sel + after + ta.value.slice(e);
-  ta.focus();
-  ta.selectionStart = s + before.length;
-  ta.selectionEnd = s + before.length + sel.length;
+  const sel = contentInput.value.slice(s, e) || ph;
+  contentInput.value = contentInput.value.slice(0, s) + before + sel + after + contentInput.value.slice(e);
+  if ($('#preview').classList.contains('hidden') === false) renderPreview();
+  syncCounters();
+  contentInput.focus();
+  contentInput.selectionStart = s + before.length;
+  contentInput.selectionEnd = s + before.length + sel.length;
 }));
 
+function renderPreview() {
+  $('#preview').innerHTML = md(contentInput.value.trim() || '');
+}
+$('#tab-write').addEventListener('click', () => {
+  $('#tab-write').classList.add('is-active');
+  $('#tab-preview').classList.remove('is-active');
+  $('#content').classList.remove('hidden');
+  $('#preview').classList.add('hidden');
+  contentInput.focus();
+});
+$('#tab-preview').addEventListener('click', () => {
+  $('#tab-preview').classList.add('is-active');
+  $('#tab-write').classList.remove('is-active');
+  $('#preview').classList.remove('hidden');
+  $('#content').classList.add('hidden');
+  renderPreview();
+});
+
+/* ---------- 发帖须知：用站点版规，不写空话 ---------- */
+const rules = (await getSiteMeta().catch(() => null))?.forum?.rules || [];
+$('#post-tips').innerHTML = (rules.length ? rules : ['标题清晰，正文给足上下文', '禁止侵权、破解与广告']).map((r, i) => `
+  <div class="rf-tip"><span class="rf-tip-ico">${i + 1}</span><span>${escapeHtml(r)}</span></div>`).join('');
+
+/* ---------- 提交 ---------- */
 $('#topic-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);

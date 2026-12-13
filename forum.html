@@ -10,6 +10,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/pages.css">
+<link rel="stylesheet" href="css/refine.css">
 </head>
 <body>
 <div id="site-nav"></div>
@@ -20,7 +21,7 @@
       <div>
         <div class="crumbs"><a href="index.html">首页</a><span>/</span><span>社区论坛</span></div>
         <h1 class="page-title">社区论坛</h1>
-        <p class="page-desc" id="forum-desc">6 个板块 · 真实的技术讨论与人情味</p>
+        <p class="page-desc" id="forum-desc">加载中…</p>
       </div>
       <a class="btn btn-primary" href="new-topic.html">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -28,46 +29,53 @@
       </a>
     </div>
 
+    <!-- 板块 -->
+    <section style="margin-bottom:26px">
+      <div class="rf-sec">
+        <span class="rf-sec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg></span>
+        <span class="rf-sec-title">板块</span>
+        <span class="rf-sec-count" id="board-count">—</span>
+        <span class="rf-sec-sub">点选板块筛选下方主题，再点一次取消</span>
+      </div>
+      <div class="rf-boards cols-2" id="board-grid"></div>
+    </section>
+
     <div class="forum-grid">
       <div style="min-width:0">
-        <div class="toolbar">
+        <div class="toolbar rf-toolbar">
           <div class="toolbar-search">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="tq" type="search" placeholder="搜索主题…" autocomplete="off">
+            <input id="tq" type="search" placeholder="搜索主题标题或正文…" autocomplete="off">
           </div>
-          <div class="sort-group" id="tsort">
-            <button class="sort-item" data-sort="latest">最近回复</button>
-            <button class="sort-item" data-sort="new">最新发布</button>
-            <button class="sort-item" data-sort="hot">热门</button>
+          <div class="rf-sort" id="tsort">
+            <button data-sort="latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>最近回复</button>
+            <button data-sort="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>最新发布</button>
+            <button data-sort="hot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s4 4 4 8a4 4 0 0 1-8 0c0-1 .5-2 1-2.5C8 10 6 12 6 15a6 6 0 0 0 12 0c0-6-6-8-6-13z"/></svg>热门</button>
           </div>
         </div>
 
-        <div class="chip-row" id="board-chips"></div>
-
-        <div class="list-meta">
+        <div class="rf-listbar">
           <span id="t-total">加载中…</span>
-          <span class="text-3">主题 / 回复 / 最后更新</span>
+          <span id="t-filter"></span>
         </div>
 
-        <div class="card" style="overflow:hidden">
-          <div class="topic-table" id="topic-list"></div>
-        </div>
+        <div class="rf-topics" id="topic-list"></div>
         <div class="pagination" id="tpager"></div>
       </div>
 
       <aside class="side-stack">
         <div class="side-card card">
-          <div class="side-title"><span class="dot-i"></span> 板块导航</div>
-          <div id="board-side" class="stack gap-8"></div>
-        </div>
-        <div class="side-card card">
-          <div class="side-title"><span class="dot-i" style="background:#fbbf24;box-shadow:0 0 8px #fbbf24"></span> 社区版规</div>
-          <ol id="forum-rules" style="padding-left:18px;margin:0;font-size:12.5px;color:var(--text-2);line-height:1.9"></ol>
+          <div class="side-title">社区版规</div>
+          <ol class="rf-rules" id="forum-rules"></ol>
           <a class="btn btn-ghost btn-block btn-sm mt-16 hidden" id="forum-rules-link" href="post.html?id=1">查看完整规则</a>
         </div>
         <div class="side-card card">
-          <div class="side-title"><span class="dot-i" style="background:#34d399;box-shadow:0 0 8px #34d399"></span> 今日之星</div>
+          <div class="side-title">今日之星</div>
           <div id="top-users"></div>
+        </div>
+        <div class="side-card card">
+          <div class="side-title">发帖提示</div>
+          <div class="rf-tips" id="forum-tips"></div>
         </div>
         <div class="cta" style="padding:20px;flex-direction:column;align-items:flex-start;gap:12px">
           <div>

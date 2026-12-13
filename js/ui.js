@@ -48,6 +48,43 @@ export const defaultIcon = (name, size = 18) => {
     fire: '<path d="M12 2s4 4 4 8a4 4 0 0 1-8 0c0-1 .5-2 1-2.5C8 10 6 12 6 15a6 6 0 0 0 12 0c0-6-6-8-6-13z"/>',
     layers: '<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
     sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8M17.7 6.3l-2.8 2.8M9.1 14.9l-2.8 2.8"/>',
+
+    /* ---- 状态与操作 ---- */
+    pin: '<path d="M9 3h6l-.8 5.6 2.8 2.9V14H7v-2.5l2.8-2.9z"/><path d="M12 14v7"/>',
+    lock: '<rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c6.5 0 10 6 10 6a17.4 17.4 0 0 1-3.3 3.9M6.4 6.7C4 8.3 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.5-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+    award: '<circle cx="12" cy="9" r="5.5"/><path d="M8.6 13.8 7.2 21l4.8-2.4L16.8 21l-1.4-7.2"/>',
+    reply: '<path d="M9 7 4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 5 5v2"/>',
+    quote: '<path d="M9.5 7H6.8A2.3 2.3 0 0 0 4.5 9.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/><path d="M19.5 7h-2.7a2.3 2.3 0 0 0-2.3 2.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/>',
+    edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M14.5 6.5l3 3"/>',
+    trash: '<path d="M4 7h16"/><path d="M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7"/><path d="M6.5 7l.9 11.4a2 2 0 0 0 2 1.6h5.2a2 2 0 0 0 2-1.6L17.5 7"/>',
+    link: '<path d="M10.5 13.5a4.5 4.5 0 0 0 6.4.4l2.4-2.4a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M13.5 10.5a4.5 4.5 0 0 0-6.4-.4l-2.4 2.4a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>',
+    trend: '<path d="M3 17l6-6 4 4 7-7"/><path d="M15 8h5v5"/>',
+    grid: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
+    hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+    users: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c0-3.5 2.8-5.4 6.2-5.4s6.2 1.9 6.2 5.4"/><path d="M16.2 4.8a3.4 3.4 0 0 1 0 6.4M21.2 20c0-2.9-1.8-4.7-4.4-5.2"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-5M12 7.8h.01"/>',
+    alert: '<path d="M12 4.5 3 19.5h18z"/><path d="M12 10v4M12 17h.01"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.7.4-1.2 1-1.2 1.8M12 17h.01"/>',
+    megaphone: '<path d="M4 10.2v3.6a1.2 1.2 0 0 0 1.2 1.2H7l4.5 3.8V5.2L7 9H5.2A1.2 1.2 0 0 0 4 10.2z"/><path d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/>',
+    server: '<rect x="3" y="4" width="18" height="6.5" rx="2"/><rect x="3" y="13.5" width="18" height="6.5" rx="2"/><path d="M7 7.2h.01M7 16.8h.01"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.6-1.3-.3-.4-.4-.8-.4-1.2 0-1 .8-1.7 1.8-1.7h1.7A4.5 4.5 0 0 0 21 10.5C21 6.4 17 3 12 3z"/><circle cx="8.2" cy="9.2" r=".9"/><circle cx="12" cy="7.4" r=".9"/><circle cx="15.6" cy="9.4" r=".9"/>',
+    bold: '<path d="M7 5h5.8a3.4 3.4 0 0 1 0 6.8H7z"/><path d="M7 11.8h6.6a3.6 3.6 0 0 1 0 7.2H7z"/>',
+    code: '<path d="M9 7 4 12l5 5M15 7l5 5-5 5"/>',
+    list: '<path d="M8.5 6.5H21M8.5 12H21M8.5 17.5H21M3.5 6.5h.01M3.5 12h.01M3.5 17.5h.01"/>',
+    filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+    arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+    pen: '<path d="M4 20h4L19.2 8.8a2.6 2.6 0 0 0-3.7-3.7L4.3 16.3z"/><path d="M14.6 6.4l3.7 3.7"/>',
+    bookmark: '<path d="M6.5 4h11a1 1 0 0 1 1 1v15.5l-6.5-4-6.5 4V5a1 1 0 0 1 1-1z"/>',
+
+    /* ---- 分类封面 ---- */
+    book: '<path d="M5 4.6A1.6 1.6 0 0 1 6.6 3H18a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/><path d="M9 7.5h6"/>',
+    film: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M8.2 5v14M15.8 5v14"/><path d="M3 9.6h5.2M3 14.4h5.2M15.8 9.6H21M15.8 14.4H21"/>',
+    cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/>',
+    sheet: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.2h18M9.4 9.2V20"/>',
+    pad: '<path d="M7.5 8h9a4 4 0 0 1 4 4v2.2a2.8 2.8 0 0 1-5 1.7L14 14.4h-4l-1.5 1.5a2.8 2.8 0 0 1-5-1.7V12a4 4 0 0 1 4-4z"/><path d="M8 11v2.4M6.8 12.2h2.4"/><circle cx="15.6" cy="11.4" r=".7"/><circle cx="17.2" cy="13" r=".7"/>',
   }[name] || '';
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 };
@@ -55,7 +92,7 @@ export const defaultIcon = (name, size = 18) => {
 /* ---------------- 主题接口 ----------------
    主题可以通过 setIcon / setRenderer 替换这些渲染结果，
    所有页面无需改动，因为页面拿到的是这里导出的包装函数。 */
-const RENDERERS = { resCard: null, featCard: null, catIcon: null, brandMark: null };
+const RENDERERS = { resCard: null, featCard: null, catIcon: null, brandMark: null, boardIcon: null };
 let iconImpl = defaultIcon;
 let siteAssets = {};
 
@@ -82,10 +119,95 @@ export function brandMark() {
   return RENDERERS.brandMark ? RENDERERS.brandMark() : defaultBrandMark;
 }
 
-/** 分类图标：默认直接用数据库里的 emoji，主题可换成 SVG 图标集 */
+/** 分类图标：默认按 slug / emoji 映射到同一套线性图标，认不出时回退到数据库里的 emoji */
+const CAT_ICON_BY_SLUG = {
+  'ui-kits': 'palette',
+  'dev-tools': 'code',
+  ebooks: 'book',
+  media: 'film',
+  'models-3d': 'cube',
+  'ai-assets': 'sparkle',
+  office: 'sheet',
+  games: 'pad',
+};
+const CAT_ICON_BY_EMOJI = {
+  '🎨': 'palette', '💻': 'code', '📚': 'book', '🎬': 'film', '🧊': 'cube',
+  '🤖': 'sparkle', '📊': 'sheet', '🎮': 'pad', '📦': 'layers', '🎵': 'film',
+};
 export function catIcon(emoji, cat) {
   if (RENDERERS.catIcon) return RENDERERS.catIcon(cat || {});
-  return escapeHtml(emoji || '');
+  const name = CAT_ICON_BY_SLUG[cat?.slug] || CAT_ICON_BY_EMOJI[String(emoji || '').trim()];
+  return name ? icon(name, 20) : escapeHtml(emoji || '');
+}
+
+/* ---------------- 板块图标 ----------------
+   板块在数据库里存的也是 emoji，和线性图标混用会破坏统一感，
+   这里统一映射成同一套线条图标；主题可用 setRenderer('boardIcon') 覆盖。 */
+const BOARD_ICON_BY_SLUG = {
+  general: 'chat',
+  frontend: 'code',
+  backend: 'server',
+  design: 'palette',
+  request: 'help',
+  notice: 'megaphone',
+  showcase: 'sparkle',
+  feedback: 'edit',
+};
+const BOARD_ICON_BY_EMOJI = {
+  '💬': 'chat', '⚛️': 'code', '🛠️': 'server', '🔧': 'server', '🎨': 'palette',
+  '🙏': 'help', '❓': 'help', '📣': 'megaphone', '📢': 'megaphone', '🚀': 'sparkle',
+};
+export function boardIcon(board, size = 18) {
+  const b = board || {};
+  if (RENDERERS.boardIcon) return RENDERERS.boardIcon(b, size);
+  const name = BOARD_ICON_BY_SLUG[b.slug] || BOARD_ICON_BY_EMOJI[String(b.icon || '').trim()] || 'grid';
+  return icon(name, size);
+}
+
+/* ---------------- 状态徽章 ----------------
+   只用真实字段推导，不编造业务状态：
+   置顶 / 精华 / 锁定 / 隐藏来自接口字段；
+   「热」= 浏览或回复达到阈值，「新」= 24 小时内发布。 */
+const BADGE_DEFS = {
+  pinned: { icon: 'pin', text: '置顶', cls: 'pin' },
+  digest: { icon: 'award', text: '精华', cls: 'digest' },
+  locked: { icon: 'lock', text: '已锁定', cls: 'locked' },
+  hidden: { icon: 'eyeOff', text: '已隐藏', cls: 'hidden' },
+  hot: { icon: 'fire', text: '热门', cls: 'hot' },
+  fresh: { icon: null, text: '新', cls: 'fresh' },
+  op: { icon: null, text: '楼主', cls: 'op' },
+};
+
+export function badge(kind, text) {
+  const d = BADGE_DEFS[kind];
+  if (!d) return '';
+  const ico = d.icon ? icon(d.icon, 11) : '';
+  return `<span class="rf-badge rf-badge-${d.cls}">${ico}${escapeHtml(text || d.text)}</span>`;
+}
+
+const tsOf = (v) => {
+  const t = new Date(String(v || '').replace(' ', 'T')).getTime();
+  return Number.isFinite(t) ? t : 0;
+};
+
+export function isHot(t) {
+  return (Number(t?.views) || 0) >= 1000 || (Number(t?.replies) || 0) >= 10;
+}
+export function isFresh(t) {
+  const ts = tsOf(t?.createdAt || t?.at);
+  return !!ts && Date.now() - ts < 24 * 3600 * 1000;
+}
+
+/** 主题的状态徽章组：置顶 > 精华 > 锁定 > 隐藏 > 热门 > 新 */
+export function topicBadges(t, { max = 3 } = {}) {
+  const list = [];
+  if (t?.pinned) list.push('pinned');
+  if (t?.digest) list.push('digest');
+  if (t?.locked) list.push('locked');
+  if (t?.status && t.status !== 'published') list.push('hidden');
+  if (isHot(t)) list.push('hot');
+  if (isFresh(t)) list.push('fresh');
+  return list.slice(0, max).map((k) => badge(k)).join('');
 }
 
 /* ---------------- 头像 / 等级 ---------------- */

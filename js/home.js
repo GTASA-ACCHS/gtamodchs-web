@@ -1,5 +1,5 @@
-import { api, get, post, escapeHtml, fmtNum, fmtSize, timeAgo, toast } from './api.js';
-import { initLayout, avatarHtml, stars, icon, observeReveal, getMe, resCard, catIcon, getAssets } from './ui.js';
+import { api, get, post, escapeHtml, fmtNum, timeAgo, toast } from './api.js';
+import { initLayout, avatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -53,13 +53,30 @@ function render(d) {
     downloads: d.stats.downloads,
   };
   const keys = ['resources', 'members', 'topics', 'downloads'];
-  document.querySelectorAll('#hero-stats .stat-num').forEach((el, i) => {
-    countUp(el, nums[keys[i]] || 0);
-  });
+  document.querySelectorAll('#hero-stats .stat-num').forEach((el, i) => countUp(el, nums[keys[i]] || 0));
 
-  // 分类
+  // 讨论板块
+  const boards = d.boards || [];
+  $('#home-board-count').textContent = boards.length;
+  $('#home-boards').innerHTML = boards.map((b) => `
+    <a class="rf-board" href="forum.html?board=${encodeURIComponent(b.slug)}" style="--c:${b.color}">
+      <span class="rf-board-top">
+        <span class="rf-board-ico">${boardIcon(b, 18)}</span>
+        <span style="min-width:0">
+          <span class="rf-board-name" style="display:block">${escapeHtml(b.name)}</span>
+          <span class="rf-board-desc">${escapeHtml(b.description || '进入板块查看讨论')}</span>
+        </span>
+        <span class="rf-board-nums">
+          <span><b>${fmtNum(b.topics)}</b>主题</span>
+          <span><b>${fmtNum(b.posts)}</b>发言</span>
+        </span>
+      </span>
+      <span class="rf-board-last">${icon('arrowRight', 12)}<span>进入板块</span></span>
+    </a>`).join('');
+
+  // 资源分类
   $('#cat-grid').innerHTML = d.categories.map((c) => `
-    <a class="cat-card" href="resources.html?category=${encodeURIComponent(c.slug)}" style="--c:${c.color}">
+    <a class="cat-card" href="resources.html?category=${encodeURIComponent(c.slug)}" style="--c:${c.color}" title="${escapeHtml(c.description || '')}">
       <span class="cat-ico">${catIcon(c.icon, c)}</span>
       <span style="min-width:0">
         <span class="cat-name" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.name)}</span>
@@ -81,7 +98,7 @@ function render(d) {
       <div class="feat-desc">${escapeHtml(r.summary || '')}</div>
       <div class="feat-foot">
         <span class="row gap-8">
-          ${stars(r.rating)} <b style="color:#fbbf24">${r.rating || '—'}</b>
+          ${stars(r.rating)} <b style="color:var(--text-amber)">${r.rating || '—'}</b>
         </span>
         <span class="row gap-12" style="font-size:11.5px">
           <span class="row gap-4">${icon('download', 13)} ${fmtNum(r.downloads)}</span>
@@ -91,60 +108,70 @@ function render(d) {
     </a>`).join('');
 
   // 最新资源
-  $('#latest-resources').innerHTML = d.latestResources.map((r, i) => resCard(r, i)).join('');
+  $('#latest-resources').innerHTML = d.latestResources.map((r) => resCard(r)).join('');
 
   // 最新讨论
-  $('#latest-topics').innerHTML = d.latestTopics.map((t) => `
-    <a class="topic-row" href="post.html?id=${t.id}">
-      ${avatarHtml(t.author, '')}
-      <div class="grow">
-        <div class="topic-title">${t.board.icon} ${escapeHtml(t.title)}</div>
-        <div class="topic-meta">
-          <span>${escapeHtml(t.author.username)}</span>
-          <span>·</span>
-          <span>${escapeHtml(t.board.name)}</span>
-          <span>·</span>
-          <span>${timeAgo(t.at)}</span>
+  $('#home-topic-count').textContent = d.latestTopics.length;
+  $('#latest-topics').innerHTML = d.latestTopics.map((t) => {
+    const c = t.board?.color;
+    return `
+    <article class="rf-topic">
+      <div class="rf-topic-avatar">${avatarHtml(t.author, '')}</div>
+      <div class="rf-topic-main">
+        <h3 class="rf-topic-title">
+          ${topicBadges(t, { max: 2 })}
+          <a class="t" href="post.html?id=${t.id}">${escapeHtml(t.title)}</a>
+        </h3>
+        <div class="rf-topic-meta">
+          <span class="rf-chip" ${c ? `style="--c:${c}"` : ''}>${boardIcon(t.board, 11)}${escapeHtml(t.board.name)}</span>
+          <span class="rf-topic-author">${escapeHtml(t.author.username)}</span>
+          <span class="dot">·</span>
+          <span class="m">${icon('clock', 12)}${timeAgo(t.at)}</span>
         </div>
       </div>
-      <div class="topic-stats">
-        <b>${fmtNum(t.replies)}</b>
-        <span>回复 · ${fmtNum(t.views)} 浏览</span>
+      <div class="rf-topic-side">
+        <span class="rf-replies ${t.replies > 0 ? 'has' : ''}"><b>${fmtNum(t.replies)}</b>回复</span>
+        <span class="rf-topic-last">${icon('eye', 11)}${fmtNum(t.views)} 浏览</span>
       </div>
-    </a>`).join('');
+    </article>`;
+  }).join('');
 
   // 公告
+  const annLabel = { success: '更新', warning: '提醒', info: '公告' };
   $('#ann-list').innerHTML = d.announcements.length
-    ? d.announcements.map((a) => `
-      <div class="ann-item">
-        <div class="ann-title">
-          <span style="color:${a.level === 'success' ? '#6ee7b7' : a.level === 'warning' ? '#fcd34d' : '#c4b5fd'}">•</span>
-          ${escapeHtml(a.title)}
+    ? d.announcements.map((a) => {
+      const level = annLabel[a.level] ? a.level : 'info';
+      return `
+      <div class="rf-ann">
+        <span class="rf-ann-tag ${level}">${annLabel[level]}</span>
+        <div style="min-width:0">
+          <div class="rf-ann-t">${escapeHtml(a.title)}</div>
+          <div class="rf-ann-d">${escapeHtml(a.excerpt || (a.content || '').slice(0, 60))}</div>
         </div>
-        <div class="ann-desc">${escapeHtml((a.content || '').slice(0, 46))}…</div>
-      </div>`).join('')
+      </div>`;
+    }).join('')
     : '<div class="text-3" style="font-size:12.5px">暂无公告</div>';
 
   // 活跃用户
   $('#active-users').innerHTML = d.activeUsers.map((u, i) => `
-    <a class="user-rank" href="user.html?u=${encodeURIComponent(u.username)}">
-      <span class="rank-n">${i + 1}</span>
+    <a class="rf-rank" href="user.html?u=${encodeURIComponent(u.username)}">
+      <span class="rf-rank-n">${i + 1}</span>
       ${avatarHtml(u, 'sm')}
-      <span class="grow" style="min-width:0">
-        <span class="user-rank-name" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(u.username)}</span>
-        <span class="user-rank-meta">${u.resource_count ?? u.resourceCount ?? 0} 资源 · ${(u.topic_count ?? u.topicCount ?? 0) + (u.reply_count ?? u.replyCount ?? 0)} 发言</span>
+      <span style="min-width:0">
+        <span class="rf-rank-name" style="display:block">${escapeHtml(u.username)}</span>
+        <span class="rf-rank-meta">${u.resourceCount ?? 0} 资源 · ${(u.topicCount ?? 0) + (u.replyCount ?? 0)} 发言</span>
       </span>
-      <span class="mono" style="font-size:11px;color:var(--text-3)">${fmtNum(u.points)}</span>
+      <span class="rf-rank-val">${fmtNum(u.points)}</span>
     </a>`).join('');
 
   // 热门下载
   $('#hot-list').innerHTML = d.hotResources.map((r, i) => `
-    <a class="res-row" href="resource.html?id=${r.id}" style="padding:9px 11px;background:transparent;border:none">
-      <span class="mono" style="width:16px;font-size:11px;color:${i < 3 ? '#c4b5fd' : 'var(--text-3)'}">${i + 1}</span>
-      <span class="res-row-ico" style="--c:${r.cat_color};width:30px;height:30px;font-size:14px;border-radius:8px">${r.cat_icon}</span>
-      <span class="grow" style="min-width:0">
-        <span class="res-row-title" style="font-size:12.5px;display:block">${escapeHtml(r.title)}</span>
-        <span class="res-row-meta">${fmtNum(r.download_count)} 次下载</span>
+    <a class="rf-rank" href="resource.html?id=${r.id}" style="--c:${r.cat_color}">
+      <span class="rf-rank-n">${i + 1}</span>
+      <span class="rf-side-ico" style="font-size:13px">${r.cat_icon}</span>
+      <span style="min-width:0">
+        <span class="rf-rank-name" style="display:block">${escapeHtml(r.title)}</span>
+        <span class="rf-rank-meta">${fmtNum(r.download_count)} 次下载</span>
       </span>
     </a>`).join('');
 
@@ -243,4 +270,3 @@ async function renderCheckinCalendar() {
 
 refreshCheckin();
 renderCheckinCalendar();
-

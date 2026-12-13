@@ -1,5 +1,5 @@
 import { get, escapeHtml, fmtNum, timeAgo, debounce, toast } from './api.js';
-import { initLayout, avatarHtml, pagination, icon, skeletonCards, getSiteMeta } from './ui.js';
+import { initLayout, avatarHtml, pagination, icon, boardIcon, topicBadges, getSiteMeta } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -13,31 +13,53 @@ const state = {
 };
 
 const boards = await get('/api/forum/boards').then((d) => d.items).catch(() => []);
+const totalTopics = boards.reduce((s, b) => s + b.topicCount, 0);
+const totalPosts = boards.reduce((s, b) => s + b.postCount, 0);
 
 $('#tq').value = state.q;
-$('#forum-desc').textContent = `${boards.length} 个板块 · 共 ${boards.reduce((s, b) => s + b.topicCount, 0)} 个主题 · ${fmtNum(boards.reduce((s, b) => s + b.postCount, 0))} 条发言`;
+$('#board-count').textContent = boards.length;
 
-/* chips */
-const totalTopics = boards.reduce((s, b) => s + b.topicCount, 0);
-$('#board-chips').innerHTML = [
-  `<button class="chip ${!state.board ? 'active' : ''}" data-b="">全部 <span class="n">${totalTopics}</span></button>`,
-  ...boards.map((b) => `<button class="chip ${state.board === b.slug ? 'active' : ''}" data-b="${b.slug}">${b.icon} ${escapeHtml(b.name)} <span class="n">${b.topicCount}</span></button>`),
-].join('');
+/* ---------- 板块卡片 ---------- */
+function renderBoards() {
+  $('#board-grid').innerHTML = boards.map((b) => `
+    <button type="button" class="rf-board ${state.board === b.slug ? 'is-active' : ''}" data-b="${b.slug}" style="--c:${b.color}">
+      <span class="rf-board-top">
+        <span class="rf-board-ico">${boardIcon(b, 18)}</span>
+        <span style="min-width:0">
+          <span class="rf-board-name" style="display:block">${escapeHtml(b.name)}</span>
+          <span class="rf-board-desc">${escapeHtml(b.description || '')}</span>
+        </span>
+        <span class="rf-board-nums">
+          <span><b>${fmtNum(b.topicCount)}</b>主题</span>
+          <span><b>${fmtNum(b.postCount)}</b>发言</span>
+        </span>
+      </span>
+      ${b.last ? `
+      <span class="rf-board-last">
+        ${icon('chat', 12)}
+        <span class="rf-board-last-t">${escapeHtml(b.last.title)}</span>
+        <span style="margin-left:auto;flex:none">${escapeHtml(b.last.user)} · ${timeAgo(b.last.at)}</span>
+      </span>` : `
+      <span class="rf-board-last">${icon('chat', 12)}<span>还没有主题</span></span>`}
+    </button>`).join('');
+}
+renderBoards();
 
-$('#board-chips').addEventListener('click', (e) => {
-  const btn = e.target.closest('.chip');
-  if (!btn) return;
-  state.board = btn.dataset.b;
+$('#board-grid').addEventListener('click', (e) => {
+  const card = e.target.closest('.rf-board');
+  if (!card) return;
+  const slug = card.dataset.b;
+  state.board = state.board === slug ? '' : slug;   // 再点一次取消筛选
   state.page = 1;
-  document.querySelectorAll('#board-chips .chip').forEach((c) => c.classList.toggle('active', c === btn));
-  syncDesc();
+  renderBoards();
+  syncFilter();
   load();
 });
 
-/* 社区版规 / 求助卡片：后台可改，meta 里没给就保留 HTML 默认值 */
+/* ---------- 社区版规 / 求助卡片 / 发帖提示 ---------- */
 const forumCfg = (await getSiteMeta().catch(() => null))?.forum || {};
 if (Array.isArray(forumCfg.rules) && forumCfg.rules.length) {
-  $('#forum-rules').innerHTML = forumCfg.rules.map((r) => `<li>${escapeHtml(r)}</li>`).join('');
+  $('#forum-rules').innerHTML = forumCfg.rules.map((r) => `<li><span>${escapeHtml(r)}</span></li>`).join('');
 }
 const rulesLink = $('#forum-rules-link');
 if (forumCfg.rulesLink) {
@@ -48,20 +70,19 @@ if (forumCfg.helpTitle) $('#forum-help-title').textContent = forumCfg.helpTitle;
 if (forumCfg.helpDesc) $('#forum-help-desc').textContent = forumCfg.helpDesc;
 if (forumCfg.helpBoard) $('#forum-help-link').href = `forum.html?board=${encodeURIComponent(forumCfg.helpBoard)}`;
 
-/* 侧栏板块 */
-$('#board-side').innerHTML = boards.map((b) => `
-  <a class="row gap-8" href="forum.html?board=${b.slug}" style="padding:6px 8px;border-radius:8px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.05)'" onmouseout="this.style.background='transparent'">
-    <span style="width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:13px;background:${b.color}18;border:1px solid ${b.color}30">${b.icon}</span>
-    <span class="grow" style="font-size:12.8px">${escapeHtml(b.name)}</span>
-    <span class="mono" style="font-size:10.5px;color:var(--text-3)">${b.topicCount}</span>
-  </a>`).join('');
+$('#forum-tips').innerHTML = [
+  [icon('pen', 12), '标题至少 6 个字，一句话说清问题或观点'],
+  [icon('list', 12), '正文至少 10 个字，补上背景和你已经试过的办法'],
+  [icon('edit', 12), '发布后可在主题页编辑或删除自己的主题'],
+].map(([ico, text]) => `
+  <div class="rf-tip"><span class="rf-tip-ico">${ico}</span><span>${text}</span></div>`).join('');
 
-/* 排序 */
+/* ---------- 排序 / 搜索 ---------- */
 function syncSort() {
-  document.querySelectorAll('#tsort .sort-item').forEach((b) => b.classList.toggle('active', b.dataset.sort === state.sort));
+  document.querySelectorAll('#tsort button').forEach((b) => b.classList.toggle('is-active', b.dataset.sort === state.sort));
 }
 $('#tsort').addEventListener('click', (e) => {
-  const b = e.target.closest('.sort-item');
+  const b = e.target.closest('button');
   if (!b) return;
   state.sort = b.dataset.sort;
   state.page = 1;
@@ -76,14 +97,35 @@ $('#tq').addEventListener('input', debounce((e) => {
   load();
 }, 320));
 
+/* ---------- 当前筛选 ---------- */
+function syncFilter() {
+  const b = boards.find((x) => x.slug === state.board);
+  const host = $('#t-filter');
+  if (!b) {
+    host.innerHTML = state.q ? `关键词「${escapeHtml(state.q)}」` : '';
+    return;
+  }
+  host.innerHTML = `
+    <span class="rf-chip" style="--c:${b.color}">${boardIcon(b, 11)}${escapeHtml(b.name)}</span>
+    <button type="button" id="clear-board" style="background:none;border:none;color:var(--text-3);font-size:12px;padding:2px 4px">清除筛选</button>`;
+  $('#clear-board').onclick = () => {
+    state.board = '';
+    state.page = 1;
+    renderBoards();
+    syncFilter();
+    load();
+  };
+}
+
 function syncDesc() {
   const b = boards.find((x) => x.slug === state.board);
   $('#forum-desc').textContent = b
-    ? `${b.icon} ${b.name} · ${b.description}`
-    : `${boards.length} 个板块 · 真实的技术讨论与人情味`;
+    ? `${b.name} · ${b.description}`
+    : `${boards.length} 个板块 · ${fmtNum(totalTopics)} 个主题 · ${fmtNum(totalPosts)} 条发言`;
   document.title = (b ? b.name : '社区论坛') + ' — Nebula Hub';
 }
 
+/* ---------- 列表 ---------- */
 async function load() {
   const p = new URLSearchParams();
   if (state.board) p.set('board', state.board);
@@ -93,62 +135,84 @@ async function load() {
   p.set('pageSize', 15);
   history.replaceState(null, '', 'forum.html?' + p.toString());
 
-  $('#topic-list').innerHTML = `<div style="padding:8px">${skeletonCards(1, 260)}</div>`;
+  $('#topic-list').innerHTML = `<div style="padding:18px;display:flex;flex-direction:column;gap:14px">
+    ${Array.from({ length: 5 }, () => `<div class="skeleton" style="height:54px"></div>`).join('')}
+  </div>`;
+
   try {
     const d = await get('/api/forum/topics?' + p.toString());
-    $('#t-total').innerHTML = `共 <b style="color:var(--text-2)">${d.total}</b> 个主题 · 第 ${d.page}/${d.pages} 页`;
+    $('#t-total').innerHTML = `共 <b>${d.total}</b> 个主题 · 第 ${d.page}/${d.pages} 页`;
+    syncFilter();
 
     if (!d.items.length) {
-      $('#topic-list').innerHTML = `<div class="empty" style="border:none;background:none;padding:60px 20px"><div class="empty-ico">🌌</div><div class="empty-title">这个板块还很安静</div><div>来发第一个主题吧</div><a class="btn btn-primary btn-sm mt-16" href="new-topic.html">发布主题</a></div>`;
+      $('#topic-list').innerHTML = `
+        <div class="rf-empty">
+          <span class="rf-empty-ico">${icon('chat', 18)}</span>
+          <div class="rf-empty-t">${state.q ? '没有匹配的主题' : '这个板块还很安静'}</div>
+          <div class="rf-empty-s">${state.q ? '换个关键词，或者直接发一个新主题' : '来发第一个主题吧'}</div>
+          <a class="btn btn-primary btn-sm mt-8" href="new-topic.html${state.board ? '?board=' + encodeURIComponent(state.board) : ''}">发布主题</a>
+        </div>`;
       $('#tpager').innerHTML = '';
       return;
     }
 
     $('#topic-list').innerHTML = d.items.map((t) => `
-      <div class="t-row" data-id="${t.id}" style="cursor:pointer">
-        <span style="display:grid;place-items:center">${avatarHtml(t.author, '')}</span>
-        <div class="t-main">
-          <div class="t-title">
-            ${t.pinned ? '<span class="tag badge-pin" style="font-size:10px;padding:1px 6px">置顶</span>' : ''}
-            ${t.digest ? '<span class="tag badge-digest" style="font-size:10px;padding:1px 6px">精华</span>' : ''}
-            <span>${escapeHtml(t.title)}</span>
-          </div>
-          <div class="t-meta">
-            <span class="tag" style="font-size:10.5px;padding:1px 7px;color:${t.board.color};border-color:${t.board.color}33;background:${t.board.color}14">${t.board.icon} ${escapeHtml(t.board.name)}</span>
-            <span>${escapeHtml(t.author.username)}</span>
-            <span>·</span>
-            <span>${timeAgo(t.createdAt)}</span>
+      <article class="rf-topic ${t.pinned ? 'is-pinned' : ''}" data-id="${t.id}">
+        <div class="rf-topic-avatar">${avatarHtml(t.author, '')}</div>
+        <div class="rf-topic-main">
+          <h3 class="rf-topic-title">
+            ${topicBadges(t)}
+            <a class="t" href="post.html?id=${t.id}">${escapeHtml(t.title)}</a>
+          </h3>
+          ${t.excerpt ? `<p class="rf-topic-excerpt">${escapeHtml(t.excerpt)}</p>` : ''}
+          <div class="rf-topic-meta">
+            <span class="rf-chip" style="--c:${t.board.color}">${boardIcon(t.board, 11)}${escapeHtml(t.board.name)}</span>
+            <span class="rf-topic-author">${escapeHtml(t.author.username)}</span>
+            <span class="dot">·</span>
+            <span class="m">${icon('clock', 12)}${timeAgo(t.createdAt)}</span>
+            <span class="dot">·</span>
+            <span class="m">${icon('eye', 12)}${fmtNum(t.views)}</span>
           </div>
         </div>
-        <div class="t-num"><b>${fmtNum(t.replies)}</b>回复</div>
-        <div class="t-last">
-          <div style="color:var(--text-2)">${timeAgo(t.lastReplyAt)}</div>
-          <div style="opacity:.7">${fmtNum(t.views)} 浏览</div>
+        <div class="rf-topic-side">
+          <span class="rf-replies ${t.replies > 0 ? 'has' : ''}"><b>${fmtNum(t.replies)}</b>回复</span>
+          <span class="rf-topic-last">${icon('chat', 11)}${t.replies > 0 ? timeAgo(t.lastReplyAt) : '暂无回复'}</span>
         </div>
-      </div>`).join('');
+      </article>`).join('');
 
-    $('#topic-list').querySelectorAll('.t-row').forEach((row) => {
-      row.addEventListener('click', () => (location.href = 'post.html?id=' + row.dataset.id));
+    $('#topic-list').querySelectorAll('.rf-topic').forEach((row) => {
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;          // 标题链接走默认行为
+        location.href = 'post.html?id=' + row.dataset.id;
+      });
     });
 
     pagination($('#tpager'), d, (pg) => { state.page = pg; load(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
     syncDesc();
   } catch (e) {
     toast(e.message, 'error');
-    $('#topic-list').innerHTML = `<div class="empty" style="border:none"><div class="empty-ico">⚠️</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+    $('#topic-list').innerHTML = `
+      <div class="rf-empty">
+        <span class="rf-empty-ico">${icon('alert', 18)}</span>
+        <div class="rf-empty-t">加载失败</div>
+        <div class="rf-empty-s">${escapeHtml(e.message)}</div>
+      </div>`;
   }
 }
 
+/* ---------- 今日之星 ---------- */
 get('/api/site/leaderboard?type=users').then((d) => {
   $('#top-users').innerHTML = d.items.slice(0, 5).map((u, i) => `
-    <a class="user-rank" href="user.html?u=${encodeURIComponent(u.username)}">
-      <span class="rank-n">${i + 1}</span>
+    <a class="rf-rank" href="user.html?u=${encodeURIComponent(u.username)}">
+      <span class="rf-rank-n">${i + 1}</span>
       ${avatarHtml(u, 'sm')}
-      <span class="grow" style="min-width:0">
-        <span class="user-rank-name" style="display:block">${escapeHtml(u.username)}</span>
-        <span class="user-rank-meta">${u.topic_count ?? u.topicCount ?? 0} 主题 · ${u.reply_count ?? u.replyCount ?? 0} 回复</span>
+      <span style="min-width:0">
+        <span class="rf-rank-name" style="display:block">${escapeHtml(u.username)}</span>
+        <span class="rf-rank-meta">${u.topic_count ?? u.topicCount ?? 0} 主题 · ${u.reply_count ?? u.replyCount ?? 0} 回复</span>
       </span>
     </a>`).join('');
 }).catch(() => {});
 
+syncFilter();
+syncDesc();
 load();
