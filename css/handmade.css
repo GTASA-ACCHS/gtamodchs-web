@@ -584,6 +584,8 @@ html.is-member .dash {
   padding: 2px 5px; border: 1px solid var(--ink-line);
 }
 .icon-opt img { width: 18px; height: 18px; object-fit: contain; }
+/* 名称较长的图标（如"罪恶都市传奇"）两行内均衡换行，避免末行只剩一个字 */
+.icon-opt span { text-wrap: balance; }
 .ui-emoji-icon { display: inline-block; vertical-align: middle; }
 
 @media (prefers-reduced-motion: reduce) {
