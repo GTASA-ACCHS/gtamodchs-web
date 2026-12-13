@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VCS 20周年特别版 · 即将揭晓</title>
+<meta name="description" content="GTA 罪恶都市故事 20 周年特别版本即将发布。全新内容、经典回忆与视听升级，敬请期待这座海岸之城的下一个篇章。">
+<meta name="theme-color" content="#0a0e22">
+<style>
+:root{
+  --ink:#0a0e22;
+  --ink-2:#12172e;
+  --cream:#fff4d6;
+  --muted:#b8b3c9;
+  --pink:#ff4f87;
+  --orange:#ff8a3d;
+  --yellow:#ffd166;
+  --cyan:#3ee6d2;
+  --line:rgba(255,244,214,.16);
+  --display:Impact,Haettenschweiler,"Arial Narrow Bold","Arial Black",sans-serif;
+  --sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--ink);color:var(--cream);font-family:var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body::after{content:"";position:fixed;inset:0;z-index:100;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E")}
+::selection{background:var(--pink);color:var(--cream)}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer}
+.wrap{width:min(1180px,calc(100% - 48px));margin-inline:auto}
+.section{padding:108px 0;position:relative}
+.section-kicker{display:flex;align-items:center;gap:12px;color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:.28em;text-transform:uppercase;margin-bottom:18px}
+.section-kicker::before{content:"";width:36px;height:1px;background:currentColor}
+.section-title{font-size:clamp(30px,4.5vw,56px);line-height:1.08;letter-spacing:-.035em;margin:0 0 18px;font-weight:900}
+.section-title .outline{-webkit-text-stroke:1px var(--cream);color:transparent}
+.section-desc{max-width:60ch;color:var(--muted);font-size:15px;line-height:1.9;margin:0}
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1)}
+.reveal.in{opacity:1;transform:none}
+
+/* ---------- 导航 ---------- */
+.nav{position:fixed;top:0;left:0;right:0;z-index:60;height:76px;display:flex;align-items:center;transition:background .35s,border-color .35s,height .35s;border-bottom:1px solid transparent}
+.nav.scrolled{height:64px;background:rgba(10,14,34,.86);backdrop-filter:blur(18px);border-bottom-color:var(--line)}
+.nav-inner{width:min(1320px,calc(100% - 48px));margin:auto;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.brand{display:flex;align-items:center;gap:12px;white-space:nowrap}
+.brand-mark{font-family:var(--display);font-size:22px;font-style:italic;letter-spacing:.02em;line-height:1;padding:8px 10px;border:1px solid rgba(255,244,214,.4);transform:skew(-6deg)}
+.brand-mark b{color:var(--pink)}
+.brand-sub{font-size:9px;letter-spacing:.24em;color:var(--muted);line-height:1.5}
+.nav-links{display:flex;align-items:center;gap:34px;font-size:12px;font-weight:700;letter-spacing:.06em}
+.nav-links a{position:relative;color:rgba(255,244,214,.7);transition:color .25s}
+.nav-links a::after{content:"";position:absolute;left:0;right:100%;bottom:-8px;height:1px;background:var(--pink);transition:right .3s}
+.nav-links a:hover{color:var(--cream)}
+.nav-links a:hover::after{right:0}
+.nav-year{display:flex;align-items:center;gap:10px;font-size:10px;letter-spacing:.14em;color:var(--muted)}
+.nav-year i{width:28px;height:1px;background:var(--pink)}
+.nav-year b{color:var(--cream)}
+.menu-btn{display:none;background:none;border:1px solid var(--line);color:var(--cream);width:40px;height:40px;border-radius:50%;align-items:center;justify-content:center}
+
+/* ---------- Hero ---------- */
+.hero{min-height:100dvh;position:relative;overflow:hidden;display:flex;align-items:center;padding:120px 0 130px;background:linear-gradient(180deg,#101331 0%,#291639 36%,#6e254d 58%,#d24b54 73%,#ff9b55 100%)}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 70% 38%,rgba(255,138,61,.3),transparent 42%),linear-gradient(90deg,rgba(6,8,25,.78) 0%,rgba(6,8,25,.42) 42%,transparent 70%);z-index:1}
+.stars{position:absolute;inset:0 0 45% 0;opacity:.65;background-image:radial-gradient(circle at 12% 18%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 28% 8%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 48% 24%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 82% 14%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 68% 6%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 92% 32%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 6% 40%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 38% 38%,#fff 0 1px,transparent 1.6px);animation:twinkle 5s ease-in-out infinite alternate}
+@keyframes twinkle{from{opacity:.35}to{opacity:.8}}
+.sun{position:absolute;width:min(440px,42vw);aspect-ratio:1;right:11%;top:16%;border-radius:50%;background:linear-gradient(180deg,#fff0a6 0%,#ffd166 28%,#ff8a3d 56%,#ff4f87 100%);box-shadow:0 0 80px rgba(255,138,61,.38),0 0 160px rgba(255,79,135,.22);-webkit-mask-image:linear-gradient(180deg,#000 0 52%,transparent 52%),repeating-linear-gradient(180deg,transparent 0 14px,#000 14px 18px);mask-image:linear-gradient(180deg,#000 0 52%,transparent 52%),repeating-linear-gradient(180deg,transparent 0 14px,#000 14px 18px);-webkit-mask-composite:source-in;mask-composite:intersect;animation:sunPulse 7s ease-in-out infinite alternate}
+@keyframes sunPulse{from{transform:scale(1);filter:brightness(1)}to{transform:scale(1.035);filter:brightness(1.08)}}
+.skyline{position:absolute;left:0;right:0;bottom:27%;width:100%;height:180px;z-index:2;opacity:.9}
+.palm{position:absolute;z-index:4;bottom:26%;width:210px;height:auto;filter:drop-shadow(0 12px 18px rgba(4,5,20,.5));transform-origin:50% 100%;animation:sway 6s ease-in-out infinite alternate}
+.palm.left{left:-18px;transform:rotate(-4deg)}
+.palm.right{right:-12px;width:260px;animation-delay:-3s;transform:scaleX(-1) rotate(-3deg)}
+@keyframes sway{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+.ocean{position:absolute;left:0;right:0;bottom:0;height:31%;z-index:3;background:linear-gradient(180deg,rgba(255,138,61,.42) 0%,rgba(255,79,135,.22) 14%,rgba(22,18,50,.9) 54%,#0b0f24 100%);overflow:hidden}
+.ocean::after{content:"";position:absolute;left:-20%;right:-20%;top:0;height:60%;background:repeating-linear-gradient(180deg,transparent 0 8px,rgba(255,209,102,.13) 9px 10px);animation:water 9s linear infinite;transform:perspective(240px) rotateX(32deg);transform-origin:top}
+@keyframes water{to{background-position:0 120px}}
+.grid-floor{position:absolute;left:-30%;right:-30%;bottom:-24%;height:55%;z-index:3;background-image:linear-gradient(rgba(255,79,135,.32) 1px,transparent 1px),linear-gradient(90deg,rgba(62,230,210,.23) 1px,transparent 1px);background-size:64px 42px;transform:perspective(300px) rotateX(58deg);transform-origin:top;animation:gridMove 2.8s linear infinite;mask-image:linear-gradient(180deg,transparent,#000 24%)}
+@keyframes gridMove{to{background-position:0 42px,0 0}}
+.car{position:absolute;z-index:5;right:8%;bottom:24%;width:min(430px,38vw);filter:drop-shadow(0 20px 20px rgba(0,0,0,.45));animation:carFloat 4s ease-in-out infinite alternate}
+@keyframes carFloat{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+.hero-content{position:relative;z-index:10;width:min(1180px,calc(100% - 48px));margin:auto}
+.hero-eyebrow{display:flex;align-items:center;gap:14px;margin-bottom:22px;font-size:11px;font-weight:800;letter-spacing:.24em;color:var(--yellow)}
+.hero-eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--pink);box-shadow:0 0 16px var(--pink);animation:blink 2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+.hero-title{font-family:var(--display);font-style:italic;text-transform:uppercase;line-height:.78;letter-spacing:-.025em;margin:0;transform:skew(-3deg);text-shadow:5px 6px 0 rgba(10,14,34,.35)}
+.hero-title .vice{display:block;font-size:clamp(72px,12vw,168px);color:var(--cream)}
+.hero-title .city{display:block;font-size:clamp(88px,15vw,205px);background:linear-gradient(180deg,#fff4d6 0%,#ffd166 38%,#ff8a3d 66%,#ff4f87 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(5px 6px 0 rgba(10,14,34,.28))}
+.hero-title .stories{display:inline-block;margin-top:20px;padding:7px 18px 10px;border:2px solid var(--cream);font-size:clamp(20px,3.2vw,40px);letter-spacing:.18em;color:var(--cream);transform:rotate(-2deg)}
+.hero-cn{margin:28px 0 0;font-size:clamp(17px,2.1vw,25px);font-weight:800;letter-spacing:.12em}
+.hero-cn span{color:var(--yellow)}
+.hero-lead{max-width:440px;margin:18px 0 0;color:rgba(255,244,214,.78);font-size:14px;line-height:1.9}
+.hero-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 22px;border:1px solid transparent;font-size:12px;font-weight:800;letter-spacing:.06em;transition:transform .25s,background .25s,border-color .25s,color .25s}
+.btn:hover{transform:translateY(-3px)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn-primary{background:var(--cream);color:var(--ink);box-shadow:5px 5px 0 rgba(10,14,34,.28)}
+.btn-primary:hover{background:var(--yellow)}
+.btn-ghost{border-color:rgba(255,244,214,.45);color:var(--cream);background:rgba(10,14,34,.12);backdrop-filter:blur(6px)}
+.btn-ghost:hover{border-color:var(--cream);background:rgba(255,244,214,.1)}
+.btn svg{width:16px;height:16px}
+.seal{position:absolute;z-index:10;right:5%;top:23%;width:150px;height:150px;border:1px solid rgba(255,244,214,.5);border-radius:50%;display:grid;place-content:center;text-align:center;transform:rotate(10deg);background:rgba(10,14,34,.14);backdrop-filter:blur(4px)}
+.seal::before{content:"";position:absolute;inset:8px;border:1px dashed rgba(255,244,214,.4);border-radius:50%;animation:sealSpin 30s linear infinite}
+@keyframes sealSpin{to{transform:rotate(360deg)}}
+.seal b{font-family:var(--display);font-size:62px;line-height:.85;color:var(--yellow);font-style:italic}
+.seal span{font-size:8px;letter-spacing:.22em;margin-top:7px;font-weight:800}
+.seal i{font-style:normal;font-size:8px;letter-spacing:.12em;color:var(--muted);margin-top:3px}
+.hero-bottom{position:absolute;z-index:12;bottom:26px;left:0;right:0}
+.hero-bottom-inner{width:min(1180px,calc(100% - 48px));margin:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.scroll-hint{display:flex;align-items:center;gap:10px;font-size:9px;letter-spacing:.22em;color:rgba(255,244,214,.65)}
+.scroll-hint .mouse{width:20px;height:30px;border:1px solid rgba(255,244,214,.5);border-radius:12px;position:relative}
+.scroll-hint .mouse::after{content:"";position:absolute;left:50%;top:6px;width:2px;height:6px;background:var(--yellow);transform:translateX(-50%);animation:scrollDot 1.8s infinite}
+@keyframes scrollDot{to{transform:translate(-50%,10px);opacity:0}}
+.hero-meta{display:flex;gap:28px;font-size:9px;letter-spacing:.18em;color:rgba(255,244,214,.55)}
+.hero-meta b{display:block;color:var(--cream);font-size:11px;margin-bottom:3px;letter-spacing:.1em}
+
+/* ---------- 跑马灯 ---------- */
+.marquee{overflow:hidden;background:var(--yellow);color:var(--ink);padding:15px 0;border-block:2px solid var(--ink)}
+.marquee-track{display:flex;width:max-content;animation:marquee 28s linear infinite}
+.marquee-group{display:flex;align-items:center;flex-shrink:0}
+.marquee span{font-family:var(--display);font-style:italic;font-size:19px;letter-spacing:.08em;padding:0 24px;white-space:nowrap}
+.marquee i{width:9px;height:9px;background:var(--pink);transform:rotate(45deg);flex:none}
+@keyframes marquee{to{transform:translateX(-50%)}}
+
+/* ---------- 上线倒计时 ---------- */
+.countdown-sec{position:relative;padding:82px 0;background:var(--ink);border-bottom:1px solid var(--line);overflow:hidden}
+.countdown-sec::before{content:"";position:absolute;left:50%;top:50%;width:900px;height:420px;transform:translate(-50%,-50%);background:radial-gradient(ellipse,rgba(255,79,135,.13),transparent 65%);pointer-events:none}
+.countdown-inner{position:relative;text-align:center}
+.countdown-inner .section-kicker{justify-content:center}
+.countdown-inner .section-title{margin-bottom:12px}
+.countdown-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:720px;margin:34px auto 0}
+.countdown-cell{position:relative;padding:24px 10px 20px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,rgba(255,244,214,.045),rgba(255,244,214,.015));overflow:hidden}
+.countdown-cell::after{content:"";position:absolute;left:20%;right:20%;bottom:0;height:2px;background:linear-gradient(90deg,transparent,var(--pink),transparent)}
+.countdown-cell:nth-child(2)::after{background:linear-gradient(90deg,transparent,var(--orange),transparent)}
+.countdown-cell:nth-child(3)::after{background:linear-gradient(90deg,transparent,var(--yellow),transparent)}
+.countdown-cell:nth-child(4)::after{background:linear-gradient(90deg,transparent,var(--cyan),transparent)}
+.countdown-cell b{display:block;font-family:var(--display);font-style:italic;font-size:clamp(38px,6vw,64px);line-height:1;color:var(--yellow);letter-spacing:.02em}
+.countdown-cell:nth-child(2) b{color:var(--orange)}
+.countdown-cell:nth-child(3) b{color:var(--yellow)}
+.countdown-cell:nth-child(4) b{color:var(--cyan)}
+.countdown-cell span{display:block;margin-top:10px;font-size:9px;letter-spacing:.18em;color:var(--muted)}
+.countdown-note{margin:20px 0 0;font-size:10px;letter-spacing:.08em;color:rgba(184,179,201,.6)}
+@media(max-width:640px){.countdown-sec{padding:64px 0}.countdown-grid{gap:8px}.countdown-cell{padding:18px 4px 15px;border-radius:9px}.countdown-cell b{font-size:34px}.countdown-cell span{font-size:8px;letter-spacing:.08em}}
+
+/* ---------- 序章 ---------- */
+.intro{background:var(--ink);overflow:hidden}
+.intro::before{content:"1984";position:absolute;right:-30px;top:20px;font-family:var(--display);font-style:italic;font-size:clamp(140px,22vw,320px);line-height:1;color:transparent;-webkit-text-stroke:1px rgba(255,244,214,.07);pointer-events:none}
+.intro-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:80px;align-items:center;position:relative}
+.intro-copy p{color:var(--muted);font-size:15px;line-height:2;margin:22px 0 0;max-width:55ch}
+.intro-copy strong{color:var(--cream);font-weight:800}
+.intro-sign{margin-top:34px;padding-top:24px;border-top:1px solid var(--line);display:flex;align-items:center;gap:16px}
+.intro-sign .monogram{width:48px;height:48px;border:1px solid var(--pink);display:grid;place-items:center;font-family:var(--display);font-style:italic;font-size:23px;color:var(--pink);transform:rotate(-5deg)}
+.intro-sign b{display:block;font-size:12px;letter-spacing:.08em}
+.intro-sign span{display:block;font-size:10px;color:var(--muted);margin-top:4px;letter-spacing:.08em}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.stat{padding:30px 26px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:150px;position:relative;overflow:hidden}
+.stat::after{content:"";position:absolute;right:-20px;bottom:-20px;width:70px;height:70px;border:1px solid rgba(255,244,214,.07);transform:rotate(45deg)}
+.stat b{display:block;font-family:var(--display);font-style:italic;font-size:clamp(42px,5vw,64px);line-height:1;color:var(--yellow)}
+.stat:nth-child(2) b{color:var(--pink)}
+.stat:nth-child(3) b{color:var(--cyan)}
+.stat:nth-child(4) b{color:var(--orange)}
+.stat span{display:block;margin-top:12px;font-size:10px;letter-spacing:.16em;color:var(--muted)}
+.stat em{font-style:normal;font-size:9px;color:rgba(184,179,201,.55);margin-top:5px;display:block}
+
+/* ---------- 时间线 ---------- */
+.timeline-sec{background:linear-gradient(180deg,var(--ink) 0%,#15102a 100%);overflow:hidden}
+.timeline-head{display:flex;align-items:flex-end;justify-content:space-between;gap:40px;margin-bottom:56px}
+.timeline-head .section-desc{max-width:340px}
+.timeline{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.timeline::before{content:"";position:absolute;left:0;right:0;top:23px;height:1px;background:linear-gradient(90deg,var(--pink),var(--orange),var(--yellow),var(--cyan))}
+.tl-item{position:relative;padding:66px 26px 0 0}
+.tl-item:last-child{padding-right:0}
+.tl-dot{position:absolute;top:16px;left:0;width:15px;height:15px;border:3px solid #15102a;background:var(--pink);border-radius:50%;box-shadow:0 0 0 1px var(--pink)}
+.tl-item:nth-child(2) .tl-dot{background:var(--orange);box-shadow:0 0 0 1px var(--orange)}
+.tl-item:nth-child(3) .tl-dot{background:var(--yellow);box-shadow:0 0 0 1px var(--yellow)}
+.tl-item:nth-child(4) .tl-dot{background:var(--cyan);box-shadow:0 0 0 1px var(--cyan)}
+.tl-year{font-family:var(--display);font-style:italic;font-size:clamp(30px,4vw,48px);line-height:1;margin-bottom:14px;color:var(--cream)}
+.tl-item h3{font-size:14px;margin:0 0 10px;letter-spacing:.02em}
+.tl-item p{font-size:12px;line-height:1.85;color:var(--muted);margin:0;max-width:24ch}
+.tl-tag{display:inline-block;margin-top:18px;font-size:8px;letter-spacing:.16em;padding:5px 8px;border:1px solid var(--line);color:rgba(255,244,214,.65)}
+
+/* ---------- 经典瞬间 ---------- */
+.gallery-sec{background:var(--ink)}
+.gallery-head{display:flex;align-items:flex-end;justify-content:space-between;gap:40px;margin-bottom:48px}
+.gallery-grid{display:grid;grid-template-columns:1.15fr .85fr;grid-template-rows:repeat(2,270px);gap:18px}
+.poster{position:relative;overflow:hidden;border:1px solid var(--line);isolation:isolate;background:#15172f;transition:transform .45s cubic-bezier(.16,1,.3,1),border-color .45s}
+.poster:hover{transform:translateY(-6px);border-color:rgba(255,244,214,.45)}
+.poster.big{grid-row:span 2}
+.poster-art{position:absolute;inset:0;z-index:-2;transition:transform .8s cubic-bezier(.16,1,.3,1)}
+.poster:hover .poster-art{transform:scale(1.045)}
+.poster::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 25%,rgba(7,9,24,.12) 50%,rgba(7,9,24,.9) 100%)}
+.poster-label{position:absolute;left:26px;right:26px;bottom:24px}
+.poster-label .num{font-family:var(--display);font-style:italic;font-size:11px;letter-spacing:.16em;color:var(--yellow);margin-bottom:8px;display:block}
+.poster-label h3{font-size:clamp(20px,2.8vw,32px);line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+.poster-label p{font-size:11px;line-height:1.7;color:rgba(255,244,214,.7);margin:0;max-width:42ch}
+.poster-corner{position:absolute;top:18px;right:18px;width:34px;height:34px;border:1px solid rgba(255,244,214,.45);display:grid;place-items:center;font-family:var(--display);font-style:italic;font-size:13px;color:var(--cream);backdrop-filter:blur(4px)}
+/* 海报 1：海岸 */
+.art-coast{background:linear-gradient(180deg,#23143c 0%,#7a2a58 42%,#ff8a5c 68%,#251b3d 69%,#0d1128 100%)}
+.art-coast .mini-sun{position:absolute;width:170px;height:170px;border-radius:50%;left:50%;top:20%;transform:translateX(-50%);background:linear-gradient(#ffe6a0,#ff4f87);-webkit-mask-image:repeating-linear-gradient(180deg,#000 0 12px,transparent 12px 16px);mask-image:repeating-linear-gradient(180deg,#000 0 12px,transparent 12px 16px)}
+.art-coast .mini-grid{position:absolute;left:-20%;right:-20%;bottom:-20%;height:55%;background-image:linear-gradient(rgba(62,230,210,.45) 1px,transparent 1px),linear-gradient(90deg,rgba(255,79,135,.4) 1px,transparent 1px);background-size:36px 24px;transform:perspective(180px) rotateX(55deg);transform-origin:top}
+.art-coast svg{position:absolute;bottom:28%;left:6%;width:150px;height:auto;filter:drop-shadow(0 8px 10px rgba(0,0,0,.4))}
+/* 海报 2：引擎 */
+.art-engine{background:radial-gradient(circle at 70% 30%,rgba(255,138,61,.45),transparent 45%),linear-gradient(135deg,#1b1734,#3a1a3d 60%,#12152c)}
+.art-engine .speed-line{position:absolute;height:1px;background:linear-gradient(90deg,transparent,var(--pink));right:0;opacity:.5}
+.art-engine svg{position:absolute;right:-8%;bottom:16%;width:82%;filter:drop-shadow(0 12px 14px rgba(0,0,0,.5))}
+/* 海报 3：电台 */
+.art-radio{background:linear-gradient(135deg,#10283b,#15152f 55%,#39183f)}
+.art-radio .tape{position:absolute;right:22px;top:50%;width:170px;height:108px;transform:translateY(-50%) rotate(-8deg);border:1px solid rgba(255,244,214,.45);border-radius:8px;background:rgba(10,14,34,.5);box-shadow:8px 10px 0 rgba(255,79,135,.12)}
+.tape::before,.tape::after{content:"";position:absolute;top:24px;width:38px;height:38px;border:6px solid var(--cream);border-radius:50%;background:var(--ink)}
+.tape::before{left:26px}.tape::after{right:26px}
+.tape .window{position:absolute;left:50%;top:24px;transform:translateX(-50%);width:54px;height:38px;border:1px solid rgba(255,244,214,.5);background:rgba(255,209,102,.18)}
+.art-radio .wave{position:absolute;left:0;right:0;bottom:18%;height:60px;display:flex;align-items:center;gap:4px;padding:0 24px;opacity:.55}
+.wave i{display:block;flex:1;background:var(--cyan);border-radius:2px;animation:wave 1.6s ease-in-out infinite alternate;height:20%}
+.wave i:nth-child(3n){animation-delay:-.5s}.wave i:nth-child(3n+1){animation-delay:-1s}
+@keyframes wave{to{height:100%}}
+
+/* ---------- 致敬 ---------- */
+.tribute{background:var(--pink);color:var(--ink);overflow:hidden}
+.tribute::before{content:"V";position:absolute;right:-3%;top:-28%;font-family:var(--display);font-style:italic;font-size:min(70vw,820px);line-height:1;color:transparent;-webkit-text-stroke:2px rgba(10,14,34,.13);pointer-events:none}
+.tribute-inner{position:relative;display:grid;grid-template-columns:160px 1fr;gap:50px;align-items:start}
+.tribute-badge{width:150px;height:150px;border:2px solid var(--ink);border-radius:50%;display:grid;place-content:center;text-align:center;transform:rotate(-9deg);box-shadow:7px 7px 0 rgba(10,14,34,.18)}
+.tribute-badge b{font-family:var(--display);font-style:italic;font-size:52px;line-height:.9}
+.tribute-badge span{font-size:8px;font-weight:900;letter-spacing:.18em;margin-top:6px}
+.tribute blockquote{margin:0;font-size:clamp(24px,3.8vw,46px);font-weight:900;line-height:1.35;letter-spacing:-.03em;max-width:22ch}
+.tribute cite{display:block;margin-top:24px;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+.tribute-line{height:1px;background:rgba(10,14,34,.3);margin:34px 0 0}
+
+/* ---------- CTA ---------- */
+.cta{background:var(--ink);text-align:center;overflow:hidden}
+.cta::before{content:"";position:absolute;left:50%;top:60%;width:900px;height:500px;transform:translate(-50%,-50%);background:radial-gradient(ellipse,rgba(255,79,135,.17),transparent 65%);pointer-events:none}
+.cta .section-kicker{justify-content:center}
+.cta .section-kicker::after{content:"";width:36px;height:1px;background:currentColor}
+.cta h2{font-size:clamp(36px,6vw,78px);line-height:1.05;letter-spacing:-.04em;margin:0 auto 20px;max-width:14ch}
+.cta h2 em{font-style:normal;color:var(--yellow)}
+.cta p{max-width:52ch;margin:0 auto 32px;color:var(--muted);font-size:14px;line-height:1.9}
+.cta-actions{display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
+.confetti-layer{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden}
+.confetti{position:absolute;top:-20px;width:8px;height:14px;animation:confettiFall var(--dur) cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes confettiFall{0%{transform:translate3d(0,-20px,0) rotate(0);opacity:1}100%{transform:translate3d(var(--x),105vh,0) rotate(var(--r));opacity:.2}}
+
+/* ---------- 页脚 ---------- */
+.footer{border-top:1px solid var(--line);background:var(--ink);padding:40px 0 32px}
+.footer-top{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.footer .brand-mark{font-size:18px}
+.footer-links{display:flex;gap:22px;font-size:10px;color:var(--muted);letter-spacing:.08em}
+.footer-links a:hover{color:var(--cream)}
+.footer-bottom{margin-top:28px;padding-top:20px;border-top:1px solid rgba(255,244,214,.08);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:9px;line-height:1.8;color:rgba(184,179,201,.6)}
+.footer-bottom b{color:rgba(255,244,214,.8)}
+/* ---------- 迷你音乐播放器 ---------- */
+.mini-player{position:fixed;right:24px;bottom:24px;z-index:80;width:340px;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid rgba(255,244,214,.18);border-radius:16px;background:rgba(10,14,34,.9);backdrop-filter:blur(20px);box-shadow:0 16px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);transition:border-color .3s,box-shadow .3s}
+.mini-player.playing{border-color:rgba(255,79,135,.5);box-shadow:0 16px 44px rgba(0,0,0,.4),0 0 24px rgba(255,79,135,.12)}
+.player-disc{position:relative;width:46px;height:46px;flex:none;border-radius:50%;background:repeating-radial-gradient(circle at center,#15172e 0 2px,#242642 3px 4px,#111329 5px 6px);border:1px solid rgba(255,244,214,.25);box-shadow:0 0 0 3px rgba(255,79,135,.08);animation:discSpin 7s linear infinite;animation-play-state:paused}
+.mini-player.playing .player-disc{animation-play-state:running}
+.player-disc::before{content:"";position:absolute;inset:14px;border-radius:50%;background:linear-gradient(135deg,var(--pink),var(--orange));box-shadow:0 0 10px rgba(255,79,135,.45)}
+.player-disc::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:var(--ink);transform:translate(-50%,-50%)}
+@keyframes discSpin{to{transform:rotate(360deg)}}
+.player-main{flex:1;min-width:0}
+.player-title{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:7px}
+.player-title span{flex:none;font-size:7px;letter-spacing:.16em;color:var(--pink);padding:2px 5px;border:1px solid rgba(255,79,135,.35);border-radius:4px}
+.player-range{display:block;width:100%;height:3px;margin:0;appearance:none;-webkit-appearance:none;border-radius:3px;outline:none;cursor:pointer;background:linear-gradient(90deg,var(--pink) var(--progress,0%),rgba(255,244,214,.14) var(--progress,0%))}
+.player-range::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:9px;height:9px;border-radius:50%;background:var(--cream);border:2px solid var(--pink);box-shadow:0 0 8px rgba(255,79,135,.5)}
+.player-range::-moz-range-thumb{width:7px;height:7px;border-radius:50%;background:var(--cream);border:2px solid var(--pink)}
+.player-times{display:flex;justify-content:space-between;margin-top:5px;font-size:8px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.player-controls{display:flex;align-items:center;gap:4px;flex:none}
+.player-btn{display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:50%;background:transparent;color:var(--cream);transition:background .2s,border-color .2s,transform .2s}
+.player-btn:hover{background:rgba(255,244,214,.08);border-color:var(--line)}
+.player-btn:active{transform:scale(.94)}
+.player-btn.primary{width:38px;height:38px;background:var(--cream);color:var(--ink)}
+.player-btn.primary:hover{background:var(--yellow)}
+.player-btn svg{width:15px;height:15px}
+.player-error{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);padding:6px 10px;border:1px solid rgba(251,113,133,.4);border-radius:7px;background:rgba(30,10,20,.94);color:#fda4af;font-size:10px;white-space:nowrap;display:none}
+.mini-player.error .player-error{display:block}
+@media(max-width:640px){.mini-player{right:16px;bottom:16px;width:310px;padding:10px 12px;gap:10px}.player-disc{width:40px;height:40px}.player-disc::before{inset:12px}.player-btn.primary{width:34px;height:34px}.player-btn{width:28px;height:28px}}
+@media(prefers-reduced-motion:reduce){.player-disc{animation:none!important}}
+
+.to-top{position:fixed;right:24px;bottom:112px;z-index:55;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(10,14,34,.8);color:var(--cream);display:grid;place-items:center;backdrop-filter:blur(10px);opacity:0;visibility:hidden;transform:translateY(10px);transition:.3s}
+.to-top.show{opacity:1;visibility:visible;transform:none}
+.to-top:hover{background:var(--pink);border-color:var(--pink)}
+.to-top svg{width:17px;height:17px}
+
+/* ---------- 响应式 ---------- */
+@media(max-width:960px){
+  .nav-links{gap:22px}
+  .intro-grid{grid-template-columns:1fr;gap:48px}
+  .timeline{grid-template-columns:1fr 1fr;row-gap:44px}
+  .timeline::before{display:none}
+  .tl-item{padding:0 0 0 30px}
+  .tl-dot{top:5px}
+  .gallery-grid{grid-template-columns:1fr 1fr;grid-template-rows:360px 260px}
+  .poster.big{grid-column:span 2;grid-row:auto}
+  .seal{width:120px;height:120px;right:4%;top:20%}
+  .seal b{font-size:48px}
+  .car{right:-4%;width:48vw;opacity:.9}
+}
+@media(max-width:720px){
+  .wrap{width:calc(100% - 32px)}
+  .section{padding:76px 0}
+  .nav-inner{width:calc(100% - 32px)}
+  .nav-links{position:fixed;top:64px;left:16px;right:16px;display:none;flex-direction:column;align-items:stretch;gap:0;padding:10px;background:rgba(10,14,34,.97);border:1px solid var(--line);backdrop-filter:blur(18px)}
+  .nav-links.open{display:flex}
+  .nav-links a{padding:14px 12px;border-bottom:1px solid rgba(255,244,214,.08)}
+  .nav-links a:last-child{border-bottom:0}
+  .nav-links a::after{display:none}
+  .nav-year{display:none}
+  .menu-btn{display:flex}
+  .hero{padding:110px 0 120px;align-items:flex-end;min-height:100dvh}
+  .hero::before{background:linear-gradient(180deg,rgba(6,8,25,.45),rgba(6,8,25,.15) 35%,rgba(6,8,25,.82) 78%)}
+  .hero-content{width:calc(100% - 32px)}
+  .hero-title .vice{font-size:clamp(62px,19vw,110px)}
+  .hero-title .city{font-size:clamp(76px,24vw,145px)}
+  .hero-title .stories{font-size:18px;margin-top:16px}
+  .hero-cn{font-size:16px;letter-spacing:.06em}
+  .hero-lead{font-size:12px;max-width:36ch}
+  .sun{width:64vw;right:2%;top:13%}
+  .seal{display:none}
+  .car{width:72vw;right:-16%;bottom:18%;opacity:.65}
+  .palm.left{width:135px;left:-35px;bottom:25%}
+  .palm.right{width:170px;right:-45px;bottom:25%}
+  .skyline{bottom:29%;height:110px}
+  .hero-bottom-inner{width:calc(100% - 32px)}
+  .hero-meta{display:none}
+  .intro-grid{gap:38px}
+  .stat{min-height:128px;padding:22px 18px}
+  .stat b{font-size:42px}
+  .stat span{font-size:9px;letter-spacing:.1em}
+  .timeline-head,.gallery-head{display:block}
+  .timeline-head .section-desc{margin-top:18px}
+  .timeline{grid-template-columns:1fr;row-gap:34px}
+  .tl-item{padding-right:0}
+  .tl-item p{max-width:52ch}
+  .gallery-grid{display:flex;flex-direction:column}
+  .poster{height:310px}
+  .poster.big{height:380px}
+  .poster-label{left:20px;right:20px;bottom:20px}
+  .tribute-inner{grid-template-columns:1fr;gap:32px}
+  .tribute-badge{width:100px;height:100px}
+  .tribute-badge b{font-size:36px}
+  .tribute blockquote{font-size:27px}
+  .cta h2{font-size:42px}
+  .footer-top{align-items:flex-start}
+  .footer-bottom{flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .reveal{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="GTAVCS 20周年首页">
+      <span class="brand-mark">VCS<b>20</b></span>
+      <span class="brand-sub">VICE CITY STORIES<br>ANNIVERSARY</span>
+    </a>
+    <nav class="nav-links" id="navLinks" aria-label="主导航">
+      <a href="#story">传奇序章</a>
+      <a href="#timeline">时间航线</a>
+      <a href="#moments">特别版预告</a>
+      <a href="#tribute">海岸致敬</a>
+    </nav>
+    <div class="nav-year"><span>2006</span><i></i><b>2026</b></div>
+    <button class="menu-btn" id="menuBtn" aria-label="展开导航" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+<section class="hero" id="hero">
+  <div class="stars" aria-hidden="true"></div>
+  <div class="sun" aria-hidden="true"></div>
+  <svg class="skyline" viewBox="0 0 1440 180" preserveAspectRatio="none" aria-hidden="true">
+    <g fill="#17142e">
+      <path d="M0 180V120h30V92h18v28h22V70h26v50h20v-32h28v32h26V54h16V36h14v18h12v126z"/>
+      <path d="M238 180V108h22V78h34v30h18v72zM338 180V92h26V64h20v28h26v88zM430 180V126h40V88h16v38h36v54zM552 180V72h18V48h18v24h20v108zM638 180V110h34V76h18v34h36v70zM758 180V94h22V62h30v32h24v86zM868 180V128h36V90h18v38h40v52zM996 180V78h28V50h18v28h20v102zM1094 180V114h42V84h20v30h32v66zM1220 180V96h26V66h24v30h30v84zM1332 180V132h36V98h18v34h54v48z"/>
+    </g>
+    <g fill="#ffd166" opacity=".65">
+      <path d="M63 80h4v6h-4zM81 80h4v6h-4zM63 94h4v6h-4zM81 94h4v6h-4zM354 76h4v6h-4zM368 76h4v6h-4zM564 86h4v6h-4zM580 86h4v6h-4zM1024 66h4v6h-4zM1042 66h4v6h-4zM1250 80h4v6h-4zM1264 80h4v6h-4z"/>
+    </g>
+  </svg>
+  <svg class="palm left" viewBox="0 0 220 380" aria-hidden="true">
+    <path d="M108 378c16-104 8-192-6-272" stroke="#100e20" stroke-width="15" fill="none" stroke-linecap="round"/>
+    <path d="M103 110C64 68 28 66 4 82c32 2 63 18 94 43-38-8-70-4-92 10 38-1 70 8 98 24-34 0-62 10-82 28 38-6 68-2 94 12-22 8-43 24-58 46 30-13 56-18 80-14-2-30 2-57 12-80z" fill="#100e20"/>
+    <path d="M103 110c8-50 36-78 72-85-26 20-47 44-63 78 38-30 70-42 98-34-34 14-62 34-85 62 42-12 74-10 98 4-40 0-72 12-98 30 32-2 60 4 82 20-38-8-68-6-94 6 14-28 14-56-10-81z" fill="#100e20"/>
+  </svg>
+  <svg class="palm right" viewBox="0 0 220 380" aria-hidden="true">
+    <path d="M108 378c16-104 8-192-6-272" stroke="#100e20" stroke-width="15" fill="none" stroke-linecap="round"/>
+    <path d="M103 110C64 68 28 66 4 82c32 2 63 18 94 43-38-8-70-4-92 10 38-1 70 8 98 24-34 0-62 10-82 28 38-6 68-2 94 12-22 8-43 24-58 46 30-13 56-18 80-14-2-30 2-57 12-80z" fill="#100e20"/>
+    <path d="M103 110c8-50 36-78 72-85-26 20-47 44-63 78 38-30 70-42 98-34-34 14-62 34-85 62 42-12 74-10 98 4-40 0-72 12-98 30 32-2 60 4 82 20-38-8-68-6-94 6 14-28 14-56-10-81z" fill="#100e20"/>
+  </svg>
+  <div class="ocean" aria-hidden="true"></div>
+  <div class="grid-floor" aria-hidden="true"></div>
+  <svg class="car" viewBox="0 0 520 190" aria-hidden="true">
+    <ellipse cx="265" cy="164" rx="235" ry="17" fill="#080a18" opacity=".55"/>
+    <path d="M38 137l22-38 96-17 54-49h119l66 52 67 16 23 34-8 18H46z" fill="#111126" stroke="#ff8a5c" stroke-width="2"/>
+    <path d="M164 81l46-40h97l49 40z" fill="#241b3d" stroke="#ffd166" stroke-width="1.5"/>
+    <path d="M266 41v40" stroke="#ffd166" stroke-width="2"/>
+    <path d="M44 112l91-13M392 101l74 16" stroke="#ff4f87" stroke-width="5"/>
+    <path d="M61 133h418" stroke="#3ee6d2" stroke-width="3" opacity=".65"/>
+    <circle cx="133" cy="146" r="35" fill="#0a0c1c" stroke="#ffd166" stroke-width="3"/>
+    <circle cx="133" cy="146" r="17" fill="#22223d" stroke="#ff8a5c" stroke-width="2"/>
+    <circle cx="400" cy="146" r="35" fill="#0a0c1c" stroke="#ffd166" stroke-width="3"/>
+    <circle cx="400" cy="146" r="17" fill="#22223d" stroke="#ff8a5c" stroke-width="2"/>
+    <path d="M476 111h18v10h-18z" fill="#fff4d6"/>
+    <path d="M27 113h18v10H27z" fill="#ff4f87"/>
+  </svg>
+
+  <div class="hero-content">
+    <div class="hero-eyebrow"><span class="dot"></span>20TH ANNIVERSARY · SPECIAL EDITION · COMING SOON</div>
+    <h1 class="hero-title"><span class="vice">Vice</span><span class="city">City</span><span class="stories">Stories</span></h1>
+    <p class="hero-cn">罪恶都市故事 · <span>20 周年特别版</span></p>
+    <p class="hero-lead">二十年，一座城市，一段即将重启的传奇。VCS 20 周年特别版本正在筹备中，全新内容与经典回忆，即将揭晓。</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#countdown">查看上线倒计时 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <button class="btn btn-ghost" id="celebrateBtn">点燃期待 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9z"/></svg></button>
+    </div>
+  </div>
+
+  <div class="seal" aria-label="二十周年特别版预告"><b>20</b><span>SPECIAL EDITION</span><i>COMING SOON</i></div>
+
+  <div class="hero-bottom">
+    <div class="hero-bottom-inner">
+      <div class="scroll-hint"><span class="mouse"></span>SCROLL TO CRUISE</div>
+      <div class="hero-meta"><div><b>VICTOR VANCE</b>故事主角</div><div><b>VICE CITY, 1984</b>故事舞台</div><div><b>PSP / PS2</b>经典平台</div></div>
+    </div>
+  </div>
+</section>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <div class="marquee-group"><span>VICE CITY STORIES</span><i></i><span>20TH SPECIAL EDITION</span><i></i><span>COMING SOON</span><i></i><span>WELCOME TO 1984</span><i></i><span>罪恶都市故事 · 特别版预告</span><i></i></div>
+    <div class="marquee-group"><span>VICE CITY STORIES</span><i></i><span>20TH SPECIAL EDITION</span><i></i><span>COMING SOON</span><i></i><span>WELCOME TO 1984</span><i></i><span>罪恶都市故事 · 特别版预告</span><i></i></div>
+  </div>
+</div>
+
+<section class="countdown-sec" id="countdown">
+  <div class="wrap countdown-inner reveal">
+    <div class="section-kicker">Countdown · 上线倒计时</div>
+    <h2 class="section-title">特别版，<span class="outline">正在靠近。</span></h2>
+    <p class="section-desc" style="margin:0 auto">距离 2026 年 12 月 15 日 00:00 正式发布</p>
+    <div class="countdown-grid">
+      <div class="countdown-cell"><b id="cd-days">--</b><span>天 DAYS</span></div>
+      <div class="countdown-cell"><b id="cd-hours">--</b><span>时 HOURS</span></div>
+      <div class="countdown-cell"><b id="cd-minutes">--</b><span>分 MIN</span></div>
+      <div class="countdown-cell"><b id="cd-seconds">--</b><span>秒 SEC</span></div>
+    </div>
+    <p class="countdown-note">VCS 20 周年特别版 · 2026.12.15 · 敬请期待</p>
+  </div>
+</section>
+
+<section class="section intro" id="story">
+  <div class="wrap intro-grid">
+    <div class="intro-copy reveal">
+      <div class="section-kicker">The Prequel · 传奇序章</div>
+      <h2 class="section-title">传奇，即将翻开<br><span class="outline">新的篇章。</span></h2>
+      <p>1984 年的 Vice City，留给我们的不只是回忆。如今，<strong>VCS 20 周年特别版本</strong>正在筹备中，那座熟悉的海岸之城，即将以全新的姿态回归。</p>
+      <p>从经典场景到视听体验，从街头引擎到电台旋律——我们将带着二十年的热爱，重新打磨每一个细节。更多内容，将在正式公布时揭晓。</p>
+      <div class="intro-sign"><div class="monogram">V</div><div><b>VICE CITY STORIES</b><span>A FAN TRIBUTE · 非官方粉丝致敬</span></div></div>
+    </div>
+    <div class="stat-grid reveal">
+      <div class="stat"><b>20</b><span>周年纪念</span><em>YEARS ANNIVERSARY</em></div>
+      <div class="stat"><b>SP</b><span>特别版本</span><em>SPECIAL EDITION</em></div>
+      <div class="stat"><b>2026</b><span>即将揭晓</span><em>COMING THIS YEAR</em></div>
+      <div class="stat"><b>SOON</b><span>敬请期待</span><em>STAY TUNED</em></div>
+    </div>
+  </div>
+</section>
+
+<section class="section timeline-sec" id="timeline">
+  <div class="wrap">
+    <div class="timeline-head reveal">
+      <div><div class="section-kicker">Timeline · 预告航线</div><h2 class="section-title">从回忆，到新的倒计时。</h2></div>
+      <p class="section-desc">没有漫长的等待，只有越来越近的期待。每一次预热，都是通往特别版的一步。</p>
+    </div>
+    <div class="timeline">
+      <article class="tl-item reveal"><span class="tl-dot"></span><div class="tl-year">NOW</div><h3>预热正式开启</h3><p>20 周年特别版预告上线，记忆开始加速，属于海岸之城的新篇章即将开始。</p><span class="tl-tag">THE BEGINNING</span></article>
+      <article class="tl-item reveal"><span class="tl-dot"></span><div class="tl-year">12.13</div><h3>预告首次公布</h3><p>特别版信息正式揭晓，更多细节将陆续公开，请持续关注我们的公告。</p><span class="tl-tag">STAY TUNED</span></article>
+      <article class="tl-item reveal"><span class="tl-dot"></span><div class="tl-year">12.15</div><h3>特别版本发布</h3><p>2026 年 12 月 15 日，VCS 20 周年特别版本正式发布，Vice City 的霓虹再次点亮。</p><span class="tl-tag">LAUNCH DAY</span></article>
+      <article class="tl-item reveal"><span class="tl-dot"></span><div class="tl-year">∞</div><h3>精彩仍将继续</h3><p>感谢每一位玩家与创作者，让这座城市的热爱跨越时间，永不落幕。</p><span class="tl-tag">TO BE CONTINUED</span></article>
+    </div>
+  </div>
+</section>
+
+<section class="section gallery-sec" id="moments">
+  <div class="wrap">
+    <div class="gallery-head reveal">
+      <div><div class="section-kicker">Postcards · 特别版预告</div><h2 class="section-title">寄自海岸线的<br><span class="outline">三张预告明信片。</span></h2></div>
+      <p class="section-desc">在特别版正式到来之前，先寄出三张来自 1984 的明信片。每一张，都藏着新篇章的线索。</p>
+    </div>
+    <div class="gallery-grid">
+      <article class="poster big reveal">
+        <div class="poster-art art-coast">
+          <div class="mini-sun"></div>
+          <svg viewBox="0 0 220 380" aria-hidden="true"><path d="M108 378c16-104 8-192-6-272" stroke="#100e20" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M103 110C64 68 28 66 4 82c32 2 63 18 94 43-38-8-70-4-92 10 38-1 70 8 98 24-34 0-62 10-82 28 38-6 68-2 94 12-22 8-43 24-58 46 30-13 56-18 80-14-2-30 2-57 12-80zM103 110c8-50 36-78 72-85-26 20-47 44-63 78 38-30 70-42 98-34-34 14-62 34-85 62 42-12 74-10 98 4-40 0-72 12-98 30 32-2 60 4 82 20-38-8-68-6-94 6 14-28 14-56-10-81z" fill="#100e20"/></svg>
+          <div class="mini-grid"></div>
+        </div>
+        <span class="poster-corner">01</span>
+        <div class="poster-label"><span class="num">POSTCARD / 01</span><h3>20 周年，<br>新的起点</h3><p>一座城市的记忆，即将以特别版形式重新开启。这一次，我们一起见证。</p></div>
+      </article>
+      <article class="poster reveal">
+        <div class="poster-art art-engine">
+          <span class="speed-line" style="top:25%;width:45%"></span><span class="speed-line" style="top:38%;width:70%"></span><span class="speed-line" style="top:52%;width:35%"></span><span class="speed-line" style="top:65%;width:60%"></span>
+          <svg viewBox="0 0 520 190" aria-hidden="true"><path d="M38 137l22-38 96-17 54-49h119l66 52 67 16 23 34-8 18H46z" fill="#0d0f22" stroke="#ff8a5c" stroke-width="2"/><path d="M164 81l46-40h97l49 40z" fill="#241b3d" stroke="#ffd166" stroke-width="1.5"/><path d="M44 112l91-13M392 101l74 16" stroke="#ff4f87" stroke-width="5"/><circle cx="133" cy="146" r="35" fill="#0a0c1c" stroke="#ffd166" stroke-width="3"/><circle cx="400" cy="146" r="35" fill="#0a0c1c" stroke="#ffd166" stroke-width="3"/></svg>
+        </div>
+        <span class="poster-corner">02</span>
+        <div class="poster-label"><span class="num">POSTCARD / 02</span><h3>经典世界，再次出发</h3><p>熟悉的海岸线、街头与引擎声，将在特别版中再次相遇。</p></div>
+      </article>
+      <article class="poster reveal">
+        <div class="poster-art art-radio">
+          <div class="tape"><span class="window"></span></div>
+          <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <span class="poster-corner">03</span>
+        <div class="poster-label"><span class="num">POSTCARD / 03</span><h3>全新视听，焕新而来</h3><p>更多细节、更多惊喜，将在 12 月 15 日发布当天正式揭晓。</p></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section tribute" id="tribute">
+  <div class="wrap tribute-inner reveal">
+    <div class="tribute-badge"><b>20</b><span>FAN TRIBUTE</span></div>
+    <div>
+      <blockquote>“献给每一个曾在 1984 年迷路，却舍不得离开 Vice City 的人。”</blockquote>
+      <cite>To the city that never sleeps · 献给那座不眠之城</cite>
+      <div class="tribute-line"></div>
+    </div>
+  </div>
+</section>
+
+<section class="section cta" id="celebrate">
+  <div class="wrap reveal">
+    <div class="section-kicker">Launching December 15</div>
+    <h2>12 月 15 日，<br><em>准时点亮。</em></h2>
+    <p>VCS 20 周年特别版本即将发布。先点燃属于你的期待，也欢迎把这份预告分享给同样热爱 Vice City 的朋友。</p>
+    <div class="cta-actions">
+      <button class="btn btn-primary" id="shareBtn">分享这份期待 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg></button>
+      <a class="btn btn-ghost" href="#countdown">查看上线倒计时 ↑</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <a class="brand" href="#top"><span class="brand-mark">VCS<b>20</b></span><span class="brand-sub">VICE CITY STORIES<br>20TH ANNIVERSARY</span></a>
+      <div class="footer-links"><a href="#story">序章</a><a href="#timeline">时间线</a><a href="#moments">明信片</a><a href="#tribute">致敬</a></div>
+    </div>
+    <div class="footer-bottom">
+      <span><b>GTAVCS 20TH</b> · 2006—2026 · 非官方粉丝致敬页面</span>
+      <span>Grand Theft Auto、Vice City Stories 及相关商标归 Rockstar Games / Take-Two Interactive 所有。本页仅作周年纪念与粉丝交流，不含游戏资源。</span>
+    </div>
+  </div>
+</footer>
+
+<div class="mini-player" id="miniPlayer">
+  <div class="player-error">音频加载失败，请检查 MP3 文件</div>
+  <div class="player-disc" id="playerDisc" aria-hidden="true"></div>
+  <div class="player-main">
+    <div class="player-title">12月13日 <span>VCS 20TH</span></div>
+    <input type="range" id="playerProgress" class="player-range" min="0" max="100" value="0" step="0.1" aria-label="播放进度">
+    <div class="player-times"><span id="playerCurrent">00:00</span><span id="playerDuration">00:00</span></div>
+  </div>
+  <div class="player-controls">
+    <button class="player-btn primary" id="playerPlay" aria-label="播放音乐"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+    <button class="player-btn" id="playerMute" aria-label="静音"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  </div>
+</div>
+<audio id="bgm" src="12月13日.mp3" preload="metadata"></audio>
+
+<button class="to-top" id="toTop" aria-label="回到顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+
+<script>
+(function(){
+  var nav=document.getElementById('nav');
+  var toTop=document.getElementById('toTop');
+  function onScroll(){
+    nav.classList.toggle('scrolled',window.scrollY>40);
+    toTop.classList.toggle('show',window.scrollY>600);
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});onScroll();
+  toTop.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});});
+
+  var menuBtn=document.getElementById('menuBtn'),navLinks=document.getElementById('navLinks');
+  menuBtn.addEventListener('click',function(){
+    var open=navLinks.classList.toggle('open');
+    menuBtn.setAttribute('aria-expanded',String(open));
+  });
+  navLinks.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){navLinks.classList.remove('open');menuBtn.setAttribute('aria-expanded','false');});});
+
+  var reveals=document.querySelectorAll('.reveal');
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}});
+    },{threshold:.12,rootMargin:'0px 0px -40px 0px'});
+    reveals.forEach(function(el,i){el.style.transitionDelay=(i%3)*90+'ms';io.observe(el);});
+  }else{reveals.forEach(function(el){el.classList.add('in');});}
+
+  var hero=document.getElementById('hero');
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var fine=window.matchMedia('(pointer: fine)').matches;
+  if(!reduce&&fine&&window.innerWidth>720){
+    hero.addEventListener('mousemove',function(e){
+      var x=(e.clientX/window.innerWidth-.5)*2;
+      var y=(e.clientY/window.innerHeight-.5)*2;
+      document.querySelector('.sun').style.translate=(x*10)+'px '+(y*6)+'px';
+      document.querySelector('.car').style.marginLeft=(x*12)+'px';
+      document.querySelector('.palm.left').style.marginLeft=(x*-8)+'px';
+      document.querySelector('.palm.right').style.marginRight=(x*-8)+'px';
+    });
+  }
+
+  var colors=['#ff4f87','#ff8a3d','#ffd166','#3ee6d2','#fff4d6'];
+  function celebrate(){
+    if(reduce)return;
+    var layer=document.getElementById('confettiLayer');
+    for(var i=0;i<64;i++){
+      (function(i){
+        var p=document.createElement('span');
+        p.className='confetti';
+        p.style.left=(10+Math.random()*80)+'vw';
+        p.style.background=colors[i%colors.length];
+        p.style.setProperty('--x',(Math.random()*260-130)+'px');
+        p.style.setProperty('--r',(Math.random()*900-450)+'deg');
+        p.style.setProperty('--dur',(2.6+Math.random()*2.2)+'s');
+        p.style.animationDelay=(Math.random()*.7)+'s';
+        p.style.width=(5+Math.random()*6)+'px';
+        p.style.height=(8+Math.random()*10)+'px';
+        layer.appendChild(p);
+        setTimeout(function(){p.remove();},5600);
+      })(i);
+    }
+  }
+  document.getElementById('celebrateBtn').addEventListener('click',celebrate);
+
+  // 上线倒计时：修改下面的日期即可调整发布时间（UTC+8）
+  var launchDate = new Date('2026-12-15T00:00:00+08:00').getTime();
+  function updateCountdown(){
+    var diff = Math.max(0, launchDate - Date.now());
+    var days = Math.floor(diff / 86400000);
+    var hours = Math.floor((diff % 86400000) / 3600000);
+    var minutes = Math.floor((diff % 3600000) / 60000);
+    var seconds = Math.floor((diff % 60000) / 1000);
+    var set = function(id, val){ var el = document.getElementById(id); if (el) el.textContent = String(val).padStart(2, '0'); };
+    set('cd-days', days); set('cd-hours', hours); set('cd-minutes', minutes); set('cd-seconds', seconds);
+    if (diff <= 0) {
+      var note = document.querySelector('.countdown-note');
+      if (note) note.textContent = '特别版本已正式发布 · 感谢等待';
+    }
+  }
+  updateCountdown();
+  setInterval(updateCountdown, 1000);
+
+  // 分享预告
+  var shareBtn = document.getElementById('shareBtn');
+  if (shareBtn) shareBtn.addEventListener('click', async function(){
+    var data = { title: 'VCS 20周年特别版 · 12月15日发布', text: 'Vice City 的霓虹即将再次点亮，一起期待 VCS 20 周年特别版！', url: location.href };
+    try {
+      if (navigator.share) {
+        await navigator.share(data);
+      } else if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(location.href);
+        shareBtn.textContent = '链接已复制';
+        setTimeout(function(){ shareBtn.innerHTML = '分享这份期待 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>'; }, 2200);
+      } else {
+        window.prompt('复制下面的链接分享给朋友：', location.href);
+      }
+    } catch (e) { /* 用户取消分享时忽略 */ }
+  });
+
+  // 迷你音乐播放器
+  var audio = document.getElementById('bgm');
+  var miniPlayer = document.getElementById('miniPlayer');
+  var playBtn = document.getElementById('playerPlay');
+  var muteBtn = document.getElementById('playerMute');
+  var progress = document.getElementById('playerProgress');
+  var currentEl = document.getElementById('playerCurrent');
+  var durationEl = document.getElementById('playerDuration');
+  audio.volume = 0.65;
+
+  function formatTime(sec){
+    if (!isFinite(sec) || sec < 0) return '00:00';
+    var m = Math.floor(sec / 60);
+    var s = Math.floor(sec % 60);
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+  function setPlayIcon(playing){
+    playBtn.innerHTML = playing
+      ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+    playBtn.setAttribute('aria-label', playing ? '暂停音乐' : '播放音乐');
+  }
+  function togglePlay(){
+    if (audio.paused) {
+      audio.play().catch(function(){
+        // 部分浏览器/无头环境会拒绝播放，但不代表文件损坏；保持可重试状态
+        miniPlayer.classList.remove('error');
+      });
+    } else {
+      audio.pause();
+    }
+  }
+  playBtn.addEventListener('click', togglePlay);
+  document.getElementById('playerDisc').addEventListener('click', togglePlay);
+  audio.addEventListener('play', function(){ miniPlayer.classList.add('playing'); setPlayIcon(true); });
+  audio.addEventListener('pause', function(){ miniPlayer.classList.remove('playing'); setPlayIcon(false); });
+  audio.addEventListener('loadedmetadata', function(){
+    durationEl.textContent = formatTime(audio.duration);
+    if (audio.duration === Infinity) audio.currentTime = 1e101;
+  });
+  audio.addEventListener('durationchange', function(){ durationEl.textContent = formatTime(audio.duration); });
+  audio.addEventListener('timeupdate', function(){
+    var pct = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
+    progress.value = pct;
+    progress.style.setProperty('--progress', pct + '%');
+    currentEl.textContent = formatTime(audio.currentTime);
+  });
+  audio.addEventListener('ended', function(){
+    miniPlayer.classList.remove('playing');
+    setPlayIcon(false);
+    progress.value = 0;
+    progress.style.setProperty('--progress', '0%');
+    currentEl.textContent = '00:00';
+  });
+  audio.addEventListener('error', function(){ miniPlayer.classList.add('error'); setPlayIcon(false); });
+  progress.addEventListener('input', function(){
+    if (audio.duration) audio.currentTime = (Number(progress.value) / 100) * audio.duration;
+    progress.style.setProperty('--progress', progress.value + '%');
+  });
+  muteBtn.addEventListener('click', function(){
+    audio.muted = !audio.muted;
+    muteBtn.innerHTML = audio.muted
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+    muteBtn.setAttribute('aria-label', audio.muted ? '取消静音' : '静音');
+  });
+})();
+</script>
+</body>
+</html>
