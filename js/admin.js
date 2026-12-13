@@ -1,5 +1,5 @@
 import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js';
-import { getMe, avatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme } from './ui.js';
+import { getMe, avatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -814,21 +814,38 @@ async function openTopicEditor(id, afterSave) {
 }
 
 /* ---------------- 资源分类 / 论坛板块 ---------------- */
-/** 两个页面共用的新增表单 */
-function openCatForm(kind) {
+/** 两个页面共用的新增 / 编辑表单；板块介绍用带格式工具栏的富文本 */
+function openCatForm(kind, item = null) {
   const board = kind === 'board';
+  const editing = !!item;
+  const fields = [
+    { name: 'name', label: board ? '板块名称' : '分类名称', placeholder: board ? '例如：素材交流' : '例如：摄影素材', default: item?.name || '' },
+  ];
+  if (!editing) {
+    fields.push({ name: 'slug', label: '英文标识', placeholder: '小写字母与连字符，如 share' });
+  }
+  fields.push(
+    { name: 'icon', label: '图标标识（可选）', placeholder: '留空则使用默认图标', default: item?.icon || '' },
+    { name: 'color', label: '主题色', placeholder: board ? '#22d3ee' : '#7c5cff', default: item?.color || (board ? '#22d3ee' : '#7c5cff') },
+    board
+      ? { name: 'description', label: '板块介绍', type: 'rich', placeholder: '一句话说明这个板块，可用工具栏加粗、斜体或插入链接', default: item?.description || '' }
+      : { name: 'description', label: '描述', placeholder: '一句话说明这个分类', default: item?.description || '' },
+  );
+
   openFormModal({
-    title: board ? '新增论坛板块' : '新增资源分类',
-    fields: [
-      { name: 'name', label: board ? '板块名称' : '分类名称', placeholder: board ? '例如：素材交流' : '例如：摄影素材' },
-      { name: 'slug', label: '英文标识', placeholder: '小写字母与连字符，如 share' },
-      { name: 'icon', label: '图标标识（可选）', placeholder: '留空则使用默认图标', default: '' },
-      { name: 'color', label: '主题色', placeholder: board ? '#22d3ee' : '#7c5cff', default: board ? '#22d3ee' : '#7c5cff' },
-      { name: 'description', label: '描述', placeholder: board ? '一句话说明这个板块' : '一句话说明这个分类' },
-    ],
+    title: board
+      ? (editing ? '编辑论坛板块' : '新增论坛板块')
+      : (editing ? '编辑资源分类' : '新增资源分类'),
+    fields,
     onSubmit: async (v) => {
-      await post(board ? '/api/admin/boards' : '/api/admin/categories', v);
-      toast(board ? '板块已创建' : '分类已创建', 'success');
+      if (board && (v.description || '').length > 1000) throw new Error('板块介绍过长，最多 1000 个字符');
+      if (editing) {
+        await patch(`/api/admin/${board ? 'boards' : 'categories'}/${item.id}`, v);
+        toast(board ? '板块已更新' : '分类已更新', 'success');
+      } else {
+        await post(board ? '/api/admin/boards' : '/api/admin/categories', v);
+        toast(board ? '板块已创建' : '分类已创建', 'success');
+      }
       board ? renderBoards() : renderCategories();
     },
   });
@@ -885,11 +902,16 @@ async function renderBoards() {
             <td><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${b.color}18;border:1px solid ${b.color}35;margin-right:8px">${boardIcon(b)}</span>${escapeHtml(b.name)}</td>
             <td class="mono text-3" style="font-size:11.5px">${escapeHtml(b.slug)}</td>
             <td class="mono text-3" style="font-size:11.5px">${b.topic_count} / ${b.post_count}</td>
-            <td style="text-align:right">${isAdmin ? `<button class="mini-btn danger" data-bdel="${b.id}" data-n="${b.topic_count}">删除</button>` : '—'}</td>
+            <td style="text-align:right">${isAdmin ? `<button class="mini-btn" data-bedit="${b.id}">编辑</button><button class="mini-btn danger" data-bdel="${b.id}" data-n="${b.topic_count}">删除</button>` : '—'}</td>
           </tr>`).join('')}</tbody>
         </table>
       </div>
     </div>`;
+
+  document.querySelectorAll('[data-bedit]').forEach((b) => b.addEventListener('click', () => {
+    const board = d.boards.find((x) => String(x.id) === b.dataset.bedit);
+    if (board) openCatForm('board', board);
+  }));
 
   document.querySelectorAll('[data-bdel]').forEach((b) => b.addEventListener('click', async () => {
     if (Number(b.dataset.n) > 0) return toast('该板块下仍有主题，无法删除', 'error');
@@ -1353,9 +1375,11 @@ function openFormModal({ title, fields, onSubmit }) {
         ${fields.map((f) => `
           <div class="field">
             <label class="label">${escapeHtml(f.label)}</label>
-            ${f.type === 'textarea'
-              ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
-              : `<input class="input" data-f="${f.name}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(f.default || '')}">`}
+            ${f.type === 'rich'
+              ? richTextField(f.name, f.default || '', f.placeholder || '')
+              : f.type === 'textarea'
+                ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
+                : `<input class="input" data-f="${f.name}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(f.default || '')}">`}
           </div>`).join('')}
       </div>
       <div class="modal-actions">
@@ -1364,11 +1388,12 @@ function openFormModal({ title, fields, onSubmit }) {
       </div>
     </div>`;
   document.body.appendChild(mask);
+  mountRichText(mask);
   const close = () => mask.remove();
   mask.querySelector('[data-x]').onclick = close;
   mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
   mask.querySelector('[data-ok]').onclick = async () => {
-    const v = {};
+    const v = { ...readRichText(mask) };
     mask.querySelectorAll('[data-f]').forEach((el) => { v[el.dataset.f] = el.value.trim(); });
     try {
       await onSubmit(v);

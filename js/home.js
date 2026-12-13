@@ -1,4 +1,4 @@
-import { api, get, post, escapeHtml, fmtNum, timeAgo, toast } from './api.js';
+import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js';
 import { initLayout, avatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
@@ -64,7 +64,7 @@ function render(d) {
         <span class="rf-board-ico">${boardIcon(b, 18)}</span>
         <span style="min-width:0">
           <span class="rf-board-name" style="display:block">${escapeHtml(b.name)}</span>
-          <span class="rf-board-desc">${escapeHtml(b.description || '进入板块查看讨论')}</span>
+          <span class="rf-board-desc">${sanitizeHtml(b.description || '进入板块查看讨论', { inline: true })}</span>
         </span>
         <span class="rf-board-nums">
           <span><b>${fmtNum(b.topics)}</b>主题</span>

@@ -1,4 +1,4 @@
-import { get, escapeHtml, fmtNum, timeAgo, debounce, toast } from './api.js';
+import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js';
 import { initLayout, avatarHtml, pagination, icon, boardIcon, topicBadges, getSiteMeta } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
@@ -27,7 +27,7 @@ function renderBoards() {
         <span class="rf-board-ico">${boardIcon(b, 18)}</span>
         <span style="min-width:0">
           <span class="rf-board-name" style="display:block">${escapeHtml(b.name)}</span>
-          <span class="rf-board-desc">${escapeHtml(b.description || '')}</span>
+          <span class="rf-board-desc">${sanitizeHtml(b.description || '', { inline: true })}</span>
         </span>
         <span class="rf-board-nums">
           <span><b>${fmtNum(b.topicCount)}</b>主题</span>
@@ -120,7 +120,7 @@ function syncFilter() {
 function syncDesc() {
   const b = boards.find((x) => x.slug === state.board);
   $('#forum-desc').textContent = b
-    ? `${b.name} · ${b.description}`
+    ? `${b.name} · ${plainText(b.description)}`
     : `${boards.length} 个板块 · ${fmtNum(totalTopics)} 个主题 · ${fmtNum(totalPosts)} 条发言`;
   document.title = (b ? b.name : '社区论坛') + ' — Nebula Hub';
 }

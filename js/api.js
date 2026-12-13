@@ -140,7 +140,137 @@ export function debounce(fn, ms = 300) {
   };
 }
 
-/* ---------------- Markdown（安全渲染） ---------------- */
+/* ---------------- HTML 白名单净化 ---------------- */
+
+// 正文里的 HTML 只保留白名单内的标签与属性：未收录的标签会被拆掉（保留文字），
+// 脚本 / 样式 / 表单 / 内嵌框架等危险标签连同内容整段丢弃。
+const HTML_ALLOWED_TAGS = new Set([
+  'a', 'abbr', 'article', 'aside', 'audio', 'b', 'blockquote', 'br', 'caption', 'code', 'col', 'colgroup',
+  'dd', 'del', 'details', 'div', 'dl', 'dt', 'em', 'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3', 'h4',
+  'h5', 'h6', 'header', 'hr', 'i', 'img', 'ins', 'kbd', 'li', 'main', 'mark', 'nav', 'ol', 'p', 'picture',
+  'pre', 's', 'section', 'small', 'source', 'span', 'strong', 'sub', 'summary', 'sup', 'table', 'tbody',
+  'td', 'tfoot', 'th', 'thead', 'tr', 'u', 'ul', 'video',
+]);
+
+const HTML_INLINE_TAGS = new Set([
+  'a', 'abbr', 'b', 'br', 'code', 'del', 'em', 'i', 'ins', 'kbd', 'mark', 's', 'small', 'span', 'strong',
+  'sub', 'sup', 'u',
+]);
+
+const HTML_DROP_TAGS = new Set([
+  'applet', 'base', 'button', 'embed', 'form', 'frame', 'frameset', 'iframe', 'input', 'link', 'math', 'meta',
+  'noscript', 'object', 'option', 'script', 'select', 'style', 'svg', 'template', 'textarea',
+]);
+
+const HTML_GLOBAL_ATTRS = new Set(['class', 'title', 'align', 'lang', 'dir']);
+
+const HTML_TAG_ATTRS = {
+  a: ['href', 'target', 'rel'],
+  img: ['src', 'alt', 'width', 'height', 'loading'],
+  video: ['src', 'poster', 'controls', 'width', 'height'],
+  audio: ['src', 'controls'],
+  source: ['src', 'type'],
+  td: ['colspan', 'rowspan'],
+  th: ['colspan', 'rowspan', 'scope'],
+  ol: ['start', 'type'],
+  table: ['border', 'cellpadding', 'cellspacing'],
+};
+
+const HTML_STYLE_PROPS = new Set([
+  'color', 'background-color', 'font-weight', 'font-style', 'font-size', 'font-family', 'line-height',
+  'text-align', 'text-decoration', 'text-indent', 'letter-spacing', 'margin', 'margin-top', 'margin-bottom',
+  'margin-left', 'margin-right', 'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
+  'border', 'border-color', 'border-width', 'border-style', 'border-radius', 'width', 'height', 'max-width',
+  'vertical-align', 'float', 'list-style-type',
+]);
+
+/** 只接受 http(s) / 相对地址，挡掉 javascript:、data: 等可执行协议 */
+function safeUrl(value) {
+  const v = String(value ?? '').replace(/[\u0000-\u0020\u00a0]+/g, '').toLowerCase();
+  if (!v) return false;
+  return !/^(javascript|vbscript|data|file|blob):/.test(v);
+}
+
+/** 过滤 style：只保留白名单属性，并拒绝 url()/expression 等可执行写法 */
+function cleanStyle(raw) {
+  const kept = [];
+  String(raw ?? '').split(';').forEach((decl) => {
+    const i = decl.indexOf(':');
+    if (i < 0) return;
+    const prop = decl.slice(0, i).trim().toLowerCase();
+    const val = decl.slice(i + 1).trim();
+    if (!HTML_STYLE_PROPS.has(prop) || !val) return;
+    if (/[;"'<>\\]|url\s*\(|expression\s*\(|javascript:|@import/i.test(val)) return;
+    kept.push(`${prop}:${val}`);
+  });
+  return kept.join(';');
+}
+
+function cleanHtmlAttributes(el, tag) {
+  [...el.attributes].forEach((attr) => {
+    const name = attr.name.toLowerCase();
+    if (name === 'style') {
+      const style = cleanStyle(attr.value);
+      if (style) el.setAttribute('style', style);
+      else el.removeAttribute('style');
+      return;
+    }
+    if (name.startsWith('on')) { el.removeAttribute(name); return; }
+    if (name === 'href' || name === 'src' || name === 'poster') {
+      if (!safeUrl(attr.value)) el.removeAttribute(name);
+      return;
+    }
+    if (HTML_GLOBAL_ATTRS.has(name)) return;
+    if ((HTML_TAG_ATTRS[tag] || []).includes(name)) return;
+    el.removeAttribute(name);
+  });
+}
+
+/**
+ * 白名单净化 HTML。
+ * inline=true 时只保留行内标签（用于板块介绍这类嵌在 <span> 里的文本）。
+ */
+export function sanitizeHtml(html, { inline = false } = {}) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(html ?? '');
+  const allowed = inline ? HTML_INLINE_TAGS : HTML_ALLOWED_TAGS;
+
+  const walk = (parent) => {
+    [...parent.childNodes].forEach((node) => {
+      if (node.nodeType === 8) { node.remove(); return; }   // 注释
+      if (node.nodeType !== 1) return;
+      const tag = node.tagName.toLowerCase();
+      if (HTML_DROP_TAGS.has(tag)) { node.remove(); return; }
+      if (!allowed.has(tag)) { walk(node); node.replaceWith(...node.childNodes); return; }
+      cleanHtmlAttributes(node, tag);
+      if (tag === 'a') {
+        node.setAttribute('rel', 'noopener noreferrer nofollow');
+        if (node.getAttribute('target')) node.setAttribute('target', '_blank');
+      }
+      walk(node);
+    });
+  };
+  walk(tpl.content);
+  return tpl.innerHTML;
+}
+
+/** 取纯文本（用于 title / meta description 这类不能放标签的位置） */
+export function plainText(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(html ?? '');
+  return (tpl.content.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+/* ---------------- Markdown（安全渲染，支持内嵌 HTML） ---------------- */
+
+// 以这些标签开头的行按“块级 HTML”原样输出，不参与 Markdown 分段
+const MD_BLOCK_HTML_TAGS = new Set([
+  'article', 'aside', 'audio', 'blockquote', 'caption', 'colgroup', 'dd', 'details', 'div', 'dl', 'dt',
+  'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'iframe', 'li',
+  'main', 'nav', 'ol', 'p', 'picture', 'pre', 'script', 'section', 'style', 'summary', 'table', 'tbody',
+  'td', 'tfoot', 'th', 'thead', 'tr', 'ul', 'video',
+]);
+
 const inlineMd = (t) => t
   .replace(/`([^`\n]+)`/g, '<code>$1</code>')
   .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
@@ -150,14 +280,57 @@ const inlineMd = (t) => t
 
 export function md(src) {
   if (!src) return '';
-  let s = String(src).replace(/\r\n/g, '\n');
+  let s = String(src).replace(/\r\n?/g, '\n');
+
+  // HTML 注释整段丢弃
+  s = s.replace(/<!--[\s\S]*?-->/g, '');
+
   const codes = [];
 
-  // 提取代码块
+  // 代码块先抽离，避免内部内容被 Markdown / HTML 处理
   s = s.replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
     const L = lang ? `<span class="code-lang">${escapeHtml(lang)}</span>` : '';
     codes.push(`<pre class="code-block">${L}<code>${escapeHtml(code.replace(/\n$/, ''))}</code></pre>`);
     return `\n\u0000CODE${codes.length - 1}\u0000\n`;
+  });
+
+  // 行内代码同样抽离，保证代码里的 <b> 之类写法原样显示
+  s = s.replace(/`([^`\n]+)`/g, (_, code) => {
+    codes.push(`<code>${escapeHtml(code)}</code>`);
+    return `\u0000CODE${codes.length - 1}\u0000`;
+  });
+
+  // 块级 HTML 整体保留，不参与 Markdown 分段
+  const blocks = [];
+  const input = s.split('\n');
+  const kept = [];
+  for (let i = 0; i < input.length; i++) {
+    const m = /^\s*<([a-zA-Z][\w-]*)(?=[\s/>])/.exec(input[i]);
+    const tag = m ? m[1].toLowerCase() : '';
+    if (!m || !MD_BLOCK_HTML_TAGS.has(tag)) { kept.push(input[i]); continue; }
+
+    const closing = new RegExp(`</${tag}\\s*>`, 'i');
+    const chunk = [input[i]];
+    const complete = /^(hr|col)$/.test(tag) || /\/>\s*$/.test(input[i]) || closing.test(input[i]);
+    if (!complete) {
+      let closed = false;
+      while (i + 1 < input.length && chunk.length < 200) {
+        chunk.push(input[i + 1]);
+        i++;
+        if (closing.test(input[i])) { closed = true; break; }
+      }
+      // 未闭合的标签不做块级处理，按普通文本继续解析
+      if (!closed) { kept.push(...chunk); continue; }
+    }
+    blocks.push(chunk.join('\n'));
+    kept.push(`\u0000RAW${blocks.length - 1}\u0000`);
+  }
+
+  // 行内 HTML 标签抽离，剩余文本再走 Markdown
+  const tags = [];
+  s = kept.join('\n').replace(/<\/?[a-zA-Z][\w-]*(?:\s+[^<>]*?)?\s*\/?>/g, (tagStr) => {
+    tags.push(tagStr);
+    return `\u0000TAG${tags.length - 1}\u0000`;
   });
 
   s = escapeHtml(s);
@@ -179,7 +352,7 @@ export function md(src) {
     const line = raw.trim();
 
     if (!line) { closeList(); closeQuote(); continue; }
-    if (/^\u0000CODE\d+\u0000$/.test(line)) { closeList(); closeQuote(); out.push(line); continue; }
+    if (/^\u0000(CODE|RAW)\d+\u0000$/.test(line)) { closeList(); closeQuote(); out.push(line); continue; }
 
     // 表格
     if (line.includes('|') && /^\|?.+\|.+\|?$/.test(line) && lines[i + 1] && /^\s*\|?[\s:-]+\|[\s:|-]*$/.test(lines[i + 1])) {
@@ -233,7 +406,13 @@ export function md(src) {
   }
   closeList(); closeQuote();
 
-  return out.join('\n').replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codes[Number(i)]);
+  const html = out.join('\n')
+    .replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codes[Number(i)])
+    .replace(/\u0000RAW(\d+)\u0000/g, (_, i) => blocks[Number(i)])
+    .replace(/\u0000TAG(\d+)\u0000/g, (_, i) => tags[Number(i)]);
+
+  // 所有输出统一过一遍白名单净化，Markdown 内嵌 HTML 与用户原文都走同一套策略
+  return sanitizeHtml(html);
 }
 
 export const LEVELS = [

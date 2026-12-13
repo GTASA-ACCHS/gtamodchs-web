@@ -646,7 +646,7 @@ class AdminController
 
         $id = DB::insert('boards', [
             'name' => $name, 'slug' => $slug, 'icon' => s_inp('icon', 16) ?: 'chat',
-            'description' => s_inp('description', 200), 'color' => s_inp('color', 20) ?: '#22d3ee',
+            'description' => s_inp('description', 1000), 'color' => s_inp('color', 20) ?: '#22d3ee',
             'sort' => i_inp('sort', 99), 'topic_count' => 0, 'post_count' => 0,
         ]);
         audit_log('board.create', 'board:' . $id, $name);
@@ -662,7 +662,7 @@ class AdminController
 
         $data = [];
         if (inp('name') !== null) $data['name'] = s_inp('name', 40);
-        if (inp('description') !== null) $data['description'] = s_inp('description', 200);
+        if (inp('description') !== null) $data['description'] = s_inp('description', 1000);
         if (inp('icon') !== null) $data['icon'] = s_inp('icon', 16);
         if (inp('color') !== null) $data['color'] = s_inp('color', 20);
         if (inp('sort') !== null) $data['sort'] = i_inp('sort', (int) $b['sort']);

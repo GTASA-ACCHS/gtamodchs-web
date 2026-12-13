@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast } from './api.js';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -800,4 +800,75 @@ export function formModal({ title = '', subtitle = '', fields = [], submitText =
     };
     setTimeout(() => mask.querySelector('[data-f]')?.focus(), 60);
   });
+}
+
+/* ---------------- 富文本字段（带格式工具栏） ---------------- */
+const RICH_COMMANDS = [
+  { cmd: 'bold', title: '加粗', text: 'B', cls: 'is-b' },
+  { cmd: 'italic', title: '斜体', text: 'I', cls: 'is-i' },
+  { cmd: 'underline', title: '下划线', text: 'U', cls: 'is-u' },
+  { cmd: 'strikeThrough', title: '删除线', text: 'S', cls: 'is-s' },
+  { cmd: 'createLink', title: '插入链接', icon: 'link' },
+  { cmd: 'removeFormat', title: '清除格式', icon: 'close' },
+];
+
+/** 返回一个带工具栏的内联富文本输入框（不含外层 .field） */
+export function richTextField(name, value = '', placeholder = '') {
+  const bar = RICH_COMMANDS.map((c) => `
+    <button type="button" class="rte-btn ${c.cls || ''}" data-cmd="${c.cmd}" title="${c.title}">
+      ${c.icon ? icon(c.icon, 13) : c.text}
+    </button>`).join('');
+  return `
+    <div class="rte" data-rte="${escapeHtml(name)}">
+      <div class="rte-bar">${bar}</div>
+      <div class="rte-input" contenteditable="true" role="textbox" aria-multiline="true"
+           data-rte-input="${escapeHtml(name)}"
+           data-placeholder="${escapeHtml(placeholder)}">${sanitizeHtml(value, { inline: true })}</div>
+    </div>`;
+}
+
+/** 绑定工具栏按钮；root 可以是弹窗根节点 */
+export function mountRichText(root) {
+  root.querySelectorAll('[data-rte]').forEach((box) => {
+    const input = box.querySelector('[data-rte-input]');
+    if (!input) return;
+    const syncEmpty = () => {
+      const empty = plainText(input.innerHTML) === '' && !input.querySelector('img');
+      if (empty) input.dataset.empty = '1';
+      else delete input.dataset.empty;
+    };
+    input.addEventListener('input', syncEmpty);
+    syncEmpty();
+    box.querySelectorAll('[data-cmd]').forEach((btn) => {
+      btn.addEventListener('mousedown', (e) => e.preventDefault());
+      btn.addEventListener('click', () => {
+        const cmd = btn.dataset.cmd;
+        input.focus();
+        if (cmd === 'createLink') {
+          const url = (window.prompt('链接地址（需以 http:// 或 https:// 开头）') || '').trim();
+          if (!url) return;
+          if (!/^https?:\/\//i.test(url)) return toast('链接需以 http:// 或 https:// 开头', 'error');
+          document.execCommand('createLink', false, url);
+          return;
+        }
+        document.execCommand(cmd, false, null);
+      });
+    });
+  });
+}
+
+/** 读取富文本字段值（已白名单净化，空内容返回空串） */
+export function readRichText(root) {
+  const values = {};
+  root.querySelectorAll('[data-rte-input]').forEach((input) => {
+    // contenteditable 回车会生成 div/p，先统一成换行再按行内 HTML 净化
+    const raw = String(input.innerHTML || '')
+      .replace(/<(?:div|p|li)\b[^>]*>/gi, '')
+      .replace(/<\/(?:div|p|li)\s*>/gi, '<br>')
+      .replace(/(?:<br\s*\/?>\s*)+$/i, '');
+    const clean = sanitizeHtml(raw, { inline: true }).trim();
+    const empty = plainText(clean) === '' && !/<img\b/i.test(clean);
+    values[input.dataset.rteInput] = empty ? '' : clean;
+  });
+  return values;
 }

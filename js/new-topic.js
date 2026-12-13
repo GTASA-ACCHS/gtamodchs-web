@@ -1,4 +1,4 @@
-import { get, post, toast, escapeHtml, qs, md } from './api.js';
+import { get, post, toast, escapeHtml, qs, md, sanitizeHtml } from './api.js';
 import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
@@ -15,7 +15,7 @@ $('#board-picker').innerHTML = boards.map((b) => `
     <span class="rf-picker-ico">${boardIcon(b, 16)}</span>
     <span style="min-width:0;flex:1">
       <span class="rf-picker-name" style="display:block">${escapeHtml(b.name)}</span>
-      <span class="rf-picker-desc" style="display:block">${escapeHtml(b.description || '')}</span>
+      <span class="rf-picker-desc" style="display:block">${sanitizeHtml(b.description || '', { inline: true })}</span>
     </span>
     <span class="rf-picker-n">${b.topicCount}</span>
     <span class="rf-picker-check">${icon('check', 10)}</span>
