@@ -1,5 +1,5 @@
 import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js';
-import { getMe, avatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText } from './ui.js';
+import { getMe, avatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -825,8 +825,12 @@ function openCatForm(kind, item = null) {
     fields.push({ name: 'slug', label: '英文标识', placeholder: '小写字母与连字符，如 share' });
   }
   fields.push(
-    { name: 'icon', label: '图标标识（可选）', placeholder: '留空则使用默认图标', default: item?.icon || '' },
-    { name: 'color', label: '主题色', placeholder: board ? '#22d3ee' : '#7c5cff', default: item?.color || (board ? '#22d3ee' : '#7c5cff') },
+    board
+      ? { name: 'icon', label: '板块图标', type: 'icon', default: item?.icon || '' }
+      : { name: 'icon', label: '图标标识（可选）', placeholder: '留空则使用默认图标', default: item?.icon || '' },
+    board
+      ? { name: 'color', label: '主题色', type: 'color', default: item?.color || '#22d3ee' }
+      : { name: 'color', label: '主题色', placeholder: '#7c5cff', default: item?.color || '#7c5cff' },
     board
       ? { name: 'description', label: '板块介绍', type: 'rich', placeholder: '一句话说明这个板块，可用工具栏加粗、斜体或插入链接', default: item?.description || '' }
       : { name: 'description', label: '描述', placeholder: '一句话说明这个分类', default: item?.description || '' },
@@ -1377,9 +1381,13 @@ function openFormModal({ title, fields, onSubmit }) {
             <label class="label">${escapeHtml(f.label)}</label>
             ${f.type === 'rich'
               ? richTextField(f.name, f.default || '', f.placeholder || '')
-              : f.type === 'textarea'
-                ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
-                : `<input class="input" data-f="${f.name}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(f.default || '')}">`}
+              : f.type === 'icon'
+                ? iconPickerField(f.name, f.default || '')
+                : f.type === 'color'
+                  ? colorPickerField(f.name, f.default || '')
+                  : f.type === 'textarea'
+                    ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
+                    : `<input class="input" data-f="${f.name}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(f.default || '')}">`}
           </div>`).join('')}
       </div>
       <div class="modal-actions">
@@ -1389,6 +1397,8 @@ function openFormModal({ title, fields, onSubmit }) {
     </div>`;
   document.body.appendChild(mask);
   mountRichText(mask);
+  mountIconPicker(mask);
+  mountColorPicker(mask);
   const close = () => mask.remove();
   mask.querySelector('[data-x]').onclick = close;
   mask.addEventListener('click', (e) => { if (e.target === mask) close(); });

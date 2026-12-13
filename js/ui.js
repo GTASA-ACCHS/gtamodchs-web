@@ -26,78 +26,80 @@ setTimeout(() => document.documentElement.setAttribute('data-ready', '1'), 2500)
 export { escapeHtml, timeAgo, fmtNum };
 
 /* ---------------- 图标 ---------------- */
+const ICON_PATHS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/>',
+  star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2 2 9.3l6.9-1z"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+  chat: '<path d="M21 11.5a8.4 8.4 0 0 1-8.4 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.8a8.4 8.4 0 0 1-.9-3.8A8.4 8.4 0 0 1 12.4 3h.4a8.4 8.4 0 0 1 8.2 8.2z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.7 7.5l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  fire: '<path d="M12 2s4 4 4 8a4 4 0 0 1-8 0c0-1 .5-2 1-2.5C8 10 6 12 6 15a6 6 0 0 0 12 0c0-6-6-8-6-13z"/>',
+  layers: '<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+  sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8M17.7 6.3l-2.8 2.8M9.1 14.9l-2.8 2.8"/>',
+
+  /* ---- 状态与操作 ---- */
+  pin: '<path d="M9 3h6l-.8 5.6 2.8 2.9V14H7v-2.5l2.8-2.9z"/><path d="M12 14v7"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c6.5 0 10 6 10 6a17.4 17.4 0 0 1-3.3 3.9M6.4 6.7C4 8.3 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.5-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  award: '<circle cx="12" cy="9" r="5.5"/><path d="M8.6 13.8 7.2 21l4.8-2.4L16.8 21l-1.4-7.2"/>',
+  reply: '<path d="M9 7 4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 5 5v2"/>',
+  quote: '<path d="M9.5 7H6.8A2.3 2.3 0 0 0 4.5 9.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/><path d="M19.5 7h-2.7a2.3 2.3 0 0 0-2.3 2.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/>',
+  edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M14.5 6.5l3 3"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7"/><path d="M6.5 7l.9 11.4a2 2 0 0 0 2 1.6h5.2a2 2 0 0 0 2-1.6L17.5 7"/>',
+  link: '<path d="M10.5 13.5a4.5 4.5 0 0 0 6.4.4l2.4-2.4a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M13.5 10.5a4.5 4.5 0 0 0-6.4-.4l-2.4 2.4a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>',
+  trend: '<path d="M3 17l6-6 4 4 7-7"/><path d="M15 8h5v5"/>',
+  grid: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
+  hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  users: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c0-3.5 2.8-5.4 6.2-5.4s6.2 1.9 6.2 5.4"/><path d="M16.2 4.8a3.4 3.4 0 0 1 0 6.4M21.2 20c0-2.9-1.8-4.7-4.4-5.2"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-5M12 7.8h.01"/>',
+  alert: '<path d="M12 4.5 3 19.5h18z"/><path d="M12 10v4M12 17h.01"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.7.4-1.2 1-1.2 1.8M12 17h.01"/>',
+  megaphone: '<path d="M4 10.2v3.6a1.2 1.2 0 0 0 1.2 1.2H7l4.5 3.8V5.2L7 9H5.2A1.2 1.2 0 0 0 4 10.2z"/><path d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/>',
+  server: '<rect x="3" y="4" width="18" height="6.5" rx="2"/><rect x="3" y="13.5" width="18" height="6.5" rx="2"/><path d="M7 7.2h.01M7 16.8h.01"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.6-1.3-.3-.4-.4-.8-.4-1.2 0-1 .8-1.7 1.8-1.7h1.7A4.5 4.5 0 0 0 21 10.5C21 6.4 17 3 12 3z"/><circle cx="8.2" cy="9.2" r=".9"/><circle cx="12" cy="7.4" r=".9"/><circle cx="15.6" cy="9.4" r=".9"/>',
+  bold: '<path d="M7 5h5.8a3.4 3.4 0 0 1 0 6.8H7z"/><path d="M7 11.8h6.6a3.6 3.6 0 0 1 0 7.2H7z"/>',
+  code: '<path d="M9 7 4 12l5 5M15 7l5 5-5 5"/>',
+  list: '<path d="M8.5 6.5H21M8.5 12H21M8.5 17.5H21M3.5 6.5h.01M3.5 12h.01M3.5 17.5h.01"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+  arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+  pen: '<path d="M4 20h4L19.2 8.8a2.6 2.6 0 0 0-3.7-3.7L4.3 16.3z"/><path d="M14.6 6.4l3.7 3.7"/>',
+  bookmark: '<path d="M6.5 4h11a1 1 0 0 1 1 1v15.5l-6.5-4-6.5 4V5a1 1 0 0 1 1-1z"/>',
+
+  /* ---- 分类封面 ---- */
+  book: '<path d="M5 4.6A1.6 1.6 0 0 1 6.6 3H18a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/><path d="M9 7.5h6"/>',
+  film: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M8.2 5v14M15.8 5v14"/><path d="M3 9.6h5.2M3 14.4h5.2M15.8 9.6H21M15.8 14.4H21"/>',
+  cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/>',
+  sheet: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.2h18M9.4 9.2V20"/>',
+  pad: '<path d="M7.5 8h9a4 4 0 0 1 4 4v2.2a2.8 2.8 0 0 1-5 1.7L14 14.4h-4l-1.5 1.5a2.8 2.8 0 0 1-5-1.7V12a4 4 0 0 1 4-4z"/><path d="M8 11v2.4M6.8 12.2h2.4"/><circle cx="15.6" cy="11.4" r=".7"/><circle cx="17.2" cy="13" r=".7"/>',
+
+  /* ---- 空状态 / 提示 / 通知 ---- */
+  compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8z"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  inbox: '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7l-2 5H6z"/>',
+  file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  gift: '<rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 13h18M12 9v11"/><path d="M12 9S9.5 4.5 7 5.3C5.2 5.9 6.1 9 12 9zM12 9s2.5-4.5 5-3.7c1.8.6.9 3.7-5 3.7z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.4 4 5.5 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.5-4-9s1.4-6.6 4-9z"/>',
+  lockOpen: '<rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 7.8-1.2"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 2-2 5 5"/>',
+  write: '<path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>',
+  envelope: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+};
+
 export const defaultIcon = (name, size = 18) => {
-  const p = {
-    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-    bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
-    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
-    close: '<path d="M18 6 6 18M6 6l12 12"/>',
-    down: '<path d="M6 9l6 6 6-6"/>',
-    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>',
-    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/>',
-    star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2 2 9.3l6.9-1z"/>',
-    heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/>',
-    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
-    chat: '<path d="M21 11.5a8.4 8.4 0 0 1-8.4 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.8a8.4 8.4 0 0 1-.9-3.8A8.4 8.4 0 0 1 12.4 3h.4a8.4 8.4 0 0 1 8.2 8.2z"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.7 7.5l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z"/>',
-    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-    check: '<path d="M20 6 9 17l-5-5"/>',
-    fire: '<path d="M12 2s4 4 4 8a4 4 0 0 1-8 0c0-1 .5-2 1-2.5C8 10 6 12 6 15a6 6 0 0 0 12 0c0-6-6-8-6-13z"/>',
-    layers: '<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
-    sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8M17.7 6.3l-2.8 2.8M9.1 14.9l-2.8 2.8"/>',
-
-    /* ---- 状态与操作 ---- */
-    pin: '<path d="M9 3h6l-.8 5.6 2.8 2.9V14H7v-2.5l2.8-2.9z"/><path d="M12 14v7"/>',
-    lock: '<rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
-    eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c6.5 0 10 6 10 6a17.4 17.4 0 0 1-3.3 3.9M6.4 6.7C4 8.3 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.5-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
-    award: '<circle cx="12" cy="9" r="5.5"/><path d="M8.6 13.8 7.2 21l4.8-2.4L16.8 21l-1.4-7.2"/>',
-    reply: '<path d="M9 7 4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 5 5v2"/>',
-    quote: '<path d="M9.5 7H6.8A2.3 2.3 0 0 0 4.5 9.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/><path d="M19.5 7h-2.7a2.3 2.3 0 0 0-2.3 2.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/>',
-    edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M14.5 6.5l3 3"/>',
-    trash: '<path d="M4 7h16"/><path d="M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7"/><path d="M6.5 7l.9 11.4a2 2 0 0 0 2 1.6h5.2a2 2 0 0 0 2-1.6L17.5 7"/>',
-    link: '<path d="M10.5 13.5a4.5 4.5 0 0 0 6.4.4l2.4-2.4a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M13.5 10.5a4.5 4.5 0 0 0-6.4-.4l-2.4 2.4a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
-    copy: '<rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>',
-    trend: '<path d="M3 17l6-6 4 4 7-7"/><path d="M15 8h5v5"/>',
-    grid: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
-    hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
-    users: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c0-3.5 2.8-5.4 6.2-5.4s6.2 1.9 6.2 5.4"/><path d="M16.2 4.8a3.4 3.4 0 0 1 0 6.4M21.2 20c0-2.9-1.8-4.7-4.4-5.2"/>',
-    calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-    info: '<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-5M12 7.8h.01"/>',
-    alert: '<path d="M12 4.5 3 19.5h18z"/><path d="M12 10v4M12 17h.01"/>',
-    help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.7.4-1.2 1-1.2 1.8M12 17h.01"/>',
-    megaphone: '<path d="M4 10.2v3.6a1.2 1.2 0 0 0 1.2 1.2H7l4.5 3.8V5.2L7 9H5.2A1.2 1.2 0 0 0 4 10.2z"/><path d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/>',
-    server: '<rect x="3" y="4" width="18" height="6.5" rx="2"/><rect x="3" y="13.5" width="18" height="6.5" rx="2"/><path d="M7 7.2h.01M7 16.8h.01"/>',
-    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.6-1.3-.3-.4-.4-.8-.4-1.2 0-1 .8-1.7 1.8-1.7h1.7A4.5 4.5 0 0 0 21 10.5C21 6.4 17 3 12 3z"/><circle cx="8.2" cy="9.2" r=".9"/><circle cx="12" cy="7.4" r=".9"/><circle cx="15.6" cy="9.4" r=".9"/>',
-    bold: '<path d="M7 5h5.8a3.4 3.4 0 0 1 0 6.8H7z"/><path d="M7 11.8h6.6a3.6 3.6 0 0 1 0 7.2H7z"/>',
-    code: '<path d="M9 7 4 12l5 5M15 7l5 5-5 5"/>',
-    list: '<path d="M8.5 6.5H21M8.5 12H21M8.5 17.5H21M3.5 6.5h.01M3.5 12h.01M3.5 17.5h.01"/>',
-    filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
-    arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
-    pen: '<path d="M4 20h4L19.2 8.8a2.6 2.6 0 0 0-3.7-3.7L4.3 16.3z"/><path d="M14.6 6.4l3.7 3.7"/>',
-    bookmark: '<path d="M6.5 4h11a1 1 0 0 1 1 1v15.5l-6.5-4-6.5 4V5a1 1 0 0 1 1-1z"/>',
-
-    /* ---- 分类封面 ---- */
-    book: '<path d="M5 4.6A1.6 1.6 0 0 1 6.6 3H18a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/><path d="M9 7.5h6"/>',
-    film: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M8.2 5v14M15.8 5v14"/><path d="M3 9.6h5.2M3 14.4h5.2M15.8 9.6H21M15.8 14.4H21"/>',
-    cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/>',
-    sheet: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.2h18M9.4 9.2V20"/>',
-    pad: '<path d="M7.5 8h9a4 4 0 0 1 4 4v2.2a2.8 2.8 0 0 1-5 1.7L14 14.4h-4l-1.5 1.5a2.8 2.8 0 0 1-5-1.7V12a4 4 0 0 1 4-4z"/><path d="M8 11v2.4M6.8 12.2h2.4"/><circle cx="15.6" cy="11.4" r=".7"/><circle cx="17.2" cy="13" r=".7"/>',
-
-    /* ---- 空状态 / 提示 / 通知 ---- */
-    compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8z"/>',
-    ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
-    inbox: '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7l-2 5H6z"/>',
-    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
-    gift: '<rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 13h18M12 9v11"/><path d="M12 9S9.5 4.5 7 5.3C5.2 5.9 6.1 9 12 9zM12 9s2.5-4.5 5-3.7c1.8.6.9 3.7-5 3.7z"/>',
-    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.4 4 5.5 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.5-4-9s1.4-6.6 4-9z"/>',
-    lockOpen: '<rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 7.8-1.2"/>',
-    image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 2-2 5 5"/>',
-    write: '<path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>',
-    envelope: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
-  }[name] || '';
+  const p = ICON_PATHS[name] || '';
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 };
 
@@ -191,7 +193,10 @@ const BOARD_ICON_BY_EMOJI = {
 export function boardIcon(board, size = 18) {
   const b = board || {};
   if (RENDERERS.boardIcon) return RENDERERS.boardIcon(b, size);
-  const name = BOARD_ICON_BY_SLUG[b.slug] || BOARD_ICON_BY_EMOJI[String(b.icon || '').trim()] || 'grid';
+  const raw = String(b.icon || '').trim();
+  // 后台图标选择器保存的是图标标识（如 chat），老数据可能是 emoji
+  const picked = raw ? (ICON_PATHS[raw] ? raw : BOARD_ICON_BY_EMOJI[raw]) : '';
+  const name = picked || BOARD_ICON_BY_SLUG[b.slug] || 'grid';
   return icon(name, size);
 }
 
@@ -871,4 +876,155 @@ export function readRichText(root) {
     values[input.dataset.rteInput] = empty ? '' : clean;
   });
   return values;
+}
+
+/* ---------------- 图标选择器 ---------------- */
+// [图标标识, 中文说明]；保存的仍是原来那个字符串标识
+const ICON_CHOICES = [
+  ['chat', '讨论'], ['help', '求助'], ['megaphone', '公告'], ['sparkle', '展示'],
+  ['edit', '反馈'], ['code', '代码'], ['server', '服务'], ['palette', '设计'],
+  ['book', '文档'], ['film', '影音'], ['cube', '模型'], ['sheet', '数据'],
+  ['pad', '游戏'], ['layers', '素材'], ['image', '图片'], ['file', '文件'],
+  ['download', '下载'], ['upload', '上传'], ['link', '链接'], ['bookmark', '收藏'],
+  ['star', '精选'], ['heart', '喜欢'], ['fire', '热门'], ['award', '精华'],
+  ['pin', '置顶'], ['lock', '锁定'], ['users', '社区'], ['user', '个人'],
+  ['globe', '站点'], ['compass', '探索'], ['grid', '综合'], ['hash', '话题'],
+  ['list', '列表'], ['filter', '筛选'], ['calendar', '日程'], ['clock', '时间'],
+  ['settings', '设置'], ['gift', '福利'], ['inbox', '消息'], ['envelope', '邮件'],
+  ['info', '说明'], ['alert', '提醒'], ['trend', '趋势'], ['pen', '写作'],
+  ['write', '创作'], ['eye', '浏览'],
+];
+
+function iconLabel(name) {
+  const hit = ICON_CHOICES.find(([n]) => n === name);
+  return hit ? hit[1] : name;
+}
+
+export function iconPickerField(name, value = '') {
+  const raw = String(value || '').trim();
+  // 老数据可能是 emoji，先映射成图标标识再参与选中态与保存
+  const current = ICON_PATHS[raw] ? raw : (BOARD_ICON_BY_EMOJI[raw] || '');
+  const known = !!ICON_PATHS[current];
+  return `
+    <div class="icon-picker" data-icon-picker>
+      <div class="icon-picker-head">
+        <span class="icon-picker-preview" data-icon-preview>${known ? icon(current, 20) : '<span class="icon-picker-none">默认</span>'}</span>
+        <span class="icon-picker-cur">
+          <b data-icon-label>${known ? escapeHtml(iconLabel(current)) : '未选择（使用默认图标）'}</b>
+          <i data-icon-code>${escapeHtml(current || '—')}</i>
+        </span>
+      </div>
+      <input class="input icon-search" type="search" data-icon-search placeholder="搜索图标：名称或用途，如 chat / 公告">
+      <div class="icon-grid" data-icon-grid>
+        <button type="button" class="icon-opt${current ? '' : ' is-active'}" data-value="" data-keywords="默认 default">
+          <span class="icon-opt-none">默认</span>
+        </button>
+        ${ICON_CHOICES.map(([n, label]) => `
+        <button type="button" class="icon-opt${current === n ? ' is-active' : ''}" data-value="${n}" data-keywords="${n} ${escapeHtml(label)}" title="${n} · ${escapeHtml(label)}">
+          ${icon(n, 18)}<span>${escapeHtml(label)}</span>
+        </button>`).join('')}
+      </div>
+      <input type="hidden" data-f="${escapeHtml(name)}" value="${escapeHtml(current)}">
+    </div>`;
+}
+
+/** 图标网格：点选 + 搜索过滤，选中值写回隐藏输入框 */
+export function mountIconPicker(root) {
+  root.querySelectorAll('[data-icon-picker]').forEach((box) => {
+    const hidden = box.querySelector('input[type="hidden"][data-f]');
+    const preview = box.querySelector('[data-icon-preview]');
+    const label = box.querySelector('[data-icon-label]');
+    const code = box.querySelector('[data-icon-code]');
+    const grid = box.querySelector('[data-icon-grid]');
+    const search = box.querySelector('[data-icon-search]');
+    if (!hidden || !grid) return;
+
+    const select = (value) => {
+      hidden.value = value;
+      grid.querySelectorAll('.icon-opt').forEach((b) => {
+        b.classList.toggle('is-active', (b.dataset.value || '') === value);
+      });
+      if (value && ICON_PATHS[value]) {
+        preview.innerHTML = icon(value, 20);
+        label.textContent = iconLabel(value);
+        code.textContent = value;
+      } else {
+        preview.innerHTML = '<span class="icon-picker-none">默认</span>';
+        label.textContent = '未选择（使用默认图标）';
+        code.textContent = '—';
+      }
+    };
+
+    grid.addEventListener('click', (e) => {
+      const btn = e.target.closest('.icon-opt');
+      if (btn) select(btn.dataset.value || '');
+    });
+    search?.addEventListener('input', () => {
+      const q = search.value.trim().toLowerCase();
+      grid.querySelectorAll('.icon-opt').forEach((b) => {
+        b.hidden = q !== '' && !String(b.dataset.keywords || '').toLowerCase().includes(q);
+      });
+    });
+  });
+}
+
+/* ---------------- 颜色选择器 ---------------- */
+const COLOR_PRESETS = [
+  '#22d3ee', '#38bdf8', '#7c5cff', '#a78bfa', '#f472b6',
+  '#fb7185', '#fbbf24', '#34d399', '#94a3b8', '#e5e7eb',
+];
+
+function normalizeHex(value) {
+  const s = String(value || '').trim();
+  if (/^#[0-9a-f]{6}$/i.test(s)) return s.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(s)) return ('#' + s.slice(1).split('').map((c) => c + c).join('')).toLowerCase();
+  if (/^[0-9a-f]{6}$/i.test(s)) return ('#' + s).toLowerCase();
+  if (/^[0-9a-f]{3}$/i.test(s)) return normalizeHex('#' + s);
+  return '';
+}
+
+export function colorPickerField(name, value = '#7c5cff') {
+  const current = normalizeHex(value) || '#7c5cff';
+  return `
+    <div class="color-picker" data-color-picker>
+      <div class="color-row">
+        <input type="color" class="color-native" data-color-native value="${current}" aria-label="选择颜色">
+        <input class="input color-hex" type="text" data-color-hex data-f="${escapeHtml(name)}" value="${current}" placeholder="#7c5cff" maxlength="7" spellcheck="false" autocomplete="off">
+        <span class="color-dot" data-color-dot style="background:${current}"></span>
+      </div>
+      <div class="color-presets">
+        ${COLOR_PRESETS.map((c) => `<button type="button" class="color-swatch${c === current ? ' is-active' : ''}" data-value="${c}" style="background:${c}" title="${c}" aria-label="${c}"></button>`).join('')}
+      </div>
+    </div>`;
+}
+
+/** 原生取色器 / 色板 / 十六进制输入三处联动，最终值来自十六进制输入框 */
+export function mountColorPicker(root) {
+  root.querySelectorAll('[data-color-picker]').forEach((box) => {
+    const native = box.querySelector('[data-color-native]');
+    const hex = box.querySelector('[data-color-hex]');
+    const dot = box.querySelector('[data-color-dot]');
+    const swatches = [...box.querySelectorAll('.color-swatch')];
+    if (!native || !hex || !dot) return;
+
+    const apply = (value, sync = { hex: true, native: true }) => {
+      const v = normalizeHex(value);
+      if (!v) return false;
+      if (sync.hex) hex.value = v;
+      if (sync.native) native.value = v;
+      dot.style.background = v;
+      swatches.forEach((s) => s.classList.toggle('is-active', s.dataset.value === v));
+      return true;
+    };
+
+    native.addEventListener('input', () => apply(native.value));
+    hex.addEventListener('input', () => {
+      if (normalizeHex(hex.value)) apply(hex.value, { hex: false, native: true });
+    });
+    hex.addEventListener('blur', () => {
+      if (!apply(hex.value)) hex.value = native.value;
+    });
+    swatches.forEach((s) => s.addEventListener('click', () => apply(s.dataset.value)));
+    apply(hex.value);
+  });
 }
