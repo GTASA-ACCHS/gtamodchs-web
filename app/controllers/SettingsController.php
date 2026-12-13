@@ -135,6 +135,25 @@ class SettingsController
         Backup::download();
     }
 
+    /** 上传备份包并预检（返回 token + manifest 信息，不改动数据） */
+    public static function restorePrecheck(array $p): void
+    {
+        $me = require_admin();
+        if (!isset($_FILES['file'])) fail('请选择备份文件', 400);
+        throttle('restore_' . (int) $me['id'], 20, 3600);
+        json_out(Restore::precheck($_FILES['file']));
+    }
+
+    /** 执行导入（整库恢复，会覆盖当前数据与 uploads） */
+    public static function restoreRun(array $p): void
+    {
+        $me = require_admin();
+        throttle('restore_run_' . (int) $me['id'], 5, 3600);
+        $token = s_inp('token', 64);
+        if ($token === '') fail('缺少导入令牌，请重新上传备份', 400);
+        json_out(Restore::run($token));
+    }
+
     /* ---------------- 对象存储 ---------------- */
 
     public static function testStorage(array $p): void

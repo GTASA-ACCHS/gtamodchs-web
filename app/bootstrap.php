@@ -16,6 +16,7 @@ require_once ROOT . '/app/Appearance.php';
 require_once ROOT . '/app/Pages.php';
 require_once ROOT . '/app/Mailer.php';
 require_once ROOT . '/app/Backup.php';
+require_once ROOT . '/app/Restore.php';
 require_once ROOT . '/app/Theme.php';
 require_once ROOT . '/app/Assets.php';
 require_once ROOT . '/app/Icons.php';

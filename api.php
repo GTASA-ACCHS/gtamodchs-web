@@ -208,6 +208,8 @@ Router::post('admin/settings/test-mail', 'SettingsController::testMail');
 Router::post('admin/storage/test', 'SettingsController::testStorage');
 Router::get('admin/backup/info', 'SettingsController::backupInfo');
 Router::get('admin/backup', 'SettingsController::backupDownload');
+Router::post('admin/restore/precheck', 'SettingsController::restorePrecheck');
+Router::post('admin/restore', 'SettingsController::restoreRun');
 
 Router::get('admin/assets', 'ThemeController::assets');
 Router::post('admin/assets/{slot}', 'ThemeController::uploadAsset');

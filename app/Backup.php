@@ -16,6 +16,39 @@ class Backup
     /** 生成并输出备份（直接 echo 给浏览器下载） */
     public static function download(): void
     {
+        [$zipPath, $name, $size] = self::buildArchive();
+
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="' . $name . '"');
+        header('Content-Length: ' . $size);
+        header('Cache-Control: no-store');
+        header('X-Content-Type-Options: nosniff');
+
+        readfile($zipPath);
+        @unlink($zipPath);
+        exit;
+    }
+
+    /**
+     * 生成备份并存到服务器 storage/backups/（导入前自动快照用）
+     * 返回文件绝对路径，外部只取 basename 展示，避免暴露目录结构。
+     */
+    public static function snapshotFile(): string
+    {
+        [$zipPath, $name] = self::buildArchive();
+        $dir = ROOT . '/storage/backups';
+        if (!is_dir($dir)) @mkdir($dir, 0755, true);
+        $dest = $dir . '/pre-restore-' . $name;
+        if (!@rename($zipPath, $dest)) {
+            @copy($zipPath, $dest);
+            @unlink($zipPath);
+        }
+        return $dest;
+    }
+
+    /** 打包数据库 + uploads + manifest，返回 [zip路径, 文件名, 字节数] */
+    private static function buildArchive(): array
+    {
         if (!class_exists('ZipArchive')) {
             throw new ApiError('服务器未启用 ZipArchive 扩展，无法打包。请先把 database.sql 与 uploads 目录分别下载备份。', 400);
         }
@@ -72,17 +105,7 @@ class Backup
             throw new ApiError('备份文件生成失败（可能超出磁盘空间）', 500);
         }
 
-        $name = 'nebula-backup-' . $stamp . '.zip';
-
-        header('Content-Type: application/zip');
-        header('Content-Disposition: attachment; filename="' . $name . '"');
-        header('Content-Length: ' . $size);
-        header('Cache-Control: no-store');
-        header('X-Content-Type-Options: nosniff');
-
-        readfile($zipPath);
-        @unlink($zipPath);
-        exit;
+        return [$zipPath, 'nebula-backup-' . $stamp . '.zip', $size];
     }
 
     /** 预估备份大小，用于界面提示 */

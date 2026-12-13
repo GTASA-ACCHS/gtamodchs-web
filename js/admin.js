@@ -2564,6 +2564,22 @@ async function renderSettings() {
       </div>
     </div>
 
+    <div class="admin-section" style="margin-top:18px" id="restore-box">
+      <div class="admin-card-title"><span class="bar"></span>导入备份（恢复数据）</div>
+      <div class="text-3" style="font-size:12.5px;line-height:1.8;color:var(--text-2)">
+        用本站导出的备份 zip 恢复数据。<b style="color:var(--text-amber)">这会覆盖当前全部数据与上传文件</b>，
+        导入前系统会自动为当前数据留一份快照。仅站长可操作。
+      </div>
+      <div class="row gap-8 wrap" style="margin-top:12px;align-items:center">
+        <input type="file" id="restore-file" accept=".zip,application/zip" style="display:none">
+        <button class="btn btn-soft" id="restore-pick">选择备份文件</button>
+        <button class="btn btn-primary" id="restore-start" disabled>开始导入</button>
+        <span class="text-3" id="restore-filename" style="font-size:12px"></span>
+      </div>
+      <div id="restore-preview" style="margin-top:12px"></div>
+      <div id="restore-result" style="margin-top:12px"></div>
+    </div>
+
     <div class="admin-section" style="margin-top:18px" id="mail-test-box">
       <div class="admin-card-title"><span class="bar"></span>测试发信</div>
       <div class="row gap-8" style="flex-wrap:wrap">
@@ -2677,6 +2693,92 @@ async function renderSettings() {
     toast('正在打包，文件较大时需要等一会儿…', 'info');
     location.href = apiUrl('/api/admin/backup');
   });
+
+  /* 导入备份 */
+  (() => {
+    const fileInput = $('#restore-file');
+    const pickBtn = $('#restore-pick');
+    const startBtn = $('#restore-start');
+    const nameEl = $('#restore-filename');
+    const preview = $('#restore-preview');
+    const result = $('#restore-result');
+    if (!fileInput) return;
+    let token = '';
+
+    const previewHtml = (d) => {
+      const warn = (d.warnings || []).map((w) => `<div style="color:var(--text-amber);font-size:12px;margin-top:4px">⚠ ${escapeHtml(w)}</div>`).join('');
+      const bad = !d.compatible;
+      return `<div style="border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--surface-2)">
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">备份信息</div>
+        <div class="text-3" style="font-size:12.5px;line-height:1.9">
+          站点：${escapeHtml(d.site || '未知')} · 版本：${escapeHtml(d.version || '未知')}<br>
+          备份时间：${escapeHtml(d.createdAt || '未知')} · 数据库：${escapeHtml(d.driver)}<br>
+          SQL：${fmtSize(d.sqlBytes || 0)} · 文件：${d.uploadCount || 0} 个
+        </div>
+        ${warn}
+        ${bad ? `<div style="color:var(--text-red);font-size:12.5px;margin-top:8px;font-weight:600">数据库类型不一致，导入很可能失败，建议改用同类型备份。</div>` : ''}
+      </div>`;
+    };
+
+    pickBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const f = fileInput.files[0];
+      if (!f) return;
+      token = '';
+      startBtn.disabled = true;
+      nameEl.textContent = f.name;
+      preview.innerHTML = '<div class="text-3" style="font-size:12.5px">正在校验备份包…</div>';
+      result.innerHTML = '';
+      const fd = new FormData();
+      fd.append('file', f);
+      try {
+        const d = await api('/api/admin/restore/precheck', { method: 'POST', form: fd });
+        token = d.token;
+        preview.innerHTML = previewHtml(d);
+        startBtn.disabled = false;
+      } catch (e) {
+        token = '';
+        preview.innerHTML = `<div style="color:var(--text-red);font-size:12.5px">校验失败：${escapeHtml(e.message)}</div>`;
+      }
+    });
+
+    startBtn.addEventListener('click', async () => {
+      if (!token) { toast('请先选择并校验备份文件', 'error'); return; }
+      const ok = await confirmDialog({
+        title: '确认导入备份',
+        message: '这会覆盖当前全部数据（账号、帖子、资源、设置）与上传文件，且不可撤销。系统已自动为当前数据留快照。',
+        confirmText: '我已了解，继续',
+        danger: true,
+      });
+      if (!ok) return;
+      const typed = await promptModal({ title: '高危操作确认', label: '请输入「导入」两个字确认：', placeholder: '导入' });
+      if (typed === null || typed.trim() !== '导入') { toast('输入不匹配，已取消', 'info'); return; }
+
+      startBtn.disabled = true;
+      pickBtn.disabled = true;
+      startBtn.textContent = '导入中…';
+      result.innerHTML = '<div class="text-3" style="font-size:12.5px">正在恢复数据，请勿关闭页面…</div>';
+      try {
+        const d = await post('/api/admin/restore', { token });
+        result.innerHTML = `<div style="border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--surface-2)">
+          <div style="color:var(--text-green);font-size:13px;font-weight:600;margin-bottom:6px">导入完成</div>
+          <div class="text-3" style="font-size:12.5px;line-height:1.9">
+            已执行 ${d.statements.executed} 条 SQL · 恢复 ${d.files} 个文件<br>
+            导入前快照：<b>${escapeHtml(d.snapshot || '')}</b>（位于 ${escapeHtml(d.snapshotPath || 'storage/backups/')}）
+          </div>
+          <div style="color:var(--text-amber);font-size:12.5px;margin-top:8px">请重新登录后台以刷新会话，并确认前台数据是否正常。</div>
+        </div>`;
+        toast('导入完成', 'success');
+      } catch (e) {
+        result.innerHTML = `<div style="color:var(--text-red);font-size:12.5px">导入失败：${escapeHtml(e.message)}<br>当前数据已自动回滚，导入前快照仍保留在 storage/backups/。</div>`;
+        toast('导入失败', 'error');
+      } finally {
+        startBtn.disabled = false;
+        pickBtn.disabled = false;
+        startBtn.textContent = '开始导入';
+      }
+    });
+  })();
 
   /* 测试发信 */
   $('#test-mail-btn').addEventListener('click', async () => {
