@@ -12,16 +12,6 @@ await bootTheme();
 const exist = await getMe();
 if (exist) location.replace(next);
 
-/* 演示账号 */
-document.querySelectorAll('[data-demo]').forEach((b) => {
-  b.addEventListener('click', () => {
-    const [u, p] = b.dataset.demo.split('|');
-    document.getElementById('f-login').value = u;
-    document.getElementById('f-pwd').value = p;
-    document.getElementById('f-pwd').focus();
-  });
-});
-
 /* 密码强度 */
 const pwd = document.getElementById('f-pwd');
 if (page === 'register' && pwd) {
