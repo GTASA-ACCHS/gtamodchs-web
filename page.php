@@ -1,7 +1,7 @@
 <?php
 /**
  * 独立页面渲染入口（二级域名）
- * 服务器需把 *.主域名.com 的泛解析全部指向站点根目录，由本文件按 Host 查库渲染。
+ * 服务器需把 *.主域名.com 的泛解析全部指向站点根目录，由本文件按 Host 查库渲染
  */
 require __DIR__ . '/app/bootstrap.php';
 require_once ROOT . '/app/Pages.php';
