@@ -1,5 +1,5 @@
 import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js';
-import { initLayout, avatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets } from './ui.js';
+import { initLayout, avatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -21,6 +21,7 @@ function countUp(el, target, dur = 1100) {
 
 /* ---------- 加载 ---------- */
 setupHero();
+setupDashboard(me);
 
 try {
   const data = await get('/api/site/overview');
@@ -185,6 +186,110 @@ function render(d) {
   observeReveal();
 }
 
+/* ---------- 登录态工作台（未登录时保持隐藏） ---------- */
+const NOTI_ICONS = { like: 'heart', reply: 'chat', comment: 'write', system: 'bell', follow: 'user' };
+
+function setupDashboard(user) {
+  const host = document.getElementById('member-dashboard');
+  if (!host) return;
+  if (!user) { host.hidden = true; return; }
+
+  host.hidden = false;
+  host.innerHTML = `
+    <div class="dash-head">
+      <div class="dash-user">
+        ${avatarHtml(user, 'lg')}
+        <div class="dash-user-meta">
+          <div class="dash-hi">欢迎回来，<b>${escapeHtml(user.username)}</b></div>
+          <div class="dash-sub">${levelBadge(user.points)} <span class="dash-points">${fmtNum(user.points)} 积分</span></div>
+        </div>
+      </div>
+      <a class="dash-head-link" href="notifications.html">消息中心 ${icon('arrowRight', 14)}</a>
+    </div>
+
+    <div class="dash-grid">
+      <section class="dash-card dash-notice" aria-labelledby="dash-notice-t">
+        <div class="dash-card-head">
+          <h2 id="dash-notice-t">${icon('bell', 16)} 最近通知 <span class="dash-unread hidden" id="dash-unread" aria-label="未读通知数">0</span></h2>
+          <a class="dash-more" href="notifications.html">全部 ${icon('arrowRight', 13)}</a>
+        </div>
+        <div class="dash-notice-list" id="dash-notices" aria-live="polite"><div class="dash-muted">加载中…</div></div>
+      </section>
+
+      <section class="dash-card dash-checkin" aria-labelledby="dash-checkin-t">
+        <div class="dash-card-head"><h2 id="dash-checkin-t">${icon('calendar', 16)} 每日签到</h2><span class="dash-tag">+10 积分</span></div>
+        <div class="dash-checkin-body">
+          <div class="dash-checkin-num"><b data-checkin-days>—</b><span>累计签到天数</span></div>
+          <button class="btn btn-primary" type="button" data-checkin-btn>签到 +10</button>
+        </div>
+      </section>
+
+      <section class="dash-card dash-publish" aria-labelledby="dash-publish-t">
+        <div class="dash-card-head"><h2 id="dash-publish-t">${icon('layers', 16)} 快捷发布</h2></div>
+        <div class="dash-publish-grid">
+          <a class="dash-pub-item" href="publish.html">
+            <span class="dash-pub-ico">${icon('upload', 18)}</span>
+            <span class="dash-pub-txt"><b>发布资源</b><small>审核通过后上线</small></span>
+            ${icon('arrowRight', 14)}
+          </a>
+          <a class="dash-pub-item" href="new-topic.html">
+            <span class="dash-pub-ico">${icon('write', 18)}</span>
+            <span class="dash-pub-txt"><b>发布主题</b><small>发帖 +5 积分</small></span>
+            ${icon('arrowRight', 14)}
+          </a>
+        </div>
+      </section>
+    </div>`;
+
+  loadDashNotices();
+}
+
+async function loadDashNotices() {
+  const list = document.getElementById('dash-notices');
+  if (!list) return;
+  try {
+    const [d, acct] = await Promise.all([
+      get('/api/users/me/notifications?page=1&pageSize=5'),
+      get('/api/auth/me').catch(() => ({})),
+    ]);
+    const unread = Number(acct.unread || 0);
+    const badge = document.getElementById('dash-unread');
+    if (badge) {
+      badge.textContent = unread;
+      badge.classList.toggle('hidden', unread === 0);
+      badge.setAttribute('aria-label', `${unread} 条未读通知`);
+    }
+
+    const items = d.items || [];
+    if (!items.length) {
+      list.innerHTML = `<div class="dash-empty">${icon('inbox', 20)}<span>暂无通知</span><small>有人点赞、回复或评论时会显示在这里</small></div>`;
+      return;
+    }
+    list.innerHTML = items.map((n) => `
+      <a class="dash-notice-item${n.read ? '' : ' unread'}" href="${escapeHtml(n.link || 'notifications.html')}" data-notice-id="${n.id}">
+        <span class="dash-notice-ico">${icon(NOTI_ICONS[n.type] || 'bell', 15)}</span>
+        <span class="dash-notice-body"><b>${escapeHtml(n.title)}</b>${n.content ? `<small>${escapeHtml(n.content)}</small>` : ''}</span>
+        <time>${timeAgo(n.createdAt)}</time>
+      </a>`).join('');
+
+    list.querySelectorAll('.dash-notice-item').forEach((el) => {
+      el.addEventListener('click', async () => {
+        if (!el.classList.contains('unread')) return;
+        const id = Number(el.dataset.noticeId);
+        post('/api/users/me/notifications/read', { id }).catch(() => {});
+        el.classList.remove('unread');
+        if (badge && !badge.classList.contains('hidden')) {
+          const left = Math.max(0, Number(badge.textContent) - 1);
+          badge.textContent = left;
+          if (!left) badge.classList.add('hidden');
+        }
+      });
+    });
+  } catch (_) {
+    list.innerHTML = `<div class="dash-muted">通知加载失败，<a href="notifications.html">前往消息中心</a></div>`;
+  }
+}
+
 /* ---------- 搜索 / 签到 ---------- */
 $('#hero-search')?.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -195,29 +300,39 @@ $('#hero-search')?.addEventListener('submit', (e) => {
 async function refreshCheckin() {
   try {
     const s = await get('/api/auth/checkin/status');
-    const btn = $('#checkin-btn');
+    const btns = document.querySelectorAll('[data-checkin-btn]');
+    const days = document.querySelectorAll('[data-checkin-days]');
     if (!s.loggedIn) {
-      $('#checkin-days').textContent = '—';
-      btn.textContent = '登录后签到';
-      btn.onclick = () => { location.href = 'login.html?next=' + encodeURIComponent('/'); };
+      days.forEach((el) => { el.textContent = '—'; });
+      btns.forEach((btn) => {
+        btn.textContent = '登录后签到';
+        btn.disabled = false;
+        btn.onclick = () => { location.href = 'login.html?next=' + encodeURIComponent('/'); };
+      });
       return;
     }
-    $('#checkin-days').textContent = s.totalDays;
-    if (s.checkedIn) {
-      btn.textContent = '今日已签到';
-      btn.disabled = true;
-      btn.classList.remove('btn-primary');
-      btn.classList.add('btn-soft');
-    } else {
-      btn.disabled = false;
-      btn.onclick = doCheckin;
-    }
+    days.forEach((el) => { el.textContent = s.totalDays; });
+    btns.forEach((btn) => {
+      if (s.checkedIn) {
+        btn.textContent = '今日已签到';
+        btn.disabled = true;
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-soft');
+        btn.onclick = null;
+      } else {
+        btn.textContent = '签到 +10';
+        btn.disabled = false;
+        btn.classList.add('btn-primary');
+        btn.classList.remove('btn-soft');
+        btn.onclick = doCheckin;
+      }
+    });
   } catch (_) {}
 }
 
 async function doCheckin() {
-  const btn = $('#checkin-btn');
-  btn.disabled = true;
+  const btns = document.querySelectorAll('[data-checkin-btn]');
+  btns.forEach((btn) => { btn.disabled = true; });
   try {
     const r = await post('/api/auth/checkin', {});
     const msg = r.bonus > 0
@@ -228,7 +343,7 @@ async function doCheckin() {
     await renderCheckinCalendar();
   } catch (e) {
     toast(e.message, 'error');
-    btn.disabled = false;
+    btns.forEach((btn) => { btn.disabled = false; });
   }
 }
 

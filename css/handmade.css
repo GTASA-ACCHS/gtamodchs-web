@@ -249,6 +249,145 @@ blockquote { border-left: 3px solid var(--brand) !important; border-radius: 0 !i
   .btn-primary { box-shadow: 2px 2px 0 var(--ink-line-strong) !important; }
 }
 
+/* ---------------- 登录态工作台 ---------------- */
+.dash { margin-top: 18px; }
+.dash[hidden] { display: none; }
+
+.dash-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 0 2px 14px; border-bottom: 2px solid var(--ink-line-strong);
+}
+.dash-user { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.dash-user-meta { min-width: 0; }
+.dash-hi { font-size: 16px; font-weight: 700; letter-spacing: -.02em; line-height: 1.35; }
+.dash-hi b { font-weight: 750; }
+.dash-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.dash-points { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.dash-head-link {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12.5px; color: var(--text-2);
+  padding: 6px 10px; border: 1px solid var(--ink-line);
+}
+.dash-head-link:hover { color: var(--brand); border-color: var(--brand); }
+
+.dash-grid {
+  display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 14px;
+}
+.dash-card {
+  position: relative; min-width: 0;
+  background: var(--surface); border: 1px solid var(--ink-line);
+}
+.dash-card::before {
+  content: ""; position: absolute; right: 0; top: 0;
+  width: 12px; height: 12px;
+  border-top: 1px solid var(--ink-line-strong);
+  border-right: 1px solid var(--ink-line-strong);
+  pointer-events: none;
+}
+.dash-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 16px; border-bottom: 1px solid var(--ink-line);
+}
+.dash-card-head h2 {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0; font-size: 14px; font-weight: 700;
+}
+.dash-card-head h2 svg { color: var(--brand); }
+.dash-more {
+  flex: none; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; color: var(--text-3);
+}
+.dash-more:hover { color: var(--brand); }
+.dash-tag {
+  flex: none; font-size: 11px; color: var(--text-3);
+  padding: 2px 7px; border: 1px solid var(--ink-line);
+}
+.dash-unread {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+  font: 700 11px/1 var(--mono); font-variant-numeric: tabular-nums;
+  color: #fff; background: color-mix(in srgb, var(--brand) 82%, #000);
+  border: 1px solid var(--ink-line-strong);
+}
+.dash-muted { padding: 24px 16px; font-size: 12.5px; color: var(--text-3); }
+.dash-muted a { color: var(--brand); }
+.dash-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 34px 16px; text-align: center; color: var(--text-3);
+}
+.dash-empty svg { color: var(--text-3); }
+.dash-empty span { font-size: 13px; color: var(--text-2); font-weight: 600; }
+.dash-empty small { font-size: 11.5px; }
+
+.dash-notice-list { display: flex; flex-direction: column; }
+.dash-notice-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 16px; border-bottom: 1px solid var(--ink-line);
+  color: inherit; transition: background .15s;
+}
+.dash-notice-item:last-child { border-bottom: none; }
+.dash-notice-item:hover { background: var(--surface-2); }
+.dash-notice-item.unread { box-shadow: inset 3px 0 0 var(--brand); background: var(--ink-wash); }
+.dash-notice-ico {
+  flex: none; width: 30px; height: 30px; display: grid; place-items: center;
+  border: 1px solid var(--ink-line); color: var(--text-2);
+}
+.dash-notice-item.unread .dash-notice-ico { color: var(--brand); border-color: var(--brand); }
+.dash-notice-body { flex: 1; min-width: 0; }
+.dash-notice-body b {
+  display: block; font-size: 13px; font-weight: 650; line-height: 1.45;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dash-notice-body small {
+  display: block; font-size: 11.5px; color: var(--text-3); line-height: 1.5;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dash-notice-item time { flex: none; font-size: 11px; color: var(--text-3); }
+
+.dash-checkin-body {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 16px;
+}
+.dash-checkin-num { flex: 1; min-width: 0; }
+.dash-checkin-num b {
+  display: block; font-size: 30px; font-weight: 800; line-height: 1.1;
+  letter-spacing: -.04em; color: var(--text); font-variant-numeric: tabular-nums;
+}
+.dash-checkin-num span { display: block; font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+.dash-checkin-body .btn { flex: none; min-width: 104px; }
+.dash-checkin-body .btn:disabled { color: var(--text-2); }
+
+.dash-publish-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+.dash-pub-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 14px 16px; color: inherit;
+  transition: background .15s;
+}
+.dash-pub-item + .dash-pub-item { border-left: 1px solid var(--ink-line); }
+.dash-pub-item:hover { background: var(--surface-2); }
+.dash-pub-ico {
+  flex: none; width: 34px; height: 34px; display: grid; place-items: center;
+  border: 1px solid var(--ink-line-strong); color: var(--brand);
+}
+.dash-pub-item:nth-child(2) .dash-pub-ico { transform: rotate(-4deg); }
+.dash-pub-txt { flex: 1; min-width: 0; }
+.dash-pub-txt b { display: block; font-size: 13px; font-weight: 650; }
+.dash-pub-txt small { display: block; font-size: 11px; color: var(--text-3); }
+.dash-pub-item > svg { flex: none; color: var(--text-3); }
+
+@media (min-width: 900px) {
+  .dash-grid { grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); align-items: start; }
+  .dash-notice { grid-row: span 2; }
+}
+@media (max-width: 600px) {
+  .dash-head { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .dash-head-link { align-self: stretch; justify-content: center; }
+  .dash-card-head { padding: 10px 12px; }
+  .dash-notice-item { padding: 10px 12px; gap: 8px; }
+  .dash-publish-grid { grid-template-columns: 1fr; }
+  .dash-pub-item + .dash-pub-item { border-left: none; border-top: 1px solid var(--ink-line); }
+  .dash-checkin-body { padding: 14px 12px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition-duration: .01ms !important; }
 }
