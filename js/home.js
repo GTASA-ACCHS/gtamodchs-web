@@ -2,6 +2,8 @@ import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from
 import { initLayout, avatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
+/* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
+const NOTI_ICONS = { like: 'heart', reply: 'chat', comment: 'write', system: 'bell', follow: 'user' };
 
 const me = await initLayout('home');
 
@@ -189,7 +191,6 @@ function render(d) {
 }
 
 /* ---------- 登录态工作台（未登录时保持隐藏） ---------- */
-const NOTI_ICONS = { like: 'heart', reply: 'chat', comment: 'write', system: 'bell', follow: 'user' };
 
 function setupDashboard(user) {
   const host = document.getElementById('member-dashboard');
@@ -296,7 +297,8 @@ async function loadDashNotices() {
         }
       });
     });
-  } catch (_) {
+  } catch (err) {
+    console.error('[dash] 通知加载失败', err);
     list.innerHTML = `<div class="dash-muted">通知加载失败，<a href="notifications.html">前往消息中心</a></div>`;
   }
 }
