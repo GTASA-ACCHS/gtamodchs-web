@@ -67,7 +67,11 @@ function loadCss(id) {
       console.warn(`[theme] 主题样式加载失败：themes/${id}/theme.css`);
       resolve();
     };
-    document.head.appendChild(link);
+    // 手工感样式层需要最后加载；主题包动态注入时插到它前面，
+    // 否则主题里残留的渐变/圆角会盖掉统一后的视觉规则。
+    const handmade = document.querySelector('link[href="css/handmade.css"], link[href="/css/handmade.css"]');
+    if (handmade) document.head.insertBefore(link, handmade);
+    else document.head.appendChild(link);
   });
 }
 
