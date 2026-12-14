@@ -139,6 +139,44 @@ class Backgrounds
         return is_file(ROOT . '/' . $base . $name) ? $base . $name : '';
     }
 
+    /* ---------------- 同画布对齐 ----------------
+       自定义包最容易错位的情况：抠像和整图是同一张画布导出的（隐藏背景层存透明 PNG），
+       尺寸比例完全一致，理论上只有 left 0 / top 0 / height 100 才是像素级重合。
+       但表单默认值是 50 / 0 / 100，站长没手动拖过就会原样存下去 —— 人物整体右移半张图。
+       这里按「宽高比几乎一致」判定同画布，读的时候顺手纠正，不用重新保存。 */
+
+    private static array $sizeCache = [];
+
+    /** 图片像素尺寸 [w, h]，读不出来返回 [0, 0]；按路径 + 修改时间缓存 */
+    private static function imageSize(string $rel): array
+    {
+        if ($rel === '') return [0, 0];
+        $abs = ROOT . '/' . $rel;
+        $key = $rel . '|' . (@filemtime($abs) ?: 0);
+        if (isset(self::$sizeCache[$key])) return self::$sizeCache[$key];
+
+        $info = @getimagesize($abs);
+        return self::$sizeCache[$key] = $info ? [(int) $info[0], (int) $info[1]] : [0, 0];
+    }
+
+    /** 抠像与整图是不是同一块画布（宽高比相差 1% 以内） */
+    private static function isSameCanvas(string $bg, string $cut): bool
+    {
+        if ($bg === '' || $cut === '') return false;
+        [$bw, $bh] = self::imageSize($bg);
+        [$cw, $ch] = self::imageSize($cut);
+        if ($bw <= 0 || $bh <= 0 || $cw <= 0 || $ch <= 0) return false;
+
+        $rb = $bw / $bh;
+        return abs($rb - $cw / $ch) / $rb <= 0.01;
+    }
+
+    /** 位置参数还是表单默认值（说明站长没调过） */
+    private static function untouched(float $left, float $top, float $height): bool
+    {
+        return abs($left - 50) < 0.01 && abs($top) < 0.01 && abs($height - 100) < 0.01;
+    }
+
     public static function custom(bool $onlyEnabled = false): array
     {
         self::ensureTable();
@@ -216,6 +254,19 @@ class Backgrounds
 
     private static function decorate(array $r): array
     {
+        $bg   = (string) $r['bg'];
+        $cut  = (string) ($r['cut'] ?? '');
+        $left = (float) $r['cut_left'];
+        $top  = (float) $r['cut_top'];
+        $h    = (float) $r['cut_h'];
+
+        // 老数据兜底：同画布抠像被存成了默认 50 / 0 / 100，读到就纠正（前端立刻正位）
+        if ($cut !== '' && self::untouched($left, $top, $h) && self::isSameCanvas($bg, $cut)) {
+            $left = 0.0;
+            $top  = 0.0;
+            $h    = 100.0;
+        }
+
         return [
             'id'       => 'c' . (int) $r['id'],
             'dbId'     => (int) $r['id'],
@@ -226,14 +277,14 @@ class Backgrounds
             'accent'   => self::color((string) $r['accent']),
             'tone'     => '#0d0f14',
             'ratio'    => (float) $r['ratio'] ?: 1.7778,
-            'bg'       => (string) $r['bg'],
-            'bg640'    => (string) $r['bg'],
-            'thumb'    => (string) $r['bg'],
-            'cut'      => (string) ($r['cut'] ?? ''),
-            'cut560'   => (string) ($r['cut'] ?? ''),
-            'left'     => (float) $r['cut_left'],
-            'top'      => (float) $r['cut_top'],
-            'height'   => (float) $r['cut_h'],
+            'bg'       => $bg,
+            'bg640'    => $bg,
+            'thumb'    => $bg,
+            'cut'      => $cut,
+            'cut560'   => $cut,
+            'left'     => $left,
+            'top'      => $top,
+            'height'   => $h,
             'origin'   => (string) $r['cut_origin'],
             'stageTop' => (float) $r['stage_top'],
             'veil'     => (int) $r['veil'],
@@ -281,6 +332,17 @@ class Backgrounds
         $origin = trim((string) ($in['origin'] ?? '50% 60%'));
         if (!preg_match('/^\d{1,3}% \d{1,3}%$/', $origin)) $origin = '50% 60%';
 
+        $left   = round($num($in['left'] ?? 50, 50, 0, 100), 3);
+        $top    = round($num($in['top'] ?? 0, 0, -20, 40), 3);
+        $height = round($num($in['height'] ?? 100, 100, 20, 200), 3);
+
+        // 同画布的抠像只有 0 / 0 / 100 才对得上；没手动调过就直接归位，别把默认 50 存进去
+        if ($cut !== '' && self::untouched($left, $top, $height) && self::isSameCanvas($bg, $cut)) {
+            $left = 0.0;
+            $top = 0.0;
+            $height = 100.0;
+        }
+
         return [
             'name'       => 'pack-' . bin2hex(random_bytes(4)),
             'label'      => $label,
@@ -289,9 +351,9 @@ class Backgrounds
             'ratio'      => round($ratio, 4),
             'bg'         => $bg,
             'cut'        => $cut,
-            'cut_left'   => round($num($in['left'] ?? 50, 50, 0, 100), 3),
-            'cut_top'    => round($num($in['top'] ?? 0, 0, -20, 40), 3),
-            'cut_h'      => round($num($in['height'] ?? 100, 100, 20, 200), 3),
+            'cut_left'   => $left,
+            'cut_top'    => $top,
+            'cut_h'      => $height,
             'cut_origin' => $origin,
             'stage_top'  => round($num($in['stageTop'] ?? 0, 0, -20, 20), 3),
             'veil'       => (int) $num($in['veil'] ?? 70, 70, 0, 95),

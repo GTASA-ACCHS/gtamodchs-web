@@ -50,6 +50,10 @@
   height: 100%;
   object-fit: cover;
   object-position: center top;
+  /* hover 虚化时把图放大一点：模糊会让四周边缘变透明，放大后透明边落在卡片外，不露底色 */
+  transform: scale(1.001);
+  transform-origin: 50% 45%;
+  transition: filter .4s ease, transform .55s cubic-bezier(.22, .68, .28, 1);
 }
 .pb-cut {
   position: absolute;
@@ -61,6 +65,13 @@
   transform: translate3d(0, 0, 0) scale(var(--pb-rest, 1.008));
   transition: transform .42s cubic-bezier(.22, .68, .28, 1), filter .3s ease;
   will-change: transform;
+}
+
+/* hover：整图高斯虚化退到后景，人物层保持锐利 —— 纵深一下就出来了 */
+.pb-card:hover .pb-bg,
+.pb-card:focus-visible .pb-bg {
+  filter: blur(7px);
+  transform: scale(1.06);
 }
 
 /* hover：淡雾退场 + 人物原地放大 + 磁吸 + 一点投影把人从背景里托出来 */
@@ -223,11 +234,13 @@
 /* 减少动效：不做放大与磁吸，只保留淡雾淡出 */
 @media (prefers-reduced-motion: reduce) {
   .pb-cut { transition: none; transform: none !important; }
+  .pb-bg { transition: none; }
   .pb-veil, .pb-scrim { transition: none; }
 }
 
 /* 触摸设备：没有 hover，人物保持静止原位，避免"卡在放大态" */
 @media (hover: none) {
+  .pb-card:hover .pb-bg { filter: none; transform: none; }
   .pb-card:hover .pb-cut { transform: scale(var(--pb-rest, 1.008)); filter: none; }
   .pb-card:hover .pb-veil { opacity: var(--pb-veil, .66); }
   .pb-card:hover .pb-scrim { opacity: 0; }

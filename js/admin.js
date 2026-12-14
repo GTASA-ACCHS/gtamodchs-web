@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=ebfbed31';
-import { getMe, avatarHtml, orgAvatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=ebfbed31';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=be9df6d9';
+import { getMe, avatarHtml, orgAvatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=be9df6d9';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=ebfbed31')
+import('./mode-toggle.js?v=be9df6d9')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -1968,8 +1968,8 @@ function openPackForm(item = null) {
           <div id="bpf-prev" class="bpf-live"></div>
           <div class="bpf-hint">
             <b>怎么对齐（两种都行）</b>
-            <span><b>① 同画布</b>：抠像从整图同一张画布导出（隐藏背景层存透明 PNG），尺寸与整图一致，
-              点下面「按同画布对齐」→ left 0 / top 0 / height 100，天然像素级重合，最省事。<br>
+            <span><b>① 同画布</b>：抠像从整图同一张画布导出（隐藏背景层存透明 PNG），尺寸与整图一致。
+              两张都传完会<b>自动识别并归位</b>（left 0 / top 0 / height 100），也可以点下面的按钮手动对齐。<br>
               <b>② 紧裁人物</b>：抠像只裁了人物那一块，就在左边预览里<b>直接拖动人物</b>对齐，
               height 用输入框调大小。差几像素也看不出来，人物层默认还放大 0.8%。</span>
           </div>
@@ -2113,6 +2113,29 @@ function openPackForm(item = null) {
   const endDrag = () => { drag = null; if (host) host.style.cursor = ''; };
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => host?.addEventListener(t, endDrag));
 
+  /* 同画布自动对齐：看两张图的真实宽高比，跟上传先后无关。
+     只改「没手动调过」的默认值，站长拖过就尊重他的选择。 */
+  const probeRatio = (src) => new Promise((resolve) => {
+    if (!src) return resolve(0);
+    const im = new Image();
+    im.onload = () => resolve(im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0);
+    im.onerror = () => resolve(0);
+    im.src = src;
+  });
+  const autoSame = async (tip = false) => {
+    if (!state.bg || !state.cut) return;
+    const [rb, rc] = await Promise.all([probeRatio(state.bg), probeRatio(state.cut)]);
+    if (!rb || !rc || Math.abs(rb - rc) / rb > 0.01) return;
+    const v = read();
+    const untouched = Math.abs(Number(v.left) - 50) < 0.01
+      && Math.abs(Number(v.top)) < 0.01
+      && Math.abs(Number(v.height) - 100) < 0.01;
+    if (!untouched) return;
+    setF('left', 0); setF('top', 0); setF('height', 100);
+    paint();
+    if (tip) toast('抠像与整图同画布，已自动对齐（left 0 / top 0 / height 100）', 'success', 4500);
+  };
+
   // 同画布抠像：left 0 / top 0 / height 100 就必然与原图人物重合
   mask.querySelector('[data-align="same"]')?.addEventListener('click', () => {
     setF('left', 0); setF('top', 0); setF('height', 100);
@@ -2138,18 +2161,11 @@ function openPackForm(item = null) {
         state.bgRatio = state.ratio;
       } else {
         state.cut = r.url;
-        // 抠像与整图同比例（多半是同一张画布导出的）→ 直接归零，天然像素级重合
-        const same = state.bgRatio > 0 && Math.abs((Number(r.ratio) || 0) - state.bgRatio) < 0.01;
-        if (same && state.bg) {
-          const f = (k, v) => { const el = mask.querySelector(`[data-f="${k}"]`); if (el) el.value = v; };
-          f('left', 0);
-          f('top', 0);
-          f('height', 100);
-          toast('检测到与整图同尺寸的抠像，已自动对齐（left 0 / top 0 / height 100）', 'success', 4500);
-        }
       }
       if (nameEl) nameEl.textContent = '已上传';
       paint();
+      // 两张图都齐了就试一次同画布对齐（不依赖先传整图还是先传抠像）
+      autoSame(true);
     } catch (e) {
       if (nameEl) nameEl.textContent = '上传失败';
       toast(e.message, 'error');
@@ -2188,6 +2204,7 @@ function openPackForm(item = null) {
   };
 
   paint();
+  autoSame(false);   // 打开已有包时也校一次：老数据被存成默认 50 的会当场归位
   setTimeout(() => mask.querySelector('[data-f="label"]')?.focus(), 30);
 }
 
