@@ -97,10 +97,19 @@ class DeployController
         // 后台「立即部署」以前是让服务器 curl 自己，主机防火墙一拦就是 403，
         // 跟代码本身没有任何关系；直调从根上绕开这条自请求。
         $inline = self::callInline($query);
-        if ($inline !== null) return $inline;
+        if ($inline === null) {
+            // 直调根本没跑起来（缺文件、没有密钥），只能走 HTTP
+            return self::callHttp($query, $timeout);
+        }
+        if (empty($inline['inlineFailed'])) {
+            return $inline;
+        }
 
-        // 直调失败（例如文件缺失）才退回 HTTP 通道，Webhook 仍然走 HTTP
-        return self::callHttp($query, $timeout);
+        // 直调跑了一半失败：HTTP 那条路大概率也是 403，但试一次不亏；
+        // 失败时把直调的真实原因报出去，不再用一句"非 JSON 内容"盖掉它
+        $http = self::callHttp($query, $timeout);
+        if ($http !== null && !empty($http['ok'])) return $http;
+        return $inline;
     }
 
     /**
@@ -117,6 +126,12 @@ class DeployController
         $file = ROOT . '/deploy.php';
         if ($secret === '' || !is_file($file)) return null;
 
+        // 部署要下载仓库压缩包、覆盖几百个文件、再给 css/js 打指纹，比普通请求慢得多。
+        // 被 PHP 默认 30 秒上限打断时请求会直接中断，前端只能看到主机返回的错误页（常被当成 403）。
+        @set_time_limit(0);
+        @ignore_user_abort(true);
+        @ini_set('memory_limit', '512M');
+
         $oldGet = $_GET;
         try {
             $_GET = ['key' => $secret];
@@ -129,8 +144,11 @@ class DeployController
         } catch (DeployInlineResult $e) {
             return $e->payload;
         } catch (Throwable $e) {
-            app_log('deploy inline failed: ' . $e->getMessage());
-            return null;                                  // 交给 HTTP 兜底
+            // 把原因带回去：不然前端只会看到"非 JSON 内容"，永远查不到根
+            $msg = '进程内执行 deploy.php 失败：' . $e->getMessage()
+                 . '（' . basename($e->getFile()) . ':' . $e->getLine() . '）';
+            app_log($msg);
+            return ['ok' => false, 'error' => $msg, 'inlineFailed' => true];
         } finally {
             $_GET = $oldGet;
         }
