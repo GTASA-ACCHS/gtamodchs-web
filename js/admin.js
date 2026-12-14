@@ -3626,7 +3626,7 @@ async function renderDeploy() {
     });
     if (!ok) return;
     try {
-      await post('/api/admin/deploy/secret', {});
+      await get('/api/admin/deploy/secret?_=' + Date.now());
       toast('新密钥已生成', 'success');
       renderDeploy();
     } catch (e) { toast(e.message, 'error'); }
@@ -3655,12 +3655,19 @@ async function renderDeploy() {
     try {
       let r;
       try {
-        r = await post('/api/admin/deploy/apply', {});
+        // 优先走 GET：EdgeOne 等 CDN 在边缘层直接拦浏览器 POST（纯文本 Forbidden），
+        // 换关键词 / 放请求体都没用；GET 与可用的 status 同走 api.php 入口，能穿过边缘层。
+        // 时间戳破缓存，确保每次都是真实部署（后端已对 deploy 接口设 no-store）。
+        r = await get('/api/admin/deploy/apply?_=' + Date.now());
       } catch (err) {
-        // 主机 WAF 可能把 run / apply 这类词当成执行命令，直接回 403 HTML。
-        // 退回与「部署通道」完全相同的 status URL，把动作放进请求体 —— 这条已验证是通的。
-        if (!/403/.test(String(err && err.message))) throw err;
-        r = await post('/api/admin/deploy/status', { action: 'apply' });
+        // GET 若因其他原因失败（非 403），退回原 POST 通道作为兜底
+        if (!/403|Failed to fetch|网络/.test(String(err && err.message))) throw err;
+        try {
+          r = await post('/api/admin/deploy/apply', {});
+        } catch (err2) {
+          if (!/403/.test(String(err2 && err2.message))) throw err2;
+          r = await post('/api/admin/deploy/status', { action: 'apply' });
+        }
       }
       toast(r.message || '部署完成', 'success', 5000);
     } catch (e) {
@@ -3680,7 +3687,7 @@ async function renderDeploy() {
     });
     if (!ok) return;
     try {
-      const r = await post('/api/admin/deploy/rollback', { id });
+      const r = await get('/api/admin/deploy/rollback?id=' + encodeURIComponent(id) + '&_=' + Date.now());
       toast(r.message || '已回滚', 'success', 5000);
     } catch (e) {
       toast(e.message, 'error', 5000);

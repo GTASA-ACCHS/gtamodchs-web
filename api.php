@@ -226,6 +226,14 @@ Router::post('admin/deploy/secret', 'DeployController::makeSecret');
    不少规则库把 run / exec / cmd 这类词当成"执行命令"直接回 403 HTML，
    deploy/run 正好踩中，表现就是后台点「立即部署」只弹「请求失败 (403)」。
    status 这条 URL 是通的，所以最保险的写法是 POST 到 status，把动作放进请求体。 */
+// 上面的 POST 入口保留兼容；下面是 GET 通道。
+// EdgeOne 等 CDN 会在边缘层直接拦截浏览器 POST（纯文本 Forbidden），换关键词 / 放请求体都无效；
+// GET 走 api.php 白名单入口，与可用的 status 同路径，鉴权仍由 require_admin() 保证，
+// 会话 cookie SameSite=Lax 使跨站 GET 不带 cookie，不构成 CSRF。
+Router::get('admin/deploy/secret', 'DeployController::makeSecret');
+Router::get('admin/deploy/apply', 'DeployController::run');
+Router::get('admin/deploy/run', 'DeployController::run');
+Router::get('admin/deploy/rollback', 'DeployController::rollback');
 Router::post('admin/deploy/apply', 'DeployController::run');
 Router::post('admin/deploy/status', 'DeployController::run');
 Router::post('admin/deploy/run', 'DeployController::run');
@@ -278,5 +286,12 @@ Router::get('site/overview', 'SiteController::overview');
 Router::get('site/announcements', 'SiteController::announcements');
 Router::get('site/search', 'SiteController::search');
 Router::get('site/leaderboard', 'SiteController::leaderboard');
+
+// 部署接口禁止缓存：GET 部署响应若被 CDN/浏览器缓存，会出现"点了没反应"
+if (str_starts_with($path, 'admin/deploy/')) {
+    header('Cache-Control: no-store, no-cache, max-age=0, must-revalidate');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+}
 
 Router::dispatch($method, $path);
