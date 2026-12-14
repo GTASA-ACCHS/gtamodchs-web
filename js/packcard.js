@@ -18,26 +18,66 @@ function esc(s) {
   }[c]));
 }
 
+/**
+ * 抠像的定位参数。
+ *
+ * 接口（api.php?p=site/backgrounds）给的形状是**平级**的：
+ *   { cut: 'uploads/backs/xx.webp', left: 57, top: 8, height: 100, origin: '50% 28%' }
+ * 其中 cut 是图片地址；位置是外层四个字段。
+ * 兼容一下早期写成嵌套 { cut: { url, left, top… } } 的写法，免得旧缓存或手写数据失效。
+ */
+function cutBox(pack) {
+  const c = pack && pack.cut;
+  const nested = c && typeof c === 'object' ? c : null;
+  const pick = (...vals) => {
+    for (const v of vals) {
+      const n = Number(v);
+      if (v !== null && v !== undefined && v !== '' && Number.isFinite(n)) return n;
+    }
+    return null;
+  };
+  const left = pick(nested?.left, pack?.left);
+  const top = pick(nested?.top, pack?.top);
+  const height = pick(nested?.height, pack?.height);
+  const origin = String(nested?.origin || pack?.origin || '50% 60%').trim() || '50% 60%';
+  return {
+    left: left === null ? 50 : left,
+    top: top === null ? 0 : top,
+    height: height === null ? 100 : height,
+    origin,
+  };
+}
+
+/** 抠像图片地址（没有人物图时是空串） */
+function cutSrc(pack) {
+  const c = pack && pack.cut;
+  if (!c) return '';
+  if (typeof c === 'string') return c;
+  return String(c.url || c.src || '');
+}
+
 /** 卡片内联样式：把背景包的位置参数写成 CSS 变量 */
 export function packVars(pack) {
   if (!pack) return '';
-  const c = pack.cut || {};
-  const v = (n, d) => (typeof n === 'number' && isFinite(n) ? n : d);
-  const left = v(c.left, 50);
-  // 文字层只占人物左侧，留 2% 间隔；窄到 38% 以下就不再压人
-  const safe = Math.max(38, 100 - left + 2);
+  const box = cutBox(pack);
+  // 文字层只占人物左侧。两种抠像要分开算：
+  //  · 同画布（left 0 / height 100）：left 是画布左边缘，不是人物左边缘，
+  //    按它算会得出「文字铺满整张卡」，直接压在人物身上 —— 这类海报人物都在右半张，固定 45%。
+  //  · 紧裁人物：left 就是人物左边缘，留 2% 间隔；再夹在 38%~66% 之间，避免文字被挤没或压人。
+  const sameCanvas = box.left <= 1 && box.height >= 99;
+  const safe = sameCanvas ? 45 : Math.min(66, Math.max(38, 100 - box.left + 2));
   return [
-    `--pb-ar:${v(pack.ratio, 1.7778)}`,
-    `--pb-top:${v(pack.stageTop, 0)}%`,
-    `--pb-cut-left:${left}%`,
-    `--pb-cut-top:${v(c.top, 0)}%`,
-    `--pb-cut-h:${v(c.height, 100)}%`,
-    `--pb-origin:${c.origin || '50% 60%'}`,
+    `--pb-ar:${Number(pack.ratio) || 1.7778}`,
+    `--pb-top:${Number(pack.stageTop) || 0}%`,
+    `--pb-cut-left:${box.left}%`,
+    `--pb-cut-top:${box.top}%`,
+    `--pb-cut-h:${box.height}%`,
+    `--pb-origin:${box.origin}`,
     `--pb-safe:${safe}%`,
     `--pb-tone:${/^#[0-9a-f]{6}$/i.test(String(pack.tone || '')) ? pack.tone : '#0d0f14'}`,
-    `--pb-veil:${(v(pack.veil, 66)) / 100}`,
-    `--pb-rest:${v(pack.restScale, 1.008)}`,
-    `--pb-hover:${v(pack.hoverScale, 1.12)}`,
+    `--pb-veil:${(Number(pack.veil) >= 0 ? Number(pack.veil) : 66) / 100}`,
+    `--pb-rest:${Number(pack.restScale) || 1.008}`,
+    `--pb-hover:${Number(pack.hoverScale) || 1.12}`,
   ].join(';');
 }
 
@@ -47,14 +87,16 @@ export function packCardLayers(pack) {
   const bgSet = pack.bg640 && pack.bg640 !== pack.bg
     ? ` srcset="${esc(pack.bg640)} 640w, ${esc(pack.bg)} 1280w" sizes="(max-width: 640px) 92vw, (max-width: 980px) 46vw, 33vw"`
     : '';
-  const cutSet = pack.cut560 && pack.cut560 !== pack.cut
-    ? ` srcset="${esc(pack.cut560)} 560w, ${esc(pack.cut)} 900w" sizes="(max-width: 640px) 54vw, 26vw"`
+  const cut = cutSrc(pack);
+  // 没传人物图（纯背景卡片）就别输出空 src 的 img，否则浏览器会去请求当前页面
+  const cutSet = cut && pack.cut560 && pack.cut560 !== cut
+    ? ` srcset="${esc(pack.cut560)} 560w, ${esc(cut)} 900w" sizes="(max-width: 640px) 54vw, 26vw"`
     : '';
-  const origin = (pack.cut && pack.cut.origin) || '50% 60%';
-  const oy = parseFloat(String(origin).trim().split(/\s+/)[1] || '60') || 60;
+  // 缩放原点决定「头不动、身体撑开」还是「全身一起长」：磁吸的纵向余量也要按它算
+  const oy = parseFloat(cutBox(pack).origin.split(/\s+/)[1] || '60') || 60;
   return `<span class="pb-stage" aria-hidden="true">
       <img class="pb-bg" src="${esc(pack.bg)}"${bgSet} alt="" loading="lazy" decoding="async">
-      <img class="pb-cut" src="${esc(pack.cut)}"${cutSet} data-oy="${oy}" alt="" loading="lazy" decoding="async">
+      ${cut ? `<img class="pb-cut" src="${esc(cut)}"${cutSet} data-oy="${oy}" alt="" loading="lazy" decoding="async">` : ''}
     </span>
     <span class="pb-scrim" aria-hidden="true"></span>
     <span class="pb-veil" aria-hidden="true"></span>`;

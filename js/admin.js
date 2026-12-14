@@ -1954,6 +1954,7 @@ function openPackForm(item = null) {
     bg: item?.bg || '',
     cut: item?.cut || '',
     ratio: Number(item?.ratio) || 1.7778,
+    bgRatio: Number(item?.ratio) || 1.7778,
   };
 
   const mask = document.createElement('div');
@@ -1966,8 +1967,11 @@ function openPackForm(item = null) {
         <div class="bpf-left">
           <div id="bpf-prev" class="bpf-live"></div>
           <div class="bpf-hint">
-            <b>怎么对齐</b>
-            <span>人物层的 left / top / height 是相对整图的比例。数值对了，人物正好站在原图人物的位置上；差几像素也看不出来，因为人物层默认放大 0.8%。</span>
+            <b>怎么对齐（两种都行）</b>
+            <span><b>① 同画布</b>：抠像从整图同一张画布导出（隐藏背景层存透明 PNG），尺寸与整图一致，
+              点下面「按同画布对齐」→ left 0 / top 0 / height 100，天然像素级重合，最省事。<br>
+              <b>② 紧裁人物</b>：抠像只裁了人物那一块，就在左边预览里<b>直接拖动人物</b>对齐，
+              height 用输入框调大小。差几像素也看不出来，人物层默认还放大 0.8%。</span>
           </div>
         </div>
         <div class="bpf-right stack gap-12">
@@ -2008,6 +2012,10 @@ function openPackForm(item = null) {
             <div class="field" style="flex:1"><label class="label">left %</label><input class="input mono" type="number" step="0.1" data-f="left" value="${item?.left ?? 50}"></div>
             <div class="field" style="flex:1"><label class="label">top %</label><input class="input mono" type="number" step="0.1" data-f="top" value="${item?.top ?? 0}"></div>
             <div class="field" style="flex:1"><label class="label">height %</label><input class="input mono" type="number" step="0.1" data-f="height" value="${item?.height ?? 100}"></div>
+          </div>
+          <div class="row gap-8 wrap" style="align-items:center;margin-top:-2px">
+            <button type="button" class="btn btn-ghost btn-sm" data-align="same">按同画布对齐（0 / 0 / 100）</button>
+            <span class="field-hint" style="flex:1;margin:0">紧裁的人物：在左侧预览里直接拖动；滚轮不改尺寸，用 height 输入框</span>
           </div>
           <div class="row gap-12">
             <div class="field" style="flex:1"><label class="label">缩放原点</label><input class="input mono" data-f="origin" value="${escapeHtml(item?.origin || '50% 60%')}" placeholder="50% 60%"></div>
@@ -2069,6 +2077,49 @@ function openPackForm(item = null) {
     el.addEventListener('change', paint);
   });
 
+  /* 预览里拖动人物：紧裁的抠像靠这个对齐，比手填两个百分比快得多 */
+  const setF = (k, v) => {
+    const el = mask.querySelector(`[data-f="${k}"]`);
+    if (el) el.value = Number(v).toFixed(1);
+  };
+  let drag = null;
+  const host = mask.querySelector('#bpf-prev');
+  host?.addEventListener('pointerdown', (e) => {
+    const stage = host.querySelector('.bpf-stage');
+    const img = stage?.querySelector('.bpf-cut');
+    if (!stage || !img || !state.cut) return;
+    const r = stage.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const v = read();
+    drag = {
+      img, x: e.clientX, y: e.clientY,
+      left: Number(v.left) || 0, top: Number(v.top) || 0,
+      w: r.width, h: r.height,
+    };
+    host.style.cursor = 'grabbing';
+    try { img.setPointerCapture(e.pointerId); } catch (_) { /* 老浏览器忽略 */ }
+    e.preventDefault();
+  });
+  host?.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const left = drag.left + ((e.clientX - drag.x) / drag.w) * 100;
+    const top = drag.top + ((e.clientY - drag.y) / drag.h) * 100;
+    setF('left', left);
+    setF('top', top);
+    // 拖动过程只挪 DOM，不重绘整块预览（重绘会打断 pointer capture）
+    drag.img.style.left = left.toFixed(2) + '%';
+    drag.img.style.top = top.toFixed(2) + '%';
+  });
+  const endDrag = () => { drag = null; if (host) host.style.cursor = ''; };
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => host?.addEventListener(t, endDrag));
+
+  // 同画布抠像：left 0 / top 0 / height 100 就必然与原图人物重合
+  mask.querySelector('[data-align="same"]')?.addEventListener('click', () => {
+    setF('left', 0); setF('top', 0); setF('height', 100);
+    paint();
+    toast('已按同画布对齐（0 / 0 / 100）', 'success');
+  });
+
   mask.querySelectorAll('[data-pick]').forEach((btn) => btn.addEventListener('click', () => {
     mask.querySelector(`[data-file="${btn.dataset.pick}"]`)?.click();
   }));
@@ -2084,8 +2135,18 @@ function openPackForm(item = null) {
       if (kind === 'bg') {
         state.bg = r.url;
         state.ratio = Number(r.ratio) || state.ratio;
+        state.bgRatio = state.ratio;
       } else {
         state.cut = r.url;
+        // 抠像与整图同比例（多半是同一张画布导出的）→ 直接归零，天然像素级重合
+        const same = state.bgRatio > 0 && Math.abs((Number(r.ratio) || 0) - state.bgRatio) < 0.01;
+        if (same && state.bg) {
+          const f = (k, v) => { const el = mask.querySelector(`[data-f="${k}"]`); if (el) el.value = v; };
+          f('left', 0);
+          f('top', 0);
+          f('height', 100);
+          toast('检测到与整图同尺寸的抠像，已自动对齐（left 0 / top 0 / height 100）', 'success', 4500);
+        }
       }
       if (nameEl) nameEl.textContent = '已上传';
       paint();
