@@ -20,6 +20,7 @@ require_once ROOT . '/app/Restore.php';
 require_once ROOT . '/app/Theme.php';
 require_once ROOT . '/app/Assets.php';
 require_once ROOT . '/app/Icons.php';
+require_once ROOT . '/app/Orgs.php';
 
 // ---------- 配置 ----------
 $configFile = ROOT . '/config/config.php';

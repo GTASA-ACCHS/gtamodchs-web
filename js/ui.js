@@ -406,6 +406,28 @@ export function avatarHtml(u, cls = '') {
   return `<span class="avatar ${cls}" style="--av-a:${a};--av-b:${b}">${initial}</span>`;
 }
 
+/* ---------------- 组织 ---------------- */
+
+/** 组织头像：沿用个人头像的渲染（首字 + 渐变色），有图就用图 */
+export function orgAvatarHtml(org, cls = '') {
+  if (!org) return '';
+  return avatarHtml({ username: org.name || '?', avatar: org.avatar }, cls);
+}
+
+/**
+ * 署名行：有组织时以组织为主，个人身份以小字保留（责任可追溯）；
+ * 没有组织时仍是原来的个人署名。
+ */
+export function bylineHtml(author, org, { compact = false } = {}) {
+  if (org) {
+    return `<span class="byline byline-org">${orgAvatarHtml(org, compact ? 'sm' : 'sm')}`
+      + `<b>${escapeHtml(org.name)}</b></span>`
+      + `<span class="byline-sub" title="实际发布者">由 @${escapeHtml(author?.username || '成员')} 发布</span>`;
+  }
+  return `<span class="byline">${avatarHtml(author || {}, compact ? 'sm' : 'sm')}`
+    + `<span>${escapeHtml(author?.username || '匿名')}</span></span>`;
+}
+
 export function levelBadge(points) {
   const lv = levelOf(points);
   return `<span class="tag" style="color:${lv.color};border-color:${lv.color}33;background:${lv.color}14">Lv${lv.lv} ${lv.name}</span>`;
@@ -581,6 +603,7 @@ export function requireLogin() {
 const LINKS = [
   ['home', 'index.html', '首页'],
   ['resources', 'resources.html', '资源库'],
+  ['orgs', 'orgs.html', '组织'],
   ['forum', 'forum.html', '论坛'],
   ['leaderboard', 'leaderboard.html', '排行榜'],
 ];
@@ -896,8 +919,7 @@ export function defaultResCard(r) {
       </div>
       <div class="res-foot">
         <span class="res-author">
-          ${avatarHtml(author, 'sm')}
-          <span>${escapeHtml(author.username)}</span>
+          ${bylineHtml(author, r.org)}
         </span>
         <span class="res-stats">
           <i title="下载">${icon('download', 13)} ${fmtNum(r.downloadCount ?? r.downloads)}</i>

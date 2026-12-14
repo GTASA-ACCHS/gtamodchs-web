@@ -1,4 +1,4 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate } from './api.js';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs } from './api.js';
 import { initLayout, isStaff, icon } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
@@ -14,6 +14,25 @@ try {
   cats = (await get('/api/resources/categories')).items;
   $('#cat-select').innerHTML = cats.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
 } catch (e) { toast(e.message, 'error'); }
+
+/* 发布身份：我所属且已认证的组织 */
+try {
+  const d = await get('/api/orgs/mine');
+  const orgs = d.publishable || [];
+  const preset = qs('org') || '';
+  if (orgs.length) {
+    const sel = $('#org-select');
+    sel.innerHTML = '<option value="">个人名义</option>' + orgs.map((o) =>
+      `<option value="${o.id}" ${o.slug === preset ? 'selected' : ''}>${escapeHtml(o.name)}（${escapeHtml(o.roleLabel)}）</option>`).join('');
+    $('#identity-field').classList.remove('hidden');
+    if (preset && orgs.some((o) => o.slug === preset)) {
+      const tip = document.createElement('span');
+      tip.className = 'hint';
+      tip.textContent = '已按组织主页的入口预选，可切回个人名义';
+      $('#identity-field').appendChild(tip);
+    }
+  }
+} catch (_) { /* 没有组织就保持个人名义 */ }
 
 /* Markdown 工具栏 */
 const input = $('#md-input');
@@ -278,6 +297,7 @@ $('#publish-form').addEventListener('submit', async (e) => {
   payload.append('summary', summary);
   payload.append('content', content);
   payload.append('categoryId', fd.get('categoryId'));
+  payload.append('orgId', fd.get('orgId') || '');
   payload.append('points', fd.get('points') || 0);
   payload.append('tags', fd.get('tags') || '');
   payload.append('version', fd.get('version') || '');

@@ -46,10 +46,12 @@ class SiteController
 
         $featuredRows = DB::all(
             "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon, c.color AS cat_color,
-                    u.username, u.avatar
+                    u.username, u.avatar,
+                    o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar, o.color AS org_color, o.kind AS org_kind
              FROM resources r
              JOIN resource_categories c ON c.id = r.category_id
              LEFT JOIN users u ON u.id = r.user_id
+             LEFT JOIN orgs o ON o.id = r.org_id AND o.status = 'active'
              WHERE r.status = 'approved' AND r.is_featured = 1
              ORDER BY r.download_count DESC LIMIT 3"
         );
@@ -63,15 +65,18 @@ class SiteController
                 'tags' => $r['tags'] ? array_slice(array_map('trim', explode(',', $r['tags'])), 0, 3) : [],
                 'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon'], 'color' => $r['cat_color']],
                 'author' => ['username' => $r['username'] ?? '已注销', 'avatar' => $r['avatar'] ?? null],
+                'org' => empty($r['org_name']) ? null : ['name' => $r['org_name'], 'slug' => $r['org_slug'], 'avatar' => $r['org_avatar'], 'color' => $r['org_color'], 'kind' => $r['org_kind'], 'kindLabel' => Orgs::kindLabel((string) $r['org_kind'])],
                 'createdAt' => $r['created_at'],
             ];
         }
 
         $latestRows = DB::all(
-            "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon, c.color AS cat_color, u.username, u.avatar
+            "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon, c.color AS cat_color, u.username, u.avatar,
+                    o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar, o.color AS org_color, o.kind AS org_kind
              FROM resources r
              JOIN resource_categories c ON c.id = r.category_id
              LEFT JOIN users u ON u.id = r.user_id
+             LEFT JOIN orgs o ON o.id = r.org_id AND o.status = 'active'
              WHERE r.status = 'approved'
              ORDER BY r.created_at DESC LIMIT 9"
         );
@@ -84,6 +89,7 @@ class SiteController
                 'tags' => $r['tags'] ? array_map('trim', explode(',', $r['tags'])) : [],
                 'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon'], 'color' => $r['cat_color']],
                 'author' => ['username' => $r['username'] ?? '已注销', 'avatar' => $r['avatar'] ?? null],
+                'org' => empty($r['org_name']) ? null : ['name' => $r['org_name'], 'slug' => $r['org_slug'], 'avatar' => $r['org_avatar'], 'color' => $r['org_color'], 'kind' => $r['org_kind'], 'kindLabel' => Orgs::kindLabel((string) $r['org_kind'])],
                 'createdAt' => $r['created_at'],
             ];
         }
@@ -98,10 +104,12 @@ class SiteController
             "SELECT t.id, t.title, t.views, t.reply_count, t.like_count,
                     COALESCE(t.last_reply_at, t.created_at) AS at,
                     b.name AS board_name, b.icon AS board_icon, b.color AS board_color,
-                    u.username, u.avatar
+                    u.username, u.avatar,
+                    o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar, o.color AS org_color, o.kind AS org_kind
              FROM topics t
              JOIN boards b ON b.id = t.board_id
              LEFT JOIN users u ON u.id = t.user_id
+             LEFT JOIN orgs o ON o.id = t.org_id AND o.status = 'active'
              WHERE t.status = 'published'
              ORDER BY COALESCE(t.last_reply_at, t.created_at) DESC LIMIT 8"
         );
@@ -112,6 +120,7 @@ class SiteController
                 'replies' => (int) $t['reply_count'], 'likes' => (int) $t['like_count'],
                 'board' => ['name' => $t['board_name'], 'icon' => $t['board_icon'], 'color' => $t['board_color']],
                 'author' => ['username' => $t['username'] ?? '已注销', 'avatar' => $t['avatar'] ?? null],
+                'org' => empty($t['org_name']) ? null : ['name' => $t['org_name'], 'slug' => $t['org_slug'], 'avatar' => $t['org_avatar'], 'color' => $t['org_color'], 'kind' => $t['org_kind'], 'kindLabel' => Orgs::kindLabel((string) $t['org_kind'])],
                 'at' => $t['at'],
             ];
         }

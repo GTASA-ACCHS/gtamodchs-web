@@ -1,0 +1,312 @@
+/* ============================================================
+   组织账号（机构主页 / 组织目录 / 申请页）
+   与个人主页刻意做成两种气质：横幅 + 单列信息带 + 双栏概览
+   ============================================================ */
+
+/* ---------------- 组织主页 ---------------- */
+
+.org-cover {
+  position: relative;
+  height: 230px;
+  overflow: hidden;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--oc, #7c5cff) 42%, var(--bg)), color-mix(in srgb, var(--oc, #7c5cff) 12%, var(--bg)) 62%),
+    var(--bg);
+}
+.org-cover::after {
+  /* 细网格，避免大色块太空 */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / .07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / .07) 1px, transparent 1px);
+  background-size: 44px 44px;
+  opacity: .5;
+  pointer-events: none;
+}
+.org-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.org-cover-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, color-mix(in srgb, var(--bg) 78%, transparent), transparent 65%);
+}
+.org-cover-edit {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-size: 12px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  box-shadow: inset 0 0 0 1px var(--ink-line-strong);
+  cursor: pointer;
+}
+.org-cover-edit:hover { background: color-mix(in srgb, var(--bg) 82%, transparent); }
+
+.org-shell { margin-top: -78px; position: relative; z-index: 2; }
+
+.org-head { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+.org-ava {
+  width: 108px;
+  height: 108px;
+  flex: none;
+  font-size: 38px;
+  border: 4px solid var(--bg);
+  background: var(--bg);
+  box-shadow: 0 10px 30px -16px rgb(0 0 0 / .65);
+}
+.org-ava.avatar { border-radius: 18px; }
+.org-ava.avatar img { border-radius: 14px; }
+.org-ava-wrap { position: relative; cursor: default; }
+.org-ava-wrap.is-editable { cursor: pointer; }
+.org-ava-wrap.is-editable::after {
+  content: '更换';
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: #fff;
+  background: rgb(0 0 0 / .5);
+  border-radius: 14px;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.org-ava-wrap.is-editable:hover::after { opacity: 1; }
+
+.org-id { flex: 1; min-width: 240px; padding-bottom: 6px; }
+.org-name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 27px; font-weight: 750; letter-spacing: -.015em; line-height: 1.2; }
+.org-name .tag { transform: translateY(1px); }
+.org-intro { margin-top: 8px; font-size: 14.5px; color: var(--text-2); max-width: 720px; line-height: 1.7; }
+.org-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; }
+
+.org-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 18px;
+  padding: 14px 18px;
+  background: var(--tile-fill);
+  box-shadow: inset 0 0 0 1px var(--tile-edge);
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.org-facts b { color: var(--text); font-weight: 650; }
+.org-facts span { display: inline-flex; align-items: center; gap: 6px; }
+.org-facts svg { color: var(--text-3); }
+
+.org-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 22px 0 18px;
+  border-bottom: 1px solid var(--ink-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.org-tabs::-webkit-scrollbar { display: none; }
+.org-tabs button {
+  position: relative;
+  padding: 11px 16px;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font-size: 14px;
+  font-weight: 560;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.org-tabs button:hover { color: var(--text); }
+.org-tabs button.is-on { color: var(--text); }
+.org-tabs button.is-on::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--brand);
+}
+.org-tabs .num {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.org-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* 概览左栏比资源库窄，作品卡按两列排，避免卡片被挤成细条 */
+.org-grid .res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.org-panel {
+  padding: 18px 20px;
+  background: var(--tile-fill);
+  box-shadow: inset 0 0 0 1px var(--tile-edge);
+}
+.org-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.org-panel-head .bar { width: 3px; height: 14px; background: var(--brand); }
+.org-panel-head .more { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--text-3); }
+.org-panel-head .more:hover { color: var(--text); }
+
+.org-prose { font-size: 14px; line-height: 1.85; color: var(--text-2); white-space: pre-wrap; word-break: break-word; }
+.org-prose.is-clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+.org-tagrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.org-tagrow .tag { font-size: 11.5px; }
+
+.org-notice {
+  border-left: 2px solid var(--brand);
+  padding: 2px 0 2px 12px;
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.org-factlist { display: grid; gap: 10px; font-size: 13px; }
+.org-factlist div { display: flex; gap: 12px; }
+.org-factlist dt, .org-factlist span.k { flex: none; width: 64px; color: var(--text-3); }
+.org-factlist span.v { color: var(--text-2); word-break: break-all; }
+.org-factlist a { color: var(--brand); }
+
+.org-member-list { display: flex; flex-direction: column; }
+.org-member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ink-line);
+}
+.org-member:last-child { border-bottom: 0; }
+.org-member .grow { min-width: 0; }
+.org-member .nm { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; }
+.org-member .sub { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+.org-member .ops { display: flex; gap: 6px; opacity: 0; transition: opacity .15s; }
+.org-member:hover .ops, .org-member:focus-within .ops { opacity: 1; }
+.org-role { font-size: 10.5px; padding: 1px 6px; }
+.org-role.is-owner { color: var(--brand); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 45%, transparent); }
+.org-role.is-admin { color: var(--amber, #fbbf24); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber, #fbbf24) 40%, transparent); }
+
+.org-statgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--tile-edge); }
+.org-statgrid div { padding: 14px 12px; background: var(--tile-fill); }
+.org-statgrid b { display: block; font-size: 20px; font-weight: 750; letter-spacing: -.02em; }
+.org-statgrid span { font-size: 11.5px; color: var(--text-3); }
+
+.org-empty { padding: 34px 12px; text-align: center; color: var(--text-3); font-size: 13px; }
+
+/* 组织状态横幅 */
+.org-state {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  background: color-mix(in srgb, var(--amber, #fbbf24) 10%, var(--tile-fill));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber, #fbbf24) 32%, transparent);
+}
+.org-state.is-danger {
+  background: color-mix(in srgb, var(--red, #fb7185) 10%, var(--tile-fill));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red, #fb7185) 34%, transparent);
+}
+.org-state.is-ok {
+  background: color-mix(in srgb, var(--green, #34d399) 10%, var(--tile-fill));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green, #34d399) 30%, transparent);
+}
+
+/* ---------------- 组织目录（orgs.html） ---------------- */
+
+.orgtile-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+
+.orgtile {
+  display: flex;
+  flex-direction: column;
+  background: var(--tile-fill);
+  box-shadow: inset 0 0 0 1px var(--tile-edge);
+  transition: box-shadow .16s;
+}
+.orgtile:hover { box-shadow: inset 0 0 0 1px var(--ink-line-strong); }
+.orgtile-top {
+  height: 76px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--oc, #7c5cff) 46%, var(--bg)), color-mix(in srgb, var(--oc, #7c5cff) 10%, var(--bg)));
+  background-size: cover;
+  background-position: center;
+}
+.orgtile-body { padding: 0 16px 16px; margin-top: -26px; }
+.orgtile-ava { width: 54px; height: 54px; font-size: 20px; border: 3px solid var(--bg); background: var(--bg); }
+.orgtile-name { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15.5px; font-weight: 700; }
+.orgtile-intro {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-3);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 41px;
+}
+.orgtile-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--ink-line);
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.orgtile-foot b { color: var(--text-2); font-weight: 650; }
+.orgtile-kind { padding: 1px 6px; font-size: 10.5px; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--ink-line-strong); }
+
+/* 申请页 */
+.org-apply-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+.org-steps { counter-reset: s; display: grid; gap: 14px; }
+.org-steps li { list-style: none; display: flex; gap: 10px; font-size: 12.5px; color: var(--text-2); line-height: 1.7; }
+.org-steps li::before {
+  counter-increment: s;
+  content: counter(s);
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 42%, transparent);
+}
+
+/* ---------------- 响应式 ---------------- */
+@media (max-width: 1080px) {
+  .orgtile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .org-grid, .org-apply-grid { grid-template-columns: minmax(0, 1fr); }
+  .org-grid .res-grid { grid-template-columns: minmax(0, 1fr); }
+  .org-cover { height: 180px; }
+  .org-shell { margin-top: -64px; }
+  .org-ava { width: 88px; height: 88px; font-size: 30px; }
+  .org-name { font-size: 23px; }
+  .org-head { gap: 14px; }
+  .org-actions { width: 100%; padding-bottom: 0; }
+}
+@media (max-width: 640px) {
+  .orgtile-grid { grid-template-columns: minmax(0, 1fr); }
+  .org-cover { height: 140px; }
+  .org-facts { gap: 8px 16px; padding: 12px 14px; }
+  .org-member .ops { opacity: 1; }
+}

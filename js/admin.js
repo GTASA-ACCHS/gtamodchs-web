@@ -1,5 +1,5 @@
 import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js';
-import { getMe, avatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons } from './ui.js';
+import { getMe, avatarHtml, orgAvatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -46,6 +46,7 @@ const VIEWS = {
   icons: renderIcons,
   announcements: renderAnnouncements,
   pages: renderPages,
+  orgs: renderOrgs,
   logs: renderLogs,
   themes: renderThemes,
   settings: renderSettings,
@@ -716,6 +717,172 @@ async function renderUsers() {
       if (v.length < 8) return toast('密码至少 8 位', 'error');
       try { await patch(`/api/admin/users/${b.dataset.pwd}`, { password: v }); toast('密码已重置，请通知用户', 'success'); }
       catch (e) { toast(e.message, 'error'); }
+    }));
+  }
+
+  await load();
+}
+
+/* ---------------- 组织管理 ---------------- */
+const ORG_STATUS = {
+  pending: ['待审核', 'tag-amber'],
+  active: ['已认证', 'tag-green'],
+  rejected: ['已驳回', 'tag-red'],
+  suspended: ['已停用', 'tag-gray'],
+  dissolved: ['已解散', 'tag-gray'],
+};
+
+async function renderOrgs() {
+  let page = 1;
+  let status = 'pending';
+  let q = '';
+  const TABS = [['pending', '待审核'], ['active', '已认证'], ['rejected', '已驳回'], ['suspended', '已停用'], ['all', '全部']];
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div><div class="admin-title">组织管理</div>
+        <div class="admin-sub">组织账号的审核与状态；通过后成员即可用组织名义发布内容</div></div>
+      <a class="btn btn-ghost btn-sm" href="orgs.html" target="_blank">查看组织目录 ↗</a>
+    </div>
+    <div class="admin-tabs" id="org-tabs" role="tablist" aria-label="组织状态">
+      ${TABS.map(([k, label]) => `<button role="tab" data-tab="${k}" aria-selected="false">${label} <span class="tab-count hidden" data-count="${k}">0</span></button>`).join('')}
+    </div>
+    <div class="admin-toolbar ilc-toolbar">
+      <div class="row gap-8 wrap">
+        <input class="input" id="org-q" placeholder="组织名 / 标识 / 负责人" style="height:34px;width:220px;font-size:12.5px">
+        <button class="mini-btn" id="org-reload">刷新</button>
+      </div>
+    </div>
+    <div id="org-table"></div>
+    <div class="pagination" id="org-pager"></div>`;
+
+  const tabEls = main.querySelectorAll('#org-tabs [data-tab]');
+  const syncTabs = () => tabEls.forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === status);
+    b.setAttribute('aria-selected', b.dataset.tab === status ? 'true' : 'false');
+  });
+  tabEls.forEach((b) => b.addEventListener('click', () => { status = b.dataset.tab; page = 1; syncTabs(); load(); }));
+
+  let timer;
+  main.querySelector('#org-q').addEventListener('input', (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { q = e.target.value.trim(); page = 1; load(); }, 300);
+  });
+  main.querySelector('#org-reload').addEventListener('click', () => load());
+  syncTabs();
+
+  async function load() {
+    const p = new URLSearchParams({ status, page, pageSize: 20 });
+    if (q) p.set('q', q);
+    let d;
+    try { d = await get('/api/admin/orgs?' + p.toString()); }
+    catch (e) {
+      main.querySelector('#org-table').innerHTML = `<div class="empty"><div class="empty-title">${escapeHtml(e.message)}</div></div>`;
+      return;
+    }
+
+    // 标签上的数量
+    const counts = d.counts || {};
+    main.querySelectorAll('[data-count]').forEach((el) => {
+      const n = counts[el.dataset.count] || 0;
+      el.textContent = n;
+      el.classList.toggle('hidden', !n);
+    });
+    const badge = document.querySelector('#org-badge');
+    if (badge) {
+      badge.textContent = counts.pending || 0;
+      badge.classList.toggle('hidden', !(counts.pending > 0));
+    }
+
+    if (!d.items.length) {
+      main.querySelector('#org-table').innerHTML = `<div class="empty"><div class="empty-ico">${icon('users', 22)}</div>
+        <div class="empty-title">${status === 'pending' ? '没有待审核的组织' : '没有匹配的组织'}</div>
+        <div>${status === 'pending' ? '新提交的申请会出现在这里' : '换个筛选条件试试'}</div></div>`;
+      main.querySelector('#org-pager').innerHTML = '';
+      return;
+    }
+
+    main.querySelector('#org-table').innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr><th>组织</th><th>类型</th><th>负责人</th><th>规模</th><th>状态</th><th>申请时间</th><th style="text-align:right">操作</th></tr></thead>
+      <tbody>${d.items.map((o) => {
+        const [label, cls] = ORG_STATUS[o.status] || [o.status, 'tag-gray'];
+        return `<tr>
+          <td style="max-width:260px">
+            <div class="row gap-8">
+              ${orgAvatarHtml(o, 'sm')}
+              <div style="min-width:0">
+                <a class="link-btn" href="org.html?o=${encodeURIComponent(o.slug)}" target="_blank" style="font-weight:560;font-size:12.8px">${escapeHtml(o.name)}</a>
+                <div class="text-3" style="font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(o.slug)} · ${escapeHtml(o.intro || '')}</div>
+              </div>
+            </div>
+          </td>
+          <td class="text-3" style="font-size:12px">${escapeHtml(o.kindLabel)}</td>
+          <td class="text-3" style="font-size:12px">${escapeHtml(o.owner?.username || '—')}</td>
+          <td class="text-3" style="font-size:11.5px">${o.stats?.members ?? 0} 成员 · ${o.stats?.resources ?? 0} 资源<div>${o.stats?.topics ?? 0} 主题</div></td>
+          <td><span class="tag ${cls}" ${o.rejectReason ? `title="${escapeHtml(o.rejectReason)}"` : ''}>${escapeHtml(label)}</span></td>
+          <td class="text-3" style="font-size:11px">${fmtDate(o.createdAt)}${o.approvedAt ? `<div>通过 ${fmtDate(o.approvedAt)}</div>` : ''}</td>
+          <td>
+            <div class="row gap-4" style="justify-content:flex-end">
+              <a class="mini-btn" href="org.html?o=${encodeURIComponent(o.slug)}" target="_blank">查看</a>
+              ${o.status === 'pending' || o.status === 'rejected' ? `<button class="mini-btn ok" data-approve="${o.id}" data-name="${escapeHtml(o.name)}">通过</button>` : ''}
+              ${o.status === 'pending' ? `<button class="mini-btn danger" data-reject="${o.id}" data-name="${escapeHtml(o.name)}">驳回</button>` : ''}
+              ${o.status === 'active' ? `<button class="mini-btn danger" data-suspend="${o.id}" data-name="${escapeHtml(o.name)}">停用</button>` : ''}
+              ${o.status === 'suspended' ? `<button class="mini-btn ok" data-restore="${o.id}" data-name="${escapeHtml(o.name)}">恢复</button>` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('')}</tbody></table></div>`;
+
+    bind();
+    renderPager(d, main.querySelector('#org-pager'), (pg) => { page = pg; load(); });
+  }
+
+  function bind() {
+    const after = (msg) => { toast(msg, 'success'); load(); };
+
+    main.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', async () => {
+      if (!isAdmin) return toast('仅管理员可审核组织', 'error');
+      try {
+        await post(`/api/admin/orgs/${b.dataset.approve}/review`, { status: 'active' });
+        after(`「${b.dataset.name}」已通过认证`);
+      } catch (e) { toast(e.message, 'error'); }
+    }));
+
+    main.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', async () => {
+      if (!isAdmin) return toast('仅管理员可审核组织', 'error');
+      const reason = await promptModal({
+        title: `驳回「${b.dataset.name}」`,
+        label: '驳回原因（负责人会收到通知）',
+        placeholder: '例如：简介过于简单，请补充团队构成与作品',
+      });
+      if (reason === null) return;
+      try {
+        await post(`/api/admin/orgs/${b.dataset.reject}/review`, { status: 'rejected', reason: reason.trim() });
+        after('已驳回该组织申请');
+      } catch (e) { toast(e.message, 'error'); }
+    }));
+
+    main.querySelectorAll('[data-suspend]').forEach((b) => b.addEventListener('click', async () => {
+      if (!isAdmin) return toast('仅管理员可停用组织', 'error');
+      const ok = await confirmDialog({
+        title: `停用「${b.dataset.name}」`,
+        message: '停用后组织主页不再公开，成员也不能再以组织名义发布；已有内容会回落为个人署名。',
+        confirmText: '停用组织',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await patch(`/api/admin/orgs/${b.dataset.suspend}`, { status: 'suspended' });
+        after('组织已停用');
+      } catch (e) { toast(e.message, 'error'); }
+    }));
+
+    main.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
+      if (!isAdmin) return toast('仅管理员可恢复组织', 'error');
+      try {
+        await patch(`/api/admin/orgs/${b.dataset.restore}`, { status: 'active' });
+        after('组织已恢复');
+      } catch (e) { toast(e.message, 'error'); }
     }));
   }
 

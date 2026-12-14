@@ -1,5 +1,5 @@
 import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js';
-import { initLayout, avatarHtml, pagination, icon, boardIcon, topicBadges, getSiteMeta } from './ui.js';
+import { initLayout, avatarHtml, orgAvatarHtml, pagination, icon, boardIcon, topicBadges, getSiteMeta } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -158,7 +158,7 @@ async function load() {
 
     $('#topic-list').innerHTML = d.items.map((t) => `
       <article class="rf-topic ${t.pinned ? 'is-pinned' : ''}" data-id="${t.id}">
-        <div class="rf-topic-avatar">${avatarHtml(t.author, '')}</div>
+        <div class="rf-topic-avatar">${t.org ? orgAvatarHtml(t.org, '') : avatarHtml(t.author, '')}</div>
         <div class="rf-topic-main">
           <h3 class="rf-topic-title">
             ${topicBadges(t)}
@@ -167,7 +167,7 @@ async function load() {
           ${t.excerpt ? `<p class="rf-topic-excerpt">${escapeHtml(t.excerpt)}</p>` : ''}
           <div class="rf-topic-meta">
             <span class="rf-chip" style="--c:${t.board.color}">${boardIcon(t.board, 11)}${escapeHtml(t.board.name)}</span>
-            <span class="rf-topic-author">${escapeHtml(t.author.username)}</span>
+            <span class="rf-topic-author">${t.org ? escapeHtml(t.org.name) + `<span class="rf-topic-by">· 由 @${escapeHtml(t.author.username)} 发布</span>` : escapeHtml(t.author.username)}</span>
             <span class="dot">·</span>
             <span class="m">${icon('clock', 12)}${timeAgo(t.createdAt)}</span>
             <span class="dot">·</span>

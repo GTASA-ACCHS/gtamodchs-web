@@ -1,5 +1,5 @@
 import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js';
-import { initLayout, avatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge } from './ui.js';
+import { initLayout, avatarHtml, orgAvatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
@@ -96,7 +96,7 @@ function render(d) {
         <span class="feat-ico">${catIcon(r.category.icon, r.category)}</span>
         <div style="min-width:0">
           <div class="text-3" style="font-size:11.5px">${escapeHtml(r.category.name)}</div>
-          <div style="font-size:11.5px;color:var(--text-2)">by ${escapeHtml(r.author.username)}</div>
+          <div style="font-size:11.5px;color:var(--text-2)">${r.org ? 'by ' + escapeHtml(r.org.name) : 'by ' + escapeHtml(r.author.username)}</div>
         </div>
       </div>
       <div class="feat-title">${escapeHtml(r.title)}</div>
@@ -121,7 +121,7 @@ function render(d) {
     const c = t.board?.color;
     return `
     <article class="rf-topic">
-      <div class="rf-topic-avatar">${avatarHtml(t.author, '')}</div>
+      <div class="rf-topic-avatar">${t.org ? orgAvatarHtml(t.org, '') : avatarHtml(t.author, '')}</div>
       <div class="rf-topic-main">
         <h3 class="rf-topic-title">
           ${topicBadges(t, { max: 2 })}
@@ -129,7 +129,7 @@ function render(d) {
         </h3>
         <div class="rf-topic-meta">
           <span class="rf-chip" ${c ? `style="--c:${c}"` : ''}>${boardIcon(t.board, 11)}${escapeHtml(t.board.name)}</span>
-          <span class="rf-topic-author">${escapeHtml(t.author.username)}</span>
+          <span class="rf-topic-author">${t.org ? escapeHtml(t.org.name) + `<span class="rf-topic-by">· 由 @${escapeHtml(t.author.username)} 发布</span>` : escapeHtml(t.author.username)}</span>
           <span class="dot">·</span>
           <span class="m">${icon('clock', 12)}${timeAgo(t.at)}</span>
         </div>

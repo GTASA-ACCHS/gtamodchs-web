@@ -185,6 +185,11 @@
 }
 .res-author { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .res-author span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 署名行：组织为主 + 成员小字（avatar 是 grid 块级，必须用 flex 才不会把组织名挤到下一行） */
+.byline { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.byline > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.byline-sub { flex: 0 1 auto; min-width: 0; margin-left: 6px; font-size: 11.5px; color: var(--text-3); }
+.rf-topic-by { margin-left: 6px; font-size: 11.5px; font-weight: 400; color: var(--text-3); }
 .res-stats { display: flex; align-items: center; gap: 11px; }
 .res-stats i { display: inline-flex; align-items: center; gap: 3px; font-style: normal; }
 .rating-num { color: #fbbf24; font-weight: 650; }

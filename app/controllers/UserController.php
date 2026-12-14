@@ -17,6 +17,29 @@ class UserController
         $isMe = $viewer && (int) $viewer['id'] === $uid;
         $isAdmin = $viewer && $viewer['role'] === 'admin';
 
+        // 所属组织：个人主页上「组织身份」与个人身份的区别所在
+        $orgRows = DB::all(
+            "SELECT o.slug, o.name, o.avatar, o.color, o.kind, m.role, m.title
+             FROM org_members m JOIN orgs o ON o.id = m.org_id
+             WHERE m.user_id = ? AND m.status = 'active' AND o.status = 'active'
+             ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, o.id ASC
+             LIMIT 8",
+            [$uid]
+        );
+        $orgs = [];
+        foreach ($orgRows as $o) {
+            $orgs[] = [
+                'slug'      => $o['slug'],
+                'name'      => $o['name'],
+                'avatar'    => $o['avatar'],
+                'color'     => $o['color'] ?: '#7c5cff',
+                'kindLabel' => Orgs::kindLabel((string) $o['kind']),
+                'role'      => $o['role'],
+                'roleLabel' => Orgs::roleLabel((string) $o['role']),
+                'title'     => $o['title'],
+            ];
+        }
+
         $out = [
             'id'            => $uid,
             'username'      => $u['username'],
@@ -33,6 +56,7 @@ class UserController
             'checkinDays'   => $checkinDays,
             'likesReceived' => $likesReceived,
             'downloadCount' => $downloads,
+            'orgs'          => $orgs,
             'isMe'          => $isMe,
         ];
         if ($isMe || $isAdmin) $out['email'] = $u['email'];
@@ -199,8 +223,9 @@ class UserController
         $uid = (int) $u['id'];
         $total = (int) DB::val('SELECT COUNT(*) FROM resources WHERE user_id = ?', [$uid]);
         $rows = DB::all(
-            "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon
+            "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon, o.name AS org_name, o.slug AS org_slug
              FROM resources r JOIN resource_categories c ON c.id = r.category_id
+             LEFT JOIN orgs o ON o.id = r.org_id AND o.status = 'active'
              WHERE r.user_id = ? ORDER BY r.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
             [$uid]
         );
@@ -212,6 +237,7 @@ class UserController
                 'downloads' => (int) $r['download_count'], 'views' => (int) $r['view_count'],
                 'rejectReason' => $r['reject_reason'],
                 'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon']],
+                'org' => empty($r['org_name']) ? null : ['name' => $r['org_name'], 'slug' => $r['org_slug']],
                 'createdAt' => $r['created_at'],
             ];
         }

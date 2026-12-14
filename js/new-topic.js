@@ -82,6 +82,19 @@ $('#tab-preview').addEventListener('click', () => {
   renderPreview();
 });
 
+/* ---------- 发布身份 ---------- */
+try {
+  const d = await get('/api/orgs/mine');
+  const orgs = d.publishable || [];
+  const preset = qs('org') || '';
+  if (orgs.length) {
+    const sel = $('#org-select');
+    $('#identity-field')?.classList.remove('hidden');
+    sel.innerHTML = '<option value="">个人名义</option>' + orgs.map((o) =>
+      `<option value="${o.id}" ${o.slug === preset ? 'selected' : ''}>${escapeHtml(o.name)}（${escapeHtml(o.roleLabel)}）</option>`).join('');
+  }
+} catch (_) { /* 没组织就按个人发 */ }
+
 /* ---------- 发帖须知：用站点版规，不写空话 ---------- */
 const rules = (await getSiteMeta().catch(() => null))?.forum?.rules || [];
 $('#post-tips').innerHTML = (rules.length ? rules : ['标题清晰，正文给足上下文', '禁止侵权、破解与广告']).map((r, i) => `
@@ -103,7 +116,7 @@ $('#topic-form').addEventListener('submit', async (e) => {
   btn.disabled = true;
   btn.textContent = '发布中…';
   try {
-    const res = await post('/api/forum/topics', { boardId: Number(boardId), title, content });
+    const res = await post('/api/forum/topics', { boardId: Number(boardId), title, content, orgId: Number(fd.get('orgId') || 0) });
     toast('发布成功，+5 积分', 'success');
     setTimeout(() => (location.href = 'post.html?id=' + res.id), 600);
   } catch (err) {

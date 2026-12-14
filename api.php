@@ -14,7 +14,7 @@ $__controllers = [
     'AuthController', 'ResourceController', 'ForumController', 'UserController',
     'AdminController', 'SiteController', 'InstallController', 'ThemeController',
     'SettingsController', 'UploadController', 'DeployController', 'FileController',
-    'AppearanceController', 'PageController', 'IconController',
+    'AppearanceController', 'PageController', 'IconController', 'OrgController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -131,10 +131,27 @@ Router::get('users/{username}/resources', 'UserController::userResources');
 Router::get('users/{username}/topics', 'UserController::userTopics');
 Router::get('users/{username}', 'UserController::show');
 
+/* ---------------- 组织（固定路径必须先于 {slug}） ---------------- */
+Router::get('orgs', 'OrgController::index');
+Router::get('orgs/mine', 'OrgController::mine');
+Router::post('orgs/apply', 'OrgController::apply');
+Router::post('orgs/invites/{id}/accept', 'OrgController::acceptInvite');
+Router::post('orgs/invites/{id}/decline', 'OrgController::declineInvite');
+Router::get('orgs/{slug}', 'OrgController::show');
+Router::patch('orgs/{slug}', 'OrgController::update');
+Router::post('orgs/{slug}/avatar', 'OrgController::avatar');
+Router::post('orgs/{slug}/cover', 'OrgController::cover');
+Router::get('orgs/{slug}/resources', 'OrgController::resources');
+Router::get('orgs/{slug}/topics', 'OrgController::topics');
+Router::get('orgs/{slug}/members', 'OrgController::members');
+Router::post('orgs/{slug}/members', 'OrgController::invite');
+Router::patch('orgs/{slug}/members/{uid}', 'OrgController::updateMember');
+Router::delete('orgs/{slug}/members/{uid}', 'OrgController::removeMember');
+Router::delete('orgs/{slug}', 'OrgController::dissolve');
+
 /* ---------------- 管理后台 ---------------- */
 Router::get('admin/stats', 'AdminController::stats');
-Router::get('admin/users', 'AdminController::users');
-Router::post('admin/users', 'AdminController::createUser');
+Router::get('admin/users', 'AdminController::users');Router::post('admin/users', 'AdminController::createUser');
 Router::get('admin/users/{id}/detail', 'AdminController::userDetail');
 Router::patch('admin/users/{id}', 'AdminController::updateUser');
 Router::delete('admin/users/{id}', 'AdminController::deleteUser');
@@ -161,6 +178,9 @@ Router::patch('admin/boards/{id}', 'AdminController::updateBoard');
 Router::delete('admin/boards/{id}', 'AdminController::deleteBoard');
 Router::get('admin/logs', 'AdminController::logs');
 Router::post('admin/batch', 'AdminController::batch');
+Router::get('admin/orgs', 'AdminController::orgs');
+Router::post('admin/orgs/{id}/review', 'AdminController::reviewOrg');
+Router::patch('admin/orgs/{id}', 'AdminController::updateOrg');
 
 /* ---------------- 图标库 ---------------- */
 Router::get('admin/icons', 'IconController::index');

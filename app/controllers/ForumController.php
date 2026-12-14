@@ -6,15 +6,20 @@ class ForumController
 {
     private static function topicSelect(): string
     {
+        // 组织署名：组织正常（active）时带出，停用/解散后自动回落成个人署名
         return "SELECT t.*, u.username AS author_username, u.avatar AS author_avatar, u.role AS author_role,
                        u.points AS author_points, u.signature AS author_signature,
-                       b.name AS board_name, b.slug AS board_slug, b.icon AS board_icon, b.color AS board_color
+                       b.name AS board_name, b.slug AS board_slug, b.icon AS board_icon, b.color AS board_color,
+                       o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar,
+                       o.color AS org_color, o.kind AS org_kind
                 FROM topics t
                 JOIN boards b ON b.id = t.board_id
-                LEFT JOIN users u ON u.id = t.user_id";
+                LEFT JOIN users u ON u.id = t.user_id
+                LEFT JOIN orgs o ON o.id = t.org_id AND o.status = 'active'";
     }
 
-    private static function mapTopic(array $t, ?array $viewer = null, bool $withContent = false): array
+    /** 主题结构：列表 / 详情 / 组织主页共用同一套字段 */
+    public static function mapTopic(array $t, ?array $viewer = null, bool $withContent = false): array
     {
         $out = [
             'id'        => (int) $t['id'],
@@ -44,6 +49,14 @@ class ForumController
                 'role'      => $t['author_role'] ?? 'user',
                 'points'    => (int) ($t['author_points'] ?? 0),
                 'signature' => $t['author_signature'] ?? null,
+            ],
+            'org'       => empty($t['org_name']) ? null : [
+                'name'      => $t['org_name'],
+                'slug'      => $t['org_slug'],
+                'avatar'    => $t['org_avatar'] ?? null,
+                'color'     => $t['org_color'] ?? '#7c5cff',
+                'kind'      => $t['org_kind'] ?? 'studio',
+                'kindLabel' => Orgs::kindLabel((string) ($t['org_kind'] ?? 'studio')),
             ],
             'mine'      => $viewer ? ((int) $viewer['id'] === (int) $t['user_id']) : false,
         ];
@@ -215,6 +228,15 @@ class ForumController
         if (mb_strlen($content, 'UTF-8') < 10) fail('正文至少 10 个字');
         if (!DB::val('SELECT 1 FROM boards WHERE id = ?', [$boardId])) fail('板块不存在');
 
+        // 发布身份：0 = 个人；>0 = 以已通过审核的组织名义
+        $orgId = i_inp('orgId', 0);
+        $org = null;
+        if ($orgId > 0) {
+            $org = Orgs::find($orgId);
+            if (!$org || $org['status'] !== 'active') fail('所选组织不可用，请刷新后重试');
+            if (!Orgs::canPublish($u, $org)) fail('你不是「' . $org['name'] . '」的成员，无法以该组织名义发帖', 403);
+        }
+
         assert_daily_quota('topics', (int) $u['id'], Settings::int('limit.topic_per_day', 10), '发帖');
         $title = sensitive_filter($title);
         $content = sensitive_filter($content);
@@ -222,6 +244,7 @@ class ForumController
         $tid = DB::insert('topics', [
             'board_id'     => $boardId,
             'user_id'      => (int) $u['id'],
+            'org_id'       => $org ? (int) $org['id'] : null,
             'title'        => $title,
             'content'      => $content,
             'status'       => 'published',

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>document.documentElement.setAttribute("data-pending","1")</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>组织 — Nebula Hub</title>
+<meta name="description" content="浏览站点里的组织账号：工作室、团队、社区与媒体，看看他们的作品与合作方式。">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pages.css">
+<link rel="stylesheet" href="css/refine.css">
+<link rel="stylesheet" href="css/handmade.css">
+<link rel="stylesheet" href="css/org.css">
+</head>
+<body>
+<div id="site-nav"></div>
+
+<main class="page">
+  <div class="container">
+    <div class="page-head between" style="gap:20px;flex-wrap:wrap">
+      <div>
+        <div class="crumbs"><a href="index.html">首页</a><span>/</span><span>组织</span></div>
+        <h1 class="page-title">组织</h1>
+        <p class="page-desc">以组织名义协作：成员共同署名发布内容，组织主页集中展示作品、成员与公告。</p>
+      </div>
+      <div class="row gap-8 wrap">
+        <span class="tag tag-gray" id="org-total" style="height:32px;display:inline-flex;align-items:center">—</span>
+        <a class="btn btn-primary" href="org-apply.html">申请创建组织</a>
+      </div>
+    </div>
+
+    <div id="my-orgs"></div>
+
+    <div class="toolbar">
+      <div class="toolbar-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="org-q" type="search" placeholder="搜索组织名称、简介或领域…" autocomplete="off">
+      </div>
+      <select class="input" id="org-kind" style="width:132px;flex:0 0 auto">
+        <option value="">全部类型</option>
+      </select>
+      <select class="input" id="org-sort" style="width:132px;flex:0 0 auto">
+        <option value="newest">最新成立</option>
+        <option value="members">成员最多</option>
+        <option value="resources">作品最多</option>
+      </select>
+    </div>
+
+    <div id="org-list" class="orgtile-grid"></div>
+    <div class="pagination" id="org-pager"></div>
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script type="module" src="js/orgs.js"></script>
+</body>
+</html>

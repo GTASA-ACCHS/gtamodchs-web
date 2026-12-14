@@ -1,5 +1,5 @@
 import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js';
-import { initLayout, avatarHtml, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal } from './ui.js';
+import { initLayout, avatarHtml, orgAvatarHtml, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -39,12 +39,16 @@ function render(d) {
           ${(t.tags && t.tags.length) ? `<div class="row gap-6 wrap" style="margin-top:10px">${t.tags.map((tag) => `<span class="rf-chip">${icon('hash', 11)}${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
 
           <div class="rf-post-author">
-            ${avatarHtml(t.author, '')}
+            ${t.org ? orgAvatarHtml(t.org, '') : avatarHtml(t.author, '')}
             <div style="min-width:0">
               <div class="row gap-8 wrap">
+                ${t.org ? `
+                <a href="org.html?o=${encodeURIComponent(t.org.slug)}" style="font-weight:640;font-size:13.5px">${escapeHtml(t.org.name)}</a>
+                <span class="tag tag-brand">${escapeHtml(t.org.kindLabel || '组织')}</span>
+                <span class="tag" title="实际发布者">由 @${escapeHtml(t.author.username)} 发布</span>` : `
                 <a href="user.html?u=${encodeURIComponent(t.author.username)}" style="font-weight:640;font-size:13.5px">${escapeHtml(t.author.username)}</a>
                 <span class="tag">${escapeHtml(levelOf(t.author.points).name)}</span>
-                ${t.author.role !== 'user' ? `<span class="tag tag-brand">${t.author.role === 'admin' ? '管理员' : '版主'}</span>` : ''}
+                ${t.author.role !== 'user' ? `<span class="tag tag-brand">${t.author.role === 'admin' ? '管理员' : '版主'}</span>` : ''}`}
               </div>
               <div class="text-3" style="font-size:11.5px">发表于 ${fmtDate(t.createdAt, true)}</div>
             </div>
@@ -99,7 +103,18 @@ function render(d) {
 
       <aside class="side-stack">
         <div class="card card-pad">
-          <div class="text-3" style="font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px">关于作者</div>
+          <div class="text-3" style="font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px">${t.org ? '发布组织' : '关于作者'}</div>
+          ${t.org ? `
+          <div class="row gap-12">
+            ${orgAvatarHtml(t.org, 'lg')}
+            <div style="min-width:0">
+              <a href="org.html?o=${encodeURIComponent(t.org.slug)}" style="font-weight:650">${escapeHtml(t.org.name)}</a>
+              <div class="text-3" style="font-size:11.5px">${escapeHtml(t.org.kindLabel || '组织')}</div>
+            </div>
+          </div>
+          <div class="text-3" style="font-size:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);line-height:1.7">
+            由 <a href="user.html?u=${encodeURIComponent(t.author.username)}">@${escapeHtml(t.author.username)}</a> 代表组织发布
+          </div>` : `
           <div class="row gap-12">
             ${avatarHtml(t.author, 'lg')}
             <div style="min-width:0">
@@ -107,7 +122,7 @@ function render(d) {
               <div class="text-3" style="font-size:11.5px">${escapeHtml(levelOf(t.author.points).name)} · ${fmtNum(t.author.points)} 积分</div>
             </div>
           </div>
-          ${t.author.signature ? `<div class="text-3" style="font-size:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);line-height:1.7">“${escapeHtml(t.author.signature)}”</div>` : ''}
+          ${t.author.signature ? `<div class="text-3" style="font-size:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);line-height:1.7">“${escapeHtml(t.author.signature)}”</div>` : ''}`}
         </div>
 
         <div class="side-card card">

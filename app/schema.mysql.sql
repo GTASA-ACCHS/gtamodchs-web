@@ -56,6 +56,51 @@ CREATE TABLE IF NOT EXISTS boards (
   UNIQUE KEY uk_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS orgs (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  slug          VARCHAR(40)  NOT NULL,
+  name          VARCHAR(60)  NOT NULL,
+  kind          VARCHAR(20)  NOT NULL DEFAULT 'studio',
+  avatar        VARCHAR(255) DEFAULT NULL,
+  cover         VARCHAR(255) DEFAULT NULL,
+  intro         VARCHAR(255) DEFAULT NULL,
+  about         TEXT,
+  notice        VARCHAR(500) DEFAULT NULL,
+  website       VARCHAR(255) DEFAULT NULL,
+  location      VARCHAR(100) DEFAULT NULL,
+  contact       VARCHAR(120) DEFAULT NULL,
+  tags          VARCHAR(255) DEFAULT NULL,
+  color         VARCHAR(20)  NOT NULL DEFAULT '#7c5cff',
+  founded       VARCHAR(20)  DEFAULT NULL,
+  status        VARCHAR(20)  NOT NULL DEFAULT 'pending',
+  reject_reason VARCHAR(255) DEFAULT NULL,
+  owner_id      INT UNSIGNED NOT NULL,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  approved_at   DATETIME DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_slug (slug),
+  UNIQUE KEY uk_name (name),
+  KEY idx_status (status),
+  KEY idx_owner (owner_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS org_members (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id     INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  role       VARCHAR(20) NOT NULL DEFAULT 'member',
+  title      VARCHAR(40) DEFAULT NULL,
+  status     VARCHAR(20) NOT NULL DEFAULT 'active',
+  invited_by INT UNSIGNED DEFAULT NULL,
+  joined_at  DATETIME DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_org_user (org_id, user_id),
+  KEY idx_user (user_id),
+  KEY idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS resources (
   id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
   title          VARCHAR(200) NOT NULL,
@@ -65,6 +110,7 @@ CREATE TABLE IF NOT EXISTS resources (
   banner_image   VARCHAR(300) DEFAULT NULL,
   category_id    INT UNSIGNED NOT NULL,
   user_id        INT UNSIGNED NOT NULL,
+  org_id         INT UNSIGNED DEFAULT NULL,
   file_path      VARCHAR(255) DEFAULT NULL,
   file_name      VARCHAR(255) DEFAULT NULL,
   file_size      BIGINT NOT NULL DEFAULT 0,
@@ -128,6 +174,7 @@ CREATE TABLE IF NOT EXISTS topics (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
   board_id      INT UNSIGNED NOT NULL,
   user_id       INT UNSIGNED NOT NULL,
+  org_id        INT UNSIGNED DEFAULT NULL,
   title         VARCHAR(255) NOT NULL,
   content       MEDIUMTEXT NOT NULL,
   tags          TEXT DEFAULT NULL,

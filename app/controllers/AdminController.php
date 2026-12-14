@@ -351,6 +351,124 @@ class AdminController
         json_out(['ok' => true]);
     }
 
+    /* ---------------- 组织审核 ---------------- */
+    /** 组织列表：默认看待审的，可切状态 / 搜索 */
+    public static function orgs(array $p): void
+    {
+        require_staff();
+        Orgs::ensureSchema();
+        [$page, $size, $offset] = page_params(20, 100);
+        $status = s_inp('status', 20) ?: 'pending';
+        $q = s_inp('q', 60);
+
+        $where = ['1 = 1'];
+        $params = [];
+        if ($status !== 'all') {
+            $where[] = 'o.status = ?';
+            $params[] = $status;
+        }
+        if ($q !== '') {
+            $where[] = '(o.name LIKE ? OR o.slug LIKE ? OR u.username LIKE ?)';
+            $like = '%' . $q . '%';
+            array_push($params, $like, $like, $like);
+        }
+        $whereSql = implode(' AND ', $where);
+
+        $total = (int) DB::val("SELECT COUNT(*) FROM orgs o LEFT JOIN users u ON u.id = o.owner_id WHERE $whereSql", $params);
+        $rows = DB::all(
+            "SELECT o.*, u.username AS owner_name, u.avatar AS owner_avatar,
+                    (SELECT COUNT(*) FROM org_members m WHERE m.org_id = o.id AND m.status = 'active') AS member_count,
+                    (SELECT COUNT(*) FROM resources r WHERE r.org_id = o.id AND r.status = 'approved') AS resource_count,
+                    (SELECT COUNT(*) FROM topics t WHERE t.org_id = o.id AND t.status = 'published') AS topic_count
+             FROM orgs o LEFT JOIN users u ON u.id = o.owner_id
+             WHERE $whereSql ORDER BY o.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            $params
+        );
+
+        $items = [];
+        foreach ($rows as $r) {
+            $item = Orgs::map($r, ['id' => (int) $r['owner_id'], 'username' => $r['owner_name'], 'avatar' => $r['owner_avatar']]);
+            $item['stats'] = [
+                'members'   => (int) $r['member_count'],
+                'resources' => (int) $r['resource_count'],
+                'topics'    => (int) $r['topic_count'],
+            ];
+            $items[] = $item;
+        }
+
+        $counts = ['pending' => 0, 'active' => 0, 'rejected' => 0, 'suspended' => 0, 'dissolved' => 0, 'all' => 0];
+        foreach (DB::all('SELECT status, COUNT(*) AS c FROM orgs GROUP BY status') as $row) {
+            $counts[$row['status']] = (int) $row['c'];
+            $counts['all'] += (int) $row['c'];
+        }
+
+        json_out([
+            'items'    => $items,
+            'total'    => $total,
+            'page'     => $page,
+            'pageSize' => $size,
+            'pages'    => max(1, (int) ceil($total / $size)),
+            'counts'   => $counts,
+        ]);
+    }
+
+    /** 审核：通过 / 驳回 */
+    public static function reviewOrg(array $p): void
+    {
+        $me = require_admin();
+        Orgs::ensureSchema();
+        $id = (int) ($p['id'] ?? 0);
+        $org = Orgs::find($id);
+        if (!$org) fail('组织不存在', 404);
+
+        $status = s_inp('status', 20);
+        if (!in_array($status, ['active', 'rejected'], true)) fail('审核结果不合法');
+        $reason = s_inp('reason', 200);
+
+        if ($status === 'active') {
+            DB::update('orgs', [
+                'status' => 'active', 'reject_reason' => null, 'approved_at' => now_str(), 'updated_at' => now_str(),
+            ], 'id = ?', [$id]);
+            notify((int) $org['owner_id'], 'system', '组织已通过审核', '「' . $org['name'] . '」已认证，可以开始以组织名义发布内容了', '/org.html?o=' . $org['slug']);
+        } else {
+            if ($reason === '') $reason = '资料不完整，请补充组织简介与联系方式后重新提交';
+            DB::update('orgs', [
+                'status' => 'rejected', 'reject_reason' => $reason, 'updated_at' => now_str(),
+            ], 'id = ?', [$id]);
+            notify((int) $org['owner_id'], 'system', '组织申请未通过', '「' . $org['name'] . '」：' . $reason, '/user.html#orgs');
+        }
+
+        audit_log('org.review', 'org:' . $id, $status . ' / ' . $me['username'] . ($reason ? ' / ' . $reason : ''));
+        json_out(['ok' => true]);
+    }
+
+    /** 停用 / 恢复 / 改状态说明 */
+    public static function updateOrg(array $p): void
+    {
+        require_admin();
+        Orgs::ensureSchema();
+        $id = (int) ($p['id'] ?? 0);
+        $org = Orgs::find($id);
+        if (!$org) fail('组织不存在', 404);
+
+        $data = [];
+        if (inp('status') !== null) {
+            $status = s_inp('status', 20);
+            if (!in_array($status, ['active', 'suspended', 'pending'], true)) fail('状态不合法');
+            $data['status'] = $status;
+            if ($status === 'active' && !$org['approved_at']) $data['approved_at'] = now_str();
+            if ($status === 'active') $data['reject_reason'] = null;
+            notify((int) $org['owner_id'], 'system', '组织状态有变动', '「' . $org['name'] . '」当前状态：' . (Orgs::STATUS_LABEL[$status] ?? $status), '/org.html?o=' . $org['slug']);
+        }
+        if (inp('reason') !== null) $data['reject_reason'] = s_inp('reason', 200) ?: null;
+        if (!$data) fail('没有需要更新的内容');
+        $data['updated_at'] = now_str();
+
+        DB::update('orgs', $data, 'id = ?', [$id]);
+        audit_log('org.admin_update', 'org:' . $id, json_encode($data, JSON_UNESCAPED_UNICODE));
+        json_out(['ok' => true]);
+    }
+
     /* ---------------- 资源审核 ---------------- */
     public static function resources(array $p): void
     {

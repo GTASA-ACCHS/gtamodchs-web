@@ -1,5 +1,5 @@
 import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl } from './api.js';
-import { initLayout, avatarHtml, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal } from './ui.js';
+import { initLayout, avatarHtml, orgAvatarHtml, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal } from './ui.js';
 import { slideVerify } from './slide-verify.js';
 
 const $ = (s) => document.querySelector(s);
@@ -125,6 +125,17 @@ function render(d) {
         </div>
 
         <div class="card card-pad">
+          ${r.org ? `
+          <div class="row gap-12">
+            ${orgAvatarHtml(r.org, 'lg')}
+            <div style="min-width:0">
+              <a href="org.html?o=${encodeURIComponent(r.org.slug)}" style="font-weight:650;font-size:14px">${escapeHtml(r.org.name)}</a>
+              <div class="text-3" style="font-size:11.5px">组织发布 · 由 @${escapeHtml(r.author.username)} 发布</div>
+            </div>
+          </div>
+          <div class="divider" style="margin:14px 0"></div>
+          <a class="btn btn-soft btn-block btn-sm" href="org.html?o=${encodeURIComponent(r.org.slug)}">查看组织主页</a>
+          <a class="btn btn-ghost btn-block btn-sm mt-8" href="user.html?u=${encodeURIComponent(r.author.username)}">发布者：${escapeHtml(r.author.username)}</a>` : `
           <div class="row gap-12">
             ${avatarHtml(r.author, 'lg')}
             <div style="min-width:0">
@@ -134,7 +145,7 @@ function render(d) {
           </div>
           <div class="divider" style="margin:14px 0"></div>
           <a class="btn btn-soft btn-block btn-sm" href="user.html?u=${encodeURIComponent(r.author.username)}">查看主页</a>
-          <a class="btn btn-ghost btn-block btn-sm mt-8" href="publish.html">我也要投稿</a>
+          <a class="btn btn-ghost btn-block btn-sm mt-8" href="publish.html">我也要投稿</a>`}
         </div>
       </aside>
     </div>`;

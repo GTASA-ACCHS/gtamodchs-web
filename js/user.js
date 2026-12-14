@@ -1,5 +1,5 @@
 import { get, api, post, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js';
-import { initLayout, avatarHtml, avatarUrl, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff } from './ui.js';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -47,6 +47,10 @@ function renderShell() {
           </div>
           <div class="profile-bio">${escapeHtml(p.bio || (isSelf ? '还没有填写个人简介' : '这个人很神秘，什么也没写'))}</div>
           ${p.signature ? `<div class="text-3" style="font-size:12.5px;margin-top:6px">“${escapeHtml(p.signature)}”</div>` : ''}
+          ${(p.orgs && p.orgs.length) ? `<div class="row gap-6 wrap" style="margin-top:10px">${p.orgs.map((o) => `
+            <a class="org-chip" href="org.html?o=${encodeURIComponent(o.slug)}" style="--oc:${o.color}">
+              ${orgAvatarHtml(o, '')}<span>${escapeHtml(o.name)}</span><em>${escapeHtml(o.roleLabel)}</em>
+            </a>`).join('')}</div>` : ''}
           <div class="profile-badges">
             <span class="tag tag-gray">加入于 ${fmtDate(p.createdAt)}</span>
             ${p.email ? `<span class="tag tag-gray">${escapeHtml(p.email)}</span>` : ''}
@@ -90,6 +94,7 @@ function renderShell() {
         <button class="tab" data-tab="favorites">收藏</button>
         <button class="tab" data-tab="downloads">下载记录</button>
         <button class="tab" data-tab="points">积分明细</button>
+        <button class="tab" data-tab="orgs">我的组织</button>
         <button class="tab" data-tab="settings">账号设置</button>` : ''}
     </div>
     <div id="tab-content" class="mt-16"></div>`;
@@ -119,7 +124,7 @@ async function loadTab(tab) {
   const host = $('#tab-content');
   host.innerHTML = `<div class="card card-pad"><div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div><div class="skeleton" style="height:12px;width:80%"></div></div>`;
 
-  if (!['resources', 'topics', 'favorites', 'downloads', 'points', 'settings'].includes(tab)) tab = 'resources';
+  if (!['resources', 'topics', 'favorites', 'downloads', 'points', 'orgs', 'settings'].includes(tab)) tab = 'resources';
   if (!isSelf && !['resources', 'topics'].includes(tab)) tab = 'resources';
 
   try {
@@ -195,6 +200,10 @@ async function loadTab(tab) {
       return;
     }
 
+    if (tab === 'orgs') {
+      return loadOrgs(host);
+    }
+
     if (tab === 'settings') {
       host.innerHTML = `
         <div class="card card-pad" style="max-width:560px">
@@ -227,6 +236,96 @@ async function loadTab(tab) {
   } catch (e) {
     host.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
   }
+}
+
+/* ---------------- 我的组织 ---------------- */
+async function loadOrgs(host) {
+  let d;
+  try { d = await get('/api/orgs/mine'); }
+  catch (e) {
+    host.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+    return;
+  }
+  const orgs = d.orgs || [];
+  const invites = d.invites || [];
+  const app = d.application;
+
+  host.innerHTML = `
+    ${invites.length ? `
+    <div class="org-panel mb-16">
+      <div class="org-panel-head"><span class="bar"></span>待处理的邀请 <span class="org-role">${invites.length}</span></div>
+      <div class="org-member-list">
+        ${invites.map((v) => `
+        <div class="org-member">
+          ${orgAvatarHtml(v.org, 'sm')}
+          <div class="grow">
+            <div class="nm">${escapeHtml(v.org.name)}<span class="org-role">${escapeHtml(v.roleLabel)}</span></div>
+            <div class="sub">${escapeHtml(v.inviter || '管理员')} 邀请你加入 · ${fmtDate(v.invitedAt, true)}</div>
+          </div>
+          <div class="ops" style="opacity:1">
+            <button class="mini-btn ok" data-accept="${v.id}">接受</button>
+            <button class="mini-btn" data-decline="${v.id}">拒绝</button>
+          </div>
+        </div>`).join('')}
+      </div>
+    </div>` : ''}
+
+    <div class="org-panel mb-16">
+      <div class="org-panel-head"><span class="bar"></span>我加入的组织
+        <a class="more" href="orgs.html">发现更多组织 →</a></div>
+      ${orgs.length ? `<div class="org-member-list">${orgs.map((o) => `
+        <div class="org-member">
+          ${orgAvatarHtml(o, 'sm')}
+          <div class="grow">
+            <div class="nm">
+              <a href="org.html?o=${encodeURIComponent(o.slug)}">${escapeHtml(o.name)}</a>
+              <span class="org-role ${o.role === 'owner' ? 'is-owner' : o.role === 'admin' ? 'is-admin' : ''}">${escapeHtml(o.roleLabel)}</span>
+              ${o.title ? `<span class="text-3" style="font-size:11px">${escapeHtml(o.title)}</span>` : ''}
+              ${o.status !== 'active' ? `<span class="tag tag-amber" style="font-size:10px">${escapeHtml(o.statusLabel)}</span>` : ''}
+            </div>
+            <div class="sub">${o.stats?.members ?? 0} 位成员 · ${o.stats?.resources ?? 0} 个资源 · ${escapeHtml(o.kindLabel)}</div>
+          </div>
+          <div class="ops" style="opacity:1">
+            <a class="mini-btn" href="org.html?o=${encodeURIComponent(o.slug)}">主页</a>
+            ${o.role === 'owner' || o.role === 'admin' ? `<a class="mini-btn" href="org.html?o=${encodeURIComponent(o.slug)}#members">管理</a>` : ''}
+          </div>
+        </div>`).join('')}</div>` : `<div class="org-empty">还没有加入任何组织。可以自己申请一个，或等负责人邀请。</div>`}
+    </div>
+
+    <div class="org-panel">
+      <div class="org-panel-head"><span class="bar"></span>创建组织</div>
+      ${app ? `
+        <div class="text-3" style="font-size:13px;line-height:1.8">
+          「${escapeHtml(app.name)}」当前状态：<b style="color:var(--text)">${escapeHtml(app.statusLabel)}</b>
+          ${app.status === 'rejected' ? `<br>未通过原因：${escapeHtml(app.rejectReason || '—')}` : ''}
+          ${app.status === 'pending' ? '<br>管理员审核通过后会发站内通知。' : ''}
+        </div>
+        <div class="row gap-8 wrap mt-12">
+          <a class="btn btn-soft btn-sm" href="org.html?o=${encodeURIComponent(app.slug)}">打开组织主页</a>
+          ${app.status === 'rejected' ? '<a class="btn btn-primary btn-sm" href="org-apply.html">修改资料重新申请</a>' : ''}
+        </div>` : `
+        <div class="text-3" style="font-size:13px;line-height:1.8">
+          工作室、团队、社区都可以申请组织账号：审核通过后，成员能以组织名义发布内容，组织主页集中展示作品与成员。
+        </div>
+        <a class="btn btn-primary btn-sm mt-12" href="org-apply.html">申请创建组织</a>`}
+    </div>`;
+
+  host.querySelectorAll('[data-accept]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      await post(`/api/orgs/invites/${b.dataset.accept}/accept`, {});
+      toast('已加入组织', 'success');
+      loadTab('orgs');
+    } catch (e) { toast(e.message, 'error'); }
+  }));
+  host.querySelectorAll('[data-decline]').forEach((b) => b.addEventListener('click', async () => {
+    const ok = await confirmDialog({ title: '拒绝邀请', message: '拒绝后需要对方重新邀请才能加入。', confirmText: '拒绝', danger: true });
+    if (!ok) return;
+    try {
+      await post(`/api/orgs/invites/${b.dataset.decline}/decline`, {});
+      toast('已拒绝邀请', 'success');
+      loadTab('orgs');
+    } catch (e) { toast(e.message, 'error'); }
+  }));
 }
 
 function empty(host, title, sub, link) {

@@ -40,12 +40,16 @@ class ResourceController
 
     private static function baseSelect(): string
     {
+        // 组织署名的内容：org 仅在组织正常（active）时带出，组织被停用/解散后自动回落到个人署名
         return "SELECT r.*, c.name AS cat_name, c.slug AS cat_slug, c.icon AS cat_icon, c.color AS cat_color,
                        u.username AS author_username, u.avatar AS author_avatar, u.role AS author_role,
-                       u.points AS author_points, u.signature AS author_signature
+                       u.points AS author_points, u.signature AS author_signature,
+                       o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar,
+                       o.color AS org_color, o.kind AS org_kind
                 FROM resources r
                 JOIN resource_categories c ON c.id = r.category_id
-                LEFT JOIN users u ON u.id = r.user_id";
+                LEFT JOIN users u ON u.id = r.user_id
+                LEFT JOIN orgs o ON o.id = r.org_id AND o.status = 'active'";
     }
 
     public static function map($r, ?array $viewer = null): array
@@ -96,6 +100,15 @@ class ResourceController
                 'role'      => $r['author_role'] ?? 'user',
                 'points'    => (int) ($r['author_points'] ?? 0),
                 'signature' => $r['author_signature'] ?? null,
+            ],
+            // 以组织名义发布时：署名主体是组织，个人身份作为「由 @某人 发布」保留
+            'org'           => empty($r['org_name']) ? null : [
+                'name'      => $r['org_name'],
+                'slug'      => $r['org_slug'],
+                'avatar'    => $r['org_avatar'] ?? null,
+                'color'     => $r['org_color'] ?? '#7c5cff',
+                'kind'      => $r['org_kind'] ?? 'studio',
+                'kindLabel' => Orgs::kindLabel((string) ($r['org_kind'] ?? 'studio')),
             ],
             'category'      => [
                 'id'    => (int) $r['category_id'],
@@ -475,6 +488,15 @@ class ResourceController
         if (!DB::val('SELECT 1 FROM resource_categories WHERE id = ?', [$categoryId])) fail('请选择正确的分类');
         if ($externalUrl !== '' && !preg_match('#^https?://#i', $externalUrl)) fail('外链地址需以 http(s):// 开头');
 
+        // 发布身份：0 = 个人名义；>0 = 以某个已通过审核的组织名义
+        $orgId = i_inp('orgId', 0);
+        $org = null;
+        if ($orgId > 0) {
+            $org = Orgs::find($orgId);
+            if (!$org || $org['status'] !== 'active') fail('所选组织不可用，请刷新后重试');
+            if (!Orgs::canPublish($u, $org)) fail('你不是「' . $org['name'] . '」的成员，无法以该组织名义发布', 403);
+        }
+
         // 每日投稿次数
         assert_daily_quota('resources', (int) $u['id'], Settings::int('limit.resource_per_day', 5), '投稿');
 
@@ -556,6 +578,7 @@ class ResourceController
             'banner_image'  => $bannerImage ?: null,
             'category_id'   => $categoryId,
             'user_id'       => (int) $u['id'],
+            'org_id'        => $org ? (int) $org['id'] : null,
             'file_path'     => $filePath,
             'file_name'     => $fileName,
             'file_size'     => $fileSize,
@@ -575,8 +598,9 @@ class ResourceController
             DB::exec('UPDATE users SET resource_count = resource_count + 1 WHERE id = ?', [(int) $u['id']]);
         } else {
             $staffRows = DB::all("SELECT id FROM users WHERE role IN ('admin','moderator') AND status = 'active'");
+            $by = $org ? '「' . $org['name'] . '」' : $u['username'];
             foreach ($staffRows as $s) {
-                notify((int) $s['id'], 'system', '新的资源投稿', $u['username'] . ' 投稿了《' . $title . '》', '/admin.html#resources');
+                notify((int) $s['id'], 'system', '新的资源投稿', $by . ' 投稿了《' . $title . '》', '/admin.html#resources');
             }
         }
 

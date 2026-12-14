@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>document.documentElement.setAttribute("data-pending","1")</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>申请创建组织 — Nebula Hub</title>
+<meta name="description" content="申请一个组织账号：审核通过后，成员可以以组织名义协作发布内容。">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pages.css">
+<link rel="stylesheet" href="css/refine.css">
+<link rel="stylesheet" href="css/handmade.css">
+<link rel="stylesheet" href="css/org.css">
+</head>
+<body>
+<div id="site-nav"></div>
+
+<main class="page">
+  <div class="container">
+    <div class="page-head">
+      <div class="crumbs"><a href="index.html">首页</a><span>/</span><a href="orgs.html">组织</a><span>/</span><span>申请创建</span></div>
+      <h1 class="page-title">申请创建组织</h1>
+      <p class="page-desc">组织可以用来集中展示团队作品：成员以组织名义发布内容，组织主页显示成员、公告与联系方式。</p>
+    </div>
+
+    <div id="apply-status"></div>
+
+    <div class="org-apply-grid" id="apply-wrap">
+      <form class="card form-card" id="apply-form" novalidate>
+        <div class="stack gap-16">
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="label">组织名称 <span class="req">*</span></label>
+              <input class="input input-lg" name="name" maxlength="60" placeholder="例如：星河演示工作室" required>
+              <span class="hint">通过后不可与已有组织重名</span>
+            </div>
+            <div class="field">
+              <label class="label">组织标识 <span class="req">*</span></label>
+              <input class="input input-lg" name="slug" maxlength="40" placeholder="例如：xinghe-studio" required>
+              <span class="hint">主页地址：org.html?o=组织标识</span>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="label">组织类型 <span class="req">*</span></label>
+              <select class="select input-lg" name="kind">
+                <option value="studio">工作室</option>
+                <option value="team">团队</option>
+                <option value="community">社区</option>
+                <option value="media">媒体</option>
+                <option value="other">其他</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="label">主色</label>
+              <input class="input input-lg" name="color" type="color" value="#7c5cff" style="height:46px;padding:4px">
+              <span class="hint">用于主页封面与组织标识</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label">一句话简介 <span class="req">*</span></label>
+            <input class="input" name="intro" maxlength="255" placeholder="用一句话说清你们是谁、做什么" required>
+            <span class="hint">至少 10 个字，会显示在组织列表与主页顶部</span>
+          </div>
+
+          <div class="field">
+            <label class="label">详细介绍</label>
+            <textarea class="textarea" name="about" rows="6" maxlength="4000" placeholder="团队构成、擅长的方向、过往作品、合作方式…"></textarea>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="label">所在地</label>
+              <input class="input" name="location" maxlength="100" placeholder="例如：深圳 / 线上">
+            </div>
+            <div class="field">
+              <label class="label">成立年份</label>
+              <input class="input" name="founded" maxlength="10" placeholder="例如：2021">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="label">官网</label>
+              <input class="input" name="website" maxlength="255" placeholder="example.com">
+            </div>
+            <div class="field">
+              <label class="label">联系方式</label>
+              <input class="input" name="contact" maxlength="120" placeholder="合作邮箱 / 群号">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label">领域标签</label>
+            <input class="input" name="tags" maxlength="255" placeholder="例如：前端,工具,汉化（逗号分隔，最多 6 个）">
+          </div>
+
+          <div class="divider"></div>
+          <div class="row between gap-12 wrap">
+            <span class="text-3" style="font-size:12.5px">提交后由管理员审核，通常 1 个工作日内处理。</span>
+            <button class="btn btn-primary" type="submit" id="apply-btn">提交申请</button>
+          </div>
+        </div>
+      </form>
+
+      <aside class="stack gap-16">
+        <section class="org-panel">
+          <div class="org-panel-head"><span class="bar"></span>流程</div>
+          <ol class="org-steps" style="padding:0;margin:0">
+            <li>填写组织资料并提交，成为该组织的负责人。</li>
+            <li>管理员审核名称、简介与用途，通过后组织对外可见。</li>
+            <li>在组织主页邀请成员，对方接受后即可用组织名义发布。</li>
+            <li>成员发布的资源与主题会显示「组织 + 由 @某人 发布」。</li>
+          </ol>
+        </section>
+        <section class="org-panel">
+          <div class="org-panel-head"><span class="bar"></span>成员权限</div>
+          <dl class="org-factlist">
+            <div><span class="k">负责人</span><span class="v">编辑资料、任免管理员、解散组织</span></div>
+            <div><span class="k">管理员</span><span class="v">编辑资料、邀请与移除成员、发布内容</span></div>
+            <div><span class="k">成员</span><span class="v">以组织名义发布资源与主题</span></div>
+          </dl>
+        </section>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script type="module" src="js/org-apply.js"></script>
+</body>
+</html>

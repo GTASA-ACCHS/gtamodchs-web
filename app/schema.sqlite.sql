@@ -22,6 +22,43 @@ CREATE TABLE IF NOT EXISTS users (
   created_at     TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+CREATE TABLE IF NOT EXISTS orgs (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug          TEXT NOT NULL UNIQUE,
+  name          TEXT NOT NULL UNIQUE,
+  kind          TEXT NOT NULL DEFAULT 'studio',
+  avatar        TEXT,
+  cover         TEXT,
+  intro         TEXT,
+  about         TEXT,
+  notice        TEXT,
+  website       TEXT,
+  location      TEXT,
+  contact       TEXT,
+  tags          TEXT,
+  color         TEXT NOT NULL DEFAULT '#7c5cff',
+  founded       TEXT,
+  status        TEXT NOT NULL DEFAULT 'pending',
+  reject_reason TEXT,
+  owner_id      INTEGER NOT NULL,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at    TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  approved_at   TEXT
+);
+
+CREATE TABLE IF NOT EXISTS org_members (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_id     INTEGER NOT NULL,
+  user_id    INTEGER NOT NULL,
+  role       TEXT NOT NULL DEFAULT 'member',
+  title      TEXT,
+  status     TEXT NOT NULL DEFAULT 'active',
+  invited_by INTEGER,
+  joined_at  TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE (org_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS resource_categories (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   name           TEXT NOT NULL UNIQUE,
@@ -54,6 +91,7 @@ CREATE TABLE IF NOT EXISTS resources (
   banner_image   TEXT,
   category_id    INTEGER NOT NULL,
   user_id        INTEGER NOT NULL,
+  org_id         INTEGER,
   file_path      TEXT,
   file_name      TEXT,
   file_size      INTEGER NOT NULL DEFAULT 0,
@@ -107,6 +145,7 @@ CREATE TABLE IF NOT EXISTS topics (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   board_id      INTEGER NOT NULL,
   user_id       INTEGER NOT NULL,
+  org_id        INTEGER,
   title         TEXT NOT NULL,
   content       TEXT NOT NULL,
   tags          TEXT,
