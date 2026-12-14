@@ -1,0 +1,25 @@
+{
+  "id": "lcs2",
+  "label": "自由城故事 · 枪口凝视",
+  "game": "GTA Liberty City Stories",
+  "desc": "GTA 自由城故事官方角色封面，鼠标移上人物浮现",
+  "accent": "#898979",
+  "tone": "#2a2a1d",
+  "ratio": 1.7778,
+  "bg": {
+    "w640": "bg-640.webp",
+    "w1280": "bg-1280.webp",
+    "thumb": "thumb.webp"
+  },
+  "cut": {
+    "h560": "cut-560.webp",
+    "h900": "cut-900.webp",
+    "left": 56.875,
+    "top": 3.0,
+    "height": 94.0,
+    "origin": "50% 26%"
+  },
+  "veil": 66,
+  "stageTop": 0,
+  "sort": 2
+}

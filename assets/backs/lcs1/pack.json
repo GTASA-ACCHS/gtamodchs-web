@@ -1,0 +1,25 @@
+{
+  "id": "lcs1",
+  "label": "自由城故事 · 西装绅士",
+  "game": "GTA Liberty City Stories",
+  "desc": "GTA 自由城故事官方角色封面，鼠标移上人物浮现",
+  "accent": "#7e7a77",
+  "tone": "#211d1a",
+  "ratio": 1.7778,
+  "bg": {
+    "w640": "bg-640.webp",
+    "w1280": "bg-1280.webp",
+    "thumb": "thumb.webp"
+  },
+  "cut": {
+    "h560": "cut-560.webp",
+    "h900": "cut-900.webp",
+    "left": 63.438,
+    "top": 3.0,
+    "height": 94.0,
+    "origin": "50% 26%"
+  },
+  "veil": 66,
+  "stageTop": 0,
+  "sort": 1
+}
