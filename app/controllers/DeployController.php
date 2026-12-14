@@ -62,6 +62,10 @@ class DeployController
     {
         require_admin();
 
+        // 部署要跑十几秒到一分钟。PHP 的 session 文件是排他锁，这个请求一直握到最后，
+        // 后台那边的进度轮询（同一会话）就会全部卡住，日志永远不刷新 —— 身份读完了立刻放开。
+        if (session_status() === PHP_SESSION_ACTIVE) @session_write_close();
+
         $secret = (string) Settings::get('deploy.secret', '');
         if ($secret === '') fail('请先生成部署密钥');
 
@@ -72,10 +76,118 @@ class DeployController
         json_out($r, ($r['ok'] ?? false) ? 200 : 400);
     }
 
+    /**
+     * 部署进度（后台「部署中」面板每 0.4 秒轮询一次）
+     *
+     * 只读一个 JSON Lines 文件，按字节偏移增量返回，所以轮询本身很轻。
+     * 前端带 since=<上次读到的字节数>，返回 next 作为下一次的 since。
+     */
+    public static function progress(array $p): void
+    {
+        require_admin();
+        if (session_status() === PHP_SESSION_ACTIVE) @session_write_close();
+
+        $file = ROOT . '/storage/deploy-progress.log';
+        $size = is_file($file) ? (int) @filesize($file) : 0;
+
+        $since = (int) ($_GET['since'] ?? 0);
+        $since = max(0, $since);
+
+        // 文件比上次读到的还小 → 新的一轮已经把日志清空重写了，从头再来
+        $reset = false;
+        if ($since > $size) {
+            $since = 0;
+            $reset = true;
+        }
+
+        $lines = [];
+        $next = $since;
+        if ($size > 0 && $since < $size) {
+            $fh = @fopen($file, 'rb');
+            if ($fh) {
+                @fseek($fh, $since);
+                $chunk = (string) @fread($fh, 262144);
+                @fclose($fh);
+
+                // 最后一行可能正在被写，只读到最后一个换行，剩下的下次再读
+                $cut = strrpos($chunk, "\n");
+                if ($cut !== false) {
+                    $body = substr($chunk, 0, $cut + 1);
+                    $next = $since + strlen($body);
+                    foreach (explode("\n", $body) as $raw) {
+                        $raw = trim($raw);
+                        if ($raw === '') continue;
+                        $one = json_decode($raw, true);
+                        if (is_array($one)) {
+                            $lines[] = $one;
+                        } else {
+                            // 写坏的行也照原样显示，别让日志静默丢内容
+                            $lines[] = ['t' => '', 'ms' => 0, 'level' => 'info', 'pct' => 0, 'msg' => $raw];
+                        }
+                    }
+                }
+            }
+        }
+
+        // 整体状态看文件尾部最后一条（本次没有新行时也要知道跑到哪了）
+        $tail = self::progressTail($file, $size);
+
+        $level = (string) ($tail['level'] ?? '');
+        $finished = $level === 'done';
+        $running = self::deployRunning();
+
+        json_out([
+            'ok'       => true,
+            'since'    => $since,
+            'next'     => $next,
+            'size'     => $size,
+            'reset'    => $reset,
+            'lines'    => $lines,
+            'percent'  => (int) ($tail['pct'] ?? 0),
+            'ms'       => (int) ($tail['ms'] ?? 0),
+            'level'    => $level,
+            'running'  => $running,
+            'finished' => $finished,
+            // done 行里带 ok；panel 用它决定标题是「部署成功」还是「部署失败」
+            'result'   => $finished ? ['ok' => (bool) ($tail['ok'] ?? false), 'message' => (string) ($tail['msg'] ?? '')] : null,
+        ]);
+    }
+
+    /** 读日志尾部最后一条有效记录 */
+    private static function progressTail(string $file, int $size): array
+    {
+        if ($size <= 0 || !is_file($file)) return [];
+        $fh = @fopen($file, 'rb');
+        if (!$fh) return [];
+        $len = min($size, 8192);
+        @fseek($fh, -$len, SEEK_END);
+        $tail = (string) @fread($fh, $len);
+        @fclose($fh);
+
+        $rows = preg_split('/\r?\n/', trim($tail)) ?: [];
+        for ($i = count($rows) - 1; $i >= 0; $i--) {
+            $one = json_decode($rows[$i], true);
+            if (is_array($one)) return $one;
+        }
+        return [];
+    }
+
+    /** 有没有部署正在跑（deploy.php 用的是 flock，这里探一下就知道） */
+    private static function deployRunning(): bool
+    {
+        $f = @fopen(ROOT . '/storage/deploy.lock', 'c');
+        if (!$f) return false;
+        $free = @flock($f, LOCK_EX | LOCK_NB);
+        if ($free) @flock($f, LOCK_UN);
+        @fclose($f);
+        return !$free;
+    }
+
     /** 回滚到某个备份 */
     public static function rollback(array $p): void
     {
         require_admin();
+        if (session_status() === PHP_SESSION_ACTIVE) @session_write_close();
 
         $secret = (string) Settings::get('deploy.secret', '');
         if ($secret === '') fail('请先生成部署密钥');

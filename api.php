@@ -238,6 +238,8 @@ Router::post('admin/deploy/apply', 'DeployController::run');
 Router::post('admin/deploy/status', 'DeployController::run');
 Router::post('admin/deploy/run', 'DeployController::run');
 Router::post('admin/deploy/rollback', 'DeployController::rollback');
+/* 部署进度（部署面板轮询）。用 GET + 字节偏移，不带任何会被 WAF 盯上的关键词 */
+Router::get('admin/deploy/progress', 'DeployController::progress');
 
 /* ---------------- 在线文件编辑 ---------------- */
 Router::get('admin/files', 'FileController::tree');

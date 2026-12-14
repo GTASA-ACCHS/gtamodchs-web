@@ -3434,6 +3434,285 @@ async function renderSettings() {
   });
 }
 
+/* ---------------- 部署实时日志 ----------------
+ * 部署要跑十几秒到一分钟，光转圈看不出卡在哪。
+ * 后端每走一步往 storage/deploy-progress.log 追加一行 JSON，
+ * 这里按字节偏移轮询增量，画成一块终端。
+ */
+const dpLog = {
+  lines: [],
+  offset: 0,
+  percent: 0,
+  lastMs: 0,
+  running: false,
+  finished: false,
+  ok: null,
+  epoch: 0,
+  fails: 0,
+  follow: true,
+  open: true,
+  timer: null,
+  tick: null,
+  beginAt: 0,     // 本地点下按钮的时间（秒），用来判断轮询读到的是不是"这一轮"
+  runStart: 0,    // 服务端 start 行里的 epoch
+  awaiting: false,// 部署请求还没返回
+};
+
+const DP_LEVELS = ['start', 'step', 'info', 'ok', 'warn', 'error', 'done'];
+
+function dpLevel(l) {
+  const lv = String((l && l.level) || 'info');
+  return DP_LEVELS.includes(lv) ? lv : 'info';
+}
+
+function dpLineHtml(l) {
+  const ms = Number(l && l.ms) || 0;
+  const rel = dpLevel(l) === 'start' ? '' : '+' + (ms / 1000).toFixed(1) + 's';
+  return `<div class="dp-line lv-${dpLevel(l)}">`
+    + `<span class="dp-time">${escapeHtml(String((l && l.t) || ''))}</span>`
+    + `<span class="dp-rel">${rel}</span>`
+    + `<span class="dp-msg">${escapeHtml(String((l && l.msg) != null ? l.msg : ''))}</span>`
+    + `</div>`;
+}
+
+function dpElapsedText() {
+  if (dpLog.running && dpLog.epoch) {
+    return Math.max(0, Date.now() / 1000 - dpLog.epoch).toFixed(1) + 's';
+  }
+  return dpLog.lastMs ? (dpLog.lastMs / 1000).toFixed(1) + 's' : '0.0s';
+}
+
+function dpPaint() {
+  const box = $('#dp-log');
+  if (!box) return;
+  const term = $('#dp-term');
+  if (!term) return;
+
+  if (dpLog.lines.length) {
+    term.innerHTML = dpLog.lines.map(dpLineHtml).join('');
+    if (dpLog.follow) term.scrollTop = term.scrollHeight;
+  } else {
+    term.innerHTML = `<div class="dp-empty">${dpLog.running ? '正在启动…' : '还没有运行过部署'}</div>`;
+  }
+
+  const state = dpLog.running ? 'running' : (dpLog.finished ? (dpLog.ok ? 'ok' : 'fail') : 'idle');
+  box.dataset.state = state;
+  box.hidden = !(dpLog.lines.length || dpLog.running);
+  box.classList.toggle('is-collapsed', !dpLog.open);
+
+  const title = $('#dp-log-title');
+  if (title) {
+    title.textContent = dpLog.running ? '部署中'
+      : dpLog.finished ? (dpLog.ok ? '部署成功' : '部署失败')
+      : '部署日志';
+  }
+  const pct = $('#dp-log-pct');
+  if (pct) pct.textContent = dpLog.percent + '%';
+  const bar = $('#dp-log-bar');
+  if (bar) bar.style.width = Math.max(0, Math.min(100, dpLog.percent)) + '%';
+  const el = $('#dp-log-elapsed');
+  if (el) el.textContent = dpElapsedText();
+  const tg = $('#dp-log-toggle');
+  if (tg) tg.textContent = dpLog.open ? '收起' : '展开';
+  const jump = $('#dp-jump');
+  if (jump) jump.classList.toggle('show', !dpLog.follow && dpLog.lines.length > 8);
+}
+
+async function dpPoll() {
+  if (!dpLog.running && dpLog.finished) return;
+
+  try {
+    const r = await get('/api/admin/deploy/progress?since=' + dpLog.offset);
+    dpLog.fails = 0;
+
+    if (r.reset) {
+      // 日志被新一轮重写了：本地提示保留，服务端的旧行丢掉
+      dpLog.lines = dpLog.lines.filter((l) => l.local);
+      dpLog.offset = 0;
+    }
+
+    const fresh = Array.isArray(r.lines) ? r.lines : [];
+
+    // 识别轮次：文件里可能还躺着上一次部署的记录，别拿它的 done 当本轮结束
+    const st = fresh.find((l) => l.level === 'start');
+    if (st && st.epoch) {
+      dpLog.runStart = Number(st.epoch);
+      dpLog.epoch = Number(st.epoch);
+    }
+    const beginSec = Math.floor((dpLog.beginAt || 0) / 1000);
+    const stale = beginSec > 0 && dpLog.runStart > 0 && dpLog.runStart < beginSec - 1;
+    if (stale || (beginSec > 0 && !dpLog.runStart && r.finished)) {
+      // 还是上一轮的尾巴：从头再读，等这一轮的 start 出现
+      dpLog.lines = dpLog.lines.filter((l) => l.local);
+      dpLog.offset = 0;
+      dpLog.percent = 0;
+      dpPaint();
+      return;
+    }
+
+    if (fresh.length) {
+      let startAt = -1;
+      for (let i = 0; i < fresh.length; i++) if (fresh[i].level === 'start') startAt = i;
+      if (startAt >= 0) {
+        dpLog.lines = fresh.slice(startAt);
+        dpLog.finished = false;
+        dpLog.ok = null;
+        dpLog.percent = 0;
+      } else {
+        dpLog.lines.push(...fresh.filter((l) => !l.local));
+      }
+    }
+    dpLog.offset = Number(r.next) || dpLog.offset;
+
+    dpLog.percent = Number(r.percent) || dpLog.percent || 0;
+    dpLog.lastMs = Number(r.ms) || dpLog.lastMs || 0;
+    dpLog.running = !!r.running && !r.finished;
+    if (r.finished) {
+      dpLog.finished = true;
+      dpLog.ok = !!(r.result && r.result.ok);
+    }
+
+    dpPaint();
+    if (r.running && !dpLog.timer) dpStartPolling();
+    // 请求还在途时就别停：响应回来后 dpEndRun 会统一收尾
+    if (r.finished && !dpLog.awaiting) dpStopPolling();
+  } catch (e) {
+    // 单次失败不致命（换页、网络抖动），连续多次才放弃
+    dpLog.fails++;
+    if (dpLog.fails >= 8) {
+      dpStopPolling();
+      dpLog.lines.push({
+        t: new Date().toTimeString().slice(0, 8),
+        ms: dpLog.lastMs,
+        level: 'error',
+        pct: dpLog.percent,
+        msg: '进度接口连续失败：' + (e && e.message ? e.message : e)
+          + '。部署可能仍在后台跑，稍后刷新本页看「最近一次部署」。',
+      });
+      dpLog.running = false;
+      dpPaint();
+    }
+  }
+}
+
+function dpStartPolling() {
+  if (dpLog.timer) return;
+  dpLog.timer = setInterval(dpPoll, 400);
+  if (!dpLog.tick) {
+    dpLog.tick = setInterval(() => {
+      if (!dpLog.running) return;
+      const el = $('#dp-log-elapsed');
+      if (el) el.textContent = dpElapsedText();
+    }, 200);
+  }
+  dpPoll();
+}
+
+function dpStopPolling() {
+  if (dpLog.timer) { clearInterval(dpLog.timer); dpLog.timer = null; }
+  if (dpLog.tick) { clearInterval(dpLog.tick); dpLog.tick = null; }
+}
+
+/** 点按钮后的统一起手：清空面板、立刻开始拉日志（请求本身要挂十几秒，不能等它返回） */
+function dpBeginRun(isRollback = false) {
+  dpLog.lines = [];
+  dpLog.offset = 0;
+  dpLog.percent = 0;
+  dpLog.lastMs = 0;
+  dpLog.epoch = Math.floor(Date.now() / 1000);
+  dpLog.running = true;
+  dpLog.finished = false;
+  dpLog.ok = null;
+  dpLog.fails = 0;
+  dpLog.follow = true;
+  dpLog.open = true;
+  dpLog.beginAt = Date.now() / 1000;
+  dpLog.runStart = 0;
+  dpLog.awaiting = true;
+  dpLog.lines.push({
+    t: new Date().toTimeString().slice(0, 8),
+    ms: 0,
+    level: 'step',
+    pct: 0,
+    local: true,
+    msg: isRollback ? '正在连接回滚通道…' : '正在连接部署通道…',
+  });
+  dpPaint();
+  dpStartPolling();
+}
+
+/** 请求返回后的统一收尾：把最后几行刷出来，没等到 done 就自己补一条 */
+async function dpEndRun(ok) {
+  dpLog.awaiting = false;
+  dpLog.running = true;
+  await dpPoll();
+  dpStopPolling();
+  dpLog.running = false;
+
+  if (!dpLog.finished) {
+    dpLog.finished = true;
+    dpLog.ok = ok;
+    if (!dpLog.lines.some((l) => l.level === 'done')) {
+      dpLog.lines.push({
+        t: new Date().toTimeString().slice(0, 8),
+        ms: dpLog.lastMs,
+        level: 'done',
+        ok,
+        pct: dpLog.percent,
+        msg: (ok ? '✔ 已完成' : '✘ 失败')
+          + '（服务端没有写出收尾记录，详见上方日志或主机错误日志）',
+      });
+    }
+  }
+  dpPaint();
+}
+
+function mountDeployLog() {
+  const box = $('#dp-log');
+  const term = $('#dp-term');
+  if (!box || !term) return;
+
+  dpPaint();
+
+  term.addEventListener('scroll', () => {
+    dpLog.follow = term.scrollHeight - term.scrollTop - term.clientHeight < 48;
+    const jump = $('#dp-jump');
+    if (jump) jump.classList.toggle('show', !dpLog.follow && dpLog.lines.length > 8);
+  });
+
+  const tg = $('#dp-log-toggle');
+  if (tg) tg.addEventListener('click', () => {
+    dpLog.open = !dpLog.open;
+    dpPaint();
+  });
+
+  const jump = $('#dp-jump');
+  if (jump) jump.addEventListener('click', () => {
+    dpLog.follow = true;
+    term.scrollTop = term.scrollHeight;
+    jump.classList.remove('show');
+  });
+
+  const cp = $('#dp-log-copy');
+  if (cp) cp.addEventListener('click', async () => {
+    const text = dpLog.lines.map((l) => {
+      const ms = ((Number(l.ms) || 0) / 1000).toFixed(1);
+      return `${l.t || '--:--:--'}  +${ms}s  [${l.level}]  ${l.msg}`;
+    }).join('\n');
+    if (!text) { toast('还没有日志', 'info'); return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('日志已复制', 'success');
+    } catch (_) {
+      toast('复制失败，请手动选中文本', 'error');
+    }
+  });
+
+  // 刷新页面时如果部署还在跑，自动接上
+  if (dpLog.running) dpStartPolling();
+  else dpPoll();
+}
+
 /* ---------------- 代码部署 ---------------- */
 async function renderDeploy() {
   const d = await get('/api/admin/deploy/status');
@@ -3453,6 +3732,26 @@ async function renderDeploy() {
       </div>
       <div class="row gap-8">
         <button class="btn btn-primary" id="dp-run">立即部署</button>
+      </div>
+    </div>
+
+    <div class="admin-section dp-log" id="dp-log" data-state="idle" hidden>
+      <div class="dp-log-head">
+        <div class="dp-log-title">
+          <span class="dp-dot"></span>
+          <span id="dp-log-title">部署日志</span>
+          <span class="dp-elapsed" id="dp-log-elapsed">0.0s</span>
+        </div>
+        <div class="row gap-8" style="align-items:center">
+          <span class="dp-pct" id="dp-log-pct">0%</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="dp-log-copy">复制</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dp-log-toggle">收起</button>
+        </div>
+      </div>
+      <div class="dp-bar"><i id="dp-log-bar"></i></div>
+      <div class="dp-term" id="dp-term"></div>
+      <div style="text-align:center;padding:0 12px 10px">
+        <button type="button" class="dp-jump" id="dp-jump">回到最新 ↓</button>
       </div>
     </div>
 
@@ -3595,6 +3894,9 @@ async function renderDeploy() {
     </div>
   `;
 
+  /* 实时日志：一进页面就接上（可能正在部署，也可能只是显示上一次的） */
+  mountDeployLog();
+
   /* 保存仓库配置 */
   $('#dp-save').addEventListener('click', async () => {
     const btn = $('#dp-save');
@@ -3652,6 +3954,9 @@ async function renderDeploy() {
     const btn = $('#dp-run');
     btn.disabled = true;
     btn.textContent = '部署中…';
+    dpBeginRun(false);
+
+    let ok = false;
     try {
       let r;
       try {
@@ -3660,7 +3965,7 @@ async function renderDeploy() {
         // 时间戳破缓存，确保每次都是真实部署（后端已对 deploy 接口设 no-store）。
         r = await get('/api/admin/deploy/apply?_=' + Date.now());
       } catch (err) {
-        // GET 若因其他原因失败（非 403），退回原 POST 通道作为兜底
+        // GET 若因其他原因失败（非 403 / 网络层），退回原 POST 通道作为兜底
         if (!/403|Failed to fetch|网络/.test(String(err && err.message))) throw err;
         try {
           r = await post('/api/admin/deploy/apply', {});
@@ -3669,11 +3974,22 @@ async function renderDeploy() {
           r = await post('/api/admin/deploy/status', { action: 'apply' });
         }
       }
-      toast(r.message || '部署完成', 'success', 5000);
+      ok = !!r.ok;
+      toast(r.message || '部署完成', ok ? 'success' : 'error', 6000);
     } catch (e) {
       toast(e.message, 'error', 6000);
+      dpLog.lines.push({
+        t: new Date().toTimeString().slice(0, 8),
+        ms: Date.now() - dpLog.epoch * 1000,
+        level: 'error',
+        pct: dpLog.percent,
+        local: true,
+        msg: '部署请求失败：' + (e && e.message ? e.message : e),
+      });
     }
-    renderDeploy();
+
+    await dpEndRun(ok);
+    renderDeploy();   // 刷新备份列表与「最近一次部署」；日志在 dpLog 里，会重新画出来
   });
 
   /* 回滚 */
@@ -3686,12 +4002,16 @@ async function renderDeploy() {
       danger: true,
     });
     if (!ok) return;
+    dpBeginRun(true);
+    let done = false;
     try {
       const r = await get('/api/admin/deploy/rollback?id=' + encodeURIComponent(id) + '&_=' + Date.now());
+      done = !!r.ok;
       toast(r.message || '已回滚', 'success', 5000);
     } catch (e) {
       toast(e.message, 'error', 5000);
     }
+    await dpEndRun(done);
     renderDeploy();
   }));
 }

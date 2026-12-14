@@ -216,21 +216,33 @@ git push
 后台点「立即部署」和 Webhook 触发走的是两条入口，但**执行的是同一份 deploy.php**：
 
 ```
-后台「立即部署」→ 后台 PHP 进程 include deploy.php（不发 HTTP 请求，不会被防火墙挡）
+后台「立即部署」→ 后台 PHP 进程 include deploy.php（不发 HTTP 请求）
 Webhook POST   → deploy.php?key=...（外部请求，走 HTTP）
 
+                    ├─ 0. 拿并发锁：同时只允许一个部署（Webhook 与按钮撞车时后来的直接拒绝）
                     ├─ 1. 把当前代码备份到 storage/deploy-backups/时间戳/
                     ├─ 2. 下载仓库压缩包并解压覆盖
                     │   （服务器有 .git 且能执行命令时优先 git pull）
                     ├─ 3. 跳过 config/ storage/ uploads/ 三个目录
-                    ├─ 4. 语法自检：逐个解析 .php，有 ParseError 立即回滚
-                    └─ 5. 接口自检：请求一次 /api.php?p=site/meta
+                    ├─ 4. 打资源指纹：改写 css/js 引用的 ?v=
+                    ├─ 5. 语法自检：逐个解析 .php，有 ParseError 立即回滚
+                    └─ 6. 接口自检：请求一次 /api.php?p=site/meta
                           500 或内容异常 → 自动回滚
-                          401/403（被防火墙拦截）→ 记警告，不回滚
-                          后台直调 → 跳过，因为已用第 4 步替代
+                          401/403 → 记警告，不回滚
+                          后台直调 → 跳过，因为已用第 5 步替代
 ```
 
-**为什么要区分两条入口**：后台自己 curl 自己，在部分主机上会被「网站防火墙 / 防跨站」判成异常请求，直接回 403 —— 这就是「之前能部署，加了点东西之后突然报 403」这类问题的真正来源。v1.9.5 起后台不再发这条请求，进程内直接跑 deploy.php；Webhook 是外部请求，不受影响。
+**每一步都会写进 `storage/deploy-progress.log`**，后台的实时日志面板按字节偏移增量读取
+（`GET api.php?p=admin/deploy/progress`）。所以点完按钮不用干等：备份多久、下载到百分之几、
+覆盖了多少文件、卡在哪一步，都在页面上滚动显示；结束后同一块面板就是这次的完整记录，可一键复制。
+
+**为什么后台不发 HTTP 自请求**：后台自己 curl 自己，在部分主机上会被「网站防火墙 / 防跨站」判成异常请求。
+不过——**「点立即部署只弹『请求失败 (403)』」这个具体症状，真凶不是防火墙**，而是
+`app/AssetStamp.php` 开头的网页守卫：它默认拒绝网页访问，`http_response_code(403) + exit('forbidden')`。
+deploy.php 在 Webhook 和后台按钮下都是网页请求，于是每次都在「打资源指纹」这一步被自己人踢出去：
+文件已经覆盖完了，但语法自检、自动回滚、部署记录全没跑 —— 表现出来就是「网站更新了，但部署报 403」。
+v1.9.6 起 deploy.php 在调用前明确放行（此时已通过部署密钥校验），整条流程才能走到 100%。
+
 
 **第 4 步是关键**：语法错误由 PHP 自己解析（`token_get_all` + `TOKEN_PARSE`）当场抓出来，
 不依赖网络，所以主机防火墙再严也不会把「语法写错」误判成正常，或者反过来把「一切正常」误判成故障。
@@ -272,8 +284,8 @@ git push
 | 部署失败：Token 无效 | classic token 要勾 `repo`；fine-grained 要选对仓库 + Contents 读取 |
 | 部署成功但页面没变 | 浏览器缓存，`Ctrl+Shift+R`；或确认改动推到了配置的分支 |
 | 部署后站点 500 | 自检应该自动回滚了。若没回滚，后台手动回滚，本地跑 `php -l 文件名` 查语法 |
-| 点「立即部署」只弹一个「请求失败 (403)」 | 这个 403 来自**主机的 WAF**，不是接口返回的：URL 里 `deploy/run` 命中「命令执行」类规则，直接被换成一张 HTML 错误页，前端拿不到 JSON 只能显示通用错误。v1.9.5 起前端改调 `admin/deploy/apply`，并在 403 时自动退回与「部署通道」相同的 `admin/deploy/status`（动作放请求体）——那条 URL 一般能通。若仍然 403，把 `/api.php?p=admin/deploy` 加进主机白名单，或直接用 GitHub Webhook 部署 |
-| 后台提示「deploy.php 返回了非 JSON 内容（HTTP 403）」 | 后台「立即部署」以前是让服务器 curl 自己的 `deploy.php?key=...`，主机防火墙 / CDN 把这条**站内自请求**挡掉就会出现这个错，和代码本身没关系。v1.9.5 起后台改成**进程内直接执行 deploy.php**，不再发 HTTP 请求，从根上绕开。旧版站点需要手动覆盖 `deploy.php` 与 `app/controllers/DeployController.php` 两个文件（后台部署本身坏着，没法自助更新）。Webhook 仍然走 HTTP，若它 403，按下面的 Webhook 排查处理 |
+| 点「立即部署」只弹一个「请求失败 (403)」 | 99% 是 `app/AssetStamp.php` 的网页守卫：`http_response_code(403) + exit('forbidden')`，部署在「打资源指纹」这步被中断（文件已覆盖，所以站点看着是更新了）。v1.9.6 起 deploy.php 会先 `define('STAMP_ASSETS_ALLOW_WEB', true)` 放行。**旧版站点必须手动覆盖 `deploy.php`** 才会生效。确认方法：打开 `storage/deploy-progress.log`，最后一条若是「部署意外中断」且停在 72%，就是它 |
+| 后台提示「deploy.php 返回了非 JSON 内容（HTTP 403）」 | 同一条毛病：那是 AssetStamp 的守卫直接 `exit('forbidden')`，响应体只有 9 个字节的 `forbidden`，前端解析不出 JSON 就报这句。v1.9.6 的 deploy.php 已放行。若覆盖 deploy.php 后还报，再看「部署通道」里的原文判断是不是主机防火墙 |
 | Webhook 显示 404 | Payload URL 里的 `?key=` 部分丢了，重新完整复制 |
 | Webhook 显示超时 | 服务器不接受外部 POST，改用手动部署按钮 |
 
