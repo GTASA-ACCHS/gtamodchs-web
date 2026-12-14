@@ -3653,7 +3653,15 @@ async function renderDeploy() {
     btn.disabled = true;
     btn.textContent = '部署中…';
     try {
-      const r = await post('/api/admin/deploy/run', {});
+      let r;
+      try {
+        r = await post('/api/admin/deploy/apply', {});
+      } catch (err) {
+        // 主机 WAF 可能把 run / apply 这类词当成执行命令，直接回 403 HTML。
+        // 退回与「部署通道」完全相同的 status URL，把动作放进请求体 —— 这条已验证是通的。
+        if (!/403/.test(String(err && err.message))) throw err;
+        r = await post('/api/admin/deploy/status', { action: 'apply' });
+      }
       toast(r.message || '部署完成', 'success', 5000);
     } catch (e) {
       toast(e.message, 'error', 6000);

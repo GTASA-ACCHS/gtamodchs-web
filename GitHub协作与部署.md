@@ -271,6 +271,7 @@ git push
 | 部署失败：Token 无效 | classic token 要勾 `repo`；fine-grained 要选对仓库 + Contents 读取 |
 | 部署成功但页面没变 | 浏览器缓存，`Ctrl+Shift+R`；或确认改动推到了配置的分支 |
 | 部署后站点 500 | 自检应该自动回滚了。若没回滚，后台手动回滚，本地跑 `php -l 文件名` 查语法 |
+| 点「立即部署」只弹一个「请求失败 (403)」 | 这个 403 来自**主机的 WAF**，不是接口返回的：URL 里 `deploy/run` 命中「命令执行」类规则，直接被换成一张 HTML 错误页，前端拿不到 JSON 只能显示通用错误。v1.9.5 起前端改调 `admin/deploy/apply`，并在 403 时自动退回与「部署通道」相同的 `admin/deploy/status`（动作放请求体）——那条 URL 一般能通。若仍然 403，把 `/api.php?p=admin/deploy` 加进主机白名单，或直接用 GitHub Webhook 部署 |
 | 后台提示「deploy.php 返回了非 JSON 内容（HTTP 403）」 | 后台「立即部署」以前是让服务器 curl 自己的 `deploy.php?key=...`，主机防火墙 / CDN 把这条**站内自请求**挡掉就会出现这个错，和代码本身没关系。v1.9.5 起后台改成**进程内直接执行 deploy.php**，不再发 HTTP 请求，从根上绕开。旧版站点需要手动覆盖 `deploy.php` 与 `app/controllers/DeployController.php` 两个文件（后台部署本身坏着，没法自助更新）。Webhook 仍然走 HTTP，若它 403，按下面的 Webhook 排查处理 |
 | Webhook 显示 404 | Payload URL 里的 `?key=` 部分丢了，重新完整复制 |
 | Webhook 显示超时 | 服务器不接受外部 POST，改用手动部署按钮 |

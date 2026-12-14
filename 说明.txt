@@ -48,6 +48,8 @@
   五、部署通道：
     · 后台「立即部署」改为在 PHP 进程内直接执行 deploy.php，不再让服务器 curl 自己，
       从根上避开主机防火墙把站内自请求拦成 403 的问题；Webhook 仍走原来的 HTTP 入口。
+    · 部署动作的接口路径避开 run 这类敏感词（部分 WAF 会把它们当成执行命令直接回 403），
+      前端改调 admin/deploy/apply，并在 403 时自动退回与「部署通道」相同的 status 地址。
     · 部署后先用 PHP 解析器逐个检查语法，有错自动回滚，不依赖网络自检。
     · 旧版站点若还报 403，手动覆盖 deploy.php 与 app/controllers/DeployController.php 即可
       （后台部署坏着的时候没法自助更新）。
