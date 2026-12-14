@@ -64,7 +64,7 @@ function renderShell() {
             <div class="stat"><span class="stat-num">${fmtNum(p.likesReceived || 0)}</span><span class="stat-label">获赞</span></div>
           </div>
         </div>
-        <div class="stack gap-8" style="flex:none;margin-left:auto">
+        <div class="stack gap-8 profile-actions">
           ${isSelf ? `
             <button class="btn btn-soft btn-sm" id="edit-profile">编辑资料</button>
             <a class="btn btn-primary btn-sm" href="publish.html">发布资源</a>

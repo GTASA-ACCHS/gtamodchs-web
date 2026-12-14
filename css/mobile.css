@@ -1,0 +1,171 @@
+/**
+ * 手机端布局修正层
+ *
+ * 加载顺序：base → pages → refine → handmade → org → mobile
+ * 所以这里的规则天然覆盖前四层，不需要堆 !important（除了内联样式必须覆盖的两处）。
+ *
+ * 断点：
+ *   ≤900  小平板 / 手机横屏：后台分组导航吸顶
+ *   ≤700  主流手机：单列优先、表单字号防缩放、触控目标加大
+ *   ≤560  窄手机：导航精简、页面头竖排、个人主页纵向堆叠
+ *   ≤400  小屏（iPhone SE 320/360）：进一步压缩品牌与图标
+ *
+ * 原则：不出现横向溢出；可点区域 ≥ 40px；正文与背景对比度 ≥ 4.5:1。
+ */
+
+/* ================= 1. 全局：防 iOS 聚焦缩放 + 触控目标 ================= */
+@media (max-width: 700px) {
+  /* iOS Safari 在 <16px 的输入框获得焦点时会强制放大整页，这里统一到 16px */
+  .input, .textarea, .select,
+  input[type="search"], input[type="text"], input[type="email"],
+  input[type="password"], input[type="number"], input[type="url"],
+  select, textarea {
+    font-size: 16px;
+  }
+
+  .icon-btn { width: 40px; height: 40px; }
+  .btn-sm { --btn-h: 38px; padding: 0 14px; }
+  .mini-btn { min-height: 34px; padding: 4px 12px; }
+
+  /* 抽屉可滚动，条目更高更好点 */
+  .mobile-nav { padding: 12px 16px 18px; max-height: calc(100vh - var(--nav-h)); overflow-y: auto; }
+  .mobile-nav a { padding: 14px; font-size: 15px; }
+
+  /* 弹窗贴边，避免小屏左右被挤出屏幕 */
+  .modal-mask { padding: 12px; align-items: flex-end; }
+  .modal { max-height: 88vh; overflow-y: auto; }
+}
+
+/* ================= 2. 顶部导航：品牌不折行，右侧动作收敛 ================= */
+@media (max-width: 700px) {
+  .nav-inner { gap: 8px; }
+  .brand { min-width: 0; gap: 8px; }
+  .brand > span:last-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 46vw;
+  }
+}
+
+@media (max-width: 560px) {
+  /* 登录后只留头像，把用户名省下来给品牌 */
+  .user-menu-btn > span:not(.avatar) { display: none; }
+  .user-menu-btn { padding: 0 6px; gap: 4px; }
+  /* 抽屉里已有同一个开关，导航条上不必重复 */
+  .mode-toggle-btn { display: none !important; }
+  .nav-actions { gap: 4px; }
+  .brand > span:last-child { max-width: 40vw; font-size: 15px; }
+  /* 游客态的登录/注册收进抽屉，只留注册按钮提示可注册 */
+  #nav-actions > .btn-ghost[href="login.html"] { display: none; }
+}
+
+@media (max-width: 400px) {
+  .brand > span:last-child { max-width: 33vw; }
+  .icon-btn { width: 38px; height: 38px; }
+}
+
+/* ================= 3. 页面头：标题与右侧操作竖排 ================= */
+@media (max-width: 560px) {
+  .page-head.between { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .page-head.between > .row { width: 100%; }
+  .page-title { font-size: 26px; line-height: 1.25; }
+  .page-desc { font-size: 13.5px; }
+}
+
+/* ================= 4. 个人主页：纵向堆叠 + 统计五列等宽 ================= */
+@media (max-width: 700px) {
+  .profile-hero { padding: 18px 16px 20px; }
+  .profile-hero-inner { flex-direction: column; gap: 14px; }
+  .profile-hero .avatar.xl { width: 72px; height: 72px; font-size: 26px; }
+  .profile-name { font-size: 20px; flex-wrap: wrap; gap: 8px; }
+  .profile-bio { max-width: none; }
+
+  /* 操作按钮原本靠 inline 的 margin-left:auto 贴右，窄屏改成整行均分 */
+  .profile-actions {
+    width: 100%;
+    margin-left: 0 !important;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .profile-actions > .btn,
+  .profile-actions > a { flex: 1 1 44%; }
+
+  .profile-nums {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 14px;
+    text-align: center;
+  }
+  .profile-nums .stat { align-items: center; }
+  .profile-nums .stat-num { font-size: 17px; }
+  .profile-nums .stat-label { font-size: 11.5px; }
+}
+
+/* ================= 5. 表格：横向滚动更顺手 ================= */
+@media (max-width: 700px) {
+  .table-wrap {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .table th, .table td { white-space: nowrap; }
+  /* 表格里嵌的下拉/输入保持原字号，16px 会把列撑爆 */
+  .table .input, .table .select, .table select { font-size: 14px; }
+
+  /* 横向滚动时首列（勾选框 / 标题）吸在左边，不丢上下文 */
+  .table thead th:first-child,
+  .table tbody td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--tile-fill);
+    box-shadow: 1px 0 0 var(--border);
+  }
+  .table thead th:first-child { z-index: 3; }
+
+  /* 标签页横向滚动时不显示滚动条 */
+  .tabs { scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+}
+
+/* ================= 6. 后台：分组导航吸顶，工具条不挤 ================= */
+@media (max-width: 900px) {
+  .admin-side {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: var(--chrome-solid);
+    backdrop-filter: var(--card-blur);
+  }
+  .admin-side::-webkit-scrollbar { display: none; }
+  .admin-main { padding: 16px 14px 48px; }
+  .admin-head { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .admin-title { font-size: 20px; }
+  .admin-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .admin-tabs::-webkit-scrollbar { display: none; }
+  .admin-tabs button { white-space: nowrap; }
+}
+
+/* ================= 7. 组织页：窄屏收紧封面与信息带 ================= */
+@media (max-width: 560px) {
+  .org-head { gap: 12px; }
+  .org-name { font-size: 21px; gap: 6px; flex-wrap: wrap; }
+  .org-facts { font-size: 12px; gap: 8px 14px; }
+  .org-tabs { margin: 18px 0 14px; }
+  .org-panel { padding: 16px 14px; }
+}
+
+/* ================= 8. 其余细节 ================= */
+@media (max-width: 560px) {
+  /* 面包屑过长时只保留最后一级，避免挤成两行 */
+  .crumbs { font-size: 12.5px; }
+  /* 卡片内边距整体收紧一档，让单列内容更宽 */
+  .card-pad { padding: 14px; }
+  .res-card .res-body { padding: 14px 14px 0; }
+  .res-foot { padding: 10px 14px; }
+  /* 分页按钮保持可点 */
+  .pagination { gap: 6px; }
+  .page-btn { min-width: 36px; height: 36px; }
+}

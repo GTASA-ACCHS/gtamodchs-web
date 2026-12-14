@@ -754,6 +754,7 @@
 .profile-badges { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
 .profile-nums { display: flex; gap: 26px; flex-wrap: wrap; margin-top: 18px; }
 .profile-nums .stat-num { font-size: 18px; }
+.profile-actions { flex: none; margin-left: auto; }
 
 .avatar-edit { position: relative; cursor: pointer; }
 .avatar-edit .edit-mask {
