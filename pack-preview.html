@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>背景包预览 — GTAmod中文组</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pages.css">
+<link rel="stylesheet" href="css/refine.css">
+<link rel="stylesheet" href="css/handmade.css">
+<link rel="stylesheet" href="css/packcard.css">
+<link rel="stylesheet" href="css/mobile.css">
+<style>
+  body { padding: 30px 22px 70px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 21px; margin: 0 0 6px; }
+  .sub { color: var(--text-3); font-size: 13px; margin-bottom: 26px; }
+  h2 { font-size: 14px; margin: 30px 0 12px; color: var(--text-2); font-weight: 600; }
+  .demo-cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .demo-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 900px) { .demo-cats { grid-template-columns: repeat(2, 1fr); } .demo-boards { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>背景包卡片预览</h1>
+  <div class="sub">静止：整图蒙一层淡白；hover：淡白消散，人物原地放大并被指针轻吸。鼠标移上来试试。</div>
+
+  <h2>资源分类卡（首页四列）</h2>
+  <div class="demo-cats" id="cats"></div>
+
+  <h2>论坛板块卡（两列）</h2>
+  <div class="demo-boards" id="boards"></div>
+</div>
+<script type="module">
+import { packCardLayers, packVars, initPackCards } from './js/packcard.js';
+
+const PACKS = [
+  { id:'gta3', label:'自由城 · 后巷', accent:'#c0392b', ratio:1.7778, stageTop:0, veil:66, tone:'#171b2d',
+    bg:'assets/backs/gta3/bg-1280.webp', bg640:'assets/backs/gta3/bg-640.webp',
+    cut:'assets/backs/gta3/cut-900.webp', cut560:'assets/backs/gta3/cut-560.webp',
+    cutPos:{ left:49.808, top:13.823, height:92.983, origin:'50% 30%' } },
+  { id:'gtavc', label:'罪恶都市 · 霓虹酒店', accent:'#4d8ef7', ratio:1.7778, stageTop:0, veil:66, tone:'#314674',
+    bg:'assets/backs/gtavc/bg-1280.webp', bg640:'assets/backs/gtavc/bg-640.webp',
+    cut:'assets/backs/gtavc/cut-900.webp', cut560:'assets/backs/gtavc/cut-560.webp',
+    cutPos:{ left:57.083, top:7.963, height:100, origin:'50% 28%' } },
+  { id:'gtasa', label:'圣安地列斯 · 西岸黄昏', accent:'#c8763a', ratio:1.7778, stageTop:0, veil:66, tone:'#af876c',
+    bg:'assets/backs/gtasa/bg-1280.webp', bg640:'assets/backs/gtasa/bg-640.webp',
+    cut:'assets/backs/gtasa/cut-900.webp', cut560:'assets/backs/gtasa/cut-560.webp',
+    cutPos:{ left:56.979, top:11.852, height:94.915, origin:'50% 32%' } },
+].map(p => ({ ...p, cut:p.cutPos }));
+
+const ico = (d) => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICONS = [ico('<path d="M4 7h16M4 12h10M4 17h13"/>'), ico('<path d="M3 12h4l3-8 4 16 3-8h4"/>'), ico('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>')];
+
+document.getElementById('cats').innerHTML = PACKS.map((p, i) => `
+  <a class="cat-card pb-card" href="#" style="${packVars(p)};--c:${p.accent}" data-pack="${p.id}">
+    ${packCardLayers(p)}
+    <span class="cat-ico pb-ico">${ICONS[i]}</span>
+    <span class="pb-inner">
+      <span class="cat-name pb-title" style="display:block">${p.label}</span>
+      <span class="cat-count pb-desc" style="display:block">${[18,26,13][i]} 个资源</span>
+    </span>
+  </a>`).join('');
+
+document.getElementById('boards').innerHTML = PACKS.map((p, i) => `
+  <a class="rf-board pb-card" href="#" style="${packVars(p)};--c:${p.accent}" data-pack="${p.id}">
+    ${packCardLayers(p)}
+    <span class="pb-inner">
+      <span class="rf-board-top">
+        <span class="rf-board-ico pb-ico">${ICONS[i]}</span>
+        <span style="min-width:0">
+          <span class="rf-board-name pb-title" style="display:block">${p.label}</span>
+          <span class="rf-board-desc pb-desc">影楼、电台与街头传说的集散地，聊聊那些年我们开过的车。</span>
+        </span>
+        <span class="rf-board-nums pb-meta"><span><b>128</b>主题</span><span><b>642</b>发言</span></span>
+      </span>
+      <span class="rf-board-last">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-6a8 8 0 0 1 8-8h2a8 8 0 0 1 8 3z"/></svg>
+        <span class="rf-board-last-t">新主题：霓虹灯下的那台 Cheetah</span>
+        <span style="margin-left:auto;flex:none">3 分钟前</span>
+      </span>
+    </span>
+  </a>`).join('');
+
+initPackCards();
+</script>
+</body>
+</html>

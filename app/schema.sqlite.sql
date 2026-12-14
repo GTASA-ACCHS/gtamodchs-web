@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS resource_categories (
   icon           TEXT NOT NULL DEFAULT '📦',
   description    TEXT,
   color          TEXT NOT NULL DEFAULT '#7c5cff',
+  background     TEXT NOT NULL DEFAULT '',
   sort           INTEGER NOT NULL DEFAULT 0,
   resource_count INTEGER NOT NULL DEFAULT 0
 );
@@ -77,6 +78,7 @@ CREATE TABLE IF NOT EXISTS boards (
   icon        TEXT NOT NULL DEFAULT '💬',
   description TEXT,
   color       TEXT NOT NULL DEFAULT '#22d3ee',
+  background  TEXT NOT NULL DEFAULT '',
   sort        INTEGER NOT NULL DEFAULT 0,
   topic_count INTEGER NOT NULL DEFAULT 0,
   post_count  INTEGER NOT NULL DEFAULT 0
@@ -276,4 +278,25 @@ CREATE TABLE IF NOT EXISTS icon_library (
   enabled    INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS background_packs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT NOT NULL UNIQUE,
+  label       TEXT NOT NULL,
+  hint        TEXT,
+  accent      TEXT NOT NULL DEFAULT '#7c5cff',
+  ratio       REAL NOT NULL DEFAULT 1.7778,
+  bg          TEXT NOT NULL,
+  cut         TEXT,
+  cut_left    REAL NOT NULL DEFAULT 50,
+  cut_top     REAL NOT NULL DEFAULT 0,
+  cut_h       REAL NOT NULL DEFAULT 100,
+  cut_origin  TEXT NOT NULL DEFAULT '50% 60%',
+  stage_top   REAL NOT NULL DEFAULT 0,
+  veil        INTEGER NOT NULL DEFAULT 70,
+  sort        INTEGER NOT NULL DEFAULT 0,
+  enabled     INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );

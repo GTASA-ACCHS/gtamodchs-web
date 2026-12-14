@@ -94,6 +94,7 @@ class ForumController
                 'description' => $b['description'],
                 'icon'        => $b['icon'],
                 'color'       => $b['color'],
+                'background'  => (string) ($b['background'] ?? ''),
                 'topicCount'  => $topics,
                 'postCount'   => $topics + $posts,
                 'last'        => $last ? [

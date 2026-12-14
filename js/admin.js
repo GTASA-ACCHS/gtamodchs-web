@@ -1,5 +1,5 @@
 import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=ebfbed31';
-import { getMe, avatarHtml, orgAvatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons } from './ui.js?v=ebfbed31';
+import { getMe, avatarHtml, orgAvatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=ebfbed31';
 
 const $ = (s) => document.querySelector(s);
 
@@ -43,7 +43,9 @@ const VIEWS = {
   users: renderUsers,
   categories: renderCategories,
   boards: renderBoards,
-  icons: renderIcons,
+  assets: renderAssets,
+  // 旧链接兼容：以前的「图标库」现在并进了素材库
+  icons: () => renderAssets('icons'),
   announcements: renderAnnouncements,
   pages: renderPages,
   orgs: renderOrgs,
@@ -1364,6 +1366,10 @@ function openCatForm(kind, item = null) {
     },
     { name: 'sort', label: '排序', type: 'number', default: String(item?.sort ?? 0), hint: '数字越小越靠前，默认 0' },
     { name: 'icon', label: `${noun}图标`, type: 'icon', default: item?.icon || '' },
+    {
+      name: 'background', label: '卡片背景', type: 'bgpack', default: item?.background || '',
+      hint: '在「素材库 → 背景包」里准备；选了之后整张卡片换成图，hover 时人物会放大',
+    },
     { name: 'color', label: '主题色', type: 'color', default: item?.color || (board ? '#22d3ee' : '#7c5cff') },
     board
       ? { name: 'description', label: '板块介绍', type: 'rich', placeholder: '一句话说明这个板块，可用工具栏加粗、斜体或插入链接', default: item?.description || '' }
@@ -1523,7 +1529,7 @@ function paintIconGrid() {
     : `<div class="empty" style="grid-column:1/-1;padding:34px 12px"><div class="empty-title">没有匹配的图标</div><div class="text-3" style="font-size:12px">换个关键词，或把来源 / 类型筛选放宽</div></div>`;
 }
 
-async function renderIcons() {
+async function renderIcons(host = main) {
   const data = await get('/api/admin/icons');
   const builtin = builtinIcons();
   const custom = (data.icons || []).map((it) => ({
@@ -1550,14 +1556,14 @@ async function renderIcons() {
   const bitmapCount = builtin.length - lineCount;
   const offCount = custom.filter((it) => !it.enabled).length;
 
-  main.innerHTML = `
-    <div class="admin-head">
+  host.innerHTML = `
+    ${host === main ? `<div class="admin-head">
       <div>
-        <div class="admin-title">图标库</div>
-        <div class="admin-sub">资源分类、论坛板块等处的图标都在这里选；自定义图标会同步到所有图标选择器</div>
+        <div class="admin-title">素材库</div>
+        <div class="admin-sub">背景包与图标统一在这里管；资源分类、论坛板块从这里取素材</div>
       </div>
       ${isAdmin ? `<button class="btn btn-primary btn-sm" id="add-icon">新增图标</button>` : ''}
-    </div>
+    </div>` : ''}
     <div class="ilc-stats">
       <div><span>内置线性</span><b>${lineCount}</b></div>
       <div><span>内置位图</span><b>${bitmapCount}</b></div>
@@ -1596,7 +1602,7 @@ async function renderIcons() {
         await post(`/api/admin/icons/${id}/toggle`, { enabled: item.enabled ? 0 : 1 });
         toast(item.enabled ? '已停用，选择器里不再显示' : '已启用', 'success');
         await refreshIcons();
-        renderIcons();
+        renderIcons(host);
       } catch (err) { toast(err.message, 'error'); }
       return;
     }
@@ -1612,7 +1618,7 @@ async function renderIcons() {
       await del(`/api/admin/icons/${id}`);
       toast('已删除', 'success');
       await refreshIcons();
-      renderIcons();
+      renderIcons(host);
     } catch (err) { toast(err.message, 'error'); }
   });
 }
@@ -1774,12 +1780,354 @@ function openIconForm(item = null) {
       toast(editing ? '图标已更新' : '图标已创建', 'success');
       close();
       await refreshIcons();
-      renderIcons();
+      if (assetsPane) renderIcons(assetsPane); else renderIcons();
     } catch (err) { toast(err.message, 'error'); }
   };
 
   setKind(startKind);
   setTimeout(() => pick('[data-f="label"]')?.focus(), 30);
+}
+
+/* ---------------- 素材库：背景包 + 图标库 ----------------
+   两块内容共用一个侧栏入口，页内用二级标签切换：
+   背景包给资源分类 / 论坛板块当卡片底图，图标库管分类与板块的小图标。 */
+let assetsTab = 'packs';
+let assetsPane = null;
+let packLib = [];
+
+function repaintAssets() {
+  if (!assetsPane) return Promise.resolve();
+  return assetsTab === 'icons' ? renderIcons(assetsPane) : renderPacks(assetsPane);
+}
+
+async function renderAssets(forceTab) {
+  if (forceTab === 'icons' || forceTab === 'packs') assetsTab = forceTab;
+  else if ((location.hash || '') === '#icons') assetsTab = 'icons';
+  else {
+    try { assetsTab = sessionStorage.getItem('adminAssetsTab') || 'packs'; } catch (_) { assetsTab = 'packs'; }
+  }
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <div class="admin-title">素材库</div>
+        <div class="admin-sub">卡片背景包与图标放在一起管；改完立刻同步到资源分类和论坛板块</div>
+      </div>
+      ${isAdmin ? `<button class="btn btn-primary btn-sm" id="assets-add"></button>` : ''}
+    </div>
+    <div class="as-tabs" role="tablist">
+      <button type="button" class="as-tab" data-atab="packs">背景包</button>
+      <button type="button" class="as-tab" data-atab="icons">图标库</button>
+    </div>
+    <div id="assets-pane"></div>`;
+
+  assetsPane = $('#assets-pane');
+  const add = $('#assets-add');
+
+  const sync = () => {
+    document.querySelectorAll('[data-atab]').forEach((b) => b.classList.toggle('is-on', b.dataset.atab === assetsTab));
+    if (add) {
+      add.textContent = assetsTab === 'icons' ? '新增图标' : '新增背景包';
+      add.onclick = () => (assetsTab === 'icons' ? openIconForm() : openPackForm());
+    }
+    try { sessionStorage.setItem('adminAssetsTab', assetsTab); } catch (_) {}
+  };
+
+  document.querySelectorAll('[data-atab]').forEach((b) => b.addEventListener('click', async () => {
+    if (assetsTab === b.dataset.atab) return;
+    assetsTab = b.dataset.atab;
+    sync();
+    try { await repaintAssets(); } catch (e) { toast(e.message, 'error'); }
+  }));
+
+  sync();
+  await repaintAssets();
+}
+
+/** 后台预览：按背景包真实参数摆图层，能直接看出人物位置对不对 */
+function packPreviewHTML(p, cls = '') {
+  const cut = p.cut || '';
+  return `<span class="bpf-prev ${cls}" style="--ar:${Number(p.ratio) || 1.7778}">
+    <span class="bpf-stage" style="--top:${Number(p.stageTop) || 0}%">
+      ${p.bg ? `<img class="bpf-bg" src="${escapeHtml(p.bg)}" alt="" loading="lazy">` : ''}
+      ${cut ? `<img class="bpf-cut" src="${escapeHtml(cut)}" alt="" loading="lazy"
+        style="left:${Number(p.left) || 0}%;top:${Number(p.top) || 0}%;height:${Number(p.height) || 100}%;transform-origin:${escapeHtml(p.origin || '50% 60%')}">` : ''}
+    </span>
+    <span class="bpf-veil"></span>
+  </span>`;
+}
+
+function packAdminCard(p) {
+  const builtin = p.source === 'builtin';
+  const off = !p.enabled;
+  return `<div class="bgc-card${off ? ' is-off' : ''}">
+    ${packPreviewHTML(p, 'bgc-prev')}
+    <div class="bgc-body">
+      <div class="bgc-title">
+        <b title="${escapeHtml(p.label)}">${escapeHtml(p.label)}</b>
+        <span class="bgc-tag${builtin ? '' : ' is-custom'}">${builtin ? '内置' : '自定义'}</span>
+      </div>
+      <div class="bgc-meta">
+        <code>${escapeHtml(p.id)}</code>
+        <span>${Number(p.ratio).toFixed(2)}:1</span>
+        <span>${p.cut ? '含人物' : '纯背景'}</span>
+        ${off ? '<span class="bgc-off">已停用</span>' : ''}
+      </div>
+      <div class="bgc-ops">
+        ${builtin
+          ? '<span class="bgc-ro">随代码提供，可直接选用</span>'
+          : `<button class="mini-btn" data-pack-act="edit" data-id="${p.id}">编辑</button>
+             <button class="mini-btn" data-pack-act="toggle" data-id="${p.id}">${p.enabled ? '停用' : '启用'}</button>
+             <button class="mini-btn danger" data-pack-act="del" data-id="${p.id}">删除</button>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+async function renderPacks(host = main) {
+  const d = await get('/api/admin/backgrounds');
+  packLib = d.items || [];
+
+  const builtin = packLib.filter((p) => p.source === 'builtin').length;
+  const custom = packLib.length - builtin;
+  const withCut = packLib.filter((p) => p.cut).length;
+
+  host.innerHTML = `
+    <div class="ilc-stats">
+      <div><span>全部背景包</span><b>${packLib.length}</b></div>
+      <div><span>内置</span><b>${builtin}</b></div>
+      <div><span>自定义</span><b>${custom}</b></div>
+      <div><span>带人物层</span><b>${withCut}</b></div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>背景包一览<em class="ilc-count">${packLib.length}</em></div>
+      <div class="bgc-grid">
+        ${packLib.length ? packLib.map(packAdminCard).join('') : `<div class="empty" style="grid-column:1/-1;padding:34px 12px"><div class="empty-title">还没有背景包</div><div class="text-3" style="font-size:12px">把素材放进 assets/backs/&lt;标识&gt;/，或点右上角上传一套自己的</div></div>`}
+      </div>
+      <div class="field-hint" style="margin-top:12px">
+        内置包由 assets/backs 目录提供，只能选用不能修改；自定义包在「资源分类 / 论坛板块」的编辑弹窗里挂到具体分类或板块上。
+      </div>
+    </div>`;
+
+  host.querySelectorAll('[data-pack-act]').forEach((btn) => btn.addEventListener('click', async () => {
+    const item = packLib.find((x) => x.id === btn.dataset.id);
+    if (!item) return;
+
+    if (btn.dataset.packAct === 'edit') return openPackForm(item);
+
+    if (btn.dataset.packAct === 'toggle') {
+      try {
+        await post(`/api/admin/backgrounds/${item.id}/toggle`, { enabled: item.enabled ? 0 : 1 });
+        toast(item.enabled ? '已停用，选择器里不再出现' : '已启用', 'success');
+        await refreshBackgrounds();
+        renderPacks(host);
+      } catch (e) { toast(e.message, 'error'); }
+      return;
+    }
+
+    const ok = await confirmDialog({
+      title: '删除背景包',
+      message: `确定删除「${item.label}」吗？已经挂了它的小分类 / 板块会退回默认卡片。`,
+      confirmText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await del(`/api/admin/backgrounds/${item.id}`);
+      toast('已删除', 'success');
+      await refreshBackgrounds();
+      renderPacks(host);
+    } catch (e) { toast(e.message, 'error'); }
+  }));
+}
+
+/** 上传一张背景图，返回 { url, width, height, ratio } */
+async function uploadPackImage(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  return postForm('/api/admin/backgrounds/upload', fd);
+}
+
+function openPackForm(item = null) {
+  const editing = !!item;
+  const state = {
+    bg: item?.bg || '',
+    cut: item?.cut || '',
+    ratio: Number(item?.ratio) || 1.7778,
+  };
+
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask';
+  mask.innerHTML = `
+    <div class="modal" style="max-width:820px">
+      <div class="modal-title">${editing ? '编辑背景包' : '新增背景包'}</div>
+      <div class="modal-sub">整图里的人物会被人物层盖住，hover 时只放大不位移，所以不会露出两个人</div>
+      <div class="bpf-grid">
+        <div class="bpf-left">
+          <div id="bpf-prev" class="bpf-live"></div>
+          <div class="bpf-hint">
+            <b>怎么对齐</b>
+            <span>人物层的 left / top / height 是相对整图的比例。数值对了，人物正好站在原图人物的位置上；差几像素也看不出来，因为人物层默认放大 0.8%。</span>
+          </div>
+        </div>
+        <div class="bpf-right stack gap-12">
+          <div class="row gap-12">
+            <div class="field" style="flex:1">
+              <label class="label">名称</label>
+              <input class="input" data-f="label" maxlength="20" value="${escapeHtml(item?.label || '')}" placeholder="例如：霓虹酒店">
+            </div>
+            <div class="field" style="flex:1">
+              <label class="label">主色</label>
+              <input class="input" type="color" data-f="accent" value="${escapeHtml(item?.accent || '#7c5cff')}" style="padding:4px;height:36px">
+            </div>
+          </div>
+          <div class="field">
+            <label class="label">一句话说明</label>
+            <input class="input" data-f="hint" maxlength="100" value="${escapeHtml(item?.desc || '')}" placeholder="选它的时候给站长一点提示">
+          </div>
+          <div class="field">
+            <label class="label">整图（必填）</label>
+            <div class="bpf-upload">
+              <input type="file" accept="image/png,image/jpeg,image/webp" data-file="bg" hidden>
+              <button type="button" class="btn btn-ghost btn-sm" data-pick="bg">选择整图</button>
+              <span class="bpf-file" data-file-name="bg">${item?.bg ? '已上传' : '未上传'}</span>
+            </div>
+            <div class="field-hint">建议 16:9 横图，1600px 宽以内；人物原本就画在这张图上</div>
+          </div>
+          <div class="field">
+            <label class="label">人物抠像（可选）</label>
+            <div class="bpf-upload">
+              <input type="file" accept="image/png,image/webp" data-file="cut" hidden>
+              <button type="button" class="btn btn-ghost btn-sm" data-pick="cut">选择人物图</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-clear="cut">清除</button>
+              <span class="bpf-file" data-file-name="cut">${item?.cut ? '已上传' : '无（纯背景卡片）'}</span>
+            </div>
+            <div class="field-hint">透明底 PNG / WEBP；与整图里的人物姿势一致，才能被完整盖住</div>
+          </div>
+          <div class="row gap-12">
+            <div class="field" style="flex:1"><label class="label">left %</label><input class="input mono" type="number" step="0.1" data-f="left" value="${item?.left ?? 50}"></div>
+            <div class="field" style="flex:1"><label class="label">top %</label><input class="input mono" type="number" step="0.1" data-f="top" value="${item?.top ?? 0}"></div>
+            <div class="field" style="flex:1"><label class="label">height %</label><input class="input mono" type="number" step="0.1" data-f="height" value="${item?.height ?? 100}"></div>
+          </div>
+          <div class="row gap-12">
+            <div class="field" style="flex:1"><label class="label">缩放原点</label><input class="input mono" data-f="origin" value="${escapeHtml(item?.origin || '50% 60%')}" placeholder="50% 60%"></div>
+            <div class="field" style="flex:1"><label class="label">舞台下移 %</label><input class="input mono" type="number" step="0.1" data-f="stageTop" value="${item?.stageTop ?? 0}"></div>
+          </div>
+          <div class="row gap-12">
+            <div class="field" style="flex:1"><label class="label">白雾浓度 %</label><input class="input mono" type="number" min="0" max="95" step="1" data-f="veil" value="${item?.veil ?? 70}"></div>
+            <div class="field" style="flex:1"><label class="label">排序</label><input class="input mono" type="number" step="1" data-f="sort" value="${item?.sort ?? 0}"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions modal-actions-form">
+        <button class="btn btn-ghost" data-x>取消</button>
+        <button class="btn btn-primary" data-ok>保存</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+
+  const read = () => {
+    const g = (k, d = '') => String(mask.querySelector(`[data-f="${k}"]`)?.value ?? d).trim();
+    return {
+      label: g('label'),
+      hint: g('hint'),
+      accent: g('accent', '#7c5cff'),
+      bg: state.bg,
+      cut: state.cut,
+      ratio: state.ratio,
+      left: g('left', '50') || '50',
+      top: g('top', '0') || '0',
+      height: g('height', '100') || '100',
+      origin: g('origin', '50% 60%') || '50% 60%',
+      stageTop: g('stageTop', '0') || '0',
+      veil: g('veil', '70') || '70',
+      sort: g('sort', '0') || '0',
+    };
+  };
+
+  const paint = () => {
+    const v = read();
+    const host = mask.querySelector('#bpf-prev');
+    if (!host) return;
+    host.innerHTML = packPreviewHTML({
+      bg: state.bg,
+      cut: state.cut,
+      ratio: state.ratio,
+      left: v.left,
+      top: v.top,
+      height: v.height,
+      origin: v.origin,
+      stageTop: v.stageTop,
+    }, 'bpf-prev-live');
+    if (!state.bg) {
+      host.innerHTML = `<span class="bpf-empty">先选一张整图</span>`;
+    }
+  };
+
+  mask.querySelectorAll('[data-f]').forEach((el) => {
+    el.addEventListener('input', paint);
+    el.addEventListener('change', paint);
+  });
+
+  mask.querySelectorAll('[data-pick]').forEach((btn) => btn.addEventListener('click', () => {
+    mask.querySelector(`[data-file="${btn.dataset.pick}"]`)?.click();
+  }));
+
+  mask.querySelectorAll('[data-file]').forEach((input) => input.addEventListener('change', async () => {
+    const kind = input.dataset.file;
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const nameEl = mask.querySelector(`[data-file-name="${kind}"]`);
+    if (nameEl) nameEl.textContent = '上传中…';
+    try {
+      const r = await uploadPackImage(file);
+      if (kind === 'bg') {
+        state.bg = r.url;
+        state.ratio = Number(r.ratio) || state.ratio;
+      } else {
+        state.cut = r.url;
+      }
+      if (nameEl) nameEl.textContent = '已上传';
+      paint();
+    } catch (e) {
+      if (nameEl) nameEl.textContent = '上传失败';
+      toast(e.message, 'error');
+    }
+    input.value = '';
+  }));
+
+  mask.querySelector('[data-clear="cut"]')?.addEventListener('click', () => {
+    state.cut = '';
+    const nameEl = mask.querySelector('[data-file-name="cut"]');
+    if (nameEl) nameEl.textContent = '无（纯背景卡片）';
+    paint();
+  });
+
+  const close = () => mask.remove();
+  mask.querySelector('[data-x]').onclick = close;
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+
+  const okBtn = mask.querySelector('[data-ok]');
+  okBtn.onclick = async () => {
+    const body = read();
+    if (!body.label) return toast('请填写名称', 'error');
+    if (!body.bg) return toast('请先上传整图', 'error');
+    okBtn.disabled = true;
+    try {
+      if (editing) await patch(`/api/admin/backgrounds/${item.id}`, body);
+      else await post('/api/admin/backgrounds', body);
+      toast(editing ? '背景包已更新' : '背景包已创建', 'success');
+      close();
+      await refreshBackgrounds();
+      if (assetsPane) renderPacks(assetsPane);
+    } catch (e) {
+      okBtn.disabled = false;
+      toast(e.message, 'error');
+    }
+  };
+
+  paint();
+  setTimeout(() => mask.querySelector('[data-f="label"]')?.focus(), 30);
 }
 
 /* ---------------- 公告 ---------------- */
@@ -2233,7 +2581,9 @@ function fieldBox(f) {
         ? richTextField(f.name, f.default || '', f.placeholder || '')
         : f.type === 'icon'
           ? iconPickerField(f.name, f.default || '')
-          : f.type === 'color'
+          : f.type === 'bgpack'
+            ? bgPickerField(f.name, f.default || '')
+            : f.type === 'color'
             ? colorPickerField(f.name, f.default || '')
             : f.type === 'select'
               ? `<select class="input" data-f="${f.name}">${f.options || ''}</select>`
@@ -2278,6 +2628,7 @@ function openFormModal({ title, fields, onSubmit, wide = false }) {
   mountRichText(mask);
   mountIconPicker(mask);
   mountColorPicker(mask);
+  mountBgPicker(mask);
   const close = () => mask.remove();
   mask.querySelector('[data-x]').onclick = close;
   mask.addEventListener('click', (e) => { if (e.target === mask) close(); });

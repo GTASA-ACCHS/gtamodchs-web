@@ -15,6 +15,7 @@ $__controllers = [
     'AdminController', 'SiteController', 'InstallController', 'ThemeController',
     'SettingsController', 'UploadController', 'DeployController', 'FileController',
     'AppearanceController', 'PageController', 'IconController', 'OrgController',
+    'BackgroundsController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -53,6 +54,7 @@ if (str_starts_with($path, 'install/')) {
 require_installed();
 ensure_resource_images_columns();
 ensure_org_schema();
+ensure_background_schema();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，
@@ -60,6 +62,7 @@ ensure_org_schema();
 if (Settings::bool('maintenance.enabled')) {
     $allowPath = $path === 'site/meta'
         || $path === 'site/icons'
+        || $path === 'site/backgrounds'
         || $path === 'site/asset'
         || str_starts_with($path, 'auth/')
         || str_starts_with($path, 'admin/')
@@ -191,6 +194,14 @@ Router::post('admin/icons/{id}/toggle', 'IconController::toggle');
 Router::patch('admin/icons/{id}', 'IconController::update');
 Router::delete('admin/icons/{id}', 'IconController::destroy');
 
+/* ---------------- 卡片背景包 ---------------- */
+Router::get('admin/backgrounds', 'BackgroundsController::index');
+Router::post('admin/backgrounds', 'BackgroundsController::create');
+Router::post('admin/backgrounds/upload', 'BackgroundsController::upload');
+Router::post('admin/backgrounds/{id}/toggle', 'BackgroundsController::toggle');
+Router::patch('admin/backgrounds/{id}', 'BackgroundsController::update');
+Router::delete('admin/backgrounds/{id}', 'BackgroundsController::destroy');
+
 /* ---------------- 独立页面（二级域名） ---------------- */
 Router::get('admin/pages/config', 'PageController::config');
 Router::post('admin/pages/config', 'PageController::saveConfig');
@@ -248,6 +259,7 @@ Router::get('site/appearance', 'AppearanceController::show');
 Router::get('pages/{slug}', 'PageController::publicShow');
 Router::get('site/meta', 'SiteController::meta');
 Router::get('site/icons', 'IconController::publicIndex');
+Router::get('site/backgrounds', 'BackgroundsController::publicIndex');
 Router::get('site/asset', 'SiteController::asset');
 Router::get('site/overview', 'SiteController::overview');
 Router::get('site/announcements', 'SiteController::announcements');

@@ -1,0 +1,24 @@
+{
+  "id": "gtasa",
+  "label": "圣安地列斯 · 西岸黄昏",
+  "game": "GTA San Andreas",
+  "desc": "暖沙色黄昏与街区剪影，适合放地图、模组与整合包",
+  "accent": "#c8763a",
+  "tone": "#af876c",
+  "ratio": 1.7778,
+  "bg": {
+    "w640": "bg-640.webp",
+    "w1280": "bg-1280.webp",
+    "thumb": "thumb.webp"
+  },
+  "cut": {
+    "h560": "cut-560.webp",
+    "h900": "cut-900.webp",
+    "left": 56.979,
+    "top": 11.852,
+    "height": 94.915,
+    "origin": "50% 32%"
+  },
+  "veil": 66,
+  "stageTop": 0
+}

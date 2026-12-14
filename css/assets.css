@@ -1,0 +1,222 @@
+/* ============================================================
+   后台「素材库」：背景包一览、背景包编辑、背景包选择器
+   ------------------------------------------------------------
+   与前台卡片共用一套几何规则：舞台按整图比例铺满宽度、超出裁掉，
+   人物层用百分比定位，所见即前台所得。
+   ============================================================ */
+
+/* ---------------- 二级标签 ---------------- */
+.as-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 18px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--ink-line, var(--border));
+  width: fit-content;
+}
+.as-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 560;
+  cursor: pointer;
+  transition: background .16s, color .16s;
+}
+.as-tab:hover { color: var(--text); }
+.as-tab.is-on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.as-n {
+  font: 600 11px/1 var(--mono);
+  padding: 2px 5px;
+  border-radius: 99px;
+  background: rgb(var(--brand-rgb) / .14);
+  color: var(--text-brand);
+}
+
+/* ---------------- 背景包一览 ---------------- */
+.bgc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 14px;
+}
+.bgc-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--ink-line, var(--border));
+}
+.bgc-card.is-off { opacity: .58; }
+.bgc-prev {
+  position: relative;
+  display: block;
+  height: 128px;
+  overflow: hidden;
+  background: #0b0c11;
+  border-bottom: 1px solid var(--ink-line, var(--border));
+}
+.bgc-body { padding: 10px 11px 11px; display: flex; flex-direction: column; gap: 7px; }
+.bgc-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.bgc-title b { font-size: 13px; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bgc-tag {
+  flex: none;
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text-3);
+  border: 1px solid var(--ink-line, var(--border));
+}
+.bgc-tag.is-custom { color: var(--text-brand); border-color: rgb(var(--brand-rgb) / .3); background: rgb(var(--brand-rgb) / .1); }
+.bgc-meta { display: flex; flex-wrap: wrap; gap: 4px 9px; font-size: 11px; color: var(--text-3); }
+.bgc-meta code { font-family: var(--mono); font-size: 10.5px; color: var(--text-2); }
+.bgc-off { color: var(--text-red); }
+.bgc-ops { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+.bgc-ro { font-size: 11px; color: var(--text-3); }
+
+/* ---------------- 预览（列表卡 / 编辑弹窗共用） ---------------- */
+.bpf-prev {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b0c11;
+}
+.bpf-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  aspect-ratio: var(--ar, 1.7778);
+  transform: translateY(var(--top, 0%));
+}
+.bpf-bg { width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block; }
+.bpf-cut {
+  position: absolute;
+  display: block;
+  width: auto;
+  transform: scale(1.008);
+}
+.bpf-veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(250 250 253 / .72);
+  pointer-events: none;
+}
+.bpf-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* ---------------- 编辑弹窗 ---------------- */
+.bpf-grid {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 18px;
+  align-items: start;
+  margin-top: 4px;
+}
+.bpf-left { display: flex; flex-direction: column; gap: 12px; }
+.bpf-live { position: relative; aspect-ratio: 16 / 9; border-radius: 11px; overflow: hidden; border: 1px solid var(--ink-line, var(--border)); background: #0b0c11; }
+.bpf-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--ink-line, var(--border));
+}
+.bpf-hint b { font-size: 12px; }
+.bpf-hint span { font-size: 11.5px; line-height: 1.6; color: var(--text-3); }
+.bpf-right { min-width: 0; }
+.bpf-upload { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bpf-file { font-size: 11.5px; color: var(--text-3); }
+
+@media (max-width: 760px) {
+  .bpf-grid { grid-template-columns: 1fr; }
+}
+
+/* ---------------- 背景包选择器（分类 / 板块表单） ---------------- */
+.bg-picker {
+  border: 1px solid var(--ink-line, var(--border));
+  border-radius: 11px;
+  background: var(--surface-2);
+  padding: 10px;
+}
+.bg-picker-head { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+.bg-picker-prev {
+  flex: none;
+  width: 66px;
+  height: 38px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--ink-line, var(--border));
+  display: grid;
+  place-items: center;
+}
+.bg-picker-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bg-picker-none { font-size: 10.5px; color: var(--text-3); }
+.bg-picker-cur { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.bg-picker-cur b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-picker-cur i { font: 400 11px/1.4 var(--mono); color: var(--text-3); font-style: normal; }
+
+.bg-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+  max-height: 232px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.bg-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: border-color .16s, background .16s;
+}
+.bg-opt:hover { background: var(--surface); }
+.bg-opt.is-active { border-color: rgb(var(--brand-rgb) / .6); background: rgb(var(--brand-rgb) / .1); }
+.bg-opt-ph {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 6px;
+  background-color: #0b0c11;
+  background-size: cover;
+  background-position: center top;
+}
+.bg-opt-default {
+  display: grid;
+  place-items: center;
+  background-image: linear-gradient(135deg, var(--surface) 25%, transparent 25%, transparent 50%, var(--surface) 50%, var(--surface) 75%, transparent 75%);
+  background-size: 12px 12px;
+}
+.bg-opt-t {
+  font-size: 11px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.bg-opt.is-active .bg-opt-t { color: var(--text); }

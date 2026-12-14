@@ -145,7 +145,7 @@ class SiteController
         }
 
         $cats = DB::all(
-            "SELECT c.id, c.name, c.slug, c.icon, c.color, c.description,
+            "SELECT c.id, c.name, c.slug, c.icon, c.color, c.description, c.background,
                     (SELECT COUNT(*) FROM resources r WHERE r.category_id = c.id AND r.status = 'approved') AS cnt
              FROM resource_categories c ORDER BY c.sort ASC, c.id ASC LIMIT 8"
         );
@@ -154,6 +154,7 @@ class SiteController
             $categories[] = [
                 'id' => (int) $c['id'], 'name' => $c['name'], 'slug' => $c['slug'],
                 'icon' => $c['icon'], 'color' => $c['color'], 'description' => $c['description'],
+                'background' => (string) ($c['background'] ?? ''),
                 'count' => (int) $c['cnt'],
             ];
         }
@@ -170,6 +171,7 @@ class SiteController
             $boards[] = [
                 'id' => (int) $b['id'], 'name' => $b['name'], 'slug' => $b['slug'],
                 'icon' => $b['icon'], 'color' => $b['color'],
+                'background' => (string) ($b['background'] ?? ''),
                 'topics' => (int) $b['topics'], 'posts' => (int) $b['topics'] + (int) $b['replies'],
             ];
         }

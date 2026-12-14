@@ -1,5 +1,6 @@
 import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=ebfbed31';
-import { initLayout, avatarHtml, orgAvatarHtml, pagination, icon, boardIcon, topicBadges, getSiteMeta } from './ui.js?v=ebfbed31';
+import { initLayout, avatarHtml, orgAvatarHtml, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById } from './ui.js?v=ebfbed31';
+import { packCardLayers, packVars, initPackCards } from './packcard.js?v=ebfbed31';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -20,9 +21,25 @@ $('#tq').value = state.q;
 $('#board-count').textContent = boards.length;
 
 /* ---------- 板块卡片 ---------- */
-function renderBoards() {
-  $('#board-grid').innerHTML = boards.map((b) => `
-    <button type="button" class="rf-board ${state.board === b.slug ? 'is-active' : ''}" data-b="${b.slug}" style="--c:${b.color}">
+function boardCard(b) {
+  const pack = b.background ? backgroundById(b.background) : null;
+
+  // 背景版：右侧让给人物，信息压成「名称 + 一句话 + 数字」，避免文字压到人身上
+  const body = pack
+    ? `
+      <span class="rf-board-top">
+        <span class="rf-board-ico">${boardIcon(b, 18)}</span>
+        <span style="min-width:0">
+          <span class="rf-board-name" style="display:block">${escapeHtml(b.name)}</span>
+          <span class="rf-board-desc">${sanitizeHtml(b.description || '', { inline: true })}</span>
+        </span>
+      </span>
+      <span class="rf-board-last">
+        ${icon('chat', 12)}
+        <span class="rf-board-last-t">${fmtNum(b.topicCount)} 主题 · ${fmtNum(b.postCount)} 发言</span>
+        <span style="margin-left:auto;flex:none">${b.last ? timeAgo(b.last.at) : '还没有主题'}</span>
+      </span>`
+    : `
       <span class="rf-board-top">
         <span class="rf-board-ico">${boardIcon(b, 18)}</span>
         <span style="min-width:0">
@@ -40,10 +57,21 @@ function renderBoards() {
         <span class="rf-board-last-t">${escapeHtml(b.last.title)}</span>
         <span style="margin-left:auto;flex:none">${escapeHtml(b.last.user)} · ${timeAgo(b.last.at)}</span>
       </span>` : `
-      <span class="rf-board-last">${icon('chat', 12)}<span>还没有主题</span></span>`}
-    </button>`).join('');
+      <span class="rf-board-last">${icon('chat', 12)}<span>还没有主题</span></span>`}`;
+
+  const cls = `rf-board${pack ? ' pb-card' : ''}${state.board === b.slug ? ' is-active' : ''}`;
+  const style = pack ? `${packVars(pack)};--c:${b.color}` : `--c:${b.color}`;
+  return `<button type="button" class="${cls}" data-b="${b.slug}" style="${style}">
+    ${pack ? packCardLayers(pack) : ''}
+    ${pack ? `<span class="pb-inner">${body}</span>` : body}
+  </button>`;
+}
+
+function renderBoards() {
+  $('#board-grid').innerHTML = boards.map(boardCard).join('');
 }
 renderBoards();
+initPackCards();
 
 $('#board-grid').addEventListener('click', (e) => {
   const card = e.target.closest('.rf-board');

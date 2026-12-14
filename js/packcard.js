@@ -1,0 +1,146 @@
+/* ============================================================
+   背景包卡片组件
+   ------------------------------------------------------------
+   pack     = /api/site/backgrounds 返回的一项
+   packCardLayers(pack)  生成卡片内部的图层结构（绝对定位，不占布局）
+   initPackCards(root)   绑定磁吸指针交互，可重复调用（幂等）
+   ============================================================ */
+
+const prefersReduced = () =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+
+const isCoarse = () =>
+  window.matchMedia?.('(hover: none)').matches || false;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+/** 卡片内联样式：把背景包的位置参数写成 CSS 变量 */
+export function packVars(pack) {
+  if (!pack) return '';
+  const c = pack.cut || {};
+  const v = (n, d) => (typeof n === 'number' && isFinite(n) ? n : d);
+  const left = v(c.left, 50);
+  // 文字层只占人物左侧，留 2% 间隔；窄到 38% 以下就不再压人
+  const safe = Math.max(38, 100 - left + 2);
+  return [
+    `--pb-ar:${v(pack.ratio, 1.7778)}`,
+    `--pb-top:${v(pack.stageTop, 0)}%`,
+    `--pb-cut-left:${left}%`,
+    `--pb-cut-top:${v(c.top, 0)}%`,
+    `--pb-cut-h:${v(c.height, 100)}%`,
+    `--pb-origin:${c.origin || '50% 60%'}`,
+    `--pb-safe:${safe}%`,
+    `--pb-tone:${/^#[0-9a-f]{6}$/i.test(String(pack.tone || '')) ? pack.tone : '#0d0f14'}`,
+    `--pb-veil:${(v(pack.veil, 66)) / 100}`,
+    `--pb-rest:${v(pack.restScale, 1.008)}`,
+    `--pb-hover:${v(pack.hoverScale, 1.12)}`,
+  ].join(';');
+}
+
+/** 图层 HTML：舞台（整图 + 抠像）、暗角、淡白雾 */
+export function packCardLayers(pack) {
+  if (!pack || !pack.bg) return '';
+  const bgSet = pack.bg640 && pack.bg640 !== pack.bg
+    ? ` srcset="${esc(pack.bg640)} 640w, ${esc(pack.bg)} 1280w" sizes="(max-width: 640px) 92vw, (max-width: 980px) 46vw, 33vw"`
+    : '';
+  const cutSet = pack.cut560 && pack.cut560 !== pack.cut
+    ? ` srcset="${esc(pack.cut560)} 560w, ${esc(pack.cut)} 900w" sizes="(max-width: 640px) 54vw, 26vw"`
+    : '';
+  const origin = (pack.cut && pack.cut.origin) || '50% 60%';
+  const oy = parseFloat(String(origin).trim().split(/\s+/)[1] || '60') || 60;
+  return `<span class="pb-stage" aria-hidden="true">
+      <img class="pb-bg" src="${esc(pack.bg)}"${bgSet} alt="" loading="lazy" decoding="async">
+      <img class="pb-cut" src="${esc(pack.cut)}"${cutSet} data-oy="${oy}" alt="" loading="lazy" decoding="async">
+    </span>
+    <span class="pb-scrim" aria-hidden="true"></span>
+    <span class="pb-veil" aria-hidden="true"></span>`;
+}
+
+/* ---------------- 磁吸 ----------------
+   位移上限由「放大出来的半径增量」决定：
+   抠像放大 k 倍后，原点两侧各向外扩出 (k-1)×半径，位移只要不超过这个增量，
+   放大后的形状就一定还包住原来的形状 —— 整图里的人物不会从边上露出来。
+   横向两侧对称，纵向原点不在中央，所以取上下两侧更小的那一侧。 */
+const SAFE_K = 0.72;          // 只用掉余量的七成，圆角与抗锯齿也占地方
+const LIMITS = new WeakMap();
+
+function limitsOf(card) {
+  const w = card.offsetWidth;
+  const hit = LIMITS.get(card);
+  if (hit && hit.w === w) return hit;
+
+  const cut = card.querySelector('.pb-cut');
+  const cs = cut ? getComputedStyle(cut) : null;
+  const rest = parseFloat(cs?.getPropertyValue('--pb-rest')) || 1.008;
+  const hover = parseFloat(cs?.getPropertyValue('--pb-hover')) || 1.12;
+  const oy = (parseFloat(cut?.dataset.oy || '35') / 100) || 0.35;
+  const k = Math.max(0, hover / rest - 1);
+
+  const v = {
+    w,
+    x: 0.5 * (cut?.offsetWidth || 0) * k * SAFE_K,
+    y: Math.min(oy, 1 - oy) * (cut?.offsetHeight || 0) * k * SAFE_K,
+  };
+  LIMITS.set(card, v);
+  return v;
+}
+
+let bound = false;
+let active = null;
+let frame = 0;
+let lastEvent = null;
+
+function reset(card) {
+  if (!card) return;
+  card.style.setProperty('--mx', '0px');
+  card.style.setProperty('--my', '0px');
+}
+
+function paint() {
+  frame = 0;
+  const card = active;
+  const e = lastEvent;
+  if (!card || !e) return;
+  const r = card.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  // 指针相对卡片中心的归一化偏移（-0.5 ~ 0.5），乘二让边缘也能吃满行程
+  const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+  const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
+  // 人物朝指针方向轻微靠拢：像被磁铁吸住，但位移被放大余量封死，永远不会露边
+  const lim = limitsOf(card);
+  card.style.setProperty('--mx', (nx * lim.x).toFixed(2) + 'px');
+  card.style.setProperty('--my', (ny * lim.y).toFixed(2) + 'px');
+}
+
+function onMove(e) {
+  if (e.pointerType && e.pointerType !== 'mouse') return;
+  if (prefersReduced() || isCoarse()) return;
+  const card = e.target?.closest?.('.pb-card');
+  if (card !== active) {
+    reset(active);
+    active = card;
+  }
+  if (!card) return;
+  lastEvent = e;
+  if (!frame) frame = requestAnimationFrame(paint);
+}
+
+/** 幂等：整个文档只绑一次 pointermove，靠事件委托找到当前卡片 */
+export function initPackCards() {
+  if (bound) return;
+  bound = true;
+  document.addEventListener('pointermove', onMove, { passive: true });
+  document.addEventListener('pointerleave', () => { reset(active); active = null; lastEvent = null; });
+  document.addEventListener('scroll', () => { reset(active); active = null; }, { passive: true });
+}
+
+/** 按 id 索引背景包，方便页面把分类 / 板块的 background 字段翻成图层 */
+export function packIndex(list) {
+  const map = new Map();
+  (list || []).forEach((p) => map.set(p.id, p));
+  return map;
+}

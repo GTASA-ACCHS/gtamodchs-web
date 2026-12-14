@@ -1012,6 +1012,15 @@ class AdminController
     }
 
     /* ---------------- 分类 / 板块 ---------------- */
+    /** 分类 / 板块的背景包字段：空串表示用默认卡片，非空必须是存在的包 */
+    private static function bgInput(): string
+    {
+        $bg = trim(s_inp('background', 40));
+        if ($bg === '') return '';
+        if (!Backgrounds::exists($bg)) fail('背景包不存在或已停用，请重新选择');
+        return $bg;
+    }
+
     public static function categories(array $p): void
     {
         require_staff();
@@ -1032,6 +1041,7 @@ class AdminController
         $id = DB::insert('resource_categories', [
             'name' => $name, 'slug' => $slug, 'icon' => s_inp('icon', 16) ?: 'layers',
             'description' => s_inp('description', 200), 'color' => s_inp('color', 20) ?: '#7c5cff',
+            'background' => self::bgInput(),
             'sort' => i_inp('sort', 99), 'resource_count' => 0,
         ]);
         audit_log('category.create', 'category:' . $id, $name);
@@ -1061,6 +1071,7 @@ class AdminController
         if (inp('icon') !== null) $data['icon'] = s_inp('icon', 16);
         if (inp('description') !== null) $data['description'] = s_inp('description', 200);
         if (inp('color') !== null) $data['color'] = s_inp('color', 20);
+        if (inp('background') !== null) $data['background'] = self::bgInput();
         if (inp('sort') !== null) $data['sort'] = i_inp('sort', (int) $c['sort']);
         if (!$data) fail('没有需要更新的内容');
 
@@ -1089,6 +1100,7 @@ class AdminController
         $id = DB::insert('boards', [
             'name' => $name, 'slug' => $slug, 'icon' => s_inp('icon', 16) ?: 'chat',
             'description' => s_inp('description', 1000), 'color' => s_inp('color', 20) ?: '#22d3ee',
+            'background' => self::bgInput(),
             'sort' => i_inp('sort', 99), 'topic_count' => 0, 'post_count' => 0,
         ]);
         audit_log('board.create', 'board:' . $id, $name);
@@ -1118,6 +1130,7 @@ class AdminController
         if (inp('description') !== null) $data['description'] = s_inp('description', 1000);
         if (inp('icon') !== null) $data['icon'] = s_inp('icon', 16);
         if (inp('color') !== null) $data['color'] = s_inp('color', 20);
+        if (inp('background') !== null) $data['background'] = self::bgInput();
         if (inp('sort') !== null) $data['sort'] = i_inp('sort', (int) $b['sort']);
         if (!$data) fail('没有需要更新的内容');
 

@@ -20,6 +20,10 @@
 /uploads/*
 !/uploads/.htaccess
 
+# 背景包的加工前原图（成品在 assets/backs/，这里只是本地源文件）
+/assets/gta*-0.png
+/assets/gta*-1.png
+
 # 开发辅助（不部署到正式站）
 /tools/
 *.log

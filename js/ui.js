@@ -188,6 +188,144 @@ async function loadCustomIcons() {
 
 await loadCustomIcons();
 
+/* ---------------- 卡片背景包 ----------------
+   和自定义图标同一套路：会话内缓存两分钟，取不到就静默降级成「无背景」。
+   分类 / 板块只存一个 id，页面用 backgroundById() 换成完整参数。 */
+const BG_CACHE = 'nebula.backgrounds';
+const BG_TTL = 120 * 1000;
+let bgList = [];
+let bgMap = new Map();
+
+function num(v, d) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : d;
+}
+
+function applyBackgrounds(list) {
+  const arr = [];
+  const map = new Map();
+  (Array.isArray(list) ? list : []).forEach((it) => {
+    const id = String(it?.id || '').trim();
+    if (!id || !it.bg) return;
+    const item = {
+      id,
+      label: String(it.label || id),
+      game: String(it.game || ''),
+      desc: String(it.desc || ''),
+      accent: /^#[0-9a-f]{6}$/i.test(String(it.accent || '')) ? it.accent : '#7c5cff',
+      ratio: num(it.ratio, 1.7778),
+      bg: String(it.bg),
+      bg640: String(it.bg640 || it.bg),
+      thumb: String(it.thumb || it.bg),
+      cut: String(it.cut || ''),
+      cut560: String(it.cut560 || it.cut || ''),
+      left: num(it.left, 50),
+      top: num(it.top, 0),
+      height: num(it.height, 100),
+      origin: String(it.origin || '50% 60%'),
+      stageTop: num(it.stageTop, 0),
+      veil: Math.max(0, Math.min(95, num(it.veil, 70))),
+      tone: /^#[0-9a-f]{6}$/i.test(String(it.tone || '')) ? it.tone : '#0d0f14',
+    };
+    arr.push(item);
+    map.set(id, item);
+  });
+  bgList = arr;
+  bgMap = map;
+}
+
+async function loadBackgrounds() {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(BG_CACHE) || 'null');
+    if (cached && Array.isArray(cached.list) && Date.now() - Number(cached.ts || 0) < BG_TTL) {
+      applyBackgrounds(cached.list);
+      return;
+    }
+  } catch (_) { /* 缓存坏了就当没有 */ }
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2000);
+    const res = await fetch('api.php?p=site/backgrounds', { credentials: 'same-origin', signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data?.items) ? data.items : [];
+    applyBackgrounds(list);
+    try { sessionStorage.setItem(BG_CACHE, JSON.stringify({ ts: Date.now(), list })); } catch (_) {}
+  } catch (_) { /* 接口不可用时静默降级：卡片不带背景 */ }
+}
+
+await loadBackgrounds();
+
+/** 全部可用背景包（分类 / 板块选择器用） */
+export function backgroundList() { return bgList.slice(); }
+/** 按 id 取背景包；没有就返回 null，调用方回退到默认卡片 */
+export function backgroundById(id) { return bgMap.get(String(id || '')) || null; }
+/** 后台改完背景包后清掉缓存重新拉一次 */
+export async function refreshBackgrounds() {
+  try { sessionStorage.removeItem(BG_CACHE); } catch (_) {}
+  await loadBackgrounds();
+}
+
+/** 背景包选择器：缩略图网格 + 隐藏输入框 */
+export function bgPickerField(name, value = '') {
+  const cur = bgMap.get(String(value || '')) || null;
+  return `
+    <div class="bg-picker" data-bg-picker>
+      <div class="bg-picker-head">
+        <span class="bg-picker-prev" data-bg-preview>${cur
+          ? `<img src="${escapeHtml(cur.thumb)}" alt="">`
+          : '<span class="bg-picker-none">默认</span>'}</span>
+        <span class="bg-picker-cur">
+          <b data-bg-label>${cur ? escapeHtml(cur.label) : '不使用背景包'}</b>
+          <i data-bg-code>${cur ? escapeHtml(cur.id) : '默认卡片'}</i>
+        </span>
+      </div>
+      <div class="bg-picker-grid" data-bg-grid>
+        <button type="button" class="bg-opt${cur ? '' : ' is-active'}" data-value="">
+          <span class="bg-opt-ph bg-opt-default"></span><span class="bg-opt-t">默认</span>
+        </button>
+        ${bgList.map((p) => `
+        <button type="button" class="bg-opt${cur && cur.id === p.id ? ' is-active' : ''}" data-value="${escapeHtml(p.id)}" title="${escapeHtml(p.label)}">
+          <span class="bg-opt-ph" style="background-image:url('${escapeHtml(p.thumb)}')"></span>
+          <span class="bg-opt-t">${escapeHtml(p.label)}</span>
+        </button>`).join('')}
+      </div>
+      <input type="hidden" data-f="${escapeHtml(name)}" value="${cur ? escapeHtml(cur.id) : ''}">
+    </div>`;
+}
+
+/** 背景包网格：点选后写回隐藏输入框，并更新抬头预览 */
+export function mountBgPicker(root) {
+  root.querySelectorAll('[data-bg-picker]').forEach((box) => {
+    const hidden = box.querySelector('input[type="hidden"][data-f]');
+    const grid = box.querySelector('[data-bg-grid]');
+    const prev = box.querySelector('[data-bg-preview]');
+    const label = box.querySelector('[data-bg-label]');
+    const code = box.querySelector('[data-bg-code]');
+    if (!hidden || !grid) return;
+
+    const select = (id) => {
+      const p = bgMap.get(id) || null;
+      hidden.value = p ? p.id : '';
+      grid.querySelectorAll('.bg-opt').forEach((b) => b.classList.toggle('is-active', (b.dataset.value || '') === hidden.value));
+      if (p) {
+        prev.innerHTML = `<img src="${escapeHtml(p.thumb)}" alt="">`;
+        label.textContent = p.label;
+        code.textContent = p.id;
+      } else {
+        prev.innerHTML = '<span class="bg-picker-none">默认</span>';
+        label.textContent = '不使用背景包';
+        code.textContent = '默认卡片';
+      }
+    };
+    grid.addEventListener('click', (e) => {
+      const btn = e.target.closest('.bg-opt');
+      if (btn) select(btn.dataset.value || '');
+    });
+  });
+}
+
 export function isCustomIcon(name) {
   return Object.prototype.hasOwnProperty.call(customIcons, String(name || ''));
 }

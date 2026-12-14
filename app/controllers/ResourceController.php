@@ -212,6 +212,7 @@ class ResourceController
             $items[] = [
                 'id' => (int) $c['id'], 'name' => $c['name'], 'slug' => $c['slug'],
                 'icon' => $c['icon'], 'description' => $c['description'], 'color' => $c['color'],
+                'background' => (string) ($c['background'] ?? ''),
                 'count' => (int) $c['cnt'],
             ];
         }

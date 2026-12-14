@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS resource_categories (
   icon           VARCHAR(16) NOT NULL DEFAULT '📦',
   description    VARCHAR(255) DEFAULT NULL,
   color          VARCHAR(20) NOT NULL DEFAULT '#7c5cff',
+  background     VARCHAR(40) NOT NULL DEFAULT '',
   sort           INT NOT NULL DEFAULT 0,
   resource_count INT NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
@@ -48,6 +49,7 @@ CREATE TABLE IF NOT EXISTS boards (
   icon        VARCHAR(16) NOT NULL DEFAULT '💬',
   description VARCHAR(255) DEFAULT NULL,
   color       VARCHAR(20) NOT NULL DEFAULT '#22d3ee',
+  background  VARCHAR(40) NOT NULL DEFAULT '',
   sort        INT NOT NULL DEFAULT 0,
   topic_count INT NOT NULL DEFAULT 0,
   post_count  INT NOT NULL DEFAULT 0,
@@ -327,4 +329,27 @@ CREATE TABLE IF NOT EXISTS icon_library (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS background_packs (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name        VARCHAR(40) NOT NULL,
+  label       VARCHAR(60) NOT NULL,
+  hint        VARCHAR(200) DEFAULT NULL,
+  accent      VARCHAR(20) NOT NULL DEFAULT '#7c5cff',
+  ratio       DECIMAL(8,4) NOT NULL DEFAULT 1.7778,
+  bg          VARCHAR(300) NOT NULL,
+  cut         VARCHAR(300) DEFAULT NULL,
+  cut_left    DECIMAL(6,3) NOT NULL DEFAULT 50,
+  cut_top     DECIMAL(6,3) NOT NULL DEFAULT 0,
+  cut_h       DECIMAL(6,3) NOT NULL DEFAULT 100,
+  cut_origin  VARCHAR(24) NOT NULL DEFAULT '50% 60%',
+  stage_top   DECIMAL(6,3) NOT NULL DEFAULT 0,
+  veil        TINYINT NOT NULL DEFAULT 70,
+  sort        INT NOT NULL DEFAULT 0,
+  enabled     TINYINT(1) NOT NULL DEFAULT 1,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_bg_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

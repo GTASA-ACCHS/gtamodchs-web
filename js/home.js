@@ -1,5 +1,6 @@
 import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=ebfbed31';
-import { initLayout, avatarHtml, orgAvatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge } from './ui.js?v=ebfbed31';
+import { initLayout, avatarHtml, orgAvatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById } from './ui.js?v=ebfbed31';
+import { packCardLayers, packVars, initPackCards } from './packcard.js?v=ebfbed31';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
@@ -63,8 +64,19 @@ function render(d) {
   // 讨论板块
   const boards = d.boards || [];
   $('#home-board-count').textContent = boards.length;
-  $('#home-boards').innerHTML = boards.map((b) => `
-    <a class="rf-board" href="forum.html?board=${encodeURIComponent(b.slug)}" style="--c:${b.color}">
+  $('#home-boards').innerHTML = boards.map((b) => {
+    const pack = b.background ? backgroundById(b.background) : null;
+    const body = pack
+      ? `
+      <span class="rf-board-top">
+        <span class="rf-board-ico">${boardIcon(b, 18)}</span>
+        <span style="min-width:0">
+          <span class="rf-board-name" style="display:block">${escapeHtml(b.name)}</span>
+          <span class="rf-board-desc">${sanitizeHtml(b.description || '进入板块查看讨论', { inline: true })}</span>
+        </span>
+      </span>
+      <span class="rf-board-last">${icon('chat', 12)}<span class="rf-board-last-t">${fmtNum(b.topics)} 主题 · ${fmtNum(b.posts)} 发言</span></span>`
+      : `
       <span class="rf-board-top">
         <span class="rf-board-ico">${boardIcon(b, 18)}</span>
         <span style="min-width:0">
@@ -76,18 +88,36 @@ function render(d) {
           <span><b>${fmtNum(b.posts)}</b>发言</span>
         </span>
       </span>
-      <span class="rf-board-last">${icon('arrowRight', 12)}<span>进入板块</span></span>
-    </a>`).join('');
+      <span class="rf-board-last">${icon('arrowRight', 12)}<span>进入板块</span></span>`;
+    return pack
+      ? `<a class="rf-board pb-card" href="forum.html?board=${encodeURIComponent(b.slug)}" style="${packVars(pack)};--c:${b.color}">
+          ${packCardLayers(pack)}
+          <span class="pb-inner">${body}</span>
+        </a>`
+      : `<a class="rf-board" href="forum.html?board=${encodeURIComponent(b.slug)}" style="--c:${b.color}">${body}</a>`;
+  }).join('');
 
   // 资源分类
-  $('#cat-grid').innerHTML = d.categories.map((c) => `
-    <a class="cat-card" href="resources.html?category=${encodeURIComponent(c.slug)}" style="--c:${c.color}" title="${escapeHtml(c.description || '')}">
+  $('#cat-grid').innerHTML = d.categories.map((c) => {
+    const pack = c.background ? backgroundById(c.background) : null;
+    if (pack) {
+      return `<a class="cat-card pb-card" href="resources.html?category=${encodeURIComponent(c.slug)}" style="${packVars(pack)};--c:${c.color}" title="${escapeHtml(c.description || '')}">
+        ${packCardLayers(pack)}
+        <span class="cat-ico pb-ico">${catIcon(c.icon, c)}</span>
+        <span class="pb-inner">
+          <span class="cat-name pb-title" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.name)}</span>
+          <span class="cat-count pb-desc" style="display:block">${c.count} 个资源</span>
+        </span>
+      </a>`;
+    }
+    return `<a class="cat-card" href="resources.html?category=${encodeURIComponent(c.slug)}" style="--c:${c.color}" title="${escapeHtml(c.description || '')}">
       <span class="cat-ico">${catIcon(c.icon, c)}</span>
       <span style="min-width:0">
         <span class="cat-name" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.name)}</span>
         <span class="cat-count">${c.count} 个资源</span>
       </span>
-    </a>`).join('');
+    </a>`;
+  }).join('');
 
   // 精选
   $('#featured').innerHTML = d.featured.map((r) => `
@@ -398,3 +428,6 @@ async function renderCheckinCalendar() {
 
 refreshCheckin();
 renderCheckinCalendar();
+
+/* 背景包卡片：磁吸指针交互（事件委托，调用一次即可） */
+initPackCards();

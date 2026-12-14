@@ -20,6 +20,7 @@ require_once ROOT . '/app/Restore.php';
 require_once ROOT . '/app/Theme.php';
 require_once ROOT . '/app/Assets.php';
 require_once ROOT . '/app/Icons.php';
+require_once ROOT . '/app/Backgrounds.php';
 require_once ROOT . '/app/Orgs.php';
 
 // ---------- 配置 ----------
@@ -113,9 +114,39 @@ function ensure_org_schema(): void
     }
 }
 
-/** 站点基础信息 */
-function site_meta(): array
+/**
+ * 老库升级：卡片背景包
+ * 分类与板块各加一列 background（存背景包标识），并建背景包表。
+ * 缺列才 ALTER，Sqlite / MySQL 两套写法分开处理。
+ */
+function ensure_background_schema(): void
 {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        Backgrounds::ensureTable();
+        $driver = DB::driver();
+        foreach (['resource_categories', 'boards'] as $table) {
+            if ($driver === 'sqlite') {
+                $cols = [];
+                foreach (DB::all("PRAGMA table_info({$table})") as $c) $cols[] = $c['name'] ?? '';
+                if (!in_array('background', $cols, true)) {
+                    DB::conn()->exec("ALTER TABLE {$table} ADD COLUMN background TEXT NOT NULL DEFAULT ''");
+                }
+            } else {
+                if (!DB::val("SHOW COLUMNS FROM {$table} LIKE 'background'")) {
+                    DB::conn()->exec("ALTER TABLE {$table} ADD COLUMN background VARCHAR(40) NOT NULL DEFAULT '' AFTER color");
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        app_log('ensure_background_schema failed: ' . $e->getMessage());
+    }
+}
+
+/** 站点基础信息 */
+function site_meta(): array{
     $cfg = $GLOBALS['__cfg'];
     $theme = Theme::current();
 

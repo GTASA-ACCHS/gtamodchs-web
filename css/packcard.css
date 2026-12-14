@@ -1,0 +1,236 @@
+/* ============================================================
+   背景包卡片（资源分类 / 论坛板块共用）
+   ------------------------------------------------------------
+   结构（全部在卡片内部绝对定位，不参与布局）：
+     .pb-stage  舞台：按整图比例铺满卡片宽度，超出卡片的部分裁掉
+       .pb-bg   整图（人物仍画在里面）
+       .pb-cut  人物抠像：与整图里的人物像素级重合，盖住整图人物
+     .pb-scrim  底部与左侧的暗角：只负责 hover 之后文字的可读性
+     .pb-veil   淡白雾：静止时压在整张图上，hover 淡出
+     .pb-inner  文字层
+
+   人物层始终盖住整图里的人物，hover 只做「原点放大 + 几像素磁吸」，
+   放大后的形状一定包含原形状，所以整图里的人物永远不会从抠像边上露出来 ——
+   不用修图，也不会出现两个人。默认再放大 0.8% 用来吃掉对齐误差。
+   ============================================================ */
+
+/* ---------------- 卡片容器 ---------------- */
+.pb-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  /* 底色取自整图底部的平均色：万一卡片被内容撑高，露出的也是同色，看不出来 */
+  background-color: var(--pb-tone, #0d0f14) !important;
+  background-image: none !important;
+}
+.pb-card::after { content: none !important; }        /* 屏蔽旧卡片的径向光斑 */
+
+/* ---------------- 舞台 ---------------- */
+.pb-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  aspect-ratio: var(--pb-ar, 1.7778);
+  /* 百分比 translate 相对自身高度，正好等于「舞台下移百分之几」 */
+  transform: translateY(var(--pb-top, 0%));
+  pointer-events: none;
+  z-index: 0;
+}
+.pb-bg,
+.pb-cut {
+  display: block;
+  border: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.pb-bg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+.pb-cut {
+  position: absolute;
+  left: var(--pb-cut-left, 50%);
+  top: var(--pb-cut-top, 0%);
+  height: var(--pb-cut-h, 100%);
+  width: auto;
+  transform-origin: var(--pb-origin, 50% 60%);
+  transform: translate3d(0, 0, 0) scale(var(--pb-rest, 1.008));
+  transition: transform .42s cubic-bezier(.22, .68, .28, 1), filter .3s ease;
+  will-change: transform;
+}
+
+/* hover：淡雾退场 + 人物原地放大 + 磁吸 + 一点投影把人从背景里托出来 */
+.pb-card:hover .pb-cut,
+.pb-card:focus-visible .pb-cut {
+  transform: translate3d(var(--mx, 0px), var(--my, 0px), 0) scale(var(--pb-hover, 1.12));
+  /* 磁吸是逐帧改值的，时长要短，否则会有"追不上手"的拖沓感 */
+  transition-duration: .16s;
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / .34));
+}
+.pb-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* ---------------- 暗角与淡白雾 ---------------- */
+.pb-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, rgb(0 0 0 / .72) 0%, rgb(0 0 0 / .34) 32%, rgb(0 0 0 / 0) 60%),
+    linear-gradient(to right, rgb(0 0 0 / .64) 0%, rgb(0 0 0 / .22) 36%, rgb(0 0 0 / 0) 56%);
+  opacity: 0;
+  transition: opacity .34s ease;
+}
+.pb-card:hover .pb-scrim,
+.pb-card:focus-visible .pb-scrim { opacity: 1; }
+
+.pb-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: rgb(250 250 253);
+  opacity: var(--pb-veil, .66);
+  transition: opacity .34s ease;
+}
+.pb-card:hover .pb-veil,
+.pb-card:focus-visible .pb-veil { opacity: 0; }
+
+/* ---------------- 文字层 ---------------- */
+/* 静止：白雾上的深墨字；hover：暗角上的白字。两层都要过 AA 对比度。 */
+.pb-inner { position: relative; z-index: 3; color: #12151c; }
+.pb-inner .rf-board-desc,
+.pb-inner .cat-count,
+.pb-inner .rf-board-last,
+.pb-inner .rf-board-nums span { color: #4a5160; }
+.pb-inner .rf-board-nums b,
+.pb-inner b { color: #12151c; }
+
+.pb-card:hover .pb-inner,
+.pb-card:hover .pb-inner *,
+.pb-card:focus-visible .pb-inner,
+.pb-card:focus-visible .pb-inner * {
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .7), 0 2px 12px rgb(0 0 0 / .45);
+}
+.pb-card:hover .pb-inner .rf-board-last,
+.pb-card:focus-visible .pb-inner .rf-board-last {
+  border-color: rgb(255 255 255 / .28) !important;
+}
+
+/* 图标小块：静止时是白底深描边，hover 后转成磨砂白 */
+.pb-card .pb-ico {
+  background: rgb(255 255 255 / .7) !important;
+  border: 1px solid rgb(0 0 0 / .08) !important;
+  color: #1b1f27 !important;
+  transition: background .3s ease, color .3s ease, border-color .3s ease;
+}
+.pb-card:hover .pb-ico,
+.pb-card:focus-visible .pb-ico {
+  background: rgb(255 255 255 / .18) !important;
+  border-color: rgb(255 255 255 / .34) !important;
+  color: #fff !important;
+  backdrop-filter: blur(6px);
+}
+
+/* ---------------- 资源分类卡（首页四列） ---------------- */
+/* 卡片比例固定成 16:9（比任何背景包都扁或相等）：
+   舞台按宽度铺满时高度一定够填满卡片，底部不会露底。 */
+.cat-card.pb-card {
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  padding: 14px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0;
+}
+.cat-card.pb-card .cat-ico {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.cat-card.pb-card .pb-inner { width: calc(100% - var(--pb-safe, 42%)); }
+.cat-card.pb-card .cat-name { font-size: 15px; font-weight: 660; letter-spacing: -.01em; }
+.cat-card.pb-card .cat-count { font-size: 12px; margin-top: 1px; }
+
+/* ---------------- 论坛板块卡 ---------------- */
+.rf-board.pb-card {
+  aspect-ratio: 2.42 / 1;
+  min-height: 0;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+}
+.rf-board.pb-card .pb-inner {
+  flex: 1;
+  min-height: 0;                 /* 内容再多也压不高压死比例的卡片 */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 9px;
+  width: calc(100% - var(--pb-safe, 44%));
+}
+.rf-board.pb-card .rf-board-top { align-items: flex-start; gap: 9px; }
+.rf-board.pb-card .rf-board-ico { width: 32px; height: 32px; border-radius: 9px; flex: none; }
+.rf-board.pb-card .rf-board-name { font-size: 15.5px; line-height: 1.3; }
+.rf-board.pb-card .rf-board-desc { -webkit-line-clamp: 2; font-size: 12.5px; line-height: 1.5; }
+.rf-board.pb-card .rf-board-nums { margin-left: auto; gap: 10px; }
+.rf-board.pb-card .rf-board-nums b { font-size: 14px; }
+.rf-board.pb-card .rf-board-last {
+  border-top: 1px solid rgb(0 0 0 / .1);
+  padding-top: 8px;
+  font-size: 12px;
+  transition: color .3s ease, border-color .3s ease;
+}
+.rf-board.pb-card .rf-board-last svg { width: 12px; height: 12px; }
+
+/* 选中筛选态：用品牌色描边，不再靠底色 */
+.rf-board.pb-card.is-active { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 76%, #fff) !important; }
+
+/* ---------------- 窄屏 ----------------
+   小屏一行两列，卡片更矮：缩小内边距、收紧文字，人物仍然整幅显示。 */
+@media (max-width: 900px) {
+  .rf-board.pb-card { aspect-ratio: 2.1 / 1; padding: 13px; }
+  .rf-board.pb-card .pb-inner { width: calc(100% - var(--pb-safe, 42%)); }
+}
+@media (max-width: 640px) {
+  .cat-grid .cat-card.pb-card { aspect-ratio: 16 / 9; padding: 12px; }
+  .cat-card.pb-card .cat-ico { width: 28px; height: 28px; left: 12px; top: 12px; font-size: 14px; border-radius: 8px; }
+  .cat-card.pb-card .cat-name { font-size: 13.5px; }
+  .cat-card.pb-card .pb-inner { width: 78%; }
+  /* 手机上板块卡改成单列，卡片才够宽放得下人物 */
+  #board-grid.rf-boards,
+  #board-grid.rf-boards.cols-2 { grid-template-columns: 1fr !important; }
+  .rf-board.pb-card { aspect-ratio: 2.2 / 1; padding: 11px; }
+  .rf-board.pb-card .pb-inner { width: 100%; }
+  .rf-board.pb-card .rf-board-desc,
+  .rf-board.pb-card .rf-board-last { display: none; }
+  .rf-board.pb-card .rf-board-nums span:nth-child(2) { display: none; }
+  .rf-board.pb-card .rf-board-nums b { font-size: 13px; }
+}
+
+/* 减少动效：不做放大与磁吸，只保留淡雾淡出 */
+@media (prefers-reduced-motion: reduce) {
+  .pb-cut { transition: none; transform: none !important; }
+  .pb-veil, .pb-scrim { transition: none; }
+}
+
+/* 触摸设备：没有 hover，人物保持静止原位，避免"卡在放大态" */
+@media (hover: none) {
+  .pb-card:hover .pb-cut { transform: scale(var(--pb-rest, 1.008)); filter: none; }
+  .pb-card:hover .pb-veil { opacity: var(--pb-veil, .66); }
+  .pb-card:hover .pb-scrim { opacity: 0; }
+  .pb-card:hover .pb-inner,
+  .pb-card:hover .pb-inner * { color: #12151c !important; text-shadow: none; }
+}

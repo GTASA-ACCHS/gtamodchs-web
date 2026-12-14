@@ -1,0 +1,24 @@
+{
+  "id": "gtavc",
+  "label": "罪恶都市 · 霓虹酒店",
+  "game": "GTA Vice City",
+  "desc": "粉蓝霓虹与海滩棕榈，适合放剧情、电台与怀旧相关内容",
+  "accent": "#4d8ef7",
+  "tone": "#314674",
+  "ratio": 1.7778,
+  "bg": {
+    "w640": "bg-640.webp",
+    "w1280": "bg-1280.webp",
+    "thumb": "thumb.webp"
+  },
+  "cut": {
+    "h560": "cut-560.webp",
+    "h900": "cut-900.webp",
+    "left": 57.083,
+    "top": 7.963,
+    "height": 100.0,
+    "origin": "50% 28%"
+  },
+  "veil": 66,
+  "stageTop": 0
+}
