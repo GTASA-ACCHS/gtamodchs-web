@@ -90,8 +90,54 @@ class DeployController
         json_out($r, ($r['ok'] ?? false) ? 200 : 400);
     }
 
-    /** 内部调用 deploy.php（站内请求，带密钥） */
+    /** 内部调用 deploy.php（带密钥） */
     private static function call(string $query, int $timeout = 20): ?array
+    {
+        // 优先在当前 PHP 进程里直接执行 deploy.php。
+        // 后台「立即部署」以前是让服务器 curl 自己，主机防火墙一拦就是 403，
+        // 跟代码本身没有任何关系；直调从根上绕开这条自请求。
+        $inline = self::callInline($query);
+        if ($inline !== null) return $inline;
+
+        // 直调失败（例如文件缺失）才退回 HTTP 通道，Webhook 仍然走 HTTP
+        return self::callHttp($query, $timeout);
+    }
+
+    /**
+     * 进程内直调：伪造 $_GET 后 include deploy.php，out() 会抛 DeployInlineResult 把结果交回来。
+     * 每个请求只跑一次 —— 重复 require 会撞上函数重定义。
+     */
+    private static function callInline(string $query): ?array
+    {
+        static $used = false;
+        if ($used) return null;
+        $used = true;
+
+        $secret = (string) Settings::get('deploy.secret', '');
+        $file = ROOT . '/deploy.php';
+        if ($secret === '' || !is_file($file)) return null;
+
+        $oldGet = $_GET;
+        try {
+            $_GET = ['key' => $secret];
+            parse_str($query, $extra);
+            foreach ($extra as $k => $v) $_GET[$k] = $v;
+
+            if (!defined('DEPLOY_INLINE')) define('DEPLOY_INLINE', true);
+            require $file;
+            return null;                                  // 正常路径一定会从 out() 抛出
+        } catch (DeployInlineResult $e) {
+            return $e->payload;
+        } catch (Throwable $e) {
+            app_log('deploy inline failed: ' . $e->getMessage());
+            return null;                                  // 交给 HTTP 兜底
+        } finally {
+            $_GET = $oldGet;
+        }
+    }
+
+    /** HTTP 通道（站内请求，带密钥），仅作兜底与 Webhook 使用 */
+    private static function callHttp(string $query, int $timeout): ?array
     {
         $secret = (string) Settings::get('deploy.secret', '');
         if ($secret === '') return null;

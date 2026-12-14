@@ -213,8 +213,12 @@ git push
 
 ## 四、部署时发生了什么
 
+后台点「立即部署」和 Webhook 触发走的是两条入口，但**执行的是同一份 deploy.php**：
+
 ```
-push → Webhook → deploy.php
+后台「立即部署」→ 后台 PHP 进程 include deploy.php（不发 HTTP 请求，不会被防火墙挡）
+Webhook POST   → deploy.php?key=...（外部请求，走 HTTP）
+
                     ├─ 1. 把当前代码备份到 storage/deploy-backups/时间戳/
                     ├─ 2. 下载仓库压缩包并解压覆盖
                     │   （服务器有 .git 且能执行命令时优先 git pull）
@@ -223,7 +227,10 @@ push → Webhook → deploy.php
                     └─ 5. 接口自检：请求一次 /api.php?p=site/meta
                           500 或内容异常 → 自动回滚
                           401/403（被防火墙拦截）→ 记警告，不回滚
+                          后台直调 → 跳过，因为已用第 4 步替代
 ```
+
+**为什么要区分两条入口**：后台自己 curl 自己，在部分主机上会被「网站防火墙 / 防跨站」判成异常请求，直接回 403 —— 这就是「之前能部署，加了点东西之后突然报 403」这类问题的真正来源。v1.9.5 起后台不再发这条请求，进程内直接跑 deploy.php；Webhook 是外部请求，不受影响。
 
 **第 4 步是关键**：语法错误由 PHP 自己解析（`token_get_all` + `TOKEN_PARSE`）当场抓出来，
 不依赖网络，所以主机防火墙再严也不会把「语法写错」误判成正常，或者反过来把「一切正常」误判成故障。
@@ -264,7 +271,7 @@ git push
 | 部署失败：Token 无效 | classic token 要勾 `repo`；fine-grained 要选对仓库 + Contents 读取 |
 | 部署成功但页面没变 | 浏览器缓存，`Ctrl+Shift+R`；或确认改动推到了配置的分支 |
 | 部署后站点 500 | 自检应该自动回滚了。若没回滚，后台手动回滚，本地跑 `php -l 文件名` 查语法 |
-| 后台提示「deploy.php 返回了非 JSON 内容（HTTP 403）」 | 这个 403 不是 deploy.php 给的（它拒绝时返回的也是 JSON），是 **Web 服务器或防火墙** 拦掉了「服务器自己请求自己」。依次排查：① 用浏览器直接打开后台显示的 Webhook 地址，能出 JSON 说明 deploy.php 本身没问题；② 主机面板关掉「网站防火墙 / 防跨站攻击 / 防盗链」；③ 站点套了 CDN 时，放行回源请求或临时关掉该域名的安全策略。后台「代码部署 → 部署通道」会显示拦截页面原文，能直接看出是谁挡的 |
+| 后台提示「deploy.php 返回了非 JSON 内容（HTTP 403）」 | 后台「立即部署」以前是让服务器 curl 自己的 `deploy.php?key=...`，主机防火墙 / CDN 把这条**站内自请求**挡掉就会出现这个错，和代码本身没关系。v1.9.5 起后台改成**进程内直接执行 deploy.php**，不再发 HTTP 请求，从根上绕开。旧版站点需要手动覆盖 `deploy.php` 与 `app/controllers/DeployController.php` 两个文件（后台部署本身坏着，没法自助更新）。Webhook 仍然走 HTTP，若它 403，按下面的 Webhook 排查处理 |
 | Webhook 显示 404 | Payload URL 里的 `?key=` 部分丢了，重新完整复制 |
 | Webhook 显示超时 | 服务器不接受外部 POST，改用手动部署按钮 |
 

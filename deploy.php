@@ -25,8 +25,31 @@ $ROOT = __DIR__;
 if (!defined('ROOT')) define('ROOT', $ROOT);
 
 /* ---------------- 基础输出 ---------------- */
+
+/**
+ * 后台直调模式用的结果载体。
+ * deploy.php 正常通过 out() 输出 JSON 并 exit；被后台 include 时不能 exit，
+ * 所以改成抛异常把状态码和数据交回调用方。
+ */
+class DeployInlineResult extends Exception
+{
+    public int $httpCode;
+    public array $payload;
+
+    public function __construct(int $code, array $data)
+    {
+        parent::__construct('deploy result');
+        $this->httpCode = $code;
+        $this->payload = $data;
+    }
+}
+
 function out(int $code, $data): void
 {
+    if (defined('DEPLOY_INLINE')) {
+        throw new DeployInlineResult($code, is_array($data) ? $data : ['result' => $data]);
+    }
+
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
@@ -457,6 +480,13 @@ function lint_php_files(string $root): array
 /** 部署后自检：能正常返回站点信息才算成功 */
 function health_check(string $root): array
 {
+    // 后台直调时没有独立的 Web 请求上下文，拼出来的自检 URL 会指向 api.php 自己，
+    // 而且有些主机连站内自请求都拦（正是 403 的来源）。语法自检已经覆盖"推错代码"这个风险，
+    // 所以直调模式跳过 HTTP 自检，只在结果里记一句。
+    if (defined('DEPLOY_INLINE')) {
+        return ['ok' => true, 'skipped' => true, 'error' => '后台直调，已用 PHP 语法自检替代接口自检'];
+    }
+
     $scheme = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     $dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');

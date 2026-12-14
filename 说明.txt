@@ -45,6 +45,13 @@
     · 老库升级：自动建 follows 表、给 notifications 补 actor_id 列，无需手动改库。
     · 新增文件：messages.html、css/messages.css、js/messages.js、app/Messages.php。
 
+  五、部署通道：
+    · 后台「立即部署」改为在 PHP 进程内直接执行 deploy.php，不再让服务器 curl 自己，
+      从根上避开主机防火墙把站内自请求拦成 403 的问题；Webhook 仍走原来的 HTTP 入口。
+    · 部署后先用 PHP 解析器逐个检查语法，有错自动回滚，不依赖网络自检。
+    · 旧版站点若还报 403，手动覆盖 deploy.php 与 app/controllers/DeployController.php 即可
+      （后台部署坏着的时候没法自助更新）。
+
 --------------------------------------------------
 【v1.9.4 更新：资源配图 + Markdown 富媒体 + 下载验证】
 --------------------------------------------------
