@@ -137,13 +137,48 @@ function ensure_background_schema(): void
                 }
             } else {
                 if (!DB::val("SHOW COLUMNS FROM {$table} LIKE 'background'")) {
-                    DB::conn()->exec("ALTER TABLE {$table} ADD COLUMN background VARCHAR(40) NOT NULL DEFAULT '' AFTER color");
+                    DB::conn()->exec("ALTER TABLE {$table} ADD COLUMN background VARCHAR(500) NOT NULL DEFAULT '' AFTER color");
+                } else {
+                    // 一个板块/分类现在可绑定多个背景包（逗号分隔 id 列表），
+                    // 旧的 VARCHAR(40) 存不下，扩容到 500。用 information_schema 判断，
+                    // 只在确实偏短时 ALTER，避免每次请求都改表。
+                    $len = 0;
+                    try {
+                        $len = (int) DB::val(
+                            'SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS '
+                            . 'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+                            [$table, 'background']
+                        );
+                    } catch (Throwable $e) { $len = 0; }
+                    if ($len > 0 && $len < 500) {
+                        DB::conn()->exec("ALTER TABLE {$table} MODIFY COLUMN background VARCHAR(500) NOT NULL DEFAULT ''");
+                    }
                 }
             }
         }
     } catch (Throwable $e) {
         app_log('ensure_background_schema failed: ' . $e->getMessage());
     }
+}
+
+/**
+ * 解析「多背景包」字段：历史值是单个 id（如 c3 / gtavc），
+ * 新值是逗号分隔的多个 id（如 c1,c2,c3）。统一返回去重后的 id 数组。
+ * 单个 id 仍按单元素数组处理，保证老数据 100% 兼容。
+ */
+function parse_background_ids(string $raw): array
+{
+    $raw = trim($raw);
+    if ($raw === '') return [];
+    $out = [];
+    $seen = [];
+    foreach (explode(',', $raw) as $part) {
+        $id = trim($part);
+        if ($id === '' || isset($seen[$id])) continue;
+        $seen[$id] = true;
+        $out[] = $id;
+    }
+    return $out;
 }
 
 /** 老库升级：消息中心（follows 表 + notifications.actor_id） */

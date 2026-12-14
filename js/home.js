@@ -1,6 +1,6 @@
 import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=cabc209d';
-import { initLayout, avatarHtml, orgAvatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById } from './ui.js?v=cabc209d';
-import { packCardLayers, packVars, initPackCards } from './packcard.js?v=cabc209d';
+import { initLayout, avatarHtml, orgAvatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds } from './ui.js?v=cabc209d';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=cabc209d';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
@@ -65,7 +65,8 @@ function render(d) {
   const boards = d.boards || [];
   $('#home-board-count').textContent = boards.length;
   $('#home-boards').innerHTML = boards.map((b) => {
-    const pack = b.background ? backgroundById(b.background) : null;
+    const packs = b.background ? backgroundsByIds(b.background) : [];
+    const pack = packs[0] || null;
     const body = pack
       ? `
       <span class="rf-board-top">
@@ -89,9 +90,10 @@ function render(d) {
         </span>
       </span>
       <span class="rf-board-last">${icon('arrowRight', 12)}<span>进入板块</span></span>`;
+    const multi = packs.length > 1;
     return pack
-      ? `<a class="rf-board pb-card" href="forum.html?board=${encodeURIComponent(b.slug)}" style="${packVars(pack)};--c:${b.color}">
-          ${packCardLayers(pack)}
+      ? `<a class="rf-board pb-card" href="forum.html?board=${encodeURIComponent(b.slug)}" style="${packVars(pack)};--c:${b.color}"${multi ? ' data-pack-carousel' : ''}>
+          ${multi ? packCarouselLayers(packs) : packCardLayers(pack)}
           <span class="pb-inner">${body}</span>
         </a>`
       : `<a class="rf-board" href="forum.html?board=${encodeURIComponent(b.slug)}" style="--c:${b.color}">${body}</a>`;
@@ -99,10 +101,12 @@ function render(d) {
 
   // 资源分类
   $('#cat-grid').innerHTML = d.categories.map((c) => {
-    const pack = c.background ? backgroundById(c.background) : null;
+    const packs = c.background ? backgroundsByIds(c.background) : [];
+    const pack = packs[0] || null;
     if (pack) {
-      return `<a class="cat-card pb-card" href="resources.html?category=${encodeURIComponent(c.slug)}" style="${packVars(pack)};--c:${c.color}" title="${escapeHtml(c.description || '')}">
-        ${packCardLayers(pack)}
+      const multi = packs.length > 1;
+      return `<a class="cat-card pb-card" href="resources.html?category=${encodeURIComponent(c.slug)}" style="${packVars(pack)};--c:${c.color}" title="${escapeHtml(c.description || '')}"${multi ? ' data-pack-carousel' : ''}>
+        ${multi ? packCarouselLayers(packs) : packCardLayers(pack)}
         <span class="cat-ico pb-ico">${catIcon(c.icon, c)}</span>
         <span class="pb-inner">
           <span class="cat-name pb-title" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.name)}</span>
@@ -431,3 +435,4 @@ renderCheckinCalendar();
 
 /* 背景包卡片：磁吸指针交互（事件委托，调用一次即可） */
 initPackCards();
+initPackCarousels();

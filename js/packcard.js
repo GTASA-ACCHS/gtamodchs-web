@@ -102,6 +102,61 @@ export function packCardLayers(pack) {
     <span class="pb-veil" aria-hidden="true"></span>`;
 }
 
+/* ---------------- 多背景包轮播 ----------------
+   一个板块 / 分类可绑定多个背景包：每个包渲染成独立的 .pb-scene（自带 packVars 参数），
+   叠放在一起，定时淡入淡出随机切换。单包时退化为原来的单层结构，完全向后兼容。 */
+export function packCarouselLayers(packs) {
+  const list = (Array.isArray(packs) ? packs : []).filter((p) => p && p.bg);
+  if (list.length === 1) return packCardLayers(list[0]);
+  if (list.length === 0) return '';
+  return list.map((pack, i) => {
+    const bgSet = pack.bg640 && pack.bg640 !== pack.bg
+      ? ` srcset="${esc(pack.bg640)} 640w, ${esc(pack.bg)} 1280w" sizes="(max-width: 640px) 92vw, (max-width: 980px) 46vw, 33vw"`
+      : '';
+    const cutSet = pack.cut560 && pack.cut560 !== pack.cut
+      ? ` srcset="${esc(pack.cut560)} 560w, ${esc(pack.cut)} 900w" sizes="(max-width: 640px) 54vw, 26vw"`
+      : '';
+    const origin = (pack.cut && pack.cut.origin) || '50% 60%';
+    const oy = parseFloat(String(origin).trim().split(/\s+/)[1] || '60') || 60;
+    return `<span class="pb-scene${i === 0 ? ' is-active' : ''}" style="${packVars(pack)}" aria-hidden="true">
+      <span class="pb-stage">
+        <img class="pb-bg" src="${esc(pack.bg)}"${bgSet} alt="" loading="lazy" decoding="async">
+        <img class="pb-cut" src="${esc(pack.cut)}"${cutSet} data-oy="${oy}" alt="" loading="lazy" decoding="async">
+      </span>
+      <span class="pb-scrim"></span>
+      <span class="pb-veil"></span>
+    </span>`;
+  }).join('');
+}
+
+const CAROUSEL_MS = 2600;   // 2~3 秒切换
+const carousels = new WeakMap();
+
+/** 幂等：给所有带 data-pack-carousel 的卡片挂随机轮播；hover 时暂停，离页签时暂停。 */
+export function initPackCarousels() {
+  // 减少动效的用户不自动轮播，保持第一张安静展示
+  if (prefersReduced()) return;
+  document.querySelectorAll('[data-pack-carousel]').forEach((card) => {
+    if (carousels.has(card)) return;
+    const scenes = Array.from(card.querySelectorAll('.pb-scene'));
+    if (scenes.length < 2) return;
+    let idx = 0;
+    const tick = () => {
+      if (card.dataset.packPause === '1' || document.hidden) return;
+      let next = idx;
+      while (next === idx) next = Math.floor(Math.random() * scenes.length);
+      scenes[idx].classList.remove('is-active');
+      scenes[next].classList.add('is-active');
+      idx = next;
+    };
+    const timer = window.setInterval(tick, CAROUSEL_MS);
+    carousels.set(card, timer);
+    // 鼠标停在卡片上时暂停切换，让人物浮现效果能看完整；移开恢复
+    card.addEventListener('pointerenter', () => { card.dataset.packPause = '1'; });
+    card.addEventListener('pointerleave', () => { delete card.dataset.packPause; });
+  });
+}
+
 /* ---------------- 磁吸 ----------------
    位移上限由「放大出来的半径增量」决定：
    抠像放大 k 倍后，原点两侧各向外扩出 (k-1)×半径，位移只要不超过这个增量，
@@ -115,7 +170,8 @@ function limitsOf(card) {
   const hit = LIMITS.get(card);
   if (hit && hit.w === w) return hit;
 
-  const cut = card.querySelector('.pb-cut');
+  // 轮播卡片有多层抠像，磁吸行程以当前可见那一层为准
+  const cut = card.querySelector('.pb-scene.is-active .pb-cut') || card.querySelector('.pb-cut');
   const cs = cut ? getComputedStyle(cut) : null;
   const rest = parseFloat(cs?.getPropertyValue('--pb-rest')) || 1.008;
   const hover = parseFloat(cs?.getPropertyValue('--pb-hover')) || 1.12;

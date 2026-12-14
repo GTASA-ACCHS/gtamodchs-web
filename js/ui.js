@@ -263,41 +263,66 @@ await loadBackgrounds();
 export function backgroundList() { return bgList.slice(); }
 /** 按 id 取背景包；没有就返回 null，调用方回退到默认卡片 */
 export function backgroundById(id) { return bgMap.get(String(id || '')) || null; }
+/** 解析「背景包列表」字段：历史单值 c3 与新的多值 c1,c2,c3 都支持，按出现顺序去重。
+ *  找不到的 id 直接忽略；全部无效返回空数组，调用方回退到默认卡片。 */
+export function backgroundsByIds(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return [];
+  const seen = new Set();
+  const out = [];
+  for (const part of s.split(',')) {
+    const id = String(part || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const p = bgMap.get(id);
+    if (p) out.push(p);
+  }
+  return out;
+}
 /** 后台改完背景包后清掉缓存重新拉一次 */
 export async function refreshBackgrounds() {
   try { sessionStorage.removeItem(BG_CACHE); } catch (_) {}
   await loadBackgrounds();
 }
 
-/** 背景包选择器：缩略图网格 + 隐藏输入框 */
+/** 背景包选择器（多选）：缩略图网格 + 隐藏输入框（逗号分隔的多个 id）。
+ *  不勾选=默认卡片；勾选多个=前台 2~3 秒随机轮播。兼容历史单值。 */
 export function bgPickerField(name, value = '') {
-  const cur = bgMap.get(String(value || '')) || null;
+  const ids = backgroundsByIds(value).map((p) => p.id);
+  const chosen = ids.map((id) => bgMap.get(id)).filter(Boolean);
+  const first = chosen[0] || null;
+  const summary = chosen.length === 0
+    ? '不使用背景包'
+    : chosen.length === 1
+      ? escapeHtml(chosen[0].label)
+      : `已选 ${chosen.length} 个 · 随机轮播`;
   return `
-    <div class="bg-picker" data-bg-picker>
+    <div class="bg-picker" data-bg-picker data-multi="1">
       <div class="bg-picker-head">
-        <span class="bg-picker-prev" data-bg-preview>${cur
-          ? `<img src="${escapeHtml(cur.thumb)}" alt="">`
+        <span class="bg-picker-prev" data-bg-preview>${first
+          ? `<img src="${escapeHtml(first.thumb)}" alt="">`
           : '<span class="bg-picker-none">默认</span>'}</span>
         <span class="bg-picker-cur">
-          <b data-bg-label>${cur ? escapeHtml(cur.label) : '不使用背景包'}</b>
-          <i data-bg-code>${cur ? escapeHtml(cur.id) : '默认卡片'}</i>
+          <b data-bg-label>${summary}</b>
+          <i data-bg-code>${ids.length ? escapeHtml(ids.join(',')) : '默认卡片'}</i>
         </span>
       </div>
+      <div class="bg-picker-hint" style="font-size:11px;color:var(--text-3);margin:6px 0 2px">可多选，勾选多个后前台每 2~3 秒随机切换</div>
       <div class="bg-picker-grid" data-bg-grid>
-        <button type="button" class="bg-opt${cur ? '' : ' is-active'}" data-value="">
+        <button type="button" class="bg-opt${chosen.length === 0 ? ' is-active' : ''}" data-value="">
           <span class="bg-opt-ph bg-opt-default"></span><span class="bg-opt-t">默认</span>
         </button>
         ${bgList.map((p) => `
-        <button type="button" class="bg-opt${cur && cur.id === p.id ? ' is-active' : ''}" data-value="${escapeHtml(p.id)}" title="${escapeHtml(p.label)}">
+        <button type="button" class="bg-opt${ids.includes(p.id) ? ' is-active' : ''}" data-value="${escapeHtml(p.id)}" title="${escapeHtml(p.label)}">
           <span class="bg-opt-ph" style="background-image:url('${escapeHtml(p.thumb)}')"></span>
           <span class="bg-opt-t">${escapeHtml(p.label)}</span>
         </button>`).join('')}
       </div>
-      <input type="hidden" data-f="${escapeHtml(name)}" value="${cur ? escapeHtml(cur.id) : ''}">
+      <input type="hidden" data-f="${escapeHtml(name)}" value="${escapeHtml(ids.join(','))}">
     </div>`;
 }
 
-/** 背景包网格：点选后写回隐藏输入框，并更新抬头预览 */
+/** 背景包网格：多选点选写回隐藏输入框（逗号分隔），并更新抬头预览 */
 export function mountBgPicker(root) {
   root.querySelectorAll('[data-bg-picker]').forEach((box) => {
     const hidden = box.querySelector('input[type="hidden"][data-f]');
@@ -307,24 +332,35 @@ export function mountBgPicker(root) {
     const code = box.querySelector('[data-bg-code]');
     if (!hidden || !grid) return;
 
-    const select = (id) => {
-      const p = bgMap.get(id) || null;
-      hidden.value = p ? p.id : '';
-      grid.querySelectorAll('.bg-opt').forEach((b) => b.classList.toggle('is-active', (b.dataset.value || '') === hidden.value));
-      if (p) {
-        prev.innerHTML = `<img src="${escapeHtml(p.thumb)}" alt="">`;
-        label.textContent = p.label;
-        code.textContent = p.id;
-      } else {
-        prev.innerHTML = '<span class="bg-picker-none">默认</span>';
-        label.textContent = '不使用背景包';
-        code.textContent = '默认卡片';
-      }
+    const paint = () => {
+      const ids = hidden.value.split(',').map((s) => String(s || '').trim()).filter(Boolean);
+      const chosen = ids.map((id) => bgMap.get(id)).filter(Boolean);
+      const first = chosen[0] || null;
+      if (first) prev.innerHTML = `<img src="${escapeHtml(first.thumb)}" alt="">`;
+      else prev.innerHTML = '<span class="bg-picker-none">默认</span>';
+      label.textContent = chosen.length === 0 ? '不使用背景包'
+        : chosen.length === 1 ? chosen[0].label : `已选 ${chosen.length} 个 · 随机轮播`;
+      code.textContent = ids.length ? ids.join(',') : '默认卡片';
+      grid.querySelectorAll('.bg-opt').forEach((b) => {
+        const v = b.dataset.value || '';
+        b.classList.toggle('is-active', v === '' ? ids.length === 0 : ids.includes(v));
+      });
     };
     grid.addEventListener('click', (e) => {
       const btn = e.target.closest('.bg-opt');
-      if (btn) select(btn.dataset.value || '');
+      if (!btn) return;
+      const id = btn.dataset.value || '';
+      let ids = hidden.value.split(',').map((s) => String(s || '').trim()).filter(Boolean);
+      if (id === '') {
+        ids = [];
+      } else {
+        // 多选：点过的取消，没点过的追加；「默认」与多选互斥由清空处理
+        ids = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+      }
+      hidden.value = ids.join(',');
+      paint();
     });
+    paint();
   });
 }
 

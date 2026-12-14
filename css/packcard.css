@@ -25,6 +25,28 @@
 }
 .pb-card::after { content: none !important; }        /* 屏蔽旧卡片的径向光斑 */
 
+/* ---------------- 多背景包轮播场景 ---------------- */
+/* 每个场景自带一套 packVars，叠放后靠 .is-active 淡入淡出；
+   舞台 / 暗角 / 白雾都收在场景内，hover 与磁吸规则依旧按 .pb-card 命中。 */
+.pb-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .85s ease, visibility 0s linear .85s;
+  pointer-events: none;
+}
+.pb-scene.is-active {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .85s ease, visibility 0s;
+}
+/* 场景内的舞台与覆盖层沿用原有定位，z-index 相对场景自身 */
+.pb-scene > .pb-stage { z-index: 0; }
+.pb-scene > .pb-scrim { z-index: 1; }
+.pb-scene > .pb-veil { z-index: 2; }
+
 /* ---------------- 舞台 ---------------- */
 .pb-stage {
   position: absolute;

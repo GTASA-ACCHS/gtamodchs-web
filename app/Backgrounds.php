@@ -407,9 +407,18 @@ class Backgrounds
         $old = DB::one('SELECT * FROM background_packs WHERE id = ?', [$id]);
         if (!$old) throw new ApiError('背景包不存在', 404);
 
-        // 分类 / 板块还挂着这个包时先摘掉，避免前台拿到空引用
-        DB::exec('UPDATE resource_categories SET background = \'\' WHERE background = ?', ['c' . $id]);
-        DB::exec('UPDATE boards SET background = \'\' WHERE background = ?', ['c' . $id]);
+        // 分类 / 板块还挂着这个包时先摘掉，避免前台拿到空引用。
+        // background 可能是单值（c3）或多值列表（c1,c3,c7），需逐行从列表里剔除。
+        $tag = 'c' . $id;
+        foreach (['resource_categories', 'boards'] as $table) {
+            foreach (DB::all("SELECT id, background FROM {$table} WHERE background LIKE '%{$tag}%'") as $row) {
+                $parts = function_exists('parse_background_ids')
+                    ? parse_background_ids((string) $row['background'])
+                    : array_filter(array_map('trim', explode(',', (string) $row['background'])), 'strlen');
+                $kept = array_values(array_filter($parts, static fn($x) => $x !== $tag));
+                DB::exec("UPDATE {$table} SET background = ? WHERE id = ?", [implode(',', $kept), $row['id']]);
+            }
+        }
         DB::exec('DELETE FROM background_packs WHERE id = ?', [$id]);
 
         foreach (['bg', 'cut'] as $k) {

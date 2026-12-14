@@ -1012,13 +1012,19 @@ class AdminController
     }
 
     /* ---------------- 分类 / 板块 ---------------- */
-    /** 分类 / 板块的背景包字段：空串表示用默认卡片，非空必须是存在的包 */
+    /** 分类 / 板块的背景包字段：空串=默认卡片；可填多个 id（逗号分隔），逐个校验存在性 */
     private static function bgInput(): string
     {
-        $bg = trim(s_inp('background', 40));
-        if ($bg === '') return '';
-        if (!Backgrounds::exists($bg)) fail('背景包不存在或已停用，请重新选择');
-        return $bg;
+        $raw = trim(s_inp('background', 500));
+        if ($raw === '') return '';
+        $ids = function_exists('parse_background_ids') ? parse_background_ids($raw) : array_filter(array_map('trim', explode(',', $raw)), 'strlen');
+        if (!$ids) return '';
+        $clean = [];
+        foreach ($ids as $id) {
+            if (!Backgrounds::exists($id)) fail('背景包不存在或已停用，请重新选择：' . $id);
+            $clean[] = $id;
+        }
+        return implode(',', $clean);
     }
 
     public static function categories(array $p): void
