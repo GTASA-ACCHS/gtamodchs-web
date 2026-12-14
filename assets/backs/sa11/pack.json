@@ -1,0 +1,25 @@
+{
+  "id": "sa11",
+  "label": "圣安地列斯 · 枪战 · 火拼",
+  "game": "GTA San Andreas",
+  "desc": "GTA 圣安地列斯官方角色封面，鼠标移上人物浮现",
+  "accent": "#a09080",
+  "tone": "#5c534a",
+  "ratio": 1.7778,
+  "bg": {
+    "w640": "bg-640.webp",
+    "w1280": "bg-1280.webp",
+    "thumb": "thumb.webp"
+  },
+  "cut": {
+    "h560": "cut-560.webp",
+    "h900": "cut-900.webp",
+    "left": 46.797,
+    "top": 3.0,
+    "height": 94.0,
+    "origin": "50% 26%"
+  },
+  "veil": 66,
+  "stageTop": 0,
+  "sort": 11
+}

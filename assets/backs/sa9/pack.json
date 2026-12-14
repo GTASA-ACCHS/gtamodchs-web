@@ -1,0 +1,25 @@
+{
+  "id": "sa9",
+  "label": "圣安地列斯 · 街头 · 对决",
+  "game": "GTA San Andreas",
+  "desc": "GTA 圣安地列斯官方角色封面，鼠标移上人物浮现",
+  "accent": "#a0d0d0",
+  "tone": "#5c7878",
+  "ratio": 1.7778,
+  "bg": {
+    "w640": "bg-640.webp",
+    "w1280": "bg-1280.webp",
+    "thumb": "thumb.webp"
+  },
+  "cut": {
+    "h560": "cut-560.webp",
+    "h900": "cut-900.webp",
+    "left": 43.594,
+    "top": 3.0,
+    "height": 94.0,
+    "origin": "50% 26%"
+  },
+  "veil": 66,
+  "stageTop": 0,
+  "sort": 9
+}

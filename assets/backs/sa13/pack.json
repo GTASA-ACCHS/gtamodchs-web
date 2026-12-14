@@ -1,0 +1,25 @@
+{
+  "id": "sa13",
+  "label": "圣安地列斯 · 街头 · 漫步",
+  "game": "GTA San Andreas",
+  "desc": "GTA 圣安地列斯官方角色封面，鼠标移上人物浮现",
+  "accent": "#f0f0c0",
+  "tone": "#8b8b6f",
+  "ratio": 1.7778,
+  "bg": {
+    "w640": "bg-640.webp",
+    "w1280": "bg-1280.webp",
+    "thumb": "thumb.webp"
+  },
+  "cut": {
+    "h560": "cut-560.webp",
+    "h900": "cut-900.webp",
+    "left": 46.719,
+    "top": 3.0,
+    "height": 94.0,
+    "origin": "50% 26%"
+  },
+  "veil": 66,
+  "stageTop": 0,
+  "sort": 13
+}

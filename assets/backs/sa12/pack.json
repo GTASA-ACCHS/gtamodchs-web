@@ -1,0 +1,25 @@
+{
+  "id": "sa12",
+  "label": "圣安地列斯 · 西装 · 精英",
+  "game": "GTA San Andreas",
+  "desc": "GTA 圣安地列斯官方角色封面，鼠标移上人物浮现",
+  "accent": "#d0c0a0",
+  "tone": "#786f5c",
+  "ratio": 1.7778,
+  "bg": {
+    "w640": "bg-640.webp",
+    "w1280": "bg-1280.webp",
+    "thumb": "thumb.webp"
+  },
+  "cut": {
+    "h560": "cut-560.webp",
+    "h900": "cut-900.webp",
+    "left": 60.547,
+    "top": 3.0,
+    "height": 94.0,
+    "origin": "50% 26%"
+  },
+  "veil": 66,
+  "stageTop": 0,
+  "sort": 12
+}
