@@ -223,6 +223,7 @@ CREATE TABLE IF NOT EXISTS likes (
 CREATE TABLE IF NOT EXISTS notifications (
   id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id    INT UNSIGNED NOT NULL,
+  actor_id   INT UNSIGNED NOT NULL DEFAULT 0,
   type       VARCHAR(20) NOT NULL DEFAULT 'system',
   title      VARCHAR(200) NOT NULL,
   content    VARCHAR(500) DEFAULT NULL,
@@ -230,7 +231,18 @@ CREATE TABLE IF NOT EXISTS notifications (
   is_read    TINYINT NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  KEY idx_user (user_id, is_read)
+  KEY idx_user (user_id, is_read),
+  KEY idx_actor (actor_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS follows (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  follower_id INT UNSIGNED NOT NULL,
+  followee_id INT UNSIGNED NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_follow (follower_id, followee_id),
+  KEY idx_follow_followee (followee_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS announcements (

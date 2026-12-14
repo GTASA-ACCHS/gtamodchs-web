@@ -263,6 +263,9 @@ class ForumController
         DB::exec('UPDATE users SET topic_count = topic_count + 1 WHERE id = ?', [(int) $u['id']]);
         add_points((int) $u['id'], pts('topic', 5), '发布主题');
 
+        // 正文里 @ 到的人：标题也算，很多人习惯把 @ 写在标题里
+        notify_mentions($title . "\n" . $content, $u, '/post.html?id=' . $tid);
+
         json_out(['id' => $tid, 'points' => (int) ($GLOBALS['__cfg']['points']['topic'] ?? 5)], 201);
     }
 
@@ -307,14 +310,18 @@ class ForumController
             add_points((int) $u['id'], pts('reply', 2), '回复主题');
 
             if ((int) $t['user_id'] !== (int) $u['id']) {
-                notify((int) $t['user_id'], 'reply', '有人回复了你的帖子', $u['username'] . '：' . mb_substr($content, 0, 50, 'UTF-8'), '/post.html?id=' . $id);
+                notify((int) $t['user_id'], 'reply', '有人回复了你的帖子', $u['username'] . '：' . mb_substr($content, 0, 50, 'UTF-8'), '/post.html?id=' . $id, (int) $u['id']);
             }
+            $repliedOwner = 0;
             if ($replyTo) {
                 $target = DB::one('SELECT user_id FROM replies WHERE id = ?', [$replyTo]);
                 if ($target && (int) $target['user_id'] !== (int) $u['id'] && (int) $target['user_id'] !== (int) $t['user_id']) {
-                    notify((int) $target['user_id'], 'reply', '有人回复了你', $u['username'] . '：' . mb_substr($content, 0, 50, 'UTF-8'), '/post.html?id=' . $id);
+                    notify((int) $target['user_id'], 'reply', '有人回复了你', $u['username'] . '：' . mb_substr($content, 0, 50, 'UTF-8'), '/post.html?id=' . $id, (int) $u['id']);
                 }
+                $repliedOwner = (int) ($target['user_id'] ?? 0);
             }
+            // 正文里 @ 到的人；上面已经因为回复而收到通知的，不重复打扰
+            notify_mentions($content, $u, '/post.html?id=' . $id, [(int) $t['user_id'], $repliedOwner]);
             DB::commit();
         } catch (Throwable $ex) {
             DB::rollback();
@@ -345,7 +352,7 @@ class ForumController
             $liked = true;
             if ((int) $t['user_id'] !== $uid) {
                 add_points((int) $t['user_id'], pts('like', 2), '帖子被点赞');
-                notify((int) $t['user_id'], 'like', '你的帖子收到点赞', $u['username'] . ' 赞了《' . $t['title'] . '》', '/post.html?id=' . $id);
+                notify((int) $t['user_id'], 'like', '你的帖子收到点赞', $u['username'] . ' 赞了《' . $t['title'] . '》', '/post.html?id=' . $id, $uid, true);
             }
         }
         json_out(['liked' => $liked, 'count' => (int) DB::val('SELECT like_count FROM topics WHERE id = ?', [$id])]);
@@ -359,6 +366,7 @@ class ForumController
         $uid = (int) $u['id'];
         $id = (int) ($p['id'] ?? 0);
         if (!DB::val('SELECT 1 FROM replies WHERE id = ?', [$id])) fail('回复不存在', 404);
+        $rp = DB::one('SELECT user_id, topic_id, content FROM replies WHERE id = ?', [$id]);
 
         $exists = DB::one("SELECT id FROM likes WHERE user_id = ? AND target_type = 'reply' AND target_id = ?", [$uid, $id]);
         if ($exists) {
@@ -369,6 +377,18 @@ class ForumController
             DB::insert('likes', ['user_id' => $uid, 'target_type' => 'reply', 'target_id' => $id, 'created_at' => now_str()]);
             DB::exec('UPDATE replies SET like_count = like_count + 1 WHERE id = ?', [$id]);
             $liked = true;
+            // 回复被赞也是「收到的赞」，以前只在帖子上有通知，楼层里的回复一直没人知道被赞了
+            if ($rp && (int) $rp['user_id'] !== $uid) {
+                notify(
+                    (int) $rp['user_id'],
+                    'like',
+                    '你的回复收到点赞',
+                    $u['username'] . ' 赞了你的回复：' . mb_substr((string) $rp['content'], 0, 40, 'UTF-8'),
+                    '/post.html?id=' . (int) $rp['topic_id'],
+                    $uid,
+                    true
+                );
+            }
         }
         json_out(['liked' => $liked, 'count' => (int) DB::val('SELECT like_count FROM replies WHERE id = ?', [$id])]);
     }

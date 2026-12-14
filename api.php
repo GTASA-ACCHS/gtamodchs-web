@@ -55,6 +55,7 @@ require_installed();
 ensure_resource_images_columns();
 ensure_org_schema();
 ensure_background_schema();
+ensure_messages_schema();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，
@@ -127,12 +128,18 @@ Router::post('users/me/avatar', 'UserController::avatar');
 Router::post('users/me/password', 'UserController::password');
 Router::get('users/me/notifications', 'UserController::notifications');
 Router::post('users/me/notifications/read', 'UserController::readNotifications');
+Router::get('users/me/messages', 'UserController::messages');
+Router::post('users/me/messages/read', 'UserController::readMessages');
 Router::get('users/me/points', 'UserController::points');
 Router::get('users/me/favorites', 'UserController::favorites');
 Router::get('users/me/resources', 'UserController::myResources');
 Router::get('users/me/downloads', 'UserController::myDownloads');
 Router::get('users/{username}/resources', 'UserController::userResources');
 Router::get('users/{username}/topics', 'UserController::userTopics');
+Router::get('users/{username}/followers', 'UserController::followers');
+Router::get('users/{username}/following', 'UserController::following');
+Router::post('users/{username}/follow', 'UserController::follow');
+Router::delete('users/{username}/follow', 'UserController::follow');
 Router::get('users/{username}', 'UserController::show');
 
 /* ---------------- 组织（固定路径必须先于 {slug}） ---------------- */

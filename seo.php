@@ -130,7 +130,7 @@ function seo_robots(): void
         '/register.html',
         '/forgot.html',
         '/reset.html',
-        '/notifications.html',
+        '/messages.html',
         '/publish.html',
         '/user.html',
         '/maintenance.html',

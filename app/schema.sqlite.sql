@@ -187,6 +187,7 @@ CREATE TABLE IF NOT EXISTS likes (
 CREATE TABLE IF NOT EXISTS notifications (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id    INTEGER NOT NULL,
+  actor_id   INTEGER NOT NULL DEFAULT 0,
   type       TEXT NOT NULL DEFAULT 'system',
   title      TEXT NOT NULL,
   content    TEXT,
@@ -194,6 +195,18 @@ CREATE TABLE IF NOT EXISTS notifications (
   is_read    INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+CREATE INDEX IF NOT EXISTS idx_notify_user ON notifications (user_id, is_read, id);
+
+CREATE TABLE IF NOT EXISTS follows (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  follower_id INTEGER NOT NULL,
+  followee_id INTEGER NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE (follower_id, followee_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_follow_followee ON follows (followee_id);
 
 CREATE TABLE IF NOT EXISTS announcements (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,

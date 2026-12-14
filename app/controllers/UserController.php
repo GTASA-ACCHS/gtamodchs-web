@@ -41,6 +41,8 @@ class UserController
             ];
         }
 
+        [$followers, $followingCount] = Messages::followCounts($uid);
+
         $out = [
             'id'            => $uid,
             'username'      => $u['username'],
@@ -58,6 +60,11 @@ class UserController
             'likesReceived' => $likesReceived,
             'downloadCount' => $downloads,
             'orgs'          => $orgs,
+            'followers'     => $followers,
+            'followingCount' => $followingCount,
+            'isFollowing'   => ($viewer && (int) $viewer['id'] !== $uid)
+                ? Messages::isFollowing((int) $viewer['id'], $uid)
+                : false,
             'isMe'          => $isMe,
         ];
         if ($isMe || $isAdmin) $out['email'] = $u['email'];
@@ -153,6 +160,129 @@ class UserController
             DB::exec('UPDATE notifications SET is_read = 1 WHERE user_id = ?', [(int) $u['id']]);
         }
         json_out(['ok' => true]);
+    }
+
+    /* ---------------- 消息中心 ---------------- */
+
+    /**
+     * 消息列表。box 决定左侧栏的哪一栏，unread=1 时只看未读。
+     * 一次请求同时带回六个箱子的未读数，省得前端再发一轮。
+     */
+    public static function messages(array $p): void
+    {
+        $u = require_login();
+        $uid = (int) $u['id'];
+        [$page, $size, $offset] = page_params(20, 60);
+        $box = Messages::box($_GET['box'] ?? null);
+        $unreadOnly = !empty($_GET['unread']);
+
+        $total = Messages::total($uid, $box, $unreadOnly);
+
+        $boxes = [];
+        foreach (Messages::BOXES as $key => $label) {
+            $boxes[] = ['key' => $key, 'label' => $label, 'icon' => Messages::ICONS[$key] ?? 'bell'];
+        }
+
+        json_out([
+            'items'    => Messages::rows($uid, $box, $size, $offset, $unreadOnly),
+            'total'    => $total,
+            'page'     => $page,
+            'pageSize' => $size,
+            'pages'    => max(1, (int) ceil($total / $size)),
+            'box'      => $box,
+            'boxes'    => $boxes,
+            'unread'   => Messages::unread($uid),
+        ]);
+    }
+
+    /** 标记已读：{id} 单条；{box} 整箱；都不传就是全部 */
+    public static function readMessages(array $p): void
+    {
+        $u = require_login();
+        $uid = (int) $u['id'];
+        $id = i_inp('id', 0);
+        $box = Messages::box(inp('box') !== null ? (string) inp('box') : 'all');
+
+        $n = Messages::markRead($uid, $id, $box);
+        json_out(['ok' => true, 'changed' => $n, 'unread' => Messages::unread($uid)]);
+    }
+
+    /* ---------------- 关注 ---------------- */
+
+    /**
+     * 关注（POST）/ 取关（DELETE）。
+     * 做成幂等而不是"切换"：双击、网络重试都不会把状态点反。
+     */
+    public static function follow(array $p): void
+    {
+        $me = require_login();
+        $target = self::targetUser((string) ($p['username'] ?? ''));
+        $uid = (int) $me['id'];
+        $tid = (int) $target['id'];
+        $want = ($_SERVER['REQUEST_METHOD'] ?? 'POST') !== 'DELETE';
+
+        if ($uid === $tid) fail('不能关注自己');
+        if (($target['status'] ?? 'active') !== 'active') fail('该账号当前不可关注', 403);
+
+        $exists = (bool) DB::val('SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?', [$uid, $tid]);
+
+        if ($want && !$exists) {
+            DB::insert('follows', [
+                'follower_id' => $uid,
+                'followee_id' => $tid,
+                'created_at'  => now_str(),
+            ]);
+            // 同一个人反复关注不该刷出一串消息
+            notify($tid, 'follow', $me['username'] . ' 关注了你', '点开看看 TA 的主页', '/user.html?u=' . urlencode($me['username']), $uid, true);
+        } elseif (!$want && $exists) {
+            DB::exec('DELETE FROM follows WHERE follower_id = ? AND followee_id = ?', [$uid, $tid]);
+        }
+
+        [$followers, $followingCount] = Messages::followCounts($tid);
+        json_out([
+            'following'      => $want,
+            'followers'      => $followers,
+            'followingCount' => $followingCount,
+        ]);
+    }
+
+    /** 粉丝列表 */
+    public static function followers(array $p): void
+    {
+        require_installed();
+        $target = self::targetUser((string) ($p['username'] ?? ''));
+        [$page, $size, $offset] = page_params(24, 60);
+        $uid = (int) $target['id'];
+        $total = Messages::followTotal($uid, 'followers');
+        json_out([
+            'items' => Messages::followList($uid, 'followers', $size, $offset),
+            'total' => $total, 'page' => $page, 'pageSize' => $size,
+            'pages' => max(1, (int) ceil($total / $size)),
+        ]);
+    }
+
+    /** 关注列表 */
+    public static function following(array $p): void
+    {
+        require_installed();
+        $target = self::targetUser((string) ($p['username'] ?? ''));
+        [$page, $size, $offset] = page_params(24, 60);
+        $uid = (int) $target['id'];
+        $total = Messages::followTotal($uid, 'following');
+        json_out([
+            'items' => Messages::followList($uid, 'following', $size, $offset),
+            'total' => $total, 'page' => $page, 'pageSize' => $size,
+            'pages' => max(1, (int) ceil($total / $size)),
+        ]);
+    }
+
+    private static function targetUser(string $name): array
+    {
+        $name = trim($name);
+        if ($name === '') fail('缺少用户名');
+        $row = DB::one('SELECT id, username, status FROM users WHERE username = ?', [$name]);
+        if (!$row) fail('用户不存在', 404);
+        return $row;
     }
 
     public static function points(array $p): void

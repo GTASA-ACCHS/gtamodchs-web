@@ -246,14 +246,14 @@ function setupDashboard(user) {
           <div class="dash-sub">${levelBadge(user.points)} <span class="dash-points">${fmtNum(user.points)} 积分</span></div>
         </div>
       </div>
-      <a class="dash-head-link" href="notifications.html">消息中心 ${icon('arrowRight', 14)}</a>
+      <a class="dash-head-link" href="messages.html">消息中心 ${icon('arrowRight', 14)}</a>
     </div>
 
     <div class="dash-grid">
       <section class="dash-card dash-notice" aria-labelledby="dash-notice-t">
         <div class="dash-card-head">
           <h2 id="dash-notice-t">${icon('bell', 16)} 最近通知 <span class="dash-unread hidden" id="dash-unread" aria-label="未读通知数">0</span></h2>
-          <a class="dash-more" href="notifications.html">全部 ${icon('arrowRight', 13)}</a>
+          <a class="dash-more" href="messages.html">全部 ${icon('arrowRight', 13)}</a>
         </div>
         <div class="dash-notice-list" id="dash-notices" aria-live="polite"><div class="dash-muted">加载中…</div></div>
       </section>
@@ -308,7 +308,7 @@ async function loadDashNotices() {
       return;
     }
     list.innerHTML = items.map((n) => `
-      <a class="dash-notice-item${n.read ? '' : ' unread'}" href="${escapeHtml(n.link || 'notifications.html')}" data-notice-id="${n.id}">
+      <a class="dash-notice-item${n.read ? '' : ' unread'}" href="${escapeHtml(n.link || 'messages.html')}" data-notice-id="${n.id}">
         <span class="dash-notice-ico">${icon(NOTI_ICONS[n.type] || 'bell', 15)}</span>
         <span class="dash-notice-body"><b>${escapeHtml(n.title)}</b>${n.content ? `<small>${escapeHtml(n.content)}</small>` : ''}</span>
         <time>${timeAgo(n.createdAt)}</time>
@@ -329,7 +329,7 @@ async function loadDashNotices() {
     });
   } catch (err) {
     console.error('[dash] 通知加载失败', err);
-    list.innerHTML = `<div class="dash-muted">通知加载失败，<a href="notifications.html">前往消息中心</a></div>`;
+    list.innerHTML = `<div class="dash-muted">通知加载失败，<a href="messages.html">前往消息中心</a></div>`;
   }
 }
 

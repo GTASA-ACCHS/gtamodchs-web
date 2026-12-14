@@ -1,4 +1,4 @@
-import { get, api, post, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=ebfbed31';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=ebfbed31';
 import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff } from './ui.js?v=ebfbed31';
 
 const $ = (s) => document.querySelector(s);
@@ -62,15 +62,20 @@ function renderShell() {
             <div class="stat"><span class="stat-num">${fmtNum(p.replyCount)}</span><span class="stat-label">回复</span></div>
             <div class="stat"><span class="stat-num" style="color:#fcd34d">${fmtNum(p.points)}</span><span class="stat-label">积分</span></div>
             <div class="stat"><span class="stat-num">${fmtNum(p.likesReceived || 0)}</span><span class="stat-label">获赞</span></div>
+            <div class="stat"><span class="stat-num" id="stat-followers">${fmtNum(p.followers || 0)}</span><span class="stat-label">粉丝</span></div>
           </div>
         </div>
         <div class="stack gap-8 profile-actions">
           ${isSelf ? `
             <button class="btn btn-soft btn-sm" id="edit-profile">编辑资料</button>
             <a class="btn btn-primary btn-sm" href="publish.html">发布资源</a>
-            <a class="btn btn-ghost btn-sm" href="notifications.html">消息通知</a>
+            <a class="btn btn-ghost btn-sm" href="messages.html">消息中心</a>
             ${isStaff(p) ? '<a class="btn btn-ghost btn-sm" href="admin.html">管理后台</a>' : ''}
           ` : `
+            <button class="btn ${p.isFollowing ? 'btn-soft' : 'btn-primary'} btn-sm" id="follow-btn"
+                    data-following="${p.isFollowing ? '1' : '0'}" aria-pressed="${p.isFollowing ? 'true' : 'false'}">
+              ${p.isFollowing ? '已关注' : '+ 关注'}
+            </button>
             <a class="btn btn-ghost btn-sm" href="forum.html?user=${encodeURIComponent(p.username)}">TA 的主题</a>
             <a class="btn btn-soft btn-sm" href="resources.html?q=">浏览资源</a>
           `}
@@ -91,6 +96,7 @@ function renderShell() {
       <button class="tab" data-tab="resources">资源</button>
       <button class="tab" data-tab="topics">主题</button>
       ${isSelf ? `
+        <button class="tab" data-tab="followers">粉丝 / 关注</button>
         <button class="tab" data-tab="favorites">收藏</button>
         <button class="tab" data-tab="downloads">下载记录</button>
         <button class="tab" data-tab="points">积分明细</button>
@@ -116,7 +122,38 @@ function renderShell() {
       if (e.target.closest('#avatar-input')) return;
       $('#avatar-input').click();
     });
+  } else {
+    bindFollowButton();
   }
+}
+
+/* 关注 / 取关：接口幂等，按钮按当前状态调用 POST 或 DELETE */
+function bindFollowButton() {
+  const btn = $('#follow-btn');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const following = btn.dataset.following === '1';
+    const path = `/api/users/${encodeURIComponent(profile.username)}/follow`;
+    btn.disabled = true;
+    try {
+      const r = following ? await del(path) : await post(path, {});
+      btn.dataset.following = r.following ? '1' : '0';
+      btn.setAttribute('aria-pressed', r.following ? 'true' : 'false');
+      btn.textContent = r.following ? '已关注' : '+ 关注';
+      btn.classList.toggle('btn-primary', !r.following);
+      btn.classList.toggle('btn-soft', r.following);
+      profile.followers = r.followers;
+      profile.followingCount = r.followingCount;
+      profile.isFollowing = r.following;
+      const stat = $('#stat-followers');
+      if (stat) stat.textContent = fmtNum(r.followers);
+      toast(r.following ? '已关注，TA 的新动态会出现在消息中心' : '已取消关注', 'success');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
 }
 
 /* ---------------- Tabs ---------------- */
@@ -124,7 +161,7 @@ async function loadTab(tab) {
   const host = $('#tab-content');
   host.innerHTML = `<div class="card card-pad"><div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div><div class="skeleton" style="height:12px;width:80%"></div></div>`;
 
-  if (!['resources', 'topics', 'favorites', 'downloads', 'points', 'orgs', 'settings'].includes(tab)) tab = 'resources';
+  if (!['resources', 'topics', 'followers', 'favorites', 'downloads', 'points', 'orgs', 'settings'].includes(tab)) tab = 'resources';
   if (!isSelf && !['resources', 'topics'].includes(tab)) tab = 'resources';
 
   try {
@@ -154,6 +191,27 @@ async function loadTab(tab) {
           </div>
           <div class="topic-stats"><b>${fmtNum(t.views)}</b><span>浏览</span></div>
         </a>`).join('')}</div></div>`;
+      return;
+    }
+
+    if (tab === 'followers') {
+      const u = encodeURIComponent(profile.username);
+      const [fs, fg] = await Promise.all([
+        get(`/api/users/${u}/followers?pageSize=24`),
+        get(`/api/users/${u}/following?pageSize=24`),
+      ]);
+      const card = (title, list, tip) => `<div class="card card-pad">
+        <div style="font-weight:650;margin-bottom:12px">${title}
+          <span class="text-3" style="font-size:12px;font-weight:400">${list.length} 人</span></div>
+        ${list.length ? `<div class="row gap-8 wrap">${list.map((p) => `
+          <a class="org-chip" href="user.html?u=${encodeURIComponent(p.username)}">
+            ${avatarHtml(p, 'sm')}<span>${escapeHtml(p.username)}</span><em>Lv${Number(p.level?.lv) || 1}</em>
+          </a>`).join('')}</div>` : `<div class="text-3" style="font-size:12.5px">${tip}</div>`}
+      </div>`;
+      host.innerHTML = `<div class="stack gap-12">
+        ${card('粉丝', fs.items || [], '还没有人关注你')}
+        ${card('正在关注', fg.items || [], '你还没有关注别人')}
+      </div>`;
       return;
     }
 

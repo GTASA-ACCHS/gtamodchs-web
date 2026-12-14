@@ -21,6 +21,7 @@ require_once ROOT . '/app/Theme.php';
 require_once ROOT . '/app/Assets.php';
 require_once ROOT . '/app/Icons.php';
 require_once ROOT . '/app/Backgrounds.php';
+require_once ROOT . '/app/Messages.php';
 require_once ROOT . '/app/Orgs.php';
 
 // ---------- 配置 ----------
@@ -143,6 +144,12 @@ function ensure_background_schema(): void
     } catch (Throwable $e) {
         app_log('ensure_background_schema failed: ' . $e->getMessage());
     }
+}
+
+/** 老库升级：消息中心（follows 表 + notifications.actor_id） */
+function ensure_messages_schema(): void
+{
+    Messages::ensureSchema();
 }
 
 /** 站点基础信息 */
