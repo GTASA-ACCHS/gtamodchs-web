@@ -48,9 +48,19 @@ ErrorDocument 404 /404.html
   ExpiresByType font/woff2               "access plus 30 days"
 </IfModule>
 
+# css/js 引用都带内容指纹（?v=xxxxxxxx，部署时由 app/AssetStamp.php 写入），
+# 带版本的资源可以放心长缓存；万一手工上传漏了打指纹，没有 ?v= 的仍按不缓存处理。
+<IfModule mod_setenvif.c>
+  SetEnvIfNoCase Query_String "(^|&)v=[0-9a-zA-Z]+" asset_versioned
+</IfModule>
+
 <IfModule mod_headers.c>
-  <FilesMatch "\.(html|js|css)$">
+  <FilesMatch "\.html$">
     Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "public, max-age=31536000, immutable" env=asset_versioned
+    Header set Cache-Control "no-cache, must-revalidate" env=!asset_versioned
   </FilesMatch>
 </IfModule>
 

@@ -147,6 +147,19 @@ if ($result === null || !$result['ok']) {
     $result = $zipResult;
 }
 
+// 2.5) 给 css/js 引用打内容指纹：内容变了 URL 就变，浏览器与 CDN 的旧缓存自动失效
+$assetVer = '';
+if ($result['ok']) {
+    try {
+        require_once $ROOT . '/app/AssetStamp.php';
+        [, , $assetVer] = stamp_assets($ROOT);
+    } catch (Throwable $e) {
+        // 打指纹失败不影响部署本身，只是用户可能需要强制刷新一次
+        $assetVer = '';
+        app_log('stamp assets failed: ' . $e->getMessage());
+    }
+}
+
 // 3) 部署后自检，失败自动回滚
 if ($result['ok'] && $backupOk) {
     usleep(300000);
@@ -161,6 +174,7 @@ if ($result['ok'] && $backupOk) {
 
 $msg = $result['ok']
     ? '部署成功' . (isset($result['files']) ? "，更新 {$result['files']} 个文件" : '')
+      . ($assetVer !== '' ? "，资源版本 {$assetVer}" : '')
     : '部署失败：' . ($result['error'] ?? '未知错误');
 
 record($stateFile, $state, [
@@ -285,6 +299,11 @@ function restore_from(string $root, string $backupDir): int
 /** 用 git pull 更新（服务器有 .git 且能执行命令时） */
 function deploy_by_git(string $root): array
 {
+    // 上一次部署会给 css/js 引用打内容指纹（改写 html/js），工作区因此变脏；
+    // 部署目标以仓库为准，先丢弃这些本地改动，否则 git pull 会因冲突失败。
+    // 只影响被跟踪的文件，config/config.php、uploads/ 都是忽略项，不会被碰。
+    exec('git -C ' . escapeshellarg($root) . ' checkout -- . 2>&1', $ignored, $ignoredCode);
+
     exec('git -C ' . escapeshellarg($root) . ' pull 2>&1', $out, $code);
     $text = trim(implode("\n", $out));
     return [
