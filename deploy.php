@@ -72,7 +72,8 @@ function deploy_settings(array $cfg): array
         $driver = $db['driver'] ?? 'sqlite';
 
         if ($driver === 'sqlite') {
-            $pdo = new PDO('sqlite:' . ($db['path'] ?? dirname(__DIR__) . '/storage/nebula.db'));
+            // 根目录部署时数据库就在本层 storage/ 下，用 __DIR__ 而不是 dirname(__DIR__)
+            $pdo = new PDO('sqlite:' . ($db['path'] ?? __DIR__ . '/storage/nebula.db'));
         } else {
             $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=%s',
                 $db['host'] ?? '127.0.0.1', (int) ($db['port'] ?? 3306),
@@ -209,7 +210,7 @@ if ($result['ok']) {
             record($stateFile, $state, ['action' => 'deploy', 'ok' => false, 'message' => $msg, 'files' => $result['files'] ?? 0]);
             out(500, ['ok' => false, 'error' => $msg, 'rolledBack' => true]);
         }
-        if (!empty($health['skipped'])) {
+        if (!empty($health['skipped']) && $health['error'] !== '') {
             $result['warn'] = trim(($result['warn'] ?? '') . ' ' . $health['error']);
         }
     }
@@ -284,10 +285,15 @@ function backup_code(string $root, string $id): ?string
         foreach ($skip as $s) {
             if ($rel === $s || str_starts_with($rel, $s . '/')) continue 2;
         }
-        // 只备份代码类文件，别把数据库副本也拷进去
+        // 只备份"代码 + 静态资源"，别把数据库副本和上传文件也拷进去。
+        // 图片 / 字体必须在内：背景包、主题图标都是 webp/png，漏了就回滚不回去。
         if ($f->isFile()) {
             $ext = strtolower(pathinfo($rel, PATHINFO_EXTENSION));
-            if (!in_array($ext, ['php', 'html', 'js', 'css', 'json', 'md', 'txt', 'svg', 'htaccess'], true)) continue;
+            if (!in_array($ext, [
+                'php', 'html', 'htm', 'js', 'css', 'json', 'md', 'txt', 'svg', 'htaccess',
+                'webp', 'png', 'jpg', 'jpeg', 'gif', 'ico', 'avif',
+                'woff', 'woff2', 'ttf', 'otf', 'map',
+            ], true)) continue;
             $dest = $dir . '/' . $rel;
             @mkdir(dirname($dest), 0755, true);
             @copy($f->getPathname(), $dest);
@@ -484,7 +490,8 @@ function health_check(string $root): array
     // 而且有些主机连站内自请求都拦（正是 403 的来源）。语法自检已经覆盖"推错代码"这个风险，
     // 所以直调模式跳过 HTTP 自检，只在结果里记一句。
     if (defined('DEPLOY_INLINE')) {
-        return ['ok' => true, 'skipped' => true, 'error' => '后台直调，已用 PHP 语法自检替代接口自检'];
+        // 直调模式的跳过是正常行为，不算警告：不填 error，免得成功提示后面挂个括号
+        return ['ok' => true, 'skipped' => true, 'error' => ''];
     }
 
     $scheme = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
