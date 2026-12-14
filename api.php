@@ -52,6 +52,7 @@ if (str_starts_with($path, 'install/')) {
 
 require_installed();
 ensure_resource_images_columns();
+ensure_org_schema();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，

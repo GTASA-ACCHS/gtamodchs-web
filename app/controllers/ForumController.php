@@ -7,15 +7,17 @@ class ForumController
     private static function topicSelect(): string
     {
         // 组织署名：组织正常（active）时带出，停用/解散后自动回落成个人署名
+        // 组织表未就绪时退化成纯个人署名，不影响论坛本身可用
+        $orgCols = Orgs::orgCols();
+        $orgJoin = Orgs::join('t');
         return "SELECT t.*, u.username AS author_username, u.avatar AS author_avatar, u.role AS author_role,
                        u.points AS author_points, u.signature AS author_signature,
                        b.name AS board_name, b.slug AS board_slug, b.icon AS board_icon, b.color AS board_color,
-                       o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar,
-                       o.color AS org_color, o.kind AS org_kind
+                       {$orgCols}
                 FROM topics t
                 JOIN boards b ON b.id = t.board_id
                 LEFT JOIN users u ON u.id = t.user_id
-                LEFT JOIN orgs o ON o.id = t.org_id AND o.status = 'active'";
+                {$orgJoin}";
     }
 
     /** 主题结构：列表 / 详情 / 组织主页共用同一套字段 */

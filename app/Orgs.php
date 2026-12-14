@@ -24,6 +24,28 @@ class Orgs
 
     public const ROLES = ['owner', 'admin', 'member'];
 
+    /**
+     * 组织表是否就绪。建表/补列失败时整站降级成「没有组织」，
+     * 而不是让所有带 orgs 联表的查询把首页、资源库、论坛一起带崩。
+     */
+    private static bool $ready = false;
+
+    public static function ready(): bool { return self::$ready; }
+
+    /** 内容查询的组织联表片段；未就绪时返回空串，查询退化成个人署名 */
+    public static function join(string $alias): string
+    {
+        return self::$ready ? "LEFT JOIN orgs o ON o.id = {$alias}.org_id AND o.status = 'active'" : '';
+    }
+
+    /** 与 join() 配套的组织字段；未就绪时给出同名 NULL 列，map() 里的 empty() 判断照常成立 */
+    public static function orgCols(): string
+    {
+        return self::$ready
+            ? 'o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar, o.color AS org_color, o.kind AS org_kind'
+            : 'NULL AS org_name, NULL AS org_slug, NULL AS org_avatar, NULL AS org_color, NULL AS org_kind';
+    }
+
     public const STATUS_LABEL = [
         'pending'   => '待审核',
         'active'    => '已认证',
@@ -129,6 +151,12 @@ class Orgs
             // 内容归属：老库补列（新库 schema.sql 里已有）
             self::ensureColumn('resources', 'org_id', $driver === 'sqlite' ? 'INTEGER' : 'INT UNSIGNED NULL');
             self::ensureColumn('topics', 'org_id', $driver === 'sqlite' ? 'INTEGER' : 'INT UNSIGNED NULL');
+
+            // 补列可能因库权限失败，这里再确认一次；不通过就不启用组织署名，
+            // 让内容查询退化成个人署名，而不是整站 500
+            DB::conn()->query('SELECT org_id FROM resources LIMIT 1');
+            DB::conn()->query('SELECT org_id FROM topics LIMIT 1');
+            self::$ready = true;
         } catch (Throwable $t) {
             app_log('orgs ensure failed: ' . $t->getMessage());
         }

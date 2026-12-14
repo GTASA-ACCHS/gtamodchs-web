@@ -41,15 +41,17 @@ class ResourceController
     private static function baseSelect(): string
     {
         // 组织署名的内容：org 仅在组织正常（active）时带出，组织被停用/解散后自动回落到个人署名
+        // 组织表未就绪时 Orgs::join() 返回空、orgCols() 返回同名 NULL，查询退化成纯个人署名
+        $orgCols = Orgs::orgCols();
+        $orgJoin = Orgs::join('r');
         return "SELECT r.*, c.name AS cat_name, c.slug AS cat_slug, c.icon AS cat_icon, c.color AS cat_color,
                        u.username AS author_username, u.avatar AS author_avatar, u.role AS author_role,
                        u.points AS author_points, u.signature AS author_signature,
-                       o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar,
-                       o.color AS org_color, o.kind AS org_kind
+                       {$orgCols}
                 FROM resources r
                 JOIN resource_categories c ON c.id = r.category_id
                 LEFT JOIN users u ON u.id = r.user_id
-                LEFT JOIN orgs o ON o.id = r.org_id AND o.status = 'active'";
+                {$orgJoin}";
     }
 
     public static function map($r, ?array $viewer = null): array

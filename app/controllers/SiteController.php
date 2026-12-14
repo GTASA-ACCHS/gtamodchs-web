@@ -25,6 +25,10 @@ class SiteController
     /** 首页聚合数据 */
     public static function overview(array $p): void
     {
+        // 组织表未就绪时 orgCols 给 NULL 列、orgJoin* 为空串，五条首页查询照常返回
+        $orgCols = Orgs::orgCols();
+        $orgJoinR = Orgs::join('r');
+        $orgJoinT = Orgs::join('t');
         require_installed();
 
         $stats = [
@@ -47,11 +51,11 @@ class SiteController
         $featuredRows = DB::all(
             "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon, c.color AS cat_color,
                     u.username, u.avatar,
-                    o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar, o.color AS org_color, o.kind AS org_kind
+                    {$orgCols}
              FROM resources r
              JOIN resource_categories c ON c.id = r.category_id
              LEFT JOIN users u ON u.id = r.user_id
-             LEFT JOIN orgs o ON o.id = r.org_id AND o.status = 'active'
+             {$orgJoinR}
              WHERE r.status = 'approved' AND r.is_featured = 1
              ORDER BY r.download_count DESC LIMIT 3"
         );
@@ -72,11 +76,11 @@ class SiteController
 
         $latestRows = DB::all(
             "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon, c.color AS cat_color, u.username, u.avatar,
-                    o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar, o.color AS org_color, o.kind AS org_kind
+                    {$orgCols}
              FROM resources r
              JOIN resource_categories c ON c.id = r.category_id
              LEFT JOIN users u ON u.id = r.user_id
-             LEFT JOIN orgs o ON o.id = r.org_id AND o.status = 'active'
+             {$orgJoinR}
              WHERE r.status = 'approved'
              ORDER BY r.created_at DESC LIMIT 9"
         );
@@ -105,11 +109,11 @@ class SiteController
                     COALESCE(t.last_reply_at, t.created_at) AS at,
                     b.name AS board_name, b.icon AS board_icon, b.color AS board_color,
                     u.username, u.avatar,
-                    o.name AS org_name, o.slug AS org_slug, o.avatar AS org_avatar, o.color AS org_color, o.kind AS org_kind
+                    {$orgCols}
              FROM topics t
              JOIN boards b ON b.id = t.board_id
              LEFT JOIN users u ON u.id = t.user_id
-             LEFT JOIN orgs o ON o.id = t.org_id AND o.status = 'active'
+             {$orgJoinT}
              WHERE t.status = 'published'
              ORDER BY COALESCE(t.last_reply_at, t.created_at) DESC LIMIT 8"
         );

@@ -95,6 +95,24 @@ function ensure_resource_images_columns(): void
     }
 }
 
+/**
+ * 老库升级：组织表与内容归属列（v2.0 组织账号）
+ * 必须在任何内容查询之前执行 —— 首页/资源库/论坛都会 LEFT JOIN orgs，
+ * 表不存在会直接 500（生产 debug 关闭时就是「服务器开小差了」）。
+ * 失败时 Orgs::ready() 为 false，相关查询自动退化成个人署名。
+ */
+function ensure_org_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        Orgs::ensureSchema();
+    } catch (Throwable $e) {
+        app_log('ensure_org_schema failed: ' . $e->getMessage());
+    }
+}
+
 /** 站点基础信息 */
 function site_meta(): array
 {

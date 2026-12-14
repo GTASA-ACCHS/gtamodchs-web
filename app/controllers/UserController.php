@@ -18,7 +18,8 @@ class UserController
         $isAdmin = $viewer && $viewer['role'] === 'admin';
 
         // 所属组织：个人主页上「组织身份」与个人身份的区别所在
-        $orgRows = DB::all(
+        // 组织表未就绪（老库迁移失败）时直接跳过，个人主页仍能打开
+        $orgRows = !Orgs::ready() ? [] : DB::all(
             "SELECT o.slug, o.name, o.avatar, o.color, o.kind, m.role, m.title
              FROM org_members m JOIN orgs o ON o.id = m.org_id
              WHERE m.user_id = ? AND m.status = 'active' AND o.status = 'active'
@@ -222,10 +223,12 @@ class UserController
         [$page, $size, $offset] = page_params(12, 60);
         $uid = (int) $u['id'];
         $total = (int) DB::val('SELECT COUNT(*) FROM resources WHERE user_id = ?', [$uid]);
+        $orgCols = Orgs::orgCols();
+        $orgJoin = Orgs::join('r');
         $rows = DB::all(
-            "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon, o.name AS org_name, o.slug AS org_slug
+            "SELECT r.*, c.name AS cat_name, c.icon AS cat_icon, {$orgCols}
              FROM resources r JOIN resource_categories c ON c.id = r.category_id
-             LEFT JOIN orgs o ON o.id = r.org_id AND o.status = 'active'
+             {$orgJoin}
              WHERE r.user_id = ? ORDER BY r.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
             [$uid]
         );
