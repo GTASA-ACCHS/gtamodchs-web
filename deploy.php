@@ -648,8 +648,19 @@ function deploy_by_zip(string $root, array $repo): array
             static $lastAt = 0.0, $lastPct = -1;
             $now = microtime(true);
             if ($lastAt <= 0.0) $lastAt = $now;             // 首次回调不判定"卡住"
-            $pct = $dlTotal > 0 ? (int) floor($dlNow * 100 / $dlTotal) : -1;
-            $done = $dlTotal > 0 && $dlNow >= $dlTotal;
+
+            // 服务器没给 Content-Length（GitHub 的 zipball 就是 chunked），算不出百分比，
+            // 就报已收到的量 —— 至少能看出在动、动了多少。
+            if ($dlTotal <= 0) {
+                if ($now - $lastAt >= 1.5) {
+                    $lastAt = $now;
+                    dlog('已下载 ' . fmt_bytes($dlNow) . '（服务器未给总大小）', 'info', 30);
+                }
+                return 0;
+            }
+
+            $pct  = (int) floor($dlNow * 100 / $dlTotal);
+            $done = $dlNow >= $dlTotal;
 
             if ($pct === $lastPct && $done) return 0;              // 100% 只记一次
             if ($pct === $lastPct) {
@@ -657,23 +668,19 @@ function deploy_by_zip(string $root, array $repo): array
                 $idle = $now - $lastAt;
                 if ($idle >= 5) {
                     $lastAt = $now;
-                    dlog('下载没有新数据（已等待 ' . (int) round($idle) . ' 秒），可能在等服务器响应',
-                        'warn', 26 + (int) round(max(0, $pct) * 0.28));
+                    dlog('下载没有新数据（已等待 ' . (int) round($idle) . ' 秒，已收到 ' . fmt_bytes($dlNow) . '），'
+                        . '可能在等服务器响应', 'warn', 26 + (int) round($pct * 0.28));
                 }
                 return 0;
             }
-            $jump = $pct >= 0 && ($lastPct < 0 || intdiv($pct, 10) !== intdiv($lastPct, 10));
+
+            $jump = $lastPct < 0 || intdiv($pct, 10) !== intdiv($lastPct, 10);
             if (!$jump && $now - $lastAt < 1.5) return 0;
 
             $lastAt = $now;
             $lastPct = $pct;
-            dlog(
-                $pct >= 0
-                    ? sprintf('下载中 %d%%（%s / %s）', $pct, fmt_bytes($dlNow), fmt_bytes($dlTotal))
-                    : '下载中…（服务器未给出总大小）',
-                'info',
-                26 + (int) round(max(0, $pct) * 0.28)      // 26% → 54%
-            );
+            dlog(sprintf('下载中 %d%%（%s / %s）', $pct, fmt_bytes($dlNow), fmt_bytes($dlTotal)),
+                'info', 26 + (int) round($pct * 0.28));            // 26% → 54%
             return 0;
         },
     ]);
