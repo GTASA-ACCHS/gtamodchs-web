@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=be9df6d9';
-import { getMe, avatarHtml, orgAvatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=be9df6d9';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=cabc209d';
+import { getMe, avatarHtml, orgAvatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=cabc209d';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=be9df6d9')
+import('./mode-toggle.js?v=cabc209d')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -1871,6 +1871,7 @@ function packAdminCard(p) {
         <code>${escapeHtml(p.id)}</code>
         <span>${Number(p.ratio).toFixed(2)}:1</span>
         <span>${p.cut ? '含人物' : '纯背景'}</span>
+        ${p.needsAlign ? '<span class="bgc-warn" title="抠像是紧裁的，left / top / height 还是默认值，人物会和整图对不上">人物未对齐</span>' : ''}
         ${off ? '<span class="bgc-off">已停用</span>' : ''}
       </div>
       <div class="bgc-ops">

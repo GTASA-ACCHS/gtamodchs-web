@@ -79,6 +79,8 @@
 .bgc-meta { display: flex; flex-wrap: wrap; gap: 4px 9px; font-size: 11px; color: var(--text-3); }
 .bgc-meta code { font-family: var(--mono); font-size: 10.5px; color: var(--text-2); }
 .bgc-off { color: var(--text-red); }
+.bgc-warn { color: #c98a1a; }
+html[data-mode="dark"] .bgc-warn { color: #e5b25d; }
 .bgc-ops { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
 .bgc-ro { font-size: 11px; color: var(--text-3); }
 

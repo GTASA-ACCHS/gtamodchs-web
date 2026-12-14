@@ -261,11 +261,14 @@ class Backgrounds
         $h    = (float) $r['cut_h'];
 
         // 老数据兜底：同画布抠像被存成了默认 50 / 0 / 100，读到就纠正（前端立刻正位）
-        if ($cut !== '' && self::untouched($left, $top, $h) && self::isSameCanvas($bg, $cut)) {
+        $sameCanvas = $cut !== '' && self::isSameCanvas($bg, $cut);
+        if ($cut !== '' && self::untouched($left, $top, $h) && $sameCanvas) {
             $left = 0.0;
             $top  = 0.0;
             $h    = 100.0;
         }
+        // 紧裁人物却还留着默认值：位置其实没调过，后台标出来提醒站长去拖一下
+        $needsAlign = $cut !== '' && !$sameCanvas && self::untouched($left, $top, $h);
 
         return [
             'id'       => 'c' . (int) $r['id'],
@@ -290,6 +293,7 @@ class Backgrounds
             'veil'     => (int) $r['veil'],
             'sort'     => (int) $r['sort'],
             'enabled'  => (int) $r['enabled'],
+            'needsAlign' => $needsAlign,
         ];
     }
 
