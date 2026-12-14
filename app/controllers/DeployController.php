@@ -22,7 +22,8 @@ class DeployController
             'secret'   => $secret !== '',
         ];
 
-        $remote = $secret === '' ? null : self::call('action=status');
+        // 通道自检只探测状态，超时给短一点，别让后台页面一直转圈
+        $remote = $secret === '' ? null : self::call('action=status', 8);
         $stateFile = ROOT . '/storage/deploy-state.json';
         $state = is_file($stateFile)
             ? (json_decode((string) @file_get_contents($stateFile), true) ?: [])
@@ -89,7 +90,7 @@ class DeployController
         json_out($r, ($r['ok'] ?? false) ? 200 : 400);
     }
 
-    /** 内部调用 deploy.php（本机请求，带密钥） */
+    /** 内部调用 deploy.php（站内请求，带密钥） */
     private static function call(string $query, int $timeout = 20): ?array
     {
         $secret = (string) Settings::get('deploy.secret', '');
@@ -97,30 +98,125 @@ class DeployController
 
         if (!is_file(ROOT . '/deploy.php')) return null;
 
-        $url = site_base_url() . '/deploy.php?key=' . urlencode($secret);
-        if ($query !== '') $url .= '&' . $query;
+        $qs = 'key=' . urlencode($secret) . ($query !== '' ? '&' . $query : '');
+        $base = site_base_url();
+        $url  = $base . '/deploy.php?' . $qs;
+
+        $first = self::fetch($url, $timeout);
+        if ($first['data'] !== null) return $first['data'];
+
+        // 站内自请求被主机防火墙 / CDN 挡下（大量虚拟主机对非浏览器来源直接回 403）时，
+        // 改走本机回环再试一次：请求路径相同，只是 Host 头保持原域名。
+        // 只在 401/403 时回退，避免「已执行但响应异常」的请求被重复跑一遍。
+        if ($first['code'] === 401 || $first['code'] === 403) {
+            foreach (self::loopback($base, $qs) as $alt) {
+                if ($alt === $url) continue;
+                $r = self::fetch($alt, $timeout, true);
+                if ($r['data'] !== null) return $r['data'];
+            }
+        }
+
+        if ($first['code'] === 0 && $first['snippet'] !== '') {
+            app_log('deploy call failed: ' . $first['snippet']);
+            return null;                                  // 连不上：交给上层报"无法访问"
+        }
+
+        $hint = $first['code'] === 401 || $first['code'] === 403
+            ? '。这个状态码来自 Web 服务器或防火墙，不是 deploy.php 输出的：'
+              . '常见的拦截点是主机的「网站防火墙 / 防跨站」，以及 CDN 对回源请求的限制。'
+              . '可以在服务器上直接跑 curl 访问同一条 URL 验证，或在主机面板把本站 URL 加入放行。'
+            : '';
+        $snippet = $first['snippet'] !== '' ? '，返回：' . rtrim($first['snippet'], '。. ') : '';
+        app_log('deploy call failed: HTTP ' . $first['code'] . ' ' . $snippet);
+
+        return [
+            'ok'    => false,
+            'error' => 'deploy.php 返回了非 JSON 内容（HTTP ' . $first['code'] . '）' . $snippet . $hint,
+        ];
+    }
+
+    /** 发一次请求，data 为解析出的 JSON（解析不出来是 null） */
+    private static function fetch(string $url, int $timeout, bool $keepHost = false): array
+    {
+        $headers = ['Accept: application/json, text/plain, */*', 'Cache-Control: no-cache'];
+        // 部分主机的防盗链 / 防跨站会拒绝没有 Referer 的请求
+        $headers[] = 'Referer: ' . site_base_url() . '/';
+        if ($keepHost) {
+            $h = parse_url($url, PHP_URL_HOST);
+            $host = (string) parse_url(site_base_url(), PHP_URL_HOST);
+            if ($host !== '' && $h !== $host) $headers[] = 'Host: ' . $host;
+        }
 
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT        => $timeout,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS      => 3,
             CURLOPT_SSL_VERIFYPEER => false,   // 自签证书的站点也能用
             CURLOPT_SSL_VERIFYHOST => 0,
+            // 默认 UA 是 curl/x.y，很多 WAF 会直接拒绝
+            CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                                    . '(KHTML, like Gecko) Chrome/122.0 Safari/537.36',
+            CURLOPT_HTTPHEADER     => $headers,
         ]);
         $body = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $err  = curl_error($ch);
+        $err  = (string) curl_error($ch);
         curl_close($ch);
 
         if ($body === false) {
-            app_log('deploy call failed: ' . $err);
-            return null;
+            return ['data' => null, 'code' => 0, 'snippet' => $err];
         }
 
-        $data = json_decode((string) $body, true);
-        if (!is_array($data)) {
-            return ['ok' => false, 'error' => 'deploy.php 返回了非 JSON 内容（HTTP ' . $code . '）'];
+        $data = self::parseJson((string) $body);
+        return [
+            'data'    => $data,
+            'code'    => $code,
+            'snippet' => $data === null ? self::snippet((string) $body) : '',
+        ];
+    }
+
+    /** 本机回环地址（http/https 各一条，端口与路径都跟着原站点走） */
+    private static function loopback(string $base, string $qs): array
+    {
+        $path = rtrim((string) parse_url($base, PHP_URL_PATH), '/');
+        $port = parse_url($base, PHP_URL_PORT);
+        $port = $port ? ':' . (int) $port : '';
+        return [
+            'http://127.0.0.1' . $port . $path . '/deploy.php?' . $qs,
+            'https://127.0.0.1' . $port . $path . '/deploy.php?' . $qs,
+        ];
+    }
+
+    /** 解析 JSON：容忍前面混进来的 BOM / warning / 空白 */
+    private static function parseJson(string $body): ?array
+    {
+        if (str_starts_with($body, "\xEF\xBB\xBF")) $body = substr($body, 3);
+
+        $direct = json_decode(trim($body), true);
+        if (is_array($direct)) return $direct;
+
+        // 前置了 notices / warning 时，从第一个 { 截到最后一个 } 再试一次
+        $a = strpos($body, '{');
+        $b = strrpos($body, '}');
+        if ($a !== false && $b !== false && $b > $a) {
+            $retry = json_decode(substr($body, $a, $b - $a + 1), true);
+            if (is_array($retry)) return $retry;
         }
-        return $data;
+        return null;
+    }
+
+    /** 把非 JSON 响应压成一句可读的提示（去标签、压空白、截断） */
+    private static function snippet(string $body): string
+    {
+        $t = (string) preg_replace('/<(script|style)[^>]*>.*?<\/\1>/is', ' ', $body);
+        $t = strip_tags($t);
+        $t = html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $t = trim((string) preg_replace('/\s+/u', ' ', $t));
+        if ($t === '') {
+            $t = trim((string) preg_replace('/\s+/', ' ', $body));
+        }
+        return mb_substr($t, 0, 200, 'UTF-8');
     }
 }

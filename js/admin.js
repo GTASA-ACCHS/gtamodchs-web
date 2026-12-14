@@ -3471,6 +3471,33 @@ async function renderDeploy() {
     </div>
 
     <div class="admin-section" style="margin-top:18px">
+      <div class="admin-card-title"><span class="bar"></span>部署通道</div>
+      ${d.remote === null ? `
+        <div class="text-3" style="font-size:12.5px;line-height:1.85">
+          ${secret ? 'deploy.php 没有响应（连接超时或被防火墙丢弃）。' : '还没有部署密钥，deploy.php 暂时无法自检。'}
+          生成密钥后再刷新本页就会显示通道状态。
+        </div>` : d.remote.ok === false ? `
+        <div class="tips-box" style="background:rgba(251,113,133,.06);border-color:rgba(251,113,133,.28);color:var(--text-red)">
+          <div>
+            <b>后台连不上 deploy.php</b>
+            <div style="margin-top:6px;font-size:12.5px;line-height:1.9">${escapeHtml(d.remote.error || '未知原因')}</div>
+            <div style="margin-top:8px;font-size:12px;line-height:1.9;color:var(--text-3)">
+              可以按这个顺序排除：① 用浏览器直接打开下面的 Webhook 地址，看是否返回一段 JSON；
+              ② 主机面板里关掉「网站防火墙 / 防跨站攻击」再试；
+              ③ 站点套了 CDN 时，把回源请求放行或临时关闭该域名在 CDN 上的安全策略。
+            </div>
+          </div>
+        </div>` : `
+        <div class="row gap-12 wrap" style="align-items:center">
+          <span class="tag tag-green" style="font-size:11px">${icon('check', 12)} 通道正常</span>
+          <span class="text-3" style="font-size:12px">
+            deploy.php v${escapeHtml(d.remote.version || '')} · ${escapeHtml(d.remote.git || '')}
+            ${d.remote.zip === false ? ' · 缺 ZipArchive' : ''}
+          </span>
+        </div>`}
+    </div>
+
+    <div class="admin-section" style="margin-top:18px">
       <div class="admin-card-title"><span class="bar"></span>代码仓库</div>
       <div class="set-row">
         <label>平台</label>

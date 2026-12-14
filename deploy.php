@@ -14,7 +14,7 @@
  */
 declare(strict_types=1);
 
-const DEPLOY_VERSION = '1.5.0';
+const DEPLOY_VERSION = '1.6.0';
 const BACKUP_KEEP = 8;                     // 保留最近几次备份
 const SKIP_PREFIX = ['config/', 'storage/', 'uploads/', '.git/', 'tools/', 'node_modules/'];
 
@@ -161,14 +161,34 @@ if ($result['ok']) {
 }
 
 // 3) 部署后自检，失败自动回滚
-if ($result['ok'] && $backupOk) {
-    usleep(300000);
-    $health = health_check($ROOT);
-    if (!$health['ok']) {
-        restore_from($ROOT, $backupDir);
-        $msg = '部署后自检失败（' . $health['error'] . '），已自动回滚到 ' . $backupId;
-        record($stateFile, $state, ['action' => 'deploy', 'ok' => false, 'message' => $msg, 'files' => $result['files'] ?? 0]);
-        out(500, ['ok' => false, 'error' => $msg, 'rolledBack' => true]);
+if ($result['ok']) {
+    // 3.1 语法自检：纯 PHP 解析，不依赖 HTTP。
+    //     主机的防火墙/安全策略常把站内自请求挡成 403，靠 HTTP 自检会误判成"站点挂了"，
+    //     或者反过来放过一个语法错误——token_get_all 用 TOKEN_PARSE 解析能当场抓出 ParseError。
+    $bad = lint_php_files($ROOT);
+    if ($bad) {
+        if ($backupOk) {
+            restore_from($ROOT, $backupDir);
+            $msg = '部署后语法自检失败（' . $bad[0] . '），已自动回滚到 ' . $backupId;
+            record($stateFile, $state, ['action' => 'deploy', 'ok' => false, 'message' => $msg, 'files' => $result['files'] ?? 0]);
+            out(500, ['ok' => false, 'error' => $msg, 'rolledBack' => true]);
+        }
+        $result['warn'] = '语法自检发现问题（' . $bad[0] . '），但没有可用备份，未回滚';
+    }
+
+    // 3.2 接口自检：连不上或返回异常才回滚；被安全策略拦截（401/403）时记警告并跳过
+    if ($backupOk) {
+        usleep(300000);
+        $health = health_check($ROOT);
+        if (!$health['ok']) {
+            restore_from($ROOT, $backupDir);
+            $msg = '部署后自检失败（' . $health['error'] . '），已自动回滚到 ' . $backupId;
+            record($stateFile, $state, ['action' => 'deploy', 'ok' => false, 'message' => $msg, 'files' => $result['files'] ?? 0]);
+            out(500, ['ok' => false, 'error' => $msg, 'rolledBack' => true]);
+        }
+        if (!empty($health['skipped'])) {
+            $result['warn'] = trim(($result['warn'] ?? '') . ' ' . $health['error']);
+        }
     }
 }
 
@@ -176,6 +196,10 @@ $msg = $result['ok']
     ? '部署成功' . (isset($result['files']) ? "，更新 {$result['files']} 个文件" : '')
       . ($assetVer !== '' ? "，资源版本 {$assetVer}" : '')
     : '部署失败：' . ($result['error'] ?? '未知错误');
+
+if (!empty($result['warn'])) {
+    $msg .= '（' . $result['warn'] . '）';
+}
 
 record($stateFile, $state, [
     'action'  => 'deploy',
@@ -189,6 +213,7 @@ record($stateFile, $state, [
 out($result['ok'] ? 200 : 500, [
     'ok'      => (bool) $result['ok'],
     'message' => $msg,
+    'warn'    => $result['warn'] ?? '',
     'method'  => $result['method'] ?? '',
     'files'   => $result['files'] ?? 0,
     'backup'  => $backupOk ? $backupId : null,
@@ -400,6 +425,35 @@ function deploy_by_zip(string $root, array $repo): array
     return ['ok' => true, 'method' => 'zip', 'files' => $n];
 }
 
+/** 逐个解析 php 文件，返回语法错误列表（不执行、不发请求） */
+function lint_php_files(string $root): array
+{
+    $bad = [];
+    $skip = ['config/', 'storage/', 'uploads/', '.git/', 'tools/', 'node_modules/'];
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($it as $f) {
+        if (!$f->isFile()) continue;
+        $rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($root))), '/');
+        foreach ($skip as $s) {
+            if (str_starts_with($rel, $s)) continue 2;
+        }
+        if (strtolower(pathinfo($rel, PATHINFO_EXTENSION)) !== 'php') continue;
+
+        $code = @file_get_contents($f->getPathname());
+        if ($code === false) continue;
+        try {
+            token_get_all($code, TOKEN_PARSE);       // 语法有问题会抛 ParseError
+        } catch (ParseError $e) {
+            $bad[] = $rel . ' 第 ' . $e->getLine() . ' 行：' . $e->getMessage();
+        } catch (Throwable $e) {
+            $bad[] = $rel . '：' . $e->getMessage();
+        }
+    }
+    return $bad;
+}
+
 /** 部署后自检：能正常返回站点信息才算成功 */
 function health_check(string $root): array
 {
@@ -409,12 +463,23 @@ function health_check(string $root): array
     $url = $scheme . '://' . $host . $dir . '/api.php?p=site/meta';
 
     $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15]);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 15,
+        // 不少主机 / CDN 的防火墙会拦掉 curl 默认 UA，伪装成浏览器才放行
+        CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                                . '(KHTML, like Gecko) Chrome/122.0 Safari/537.36',
+        CURLOPT_HTTPHEADER     => ['Accept: application/json, text/plain, */*', 'Cache-Control: no-cache'],
+    ]);
     $body = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
     if ($body === false) return ['ok' => false, 'error' => '无法访问站点接口'];
+    if ($code === 401 || $code === 403) {
+        // 自检请求被主机安全策略挡下：这事和代码有没有坏无关，不能据此回滚
+        return ['ok' => true, 'skipped' => true, 'error' => '部署后接口自检被主机拦截（HTTP ' . $code . '），已跳过；请手动打开首页确认'];
+    }
     if ($code >= 500) return ['ok' => false, 'error' => '接口返回 ' . $code];
     if (!str_contains((string) $body, '"name"')) return ['ok' => false, 'error' => '接口返回内容异常'];
     return ['ok' => true];
