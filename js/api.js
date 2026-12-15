@@ -17,6 +17,9 @@ export function apiUrl(path) {
   let route = qi >= 0 ? raw.slice(0, qi) : raw;
   const query = qi >= 0 ? raw.slice(qi + 1) : '';
   route = route.replace(/^\/api\//, '').replace(/^\/+/, '');
+  // 调用方通常已对路径参数 encodeURIComponent（如中文用户名），先解码再交给 URLSearchParams 统一编码一次，
+  // 否则会被二次编码导致后端按 "%E6%..." 当字面用户名查不到、返回 404
+  try { route = decodeURIComponent(route); } catch (_) {}
   const params = new URLSearchParams(query);
   params.set('p', route);
   return 'api.php?' + params.toString();

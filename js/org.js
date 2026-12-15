@@ -3,8 +3,8 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=e7b4c9a2';
-import { initLayout, avatarHtml, orgAvatarHtml, icon, boardIcon, resCard, pagination, confirmDialog, siteName } from './ui.js?v=e7b4c9a2';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=4f9c2a7e';
+import { initLayout, userAvatarLink, orgAvatarHtml, icon, boardIcon, resCard, pagination, confirmDialog, siteName } from './ui.js?v=4f9c2a7e';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -197,7 +197,7 @@ async function loadOverview(host) {
   const tags = (org.tags || []).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('');
   const core = coreMembers.length ? coreMembers.map((m) => `
     <div class="org-member">
-      ${avatarHtml(m, 'sm')}
+      ${userAvatarLink(m, 'sm')}
       <div class="grow">
         <div class="nm">${escapeHtml(m.username)}
           <span class="org-role ${m.role === 'owner' ? 'is-owner' : m.role === 'admin' ? 'is-admin' : ''}">${escapeHtml(m.roleLabel)}</span>
@@ -356,7 +356,7 @@ async function loadMembers(host) {
         <div class="org-member-list">
           ${d.items.map((m) => `
           <div class="org-member">
-            ${avatarHtml(m, 'sm')}
+            ${userAvatarLink(m, 'sm')}
             <div class="grow">
               <div class="nm">
                 <a href="user.html?u=${encodeURIComponent(m.username)}">${escapeHtml(m.username)}</a>
@@ -376,7 +376,7 @@ async function loadMembers(host) {
         <div class="org-member-list">
           ${d.invites.map((v) => `
           <div class="org-member">
-            ${avatarHtml(v, 'sm')}
+            ${userAvatarLink(v, 'sm')}
             <div class="grow">
               <div class="nm">${escapeHtml(v.username)} <span class="org-role">${escapeHtml(v.roleLabel)}</span></div>
               <div class="sub">邀请于 ${fmtDate(v.invitedAt)}，等待对方在「我的组织」确认</div>

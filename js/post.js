@@ -1,5 +1,5 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js?v=e7b4c9a2';
-import { initLayout, avatarHtml, orgAvatarHtml, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=e7b4c9a2';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js?v=4f9c2a7e';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=4f9c2a7e';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -39,7 +39,7 @@ function render(d) {
           ${(t.tags && t.tags.length) ? `<div class="row gap-6 wrap" style="margin-top:10px">${t.tags.map((tag) => `<span class="rf-chip">${icon('hash', 11)}${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
 
           <div class="rf-post-author">
-            ${t.org ? orgAvatarHtml(t.org, '') : avatarHtml(t.author, '')}
+            ${t.org ? orgAvatarLink(t.org, '') : userAvatarLink(t.author, '')}
             <div style="min-width:0">
               <div class="row gap-8 wrap">
                 ${t.org ? `
@@ -106,7 +106,7 @@ function render(d) {
           <div class="text-3" style="font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px">${t.org ? '发布组织' : '关于作者'}</div>
           ${t.org ? `
           <div class="row gap-12">
-            ${orgAvatarHtml(t.org, 'lg')}
+            ${orgAvatarLink(t.org, 'lg')}
             <div style="min-width:0">
               <a href="org.html?o=${encodeURIComponent(t.org.slug)}" style="font-weight:650">${escapeHtml(t.org.name)}</a>
               <div class="text-3" style="font-size:11.5px">${escapeHtml(t.org.kindLabel || '组织')}</div>
@@ -116,7 +116,7 @@ function render(d) {
             由 <a href="user.html?u=${encodeURIComponent(t.author.username)}">@${escapeHtml(t.author.username)}</a> 代表组织发布
           </div>` : `
           <div class="row gap-12">
-            ${avatarHtml(t.author, 'lg')}
+            ${userAvatarLink(t.author, 'lg')}
             <div style="min-width:0">
               <a href="user.html?u=${encodeURIComponent(t.author.username)}" style="font-weight:650">${escapeHtml(t.author.username)}</a>
               <div class="text-3" style="font-size:11.5px">${escapeHtml(levelOf(t.author.points).name)} · ${fmtNum(t.author.points)} 积分</div>
@@ -172,7 +172,7 @@ function renderReplies(list, topic) {
     const isOp = opId && r.user?.id === opId;
     return `
     <article class="rf-reply" data-rid="${r.id}">
-      ${avatarHtml(r.user, '')}
+      ${userAvatarLink(r.user, '')}
       <div class="rf-reply-main">
         <div class="rf-reply-head">
           <a class="rf-reply-name" href="user.html?u=${encodeURIComponent(r.user.username)}">${escapeHtml(r.user.username)}</a>

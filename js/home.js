@@ -1,6 +1,6 @@
-import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=e7b4c9a2';
-import { initLayout, avatarHtml, orgAvatarHtml, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds } from './ui.js?v=e7b4c9a2';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=e7b4c9a2';
+import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=4f9c2a7e';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds } from './ui.js?v=4f9c2a7e';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=4f9c2a7e';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
@@ -155,7 +155,7 @@ function render(d) {
     const c = t.board?.color;
     return `
     <article class="rf-topic">
-      <div class="rf-topic-avatar">${t.org ? orgAvatarHtml(t.org, '') : avatarHtml(t.author, '')}</div>
+      <div class="rf-topic-avatar">${t.org ? orgAvatarLink(t.org, '') : userAvatarLink(t.author, '')}</div>
       <div class="rf-topic-main">
         <h3 class="rf-topic-title">
           ${topicBadges(t, { max: 2 })}
@@ -244,7 +244,7 @@ function setupDashboard(user) {
   host.innerHTML = `
     <div class="dash-head">
       <div class="dash-user">
-        ${avatarHtml(user, 'lg')}
+        ${userAvatarLink(user, 'lg')}
         <div class="dash-user-meta">
           <div class="dash-hi">欢迎回来，<b>${escapeHtml(user.username)}</b></div>
           <div class="dash-sub">${levelBadge(user.points)} <span class="dash-points">${fmtNum(user.points)} 积分</span></div>

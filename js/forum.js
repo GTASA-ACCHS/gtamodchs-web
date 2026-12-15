@@ -1,6 +1,6 @@
-import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=e7b4c9a2';
-import { initLayout, avatarHtml, orgAvatarHtml, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds, siteName } from './ui.js?v=e7b4c9a2';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=e7b4c9a2';
+import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=4f9c2a7e';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds, siteName } from './ui.js?v=4f9c2a7e';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=4f9c2a7e';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -191,7 +191,7 @@ async function load() {
 
     $('#topic-list').innerHTML = d.items.map((t) => `
       <article class="rf-topic ${t.pinned ? 'is-pinned' : ''}" data-id="${t.id}">
-        <div class="rf-topic-avatar">${t.org ? orgAvatarHtml(t.org, '') : avatarHtml(t.author, '')}</div>
+        <div class="rf-topic-avatar">${t.org ? orgAvatarLink(t.org, '') : userAvatarLink(t.author, '')}</div>
         <div class="rf-topic-main">
           <h3 class="rf-topic-title">
             ${topicBadges(t)}

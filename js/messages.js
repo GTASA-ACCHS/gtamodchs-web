@@ -1,5 +1,5 @@
-import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=e7b4c9a2';
-import { initLayout, pagination, icon, avatarHtml, siteName } from './ui.js?v=e7b4c9a2';
+import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=4f9c2a7e';
+import { initLayout, pagination, icon, userAvatarLink, siteName } from './ui.js?v=4f9c2a7e';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -72,7 +72,7 @@ function rowHtml(n) {
   const who = withActor ? escapeHtml(n.actor.username) : escapeHtml(n.title);
   const action = withActor ? escapeHtml(ACTION[n.box] || '') : '';
   const avatar = withActor
-    ? avatarHtml(n.actor, '')
+    ? userAvatarLink(n.actor, '', { asSpan: true })
     : `<span class="msg-avatar-ico ${escapeHtml(n.box)}">${icon(ROW_ICON[n.box] || 'bell', 18)}</span>`;
 
   // 有触发者时，title 当作"对象描述"放第二行；没有时用正文补上，不重复同一个词

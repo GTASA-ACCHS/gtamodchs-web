@@ -1,6 +1,6 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl } from './api.js?v=e7b4c9a2';
-import { initLayout, avatarHtml, orgAvatarHtml, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=e7b4c9a2';
-import { slideVerify } from './slide-verify.js?v=e7b4c9a2';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl } from './api.js?v=4f9c2a7e';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=4f9c2a7e';
+import { slideVerify } from './slide-verify.js?v=4f9c2a7e';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -127,7 +127,7 @@ function render(d) {
         <div class="card card-pad">
           ${r.org ? `
           <div class="row gap-12">
-            ${orgAvatarHtml(r.org, 'lg')}
+            ${orgAvatarLink(r.org, 'lg')}
             <div style="min-width:0">
               <a href="org.html?o=${encodeURIComponent(r.org.slug)}" style="font-weight:650;font-size:14px">${escapeHtml(r.org.name)}</a>
               <div class="text-3" style="font-size:11.5px">组织发布 · 由 @${escapeHtml(r.author.username)} 发布</div>
@@ -137,7 +137,7 @@ function render(d) {
           <a class="btn btn-soft btn-block btn-sm" href="org.html?o=${encodeURIComponent(r.org.slug)}">查看组织主页</a>
           <a class="btn btn-ghost btn-block btn-sm mt-8" href="user.html?u=${encodeURIComponent(r.author.username)}">发布者：${escapeHtml(r.author.username)}</a>` : `
           <div class="row gap-12">
-            ${avatarHtml(r.author, 'lg')}
+            ${userAvatarLink(r.author, 'lg')}
             <div style="min-width:0">
               <a href="user.html?u=${encodeURIComponent(r.author.username)}" style="font-weight:650;font-size:14px">${escapeHtml(r.author.username)}</a>
               <div class="text-3" style="font-size:11.5px">${levelOf(r.author.points).name} · ${fmtNum(r.author.points)} 积分</div>
@@ -276,7 +276,7 @@ function renderComments(list) {
   }
   host.innerHTML = list.map((c) => `
     <div class="comment" data-cid="${c.id}">
-      ${avatarHtml(c.user, '')}
+      ${userAvatarLink(c.user, '')}
       <div class="comment-main">
         <div class="comment-head">
           <a class="comment-name" href="user.html?u=${encodeURIComponent(c.user.username)}">${escapeHtml(c.user.username)}</a>

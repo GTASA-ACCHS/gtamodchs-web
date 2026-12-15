@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=e7b4c9a2';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=4f9c2a7e';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=e7b4c9a2').catch((e) => {
+    themeModPromise = import('./theme.js?v=4f9c2a7e').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -582,6 +582,59 @@ export function avatarHtml(u, cls = '') {
   return `<span class="avatar ${cls}" style="--av-a:${a};--av-b:${b}">${initial}</span>`;
 }
 
+/** 可点击的用户头像：默认输出真链接；asSpan 用于嵌套在卡片/按钮内部的场景（由全局代理拦截跳转） */
+export function userAvatarLink(u, cls = '', { asSpan = false } = {}) {
+  if (!u || !u.username) return avatarHtml(u, cls);
+  const name = String(u.username);
+  const label = escapeHtml(`查看 ${name} 的主页`);
+  const inner = avatarHtml(u, cls);
+  if (asSpan) {
+    return `<span class="avatar-link" data-user-link="${escapeHtml(name)}" role="link" tabindex="0" title="${label}" aria-label="${label}">${inner}</span>`;
+  }
+  return `<a class="avatar-link" href="user.html?u=${encodeURIComponent(name)}" title="${label}" aria-label="${label}">${inner}</a>`;
+}
+
+/** 可点击的组织头像（组织作者的头像跳组织主页） */
+export function orgAvatarLink(org, cls = '', { asSpan = false } = {}) {
+  if (!org || !org.slug) return orgAvatarHtml(org, cls);
+  const name = String(org.name || org.slug);
+  const label = escapeHtml(`查看 ${name} 的主页`);
+  const inner = orgAvatarHtml(org, cls);
+  if (asSpan) {
+    return `<span class="avatar-link avatar-link-org" data-org-link="${escapeHtml(org.slug)}" role="link" tabindex="0" title="${label}" aria-label="${label}">${inner}</span>`;
+  }
+  return `<a class="avatar-link avatar-link-org" href="org.html?o=${encodeURIComponent(org.slug)}" title="${label}" aria-label="${label}">${inner}</a>`;
+}
+
+// 嵌套在资源卡片 <a> / 消息行 <button> 里的头像用 span[data-*] 标记，捕获阶段拦截并跳转，避免外层点击抢走
+if (typeof document !== 'undefined' && !window.__avatarLinkProxy) {
+  window.__avatarLinkProxy = true;
+  const urlOf = (el) => {
+    if (el.dataset.userLink) return 'user.html?u=' + encodeURIComponent(el.dataset.userLink);
+    if (el.dataset.orgLink) return 'org.html?o=' + encodeURIComponent(el.dataset.orgLink);
+    return '';
+  };
+  document.addEventListener('click', (e) => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-user-link], [data-org-link]') : null;
+    if (!el) return;
+    const url = urlOf(el);
+    if (!url) return;
+    e.preventDefault();
+    e.stopPropagation();
+    location.href = url;
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target && e.target.closest ? e.target.closest('[data-user-link], [data-org-link]') : null;
+    if (!el || e.target !== el) return;
+    const url = urlOf(el);
+    if (!url) return;
+    e.preventDefault();
+    e.stopPropagation();
+    location.href = url;
+  });
+}
+
 /* ---------------- 组织 ---------------- */
 
 /** 组织头像：沿用个人头像的渲染（首字 + 渐变色），有图就用图 */
@@ -596,11 +649,11 @@ export function orgAvatarHtml(org, cls = '') {
  */
 export function bylineHtml(author, org, { compact = false } = {}) {
   if (org) {
-    return `<span class="byline byline-org">${orgAvatarHtml(org, compact ? 'sm' : 'sm')}`
+    return `<span class="byline byline-org">${orgAvatarLink(org, compact ? 'sm' : 'sm', { asSpan: true })}`
       + `<b>${escapeHtml(org.name)}</b></span>`
       + `<span class="byline-sub" title="实际发布者">由 @${escapeHtml(author?.username || '成员')} 发布</span>`;
   }
-  return `<span class="byline">${avatarHtml(author || {}, compact ? 'sm' : 'sm')}`
+  return `<span class="byline">${userAvatarLink(author || {}, compact ? 'sm' : 'sm', { asSpan: true })}`
     + `<span>${escapeHtml(author?.username || '匿名')}</span></span>`;
 }
 
@@ -849,7 +902,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=e7b4c9a2')
+    import('./mode-toggle.js?v=4f9c2a7e')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 

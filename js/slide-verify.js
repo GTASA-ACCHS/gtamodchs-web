@@ -1,5 +1,5 @@
 /* 滑块拼图人机验证（纯前端 Canvas 出图 + 后端轨迹校验，无第三方依赖） */
-import { get, post, apiUrl } from './api.js?v=e7b4c9a2';
+import { get, post, apiUrl } from './api.js?v=4f9c2a7e';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
