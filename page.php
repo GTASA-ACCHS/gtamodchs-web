@@ -103,10 +103,64 @@ main > *:not(.hero), .marquee,
   background: rgba(255, 79, 135, .3); border-color: #ff9ec4; color: #fff; transform: translateY(-1px);
 }
 .hero .vcs-extra-link svg { width: 14px; height: 14px; flex: none; }
+/* 下载按钮下方常驻的捐赠支持区：细分隔线 + 文案 + 支付宝/微信收款码 */
+.hero .vcs-donate {
+  width: min(600px, calc(100vw - 40px)); margin: clamp(30px, 4.5vw, 48px) auto 0;
+  padding-top: clamp(24px, 3.2vw, 34px);
+  border-top: 1px solid rgba(255, 158, 196, .22);
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+}
+.hero .vcs-donate-kicker {
+  margin: 0 0 8px; font-size: 10px; font-weight: 800; letter-spacing: .34em; text-indent: .34em;
+  color: rgba(255, 158, 196, .76);
+}
+.hero .vcs-donate-title {
+  margin: 0 0 12px; font-size: clamp(17px, 2.2vw, 21px); font-weight: 800;
+  line-height: 1.45; letter-spacing: .02em; color: #fff;
+}
+.hero .vcs-donate-desc {
+  margin: 0 0 22px; max-width: 540px; font-size: 13px; line-height: 1.9;
+  color: rgba(255, 255, 255, .64);
+}
+.hero .vcs-donate-codes {
+  display: flex; align-items: flex-start; justify-content: center; gap: clamp(18px, 5vw, 40px);
+}
+.hero .vcs-donate-code {
+  margin: 0; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 9px;
+}
+.hero .vcs-donate-qr {
+  width: clamp(140px, 40vw, 180px); aspect-ratio: 1 / 1; padding: 9px; box-sizing: border-box;
+  background: #fff; border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 158, 196, .22);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .22s, box-shadow .22s;
+}
+.hero .vcs-donate-code:hover .vcs-donate-qr {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 158, 196, .45);
+}
+.hero .vcs-donate-qr img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.hero .vcs-donate-code figcaption {
+  font-size: 12px; font-weight: 700; letter-spacing: .1em; color: #ffd6e6;
+}
+.hero .vcs-donate-note {
+  margin: 18px 0 0; font-size: 11px; line-height: 1.8; color: rgba(255, 255, 255, .48);
+}
 @media (max-width: 640px) {
   .hero { padding-bottom: 40px !important; }
   .hero #celebrateBtn.vcs-download-btn { min-height: 42px; padding: 0 28px; font-size: 13px; }
   .hero .vcs-extra-link { min-height: 34px; padding: 0 13px; font-size: 12px; }
+  .hero .vcs-donate { margin-top: 30px; padding-top: 24px; }
+  .hero .vcs-donate-title { font-size: 17px; }
+  .hero .vcs-donate-desc { margin-bottom: 18px; font-size: 12px; }
+  .hero .vcs-donate-codes { gap: 18px; }
+  .hero .vcs-donate-qr { border-radius: 12px; }
+}
+@media (max-width: 360px) {
+  .hero .vcs-donate-codes { gap: 10px; }
+  .hero .vcs-donate-qr { width: 128px; padding: 7px; border-radius: 10px; }
+  .hero .vcs-donate-code { gap: 7px; }
+  .hero .vcs-donate-code figcaption { font-size: 11px; }
 }
 /* 下载前滑块人机验证弹层（复用 js/slide-verify.js 的 DOM 结构，独立配色避免依赖主题变量） */
 .slide-verify-mask { position:fixed; inset:0; z-index:99999; background:rgba(4,6,12,.72); display:flex; align-items:center; justify-content:center; padding:20px; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); }
@@ -166,6 +220,35 @@ HTML;
         if ($innerClose !== false) {
             $content = substr_replace($content, $extraLinks, $innerClose, 0);
         }
+    }
+
+    // 2.7) 两个跳转链接下方常驻展示捐赠支持区：版本 A 文案 + 支付宝/微信收款码
+    if (strpos($content, 'class="vcs-donate"') === false && preg_match(
+        '#<div\b[^>]*\bclass=["\'][^"\']*\bvcs-extra-links\b[^"\']*["\'][^>]*>[\s\S]*?</div>#i',
+        $content,
+        $dm,
+        PREG_OFFSET_CAPTURE
+    )) {
+        $donate = <<<'HTML'
+<div class="vcs-donate" id="vcsDonate">
+  <p class="vcs-donate-kicker">SUPPORT US</p>
+  <h2 class="vcs-donate-title">如果这里帮到了你，可以请我们喝杯可乐</h2>
+  <p class="vcs-donate-desc">GTAmod 中文组一直是个用爱发电的小站。服务器、存储流量、域名和证书，每一笔都是真金白银。VCS 二十周年庆典包和站里的资源如果能让你玩得开心，欢迎顺手支持一下——多少都是心意，我们会把它继续花在站点维护上。</p>
+  <div class="vcs-donate-codes">
+    <figure class="vcs-donate-code">
+      <div class="vcs-donate-qr"><img src="/assets/vcs/donate-alipay.png" alt="支付宝收款码" width="365" height="347" loading="lazy" decoding="async"></div>
+      <figcaption>支付宝</figcaption>
+    </figure>
+    <figure class="vcs-donate-code">
+      <div class="vcs-donate-qr"><img src="/assets/vcs/donate-wechat.png" alt="微信收款码" width="270" height="267" loading="lazy" decoding="async"></div>
+      <figcaption>微信支付</figcaption>
+    </figure>
+  </div>
+  <p class="vcs-donate-note">支持完全自愿，不影响任何资源的下载与使用。感谢每一位 GTA 玩家。</p>
+</div>
+HTML;
+        $donateAt = $dm[0][1] + strlen($dm[0][0]);
+        $content = substr_replace($content, "\n" . $donate, $donateAt, 0);
     }
 
     // 3) 清理多余区块与旧按钮事件，确保页面上只剩一个可点的下载按钮
