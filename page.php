@@ -64,15 +64,14 @@ main > *:not(.hero), .marquee,
 .hero .hero-actions > a:not(.vcs-download-btn) { display: none !important; }
 .hero #celebrateBtn.vcs-download-btn {
   min-height: 58px; padding: 0 40px; font-size: 16px; letter-spacing: .14em;
-  font-weight: 900; color: #1a1028; border: 2px solid #fff4d6; border-radius: 999px;
-  background: linear-gradient(135deg, #ffd166 0%, #ff8a3d 48%, #ff4f87 100%);
-  box-shadow: 0 0 0 4px rgba(255,244,214,.12), 0 14px 38px rgba(255,79,135,.38);
-  transition: transform .25s, box-shadow .25s, filter .25s;
+  font-weight: 900; color: #fff; border: 2px solid #ff7aa8; border-radius: 999px;
+  background: #ff4f87;
+  box-shadow: 0 0 0 4px rgba(255,79,135,.16), 0 14px 38px rgba(255,79,135,.42);
+  transition: transform .25s, box-shadow .25s, background .25s;
 }
 .hero #celebrateBtn.vcs-download-btn:hover {
-  background: linear-gradient(135deg, #ffe08a 0%, #ff9b55 48%, #ff6a9b 100%);
-  color: #1a1028; transform: translateY(-3px) scale(1.02);
-  box-shadow: 0 0 0 4px rgba(255,244,214,.18), 0 18px 46px rgba(255,79,135,.5);
+  background: #ff6a9b; color: #fff; transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 0 0 4px rgba(255,79,135,.22), 0 18px 46px rgba(255,79,135,.55);
 }
 .hero #celebrateBtn.vcs-download-btn:active { transform: translateY(0) scale(.98); }
 .hero #celebrateBtn.vcs-download-btn svg { width: 18px; height: 18px; }
