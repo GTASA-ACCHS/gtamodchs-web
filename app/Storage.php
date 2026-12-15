@@ -84,6 +84,8 @@ class Storage
     /** 私有桶下载用的预签名 GET 地址；$disposition 非空时让 COS 回传附件头 */
     public static function presignGet(string $key, int $ttl = 3600, string $disposition = ''): string
     {
+        // 腾讯云 COS 预签名有效期上限 900 秒，超过会被服务端拒绝
+        $ttl = min(900, max(60, $ttl));
         $extra = $disposition !== '' ? ['response-content-disposition' => $disposition] : [];
         return self::presign('GET', $key, $ttl, $extra);
     }
@@ -113,14 +115,13 @@ class Storage
     {
         $c = self::config();
         $disp = $filename !== '' ? self::attachmentDisposition($filename) : '';
-        if (!$c['private']) {
-            $url = self::publicUrl($key);
-            if ($disp !== '' && self::isRemote()) {
-                $url .= (str_contains($url, '?') ? '&' : '?')
-                    . 'response-content-disposition=' . rawurlencode($disp);
-            }
-            return $url;
+        // 指定下载文件名时必须走预签名：腾讯云 COS 的公开桶匿名 GET 不允许使用
+        // response-content-disposition 等响应头覆盖参数（否则报 InvalidRequest）。
+        // 预签名请求带签名，公开桶同样可用，且不受匿名限制。
+        if ($disp !== '' && self::isRemote() && self::ready()) {
+            return self::presignGet($key, $ttl, $disp);
         }
+        if (!$c['private']) return self::publicUrl($key);
         return self::presignGet($key, $ttl, $disp);
     }
 
