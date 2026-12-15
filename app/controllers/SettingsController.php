@@ -107,7 +107,7 @@ class SettingsController
         $mailer = new Mailer();
         $ok = $mailer->send(
             $to,
-            '【' . (Settings::get('site.name') ?: 'Nebula Hub') . '】SMTP 测试邮件',
+            '【' . (Settings::get('site.name') ?: 'GTAmod中文组') . '】SMTP 测试邮件',
             '<p>这是一封测试邮件。</p><p>如果你收到了它，说明邮件配置可用，前台「忘记密码」功能也会正常工作。</p>'
             . '<p style="color:#888;font-size:12px">发送时间：' . now_str() . '</p>'
         );

@@ -1,6 +1,6 @@
-import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=cabc209d';
-import { initLayout, avatarHtml, orgAvatarHtml, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds } from './ui.js?v=cabc209d';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=cabc209d';
+import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=e7b4c9a2';
+import { initLayout, avatarHtml, orgAvatarHtml, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds, siteName } from './ui.js?v=e7b4c9a2';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=e7b4c9a2';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -155,7 +155,7 @@ function syncDesc() {
   $('#forum-desc').textContent = b
     ? `${b.name} · ${plainText(b.description)}`
     : `${boards.length} 个板块 · ${fmtNum(totalTopics)} 个主题 · ${fmtNum(totalPosts)} 条发言`;
-  document.title = (b ? b.name : '社区论坛') + ' — Nebula Hub';
+  document.title = (b ? b.name : '社区论坛') + ' — ' + siteName();
 }
 
 /* ---------- 列表 ---------- */

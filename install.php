@@ -73,7 +73,7 @@ $env = InstallController::envChecks();
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>安装向导 — Nebula Hub</title>
+<title>安装向导 — GTAmod中文组</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/base.css">
@@ -85,7 +85,7 @@ $env = InstallController::envChecks();
   <header class="install-head">
     <span class="brand">
       <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.4" transform="rotate(-28 12 12)"/></svg></span>
-      <span>Nebula <span class="hl">Hub</span></span>
+      <span>GTAmod<span class="hl">中文组</span></span>
     </span>
     <span class="install-badge">PHP 版 · 安装向导 v<?= APP_VERSION ?></span>
   </header>
@@ -139,7 +139,7 @@ $env = InstallController::envChecks();
         <form class="install-form" id="install-form" autocomplete="off">
           <div class="field">
             <label class="label">站点名称 <span class="req">*</span></label>
-            <input class="input" name="siteName" id="siteName" maxlength="20" value="Nebula Hub">
+            <input class="input" name="siteName" id="siteName" maxlength="20" value="GTAmod中文组">
           </div>
           <div class="field">
             <label class="label">站点标语</label>
@@ -164,7 +164,7 @@ $env = InstallController::envChecks();
           </div>
           <div class="field">
             <label class="label">数据库名 <span class="req">*</span></label>
-            <input class="input" name="dbName" id="dbName" placeholder="例如 nebula_hub">
+            <input class="input" name="dbName" id="dbName" placeholder="例如 gtamod_hub">
           </div>
           <div class="form-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
             <div class="field">
@@ -241,7 +241,7 @@ $env = InstallController::envChecks();
     </main>
   </div>
 
-  <p class="text-3" style="font-size:11.5px;margin-top:26px;text-align:center">Nebula Hub · PHP <?= e(PHP_VERSION) ?> + MySQL · 安装向导</p>
+  <p class="text-3" style="font-size:11.5px;margin-top:26px;text-align:center">GTAmod中文组 · PHP <?= e(PHP_VERSION) ?> + MySQL · 安装向导</p>
 </div>
 
 <script>

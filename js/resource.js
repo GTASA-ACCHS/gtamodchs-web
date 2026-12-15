@@ -1,6 +1,6 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl } from './api.js?v=cabc209d';
-import { initLayout, avatarHtml, orgAvatarHtml, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal } from './ui.js?v=cabc209d';
-import { slideVerify } from './slide-verify.js?v=cabc209d';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl } from './api.js?v=e7b4c9a2';
+import { initLayout, avatarHtml, orgAvatarHtml, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=e7b4c9a2';
+import { slideVerify } from './slide-verify.js?v=e7b4c9a2';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -27,7 +27,7 @@ function render(d) {
   const free = !r.points;
   const canDownload = !!(r.hasFile || r.externalUrl);
   const pending = r.status !== 'approved';
-  document.title = r.title + ' — Nebula Hub';
+  document.title = r.title + ' — ' + siteName();
   $('#crumb-title').textContent = r.title;
 
   $('#detail-root').innerHTML = `

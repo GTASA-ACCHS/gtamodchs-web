@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=cabc209d';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=e7b4c9a2';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=cabc209d').catch((e) => {
+    themeModPromise = import('./theme.js?v=e7b4c9a2').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -634,11 +634,16 @@ export async function getSiteMeta() {
       } else {
         location.replace('install.php');
       }
-      return { name: 'Nebula Hub', slogan: '', description: '' };
+      return { name: 'GTAmod中文组', slogan: '', description: '' };
     }
-    siteMetaCache = { name: 'Nebula Hub', slogan: '', description: '高质量资源下载与技术社区' };
+    siteMetaCache = { name: 'GTAmod中文组', slogan: '', description: '高质量资源下载与技术社区' };
   }
   return siteMetaCache;
+}
+
+/** 当前站点名（页面标题拼接用，默认 GTAmod中文组） */
+export function siteName() {
+  return (siteMetaCache && siteMetaCache.name) || 'GTAmod中文组';
 }
 
 /* ---------------- 主题引导 ---------------- */
@@ -668,8 +673,8 @@ function applySeo(meta) {
   const isHome = /(^|\/)(index\.html)?$/.test(location.pathname);
   if (isHome && seo.title) {
     document.title = meta.slogan ? `${seo.title} — ${meta.slogan}` : seo.title;
-  } else if (name && name !== 'Nebula Hub') {
-    document.title = document.title.replace(/Nebula Hub/g, name);
+  } else if (name && name !== 'GTAmod中文组') {
+    document.title = document.title.replace(/Nebula Hub|GTAmod中文组/g, name);
   }
 
   const setMeta = (attr, key, val) => {
@@ -801,13 +806,13 @@ export async function initLayout(active = '') {
     await t.applyTheme(meta);
   } catch (e) { console.warn('[theme] 应用失败，沿用默认样式', e); }
 
-  const brandName = meta?.name || 'Nebula Hub';
-  const brandHTML = brandName === 'Nebula Hub'
-    ? 'Nebula <span class="hl">Hub</span>'
+  const brandName = meta?.name || 'GTAmod中文组';
+  const brandHTML = brandName === 'GTAmod中文组'
+    ? 'GTAmod<span class="hl">中文组</span>'
     : escapeHtml(brandName);
   const siteDesc = meta?.description || '高质量资源与技术社区';
-  if (brandName !== 'Nebula Hub') {
-    document.title = document.title.replace(/Nebula Hub/g, brandName);
+  if (brandName !== 'GTAmod中文组') {
+    document.title = document.title.replace(/Nebula Hub|GTAmod中文组/g, brandName);
   }
 
   if (navHost) {
@@ -839,7 +844,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=cabc209d')
+    import('./mode-toggle.js?v=e7b4c9a2')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 

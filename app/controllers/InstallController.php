@@ -64,7 +64,7 @@ class InstallController
         }
         throttle('install', 8, 600);
 
-        $siteName = s_inp('siteName', 40) ?: 'Nebula Hub';
+        $siteName = s_inp('siteName', 40) ?: 'GTAmod中文组';
         $siteSlogan = s_inp('siteSlogan', 60) ?: '资源无限 · 思想有声';
         $siteDesc = s_inp('siteDesc', 200) ?: '高质量资源下载与技术社区';
         $host = s_inp('dbHost', 120) ?: '127.0.0.1';

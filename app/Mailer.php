@@ -82,7 +82,7 @@ class Mailer
 
         // 正文
         $boundary = 'nb' . bin2hex(random_bytes(8));
-        $fromName = $cfg['from_name'] !== '' ? $cfg['from_name'] : (Settings::get('site.name') ?: 'Nebula Hub');
+        $fromName = $cfg['from_name'] !== '' ? $cfg['from_name'] : (Settings::get('site.name') ?: 'GTAmod中文组');
         $encodedName = '=?UTF-8?B?' . base64_encode($fromName) . '?=';
         $encodedSubj = '=?UTF-8?B?' . base64_encode($subject) . '?=';
 

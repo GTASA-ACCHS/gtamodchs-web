@@ -105,7 +105,7 @@ class Backup
             throw new ApiError('备份文件生成失败（可能超出磁盘空间）', 500);
         }
 
-        return [$zipPath, 'nebula-backup-' . $stamp . '.zip', $size];
+        return [$zipPath, 'gtamod-backup-' . $stamp . '.zip', $size];
     }
 
     /** 预估备份大小，用于界面提示 */
@@ -144,7 +144,7 @@ class Backup
     private static function dumpSql(): string
     {
         $driver = DB::driver();
-        $out  = "-- Nebula Hub 数据库备份\n";
+        $out  = "-- GTAmod中文组 数据库备份\n";
         $out .= "-- 站点： " . (site_meta()['name'] ?? '') . "\n";
         $out .= "-- 时间： " . now_str() . "\n";
         $out .= "-- 驱动： " . $driver . " · 版本 " . APP_VERSION . "\n";

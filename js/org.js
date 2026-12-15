@@ -3,8 +3,8 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=cabc209d';
-import { initLayout, avatarHtml, orgAvatarHtml, icon, boardIcon, resCard, pagination, confirmDialog } from './ui.js?v=cabc209d';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=e7b4c9a2';
+import { initLayout, avatarHtml, orgAvatarHtml, icon, boardIcon, resCard, pagination, confirmDialog, siteName } from './ui.js?v=e7b4c9a2';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -31,7 +31,7 @@ if (!slug) {
     renderShell();
     setTab(tab, true);
   } catch (e) {
-    document.title = '组织不存在 — Nebula Hub';
+    document.title = '组织不存在 — ' + siteName();
     root.innerHTML = `<div class="container" style="padding-top:40px">${emptyState('打不开这个组织主页', e.message)}</div>`;
   }
 }
@@ -46,7 +46,7 @@ function emptyState(title, sub) {
 /* ---------------- 页面骨架 ---------------- */
 
 function renderShell() {
-  document.title = `${org.name} — Nebula Hub`;
+  document.title = `${org.name} — ${siteName()}`;
   const cur = TABS.find(([k]) => k === tab) || TABS[0];
   const stateBanner = org.status === 'active' ? '' : `
     <div class="org-state ${org.status === 'rejected' ? 'is-danger' : ''}">

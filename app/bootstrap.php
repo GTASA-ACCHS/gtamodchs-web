@@ -224,7 +224,7 @@ function site_meta(): array{
     $theme = Theme::current();
 
     // 站点名等以「后台设置」为准，未设置时回退安装时写入 config 的值
-    $name = Settings::get('site.name') ?: ($cfg['site']['name'] ?? 'Nebula Hub');
+    $name = Settings::get('site.name') ?: ($cfg['site']['name'] ?? 'GTAmod中文组');
 
     return [
         'name'        => $name,

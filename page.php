@@ -95,7 +95,7 @@ function page_render(string $title, string $body, string $css = '', string $desc
     http_response_code($status);
     header('Content-Type: text/html; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
-    $name = e(Settings::get('site.name') ?: ($GLOBALS['__cfg']['site']['name'] ?? 'Nebula Hub'));
+    $name = e(Settings::get('site.name') ?: ($GLOBALS['__cfg']['site']['name'] ?? 'GTAmod中文组'));
     $title = e($title);
     $desc = e($desc);
     $keywords = e($keywords);

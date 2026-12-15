@@ -1,6 +1,6 @@
 <?php
 /**
- * Nebula Hub PHP 版 · API 唯一入口
+ * GTAmod中文组 PHP 版 · API 唯一入口
  * 所有接口通过 api.php?p=路由 访问（无需 URL 重写，任何虚拟主机可用）
  */
 

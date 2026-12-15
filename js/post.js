@@ -1,5 +1,5 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js?v=cabc209d';
-import { initLayout, avatarHtml, orgAvatarHtml, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal } from './ui.js?v=cabc209d';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js?v=e7b4c9a2';
+import { initLayout, avatarHtml, orgAvatarHtml, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=e7b4c9a2';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -24,7 +24,7 @@ function render(d) {
   const t = d.topic;
   const b = t.board;
   const floorCount = d.replies.length;
-  document.title = t.title + ' — Nebula Hub';
+  document.title = t.title + ' — ' + siteName();
   $('#crumb').textContent = t.title;
 
   $('#post-root').innerHTML = `

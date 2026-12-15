@@ -1,5 +1,5 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=cabc209d';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff } from './ui.js?v=cabc209d';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=e7b4c9a2';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=e7b4c9a2';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -30,7 +30,7 @@ function renderShell() {
   const LV = levelOf(p.points || 0);
   const nextLv = LEVELS.find((l) => l.lv === LV.lv + 1);
   const progress = nextLv ? Math.min(100, Math.round(((p.points - LV.min) / (nextLv.min - LV.min)) * 100)) : 100;
-  document.title = `${p.username} 的主页 — Nebula Hub`;
+  document.title = `${p.username} 的主页 — ${siteName()}`;
   $('#profile-root').innerHTML = `
     <div class="profile-hero">
       <div class="profile-hero-inner">

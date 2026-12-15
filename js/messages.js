@@ -1,5 +1,5 @@
-import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=cabc209d';
-import { initLayout, pagination, icon, avatarHtml } from './ui.js?v=cabc209d';
+import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=e7b4c9a2';
+import { initLayout, pagination, icon, avatarHtml, siteName } from './ui.js?v=e7b4c9a2';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -109,7 +109,7 @@ async function load() {
     state.unread = d.unread || {};
 
     const label = (d.boxes || []).find((b) => b.key === d.box)?.label || '我的消息';
-    document.title = `${label} — 消息中心 — Nebula Hub`;
+    document.title = `${label} — 消息中心 — ${siteName()}`;
     $('#msg-box-title').textContent = label;
     $('#msg-box-count').textContent = `共 ${d.total} 条${state.unreadOnly ? '未读' : ''}消息`;
     applyUnread(d.unread);

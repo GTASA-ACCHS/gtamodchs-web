@@ -1,6 +1,6 @@
 <?php
 /**
- * Nebula Hub · 环境诊断探针（单文件，不依赖项目其他代码）
+ * GTAmod中文组 · 环境诊断探针（单文件，不依赖项目其他代码）
  *
  * 用途：安装页 404 / 500 / 白屏时，上传本文件到站点根目录，浏览器访问 check.php
  * 安全：只输出环境信息，不显示任何密码；排查完请删除本文件
@@ -253,7 +253,7 @@ if (!$installHere && $subWithApp) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>环境诊断 — Nebula Hub</title>
+<title>环境诊断 — GTAmod中文组</title>
 <style>
   :root { --bg:#0b0d14; --surface:#141822; --border:#242a38; --text:#e6e9f0; --muted:#8b93a6;
           --ok:#34d399; --bad:#fb7185; --warn:#fbbf24; --brand:#a78bfa; }
@@ -286,7 +286,7 @@ if (!$installHere && $subWithApp) {
 </head>
 <body>
 <div class="wrap">
-  <h1>Nebula Hub · 环境诊断</h1>
+  <h1>GTAmod中文组 · 环境诊断</h1>
   <div class="sub">本页只读，不修改任何文件。排查完成后请删除 check.php。</div>
 
   <div class="verdict"><?= htmlspecialchars($verdict, ENT_QUOTES) ?></div>

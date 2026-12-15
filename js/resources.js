@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, debounce, toast } from './api.js?v=cabc209d';
-import { initLayout, resCard, pagination, observeReveal, skeletonCards, icon, catIcon } from './ui.js?v=cabc209d';
+import { get, escapeHtml, fmtNum, debounce, toast } from './api.js?v=e7b4c9a2';
+import { initLayout, resCard, pagination, observeReveal, skeletonCards, icon, catIcon, siteName } from './ui.js?v=e7b4c9a2';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('resources');
@@ -92,7 +92,7 @@ async function load() {
       ? `搜索「${state.q}」的结果`
       : cat ? `${cat.name} · ${cat.description}` : '全部经过审核的高质量资源';
     $('#list-desc').textContent = desc;
-    document.title = (state.q ? `${state.q} 的搜索结果` : cat ? cat.name : '资源库') + ' — Nebula Hub';
+    document.title = (state.q ? `${state.q} 的搜索结果` : cat ? cat.name : '资源库') + ' — ' + siteName();
 
     $('#active-filter').innerHTML = state.tag
       ? `<span class="tag tag-brand"># ${escapeHtml(state.tag)} <button style="background:none;border:none;color:inherit;cursor:pointer;padding:0;margin-left:4px;display:inline-flex" id="clear-tag" title="清除标签">${icon('close', 11)}</button></span>`
