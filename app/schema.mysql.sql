@@ -391,3 +391,11 @@ CREATE TABLE IF NOT EXISTS download_stats (
   UNIQUE KEY uk_dl_stat (target_type, target_id, visitor, day),
   KEY idx_dl_stat_target (target_type, target_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  bucket      VARCHAR(80) NOT NULL,
+  window_key  VARCHAR(24) NOT NULL,
+  hits        INT UNSIGNED NOT NULL DEFAULT 0,
+  updated_at  DATETIME NOT NULL,
+  PRIMARY KEY (bucket, window_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

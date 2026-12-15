@@ -1,5 +1,5 @@
 /* 滑块拼图人机验证（纯前端 Canvas 出图 + 后端轨迹校验，无第三方依赖） */
-import { get, post, apiUrl } from './api.js?v=3657d54b';
+import { get, post } from './api.js?v=b3f7d1e9';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -39,11 +39,13 @@ function paintScene(ctx, w, h, seed) {
 /**
  * 弹出滑块验证，用户完成且后端确认后 resolve(true)，取消 resolve(false)
  */
-export function slideVerify() {
+export function slideVerify(opts = {}) {
+  const challengePath = opts.challengePath || '/api/verify/challenge';
+  const checkPath = opts.checkPath || '/api/verify/check';
   return new Promise(async (resolve) => {
     let challenge;
     try {
-      challenge = await get('/api/verify/challenge');
+      challenge = await get(challengePath);
     } catch (e) {
       resolve(false);
       return;
@@ -136,7 +138,7 @@ export function slideVerify() {
         return;
       }
       try {
-        const res = await post('/api/verify/check', {
+        const res = await post(checkPath, {
           token: challenge.token,
           duration,
           points: points.slice(0, 150),
@@ -164,7 +166,7 @@ export function slideVerify() {
       trackText.textContent = msg;
       hint.textContent = '请按住下方滑块拖动';
       // 挑战失效，重新取一个
-      get('/api/verify/challenge').then((c) => { if (c && c.token) challenge.token = c.token; }).catch(() => {});
+      get(challengePath).then((c) => { if (c && c.token) challenge.token = c.token; }).catch(() => {});
     }
 
     handle.addEventListener('pointerdown', (e) => {

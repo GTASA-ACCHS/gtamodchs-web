@@ -89,6 +89,25 @@ main > *:not(.hero), .marquee,
   .hero { padding-bottom: 40px !important; }
   .hero #celebrateBtn.vcs-download-btn { min-height: 42px; padding: 0 28px; font-size: 13px; }
 }
+/* 下载前滑块人机验证弹层（复用 js/slide-verify.js 的 DOM 结构，独立配色避免依赖主题变量） */
+.slide-verify-mask { position:fixed; inset:0; z-index:99999; background:rgba(4,6,12,.72); display:flex; align-items:center; justify-content:center; padding:20px; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); }
+.slide-verify-box { width:340px; max-width:100%; box-sizing:border-box; background:#14161f; border:1px solid rgba(255,255,255,.14); border-radius:16px; padding:20px; box-shadow:0 20px 60px rgba(0,0,0,.5); color:#fff; font:inherit; text-align:left; }
+.slide-verify-box * { box-sizing:border-box; }
+.sv-title { font-size:16px; font-weight:700; color:#fff; }
+.sv-sub { font-size:12px; color:rgba(255,255,255,.55); margin-top:3px; margin-bottom:14px; }
+.sv-picture { position:relative; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,.14); }
+.sv-picture canvas { display:block; }
+.sv-bg, .sv-gap { position:absolute; left:0; top:0; }
+.sv-piece { position:absolute; pointer-events:none; }
+.sv-hint { position:absolute; top:8px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.55); color:#fff; font-size:11px; padding:3px 10px; border-radius:20px; white-space:nowrap; }
+.sv-track { position:relative; height:42px; margin-top:14px; border-radius:22px; background:#1b1e2a; border:1px solid rgba(255,255,255,.14); overflow:hidden; touch-action:none; }
+.sv-fill { position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(255,79,135,.35); transition:background .2s; }
+.sv-handle { position:absolute; left:2px; top:2px; width:38px; height:38px; border-radius:50%; background:#ff4f87; color:#fff; display:flex; align-items:center; justify-content:center; cursor:grab; user-select:none; -webkit-user-select:none; box-shadow:0 2px 10px rgba(255,79,135,.45); touch-action:none; }
+.sv-handle:active { cursor:grabbing; }
+.sv-track-text { position:absolute; left:0; right:0; top:0; bottom:0; display:flex; align-items:center; justify-content:center; font-size:12px; color:rgba(255,255,255,.55); pointer-events:none; }
+.sv-actions { display:flex; justify-content:flex-end; margin-top:14px; }
+.slide-verify-box .sv-cancel { background:transparent; border:1px solid rgba(255,255,255,.2); color:rgba(255,255,255,.75); border-radius:8px; padding:6px 14px; font-size:12px; cursor:pointer; }
+.slide-verify-box .sv-cancel:hover { color:#fff; border-color:rgba(255,255,255,.45); }
 </style>
 HTML;
     if (stripos($content, '</head>') !== false) {
@@ -134,10 +153,41 @@ HTML;
 })();
 </script>
 HTML;
+    // 4) 下载前先过滑块人机验证：通过后才跳到 api.php?p=vcs/download（后端同时校验凭证与 IP 限频）
+    $verifyScript = <<<'HTML'
+<script id="vcs-verify-js">
+(function () {
+  function bind() {
+    var btn = document.getElementById('celebrateBtn');
+    if (!btn || btn.dataset.vcsBound === '1') return;
+    btn.dataset.vcsBound = '1';
+    btn.addEventListener('click', async function (e) {
+      e.preventDefault();
+      if (btn.dataset.busy === '1') return;
+      btn.dataset.busy = '1';
+      try {
+        var mod = await import('/js/slide-verify.js?v=b3f7d1e9');
+        var ok = await mod.slideVerify({
+          challengePath: '/api/vcs/verify/challenge',
+          checkPath: '/api/vcs/verify/check'
+        });
+        if (ok) window.location.href = 'api.php?p=vcs/download';
+      } catch (err) {
+        window.alert((err && err.message) ? err.message : '验证加载失败，请刷新页面重试');
+      } finally {
+        btn.dataset.busy = '0';
+      }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
+})();
+</script>
+HTML;
     if (stripos($content, '</body>') !== false) {
-        $content = preg_replace('/<\/body>/i', $script . "\n</body>", $content, 1);
+        $content = preg_replace('/<\/body>/i', $script . "\n" . $verifyScript . "\n</body>", $content, 1);
     } else {
-        $content .= $script;
+        $content .= $script . "\n" . $verifyScript;
     }
 
     return $content;

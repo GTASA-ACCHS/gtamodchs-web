@@ -44,7 +44,7 @@ class UploadController
         if (!Storage::isRemote()) fail('当前非对象存储模式', 404);
         if (!str_starts_with($key, 'images/')) fail('只允许访问 images/ 下的图片', 403);
 
-        $url = Storage::downloadUrl($key, 7200);
+        $url = Storage::downloadUrl($key, 600);
         header('Cache-Control: no-store');
         header('Location: ' . $url, true, 302);
         exit;

@@ -335,3 +335,11 @@ CREATE TABLE IF NOT EXISTS download_stats (
   created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   UNIQUE (target_type, target_id, visitor, day)
 );
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  bucket      TEXT NOT NULL,
+  window_key  TEXT NOT NULL,
+  hits        INTEGER NOT NULL DEFAULT 0,
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY (bucket, window_key)
+);

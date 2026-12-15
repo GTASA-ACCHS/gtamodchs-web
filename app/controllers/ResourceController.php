@@ -397,6 +397,10 @@ class ResourceController
         }
 
         $uid = (int) $viewer['id'];
+        // 防刷签名：同一登录账号每小时最多发起 30 次资源下载（按数据库窗口计数，换浏览器也算）
+        if (!RateLimit::hit('dl:res:u:' . $uid, 30, 'hour')) {
+            fail('下载过于频繁，请稍后再试', 429);
+        }
         $owner = ((int) $r['user_id'] === $uid);
         $staff = is_staff($viewer);
         $already = (bool) DB::val('SELECT 1 FROM downloads WHERE user_id = ? AND resource_id = ?', [$uid, $id]);
@@ -442,7 +446,7 @@ class ResourceController
 
         if ($isRemote) {
             // 带上资源原始文件名，避免下载到 COS 的随机对象名
-            $url = Storage::downloadUrl($r['file_path'], 7200, $downloadName);
+            $url = Storage::downloadUrl($r['file_path'], 600, $downloadName);
             header('Cache-Control: no-store');
             header('Location: ' . $url, true, 302);
             exit;

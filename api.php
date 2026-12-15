@@ -66,7 +66,7 @@ if (Settings::bool('maintenance.enabled')) {
         || $path === 'site/icons'
         || $path === 'site/backgrounds'
         || $path === 'site/asset'
-        || $path === 'vcs/download'
+        || str_starts_with($path, 'vcs/')
         || str_starts_with($path, 'auth/')
         || str_starts_with($path, 'admin/')
         || str_starts_with($path, 'install/');
@@ -298,6 +298,8 @@ Router::get('site/overview', 'SiteController::overview');
 Router::get('site/announcements', 'SiteController::announcements');
 Router::get('site/search', 'SiteController::search');
 Router::get('site/leaderboard', 'SiteController::leaderboard');
+Router::get('vcs/verify/challenge', 'VcsController::verifyChallenge');
+Router::post('vcs/verify/check', 'VcsController::verifyCheck');
 Router::get('vcs/download', 'VcsController::download');
 
 // 部署接口禁止缓存：GET 部署响应若被 CDN/浏览器缓存，会出现"点了没反应"

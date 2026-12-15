@@ -25,6 +25,7 @@ require_once ROOT . '/app/Messages.php';
 require_once ROOT . '/app/Orgs.php';
 require_once ROOT . '/app/VcsPackages.php';
 require_once ROOT . '/app/DownloadStats.php';
+require_once ROOT . '/app/RateLimit.php';
 
 // ---------- 配置 ----------
 $configFile = ROOT . '/config/config.php';
