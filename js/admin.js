@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=e254f7db';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=e254f7db';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=39ff2b02';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=39ff2b02';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=e254f7db')
+import('./mode-toggle.js?v=39ff2b02')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -1866,13 +1866,15 @@ async function renderAssets(forceTab) {
 /** 后台预览：按背景包真实参数摆图层，能直接看出人物位置对不对 */
 function packPreviewHTML(p, cls = '') {
   const cut = p.cut || '';
+  // 列表卡优先用压缩版（bg640 / cut560），弹窗里手动上传的没有这两个字段就退回原图
+  const bgSrc = p.bg640 || p.bg || '';
+  const cutSrc = p.cut560 || cut;
   return `<span class="bpf-prev ${cls}" style="--ar:${Number(p.ratio) || 1.7778}">
     <span class="bpf-stage" style="--top:${Number(p.stageTop) || 0}%">
-      ${p.bg ? `<img class="bpf-bg" src="${escapeHtml(p.bg)}" alt="" loading="lazy">` : ''}
-      ${cut ? `<img class="bpf-cut" src="${escapeHtml(cut)}" alt="" loading="lazy"
+      ${bgSrc ? `<img class="bpf-bg" src="${escapeHtml(bgSrc)}" alt="" loading="lazy" decoding="async">` : ''}
+      ${cut ? `<img class="bpf-cut" src="${escapeHtml(cutSrc)}" alt="" loading="lazy" decoding="async"
         style="left:${Number(p.left) || 0}%;top:${Number(p.top) || 0}%;height:${Number(p.height) || 100}%;transform-origin:${escapeHtml(p.origin || '50% 60%')}">` : ''}
     </span>
-    <span class="bpf-veil"></span>
   </span>`;
 }
 
