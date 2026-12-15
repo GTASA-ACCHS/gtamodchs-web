@@ -63,24 +63,31 @@ main > *:not(.hero), .marquee,
 }
 .hero .hero-actions > a:not(.vcs-download-btn) { display: none !important; }
 .hero #celebrateBtn.vcs-download-btn {
-  min-height: 58px; padding: 0 44px; font-size: 16px; letter-spacing: .14em;
+  position: relative; z-index: 0;
+  min-height: 46px; padding: 0 34px; gap: 8px; font-size: 14px; letter-spacing: .14em;
   font-weight: 900; color: #fff; border: 0; border-radius: 0;
-  background: #ff4f87;
+  background: #ff9ec4;
   -webkit-clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 16px 100%);
   clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 16px 100%);
   box-shadow: none;
-  filter: drop-shadow(0 10px 22px rgba(255,79,135,.45));
-  transition: transform .25s, filter .25s, background .25s;
+  transition: transform .25s, filter .25s;
+}
+.hero #celebrateBtn.vcs-download-btn::before {
+  content: ""; position: absolute; z-index: -1; inset: 2px;
+  background: #ff4f87;
+  -webkit-clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 15px 100%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 15px 100%);
+  transition: background .25s;
 }
 .hero #celebrateBtn.vcs-download-btn:hover {
-  background: #ff6a9b; color: #fff; transform: translateY(-3px) scale(1.02);
-  filter: drop-shadow(0 14px 28px rgba(255,79,135,.58));
+  color: #fff; transform: translateY(-3px) scale(1.02);
 }
+.hero #celebrateBtn.vcs-download-btn:hover::before { background: #ff6a9b; }
 .hero #celebrateBtn.vcs-download-btn:active { transform: translateY(0) scale(.98); }
-.hero #celebrateBtn.vcs-download-btn svg { width: 18px; height: 18px; }
+.hero #celebrateBtn.vcs-download-btn svg { width: 15px; height: 15px; }
 @media (max-width: 640px) {
   .hero { padding-bottom: 40px !important; }
-  .hero #celebrateBtn.vcs-download-btn { min-height: 54px; padding: 0 30px; font-size: 15px; }
+  .hero #celebrateBtn.vcs-download-btn { min-height: 42px; padding: 0 28px; font-size: 13px; }
 }
 </style>
 HTML;
