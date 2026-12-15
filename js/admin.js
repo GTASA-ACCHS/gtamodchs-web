@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=a8d3f6c2';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=a8d3f6c2';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=3f5c6395';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=3f5c6395';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=a8d3f6c2')
+import('./mode-toggle.js?v=3f5c6395')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -1968,6 +1968,186 @@ async function uploadPackImage(file) {
   return postForm('/api/admin/backgrounds/upload', fd);
 }
 
+/* ---------------- 抠像自动配准 ----------------
+   不管是「同画布透明 PNG」还是「紧裁人物」，抠像里不透明的那块就是人物。
+   在整图里按多个缩放比例 + 位置滑动，用人物内部采样点做归一化互相关（NCC，抗亮度/色彩偏差），
+   相关性最高的摆位就是人物在整图里的真实位置，再换算成 left / top / height 百分比。
+   粗搜在 160px 宽的工作图上跑（快），命中后逐级细化到 900px（准）。 */
+
+function loadAuthImage(src) {
+  return new Promise((resolve, reject) => {
+    if (!src) return reject(new Error('缺少图片'));
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = () => reject(new Error('图片加载失败'));
+    im.src = src;
+  });
+}
+
+/**
+ * @returns {Promise<null | {left:number, top:number, height:number, corr:number}>}
+ *   left / top / height 为 CSS 百分比（相对整图画布）；corr 为匹配置信度 0~1
+ */
+async function autoRegisterCut(bgSrc, cutSrc) {
+  const [bg, cut] = await Promise.all([loadAuthImage(bgSrc), loadAuthImage(cutSrc)]);
+  const bw0 = bg.naturalWidth | 0;
+  const bh0 = bg.naturalHeight | 0;
+  const cw0 = cut.naturalWidth | 0;
+  const ch0 = cut.naturalHeight | 0;
+  if (bw0 < 16 || bh0 < 16 || cw0 < 16 || ch0 < 16) return null;
+
+  /* ---- 1. 抠像缩到 ≤900：不透明包围盒 + 人物内部采样点 ---- */
+  const cs = Math.min(1, 900 / Math.max(cw0, ch0));
+  const cw = Math.max(1, Math.round(cw0 * cs));
+  const ch = Math.max(1, Math.round(ch0 * cs));
+  const cc = document.createElement('canvas');
+  cc.width = cw;
+  cc.height = ch;
+  const cx = cc.getContext('2d', { willReadFrequently: true });
+  if (!cx) return null;
+  cx.drawImage(cut, 0, 0, cw, ch);
+  const cd = cx.getImageData(0, 0, cw, ch).data;
+
+  let x0 = cw, y0 = ch, x1 = -1, y1 = -1, opaque = 0;
+  for (let y = 0; y < ch; y++) {
+    const row = y * cw * 4;
+    for (let x = 0; x < cw; x++) {
+      if (cd[row + x * 4 + 3] > 24) {
+        opaque++;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  if (bw < 8 || bh < 8) return null;                   // 全透明 / 没有人物
+  if (opaque > cw * ch * 0.985) return null;           // 没有透明通道，不是抠像
+
+  // 只取「3×3 邻域全不透明」的点：避开羽化描边，颜色才和整图一致
+  const stepC = Math.max(1, Math.ceil(Math.max(bw, bh) / 64));
+  const pts = [];
+  for (let y = y0 + 1; y < y1; y += stepC) {
+    for (let x = x0 + 1; x < x1; x += stepC) {
+      const i = (y * cw + x) * 4;
+      if (cd[i + 3] < 220) continue;
+      let solid = true;
+      for (let dy = -1; dy <= 1 && solid; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (cd[((y + dy) * cw + x + dx) * 4 + 3] < 200) { solid = false; break; }
+        }
+      }
+      if (!solid) continue;
+      pts.push([(x - x0) / bw, (y - y0) / bh, 0.299 * cd[i] + 0.587 * cd[i + 1] + 0.114 * cd[i + 2]]);
+    }
+  }
+  if (pts.length < 24) return null;
+
+  let sample = pts;
+  if (pts.length > 260) {                              // 抽稀到约 260 个点，控制运算量
+    sample = [];
+    for (let k = 0; k < 260; k++) sample.push(pts[Math.floor((k * pts.length) / 260)]);
+  }
+  const n = sample.length;
+  let tSum = 0, tSq = 0;
+  for (let i = 0; i < n; i++) { const l = sample[i][2]; tSum += l; tSq += l * l; }
+  const tVar = tSq - (tSum * tSum) / n;
+  if (tVar < n * 20) return null;                      // 纯色块，没有纹理没法定位
+
+  /* ---- 2. 整图亮度图（按需缩放，等比例） ---- */
+  let work = { W: 0, H: 0, lum: null };
+  const workAt = (W) => {
+    if (work.W === W) return work;
+    const H = Math.max(1, Math.round((W * bh0) / bw0));
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(bg, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data;
+    const lum = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) lum[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    work = { W, H, lum };
+    return work;
+  };
+
+  const aspect = bw / bh;                              // 人物包围盒宽高比（像素比，各向同性缩放不变）
+  // 在工作图上评估一个摆位（x/y/h 为工作图像素）：返回 NCC，-1 表示不可用
+  // 人物允许越出画布（比如站在右下角、腿被裁到图外），越界的采样点直接不参与计算，但要保证至少 45% 可见
+  const evalAt = (S, x, y, h) => {
+    const w = h * aspect;
+    let m = 0, st = 0, stSq = 0, sb = 0, sbSq = 0, stb = 0;
+    for (let i = 0; i < n; i++) {
+      const p = sample[i];
+      const px = Math.floor(x + p[0] * w);
+      const py = Math.floor(y + p[1] * h);
+      if (px < 0 || py < 0 || px >= S.W || py >= S.H) continue;
+      const t = p[2];
+      const b = S.lum[py * S.W + px];
+      m++;
+      st += t;
+      stSq += t * t;
+      sb += b;
+      sbSq += b * b;
+      stb += t * b;
+    }
+    if (m < n * 0.45) return -1;
+    const v1 = stSq - (st * st) / m;
+    const v2 = sbSq - (sb * sb) / m;
+    if (v1 < 1e-6 || v2 < 1e-6) return -1;
+    return (stb - (st * sb) / m) / Math.sqrt(v1 * v2);
+  };
+
+  /* ---- 3. 粗搜：位置步长 2px，人物高度按 4% 递增，允许人物部分越出画布 ---- */
+  let S = workAt(160);
+  let best = { s: -2, x: 0, y: 0, h: 0 };
+  const hStep = Math.max(1, S.H * 0.04);
+  for (let h = Math.max(8, S.H * 0.15); h <= S.H * 1.15; h += hStep) {
+    const w = h * aspect;
+    if (w > S.W * 1.4) continue;
+    for (let y = -h * 0.5; y <= S.H - h * 0.5; y += 2) {
+      for (let x = -w * 0.5; x <= S.W - w * 0.5; x += 2) {
+        const sc = evalAt(S, x, y, h);
+        if (sc > best.s) best = { s: sc, x: x / S.W, y: y / S.H, h: h / S.H };
+      }
+    }
+  }
+  if (best.s < 0.25) return null;
+
+  /* ---- 4. 逐级细化：400px → 900px → 1400px（位置 1px、高度 0.2% 一级） ---- */
+  for (const [W, radPx, kRange, stepFrac] of [[400, 6, 6, 0.02], [900, 3, 6, 0.006], [1400, 2, 8, 0.002]]) {
+    S = workAt(W);
+    const cx = best.x * S.W;
+    const cy = best.y * S.H;
+    const chh = best.h * S.H;
+    let next = best;
+    for (let k = -kRange; k <= kRange; k++) {
+      const h = chh * (1 + k * stepFrac);
+      if (h <= 4 || h > S.H * 1.3) continue;
+      for (let dy = -radPx; dy <= radPx; dy++) {
+        for (let dx = -radPx; dx <= radPx; dx++) {
+          const sc = evalAt(S, cx + dx, cy + dy, h);
+          if (sc > next.s) next = { s: sc, x: (cx + dx) / S.W, y: (cy + dy) / S.H, h: h / S.H };
+        }
+      }
+    }
+    best = next;
+  }
+  if (best.s < 0.55) return null;
+
+  /* ---- 5. 换算成 CSS 百分比：CSS 摆的是整张抠像，不是包围盒 ---- */
+  const bgAspect = bw0 / bh0;
+  const bboxH = best.h;                                // 包围盒高 / 整图高
+  const bboxW = (bboxH * aspect) / bgAspect;           // 包围盒宽 / 整图宽
+  const cutH = bboxH * (ch / bh);                      // 整张抠像高 / 整图高
+  const cutW = bboxW * (cw / bw);                      // 整张抠像宽 / 整图宽
+  const left = best.x - (x0 / cw) * cutW;
+  const top = best.y - (y0 / ch) * cutH;
+  return { left: left * 100, top: top * 100, height: cutH * 100, corr: best.s };
+}
+
 function openPackForm(item = null) {
   const editing = !!item;
   const state = {
@@ -1990,8 +2170,8 @@ function openPackForm(item = null) {
             <b>怎么对齐（两种都行）</b>
             <span><b>① 同画布</b>：抠像从整图同一张画布导出（隐藏背景层存透明 PNG），尺寸与整图一致。
               两张都传完会<b>自动识别并归位</b>（left 0 / top 0 / height 100），也可以点下面的按钮手动对齐。<br>
-              <b>② 紧裁人物</b>：抠像只裁了人物那一块，就在左边预览里<b>直接拖动人物</b>对齐，
-              height 用输入框调大小。差几像素也看不出来，人物层默认还放大 0.8%。</span>
+              <b>② 紧裁人物</b>：抠像只裁了人物那一块，两张都传完会自动比对整图把人物摆到真实位置；
+              认不准时在预览里<b>直接拖动人物</b>微调，height 用输入框调大小。</span>
           </div>
         </div>
         <div class="bpf-right stack gap-12">
@@ -2034,8 +2214,9 @@ function openPackForm(item = null) {
             <div class="field" style="flex:1"><label class="label">height %</label><input class="input mono" type="number" step="0.1" data-f="height" value="${item?.height ?? 100}"></div>
           </div>
           <div class="row gap-8 wrap" style="align-items:center;margin-top:-2px">
+            <button type="button" class="btn btn-primary btn-sm" data-align="auto">自动对齐人物</button>
             <button type="button" class="btn btn-ghost btn-sm" data-align="same">按同画布对齐（0 / 0 / 100）</button>
-            <span class="field-hint" style="flex:1;margin:0">紧裁的人物：在左侧预览里直接拖动；滚轮不改尺寸，用 height 输入框</span>
+            <span class="field-hint" style="flex:1;margin:0">自动对齐不准时，在左侧预览里直接拖；滚轮不改尺寸，用 height 输入框</span>
           </div>
           <div class="row gap-12">
             <div class="field" style="flex:1"><label class="label">缩放原点</label><input class="input mono" data-f="origin" value="${escapeHtml(item?.origin || '50% 60%')}" placeholder="50% 60%"></div>
@@ -2133,8 +2314,9 @@ function openPackForm(item = null) {
   const endDrag = () => { drag = null; if (host) host.style.cursor = ''; };
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => host?.addEventListener(t, endDrag));
 
-  /* 同画布自动对齐：看两张图的真实宽高比，跟上传先后无关。
-     只改「没手动调过」的默认值，站长拖过就尊重他的选择。 */
+  /* 自动对齐总入口：
+     ① 两张图同画布（宽高比一致）→ 直接 0 / 0 / 100，像素级精确；
+     ② 否则跑模板匹配（autoRegisterCut），把紧裁的人物也自动摆到整图里的真实位置。 */
   const probeRatio = (src) => new Promise((resolve) => {
     if (!src) return resolve(0);
     const im = new Image();
@@ -2142,18 +2324,44 @@ function openPackForm(item = null) {
     im.onerror = () => resolve(0);
     im.src = src;
   });
+  const isUntouched = (v) => Math.abs(Number(v.left) - 50) < 0.01
+    && Math.abs(Number(v.top)) < 0.01
+    && Math.abs(Number(v.height) - 100) < 0.01;
+
   const autoSame = async (tip = false) => {
-    if (!state.bg || !state.cut) return;
+    if (!state.bg || !state.cut) return false;
     const [rb, rc] = await Promise.all([probeRatio(state.bg), probeRatio(state.cut)]);
-    if (!rb || !rc || Math.abs(rb - rc) / rb > 0.01) return;
-    const v = read();
-    const untouched = Math.abs(Number(v.left) - 50) < 0.01
-      && Math.abs(Number(v.top)) < 0.01
-      && Math.abs(Number(v.height) - 100) < 0.01;
-    if (!untouched) return;
+    if (!rb || !rc || Math.abs(rb - rc) / rb > 0.01) return false;
+    if (!isUntouched(read())) return false;
     setF('left', 0); setF('top', 0); setF('height', 100);
     paint();
     if (tip) toast('抠像与整图同画布，已自动对齐（left 0 / top 0 / height 100）', 'success', 4500);
+    return true;
+  };
+
+  let matching = false;
+  const runRegister = async ({ force = false, tip = true } = {}) => {
+    if (!state.bg || !state.cut || matching) return false;
+    if (await autoSame(tip)) return true;
+    if (!force && !isUntouched(read())) return false;
+    matching = true;
+    if (tip) toast('正在比对整图，自动定位人物…', 'info', 1800);
+    let r = null;
+    try {
+      r = await autoRegisterCut(state.bg, state.cut);
+    } catch (_) { r = null; }
+    matching = false;
+    if (!mask.isConnected) return false;   // 比对期间弹窗被关了，别再动表单
+    if (!r) {
+      if (tip) toast('没能自动认出人物位置，请在预览里手动拖一下', 'error', 4200);
+      return false;
+    }
+    setF('left', r.left);
+    setF('top', r.top);
+    setF('height', r.height);
+    paint();
+    if (tip) toast(`已自动对齐人物（吻合度 ${Math.round(r.corr * 100)}%），不满意可拖动微调`, 'success', 4200);
+    return true;
   };
 
   // 同画布抠像：left 0 / top 0 / height 100 就必然与原图人物重合
@@ -2161,6 +2369,12 @@ function openPackForm(item = null) {
     setF('left', 0); setF('top', 0); setF('height', 100);
     paint();
     toast('已按同画布对齐（0 / 0 / 100）', 'success');
+  });
+
+  // 自动对齐人物（同画布直接归位；紧裁人物走模板匹配）
+  mask.querySelector('[data-align="auto"]')?.addEventListener('click', () => {
+    if (!state.bg || !state.cut) return toast('先上传整图和人物抠像', 'error');
+    runRegister({ force: true, tip: true });
   });
 
   mask.querySelectorAll('[data-pick]').forEach((btn) => btn.addEventListener('click', () => {
@@ -2184,8 +2398,8 @@ function openPackForm(item = null) {
       }
       if (nameEl) nameEl.textContent = '已上传';
       paint();
-      // 两张图都齐了就试一次同画布对齐（不依赖先传整图还是先传抠像）
-      autoSame(true);
+      // 两张图都齐了就自动对齐一次（同画布直接归位，紧裁人物走模板匹配）
+      runRegister({ force: false, tip: true });
     } catch (e) {
       if (nameEl) nameEl.textContent = '上传失败';
       toast(e.message, 'error');
@@ -2224,7 +2438,7 @@ function openPackForm(item = null) {
   };
 
   paint();
-  autoSame(false);   // 打开已有包时也校一次：老数据被存成默认 50 的会当场归位
+  runRegister({ force: false, tip: false });   // 打开已有包时校一次：位置还是默认值的会当场自动对齐
   setTimeout(() => mask.querySelector('[data-f="label"]')?.focus(), 30);
 }
 

@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, debounce, toast } from './api.js?v=a8d3f6c2';
-import { initLayout, resCard, pagination, observeReveal, skeletonCards, icon, catIcon, siteName } from './ui.js?v=a8d3f6c2';
+import { get, escapeHtml, fmtNum, debounce, toast } from './api.js?v=3f5c6395';
+import { initLayout, resCard, pagination, observeReveal, skeletonCards, icon, catIcon, siteName } from './ui.js?v=3f5c6395';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('resources');
