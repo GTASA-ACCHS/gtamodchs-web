@@ -1,5 +1,5 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=991a8476';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=991a8476';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=162667c0';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=162667c0';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -351,7 +351,7 @@ async function loadOrgs(host) {
         </div>`).join('')}</div>` : `<div class="org-empty">还没有加入任何组织。可以自己申请一个，或等负责人邀请。</div>`}
     </div>
 
-    <div class="org-panel">
+    <div class="org-panel is-accent-amber">
       <div class="org-panel-head"><span class="bar"></span>创建组织</div>
       ${app ? `
         <div class="text-3" style="font-size:13px;line-height:1.8">

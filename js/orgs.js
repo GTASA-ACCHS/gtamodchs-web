@@ -1,8 +1,8 @@
 /**
  * 组织目录：搜索、按类型/规模筛选，登录用户还能看到自己所在的组织与待处理邀请
  */
-import { get, post, escapeHtml, fmtNum, toast } from './api.js?v=991a8476';
-import { initLayout, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, pagination, confirmDialog } from './ui.js?v=991a8476';
+import { get, post, escapeHtml, fmtNum, toast } from './api.js?v=162667c0';
+import { initLayout, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, pagination, confirmDialog } from './ui.js?v=162667c0';
 
 const me = await initLayout('orgs');
 const $ = (s) => document.querySelector(s);
@@ -116,7 +116,7 @@ function tile(o) {
     ? `style="--oc:${escapeHtml(o.color || '#7c5cff')};background-position:center ${pos};background-image:url('${escapeHtml(safeUrl)}')"`
     : `style="--oc:${escapeHtml(o.color || '#7c5cff')}"`;
   return `
-    <a class="orgtile" href="org.html?o=${encodeURIComponent(o.slug)}">
+    <a class="orgtile" href="org.html?o=${encodeURIComponent(o.slug)}" style="--oc:${escapeHtml(o.color || '#7c5cff')}">
       <div class="orgtile-top" ${cover}></div>
       <div class="orgtile-body">
         ${orgAvatarHtml(o, 'orgtile-ava')}

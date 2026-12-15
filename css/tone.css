@@ -1,0 +1,55 @@
+/* ============================================================
+   纸面色调层 · paper tones
+   ------------------------------------------------------------
+   用途：给组织页（org.html / orgs.html / org-apply.html）与个人主页（user.html）
+   补上柔和的色彩变化与明暗层次。全部限定在 .org-page / .user-page 作用域内。
+
+   规则：
+   · 五个语义色 + 一个由品牌色与青色混出的紫，只用来调极浅的底色与很小的标记；
+   · 每组色有两个令牌：--tone-* 调淡底，--ink-* 用于图标、圆点、短线等记号
+     （取自各主题的 --text-* 语义色：浅底压深、深底提亮，保证对比度）；
+   · 淡色底一律写成 color-mix(色, --surface) 或叠透明，明暗主题自动翻转；
+   · 不加圆角、柔光与渐变按钮，保持硬直边印刷物语言。
+   ============================================================ */
+
+.org-page,
+.user-page {
+  --tone-brand: var(--brand);
+  --tone-cyan: var(--cyan);
+  --tone-amber: var(--amber);
+  --tone-green: var(--green);
+  --tone-rose: var(--rose);
+  --tone-violet: color-mix(in oklab, var(--brand) 52%, var(--cyan));
+
+  --ink-brand: var(--text-brand);
+  --ink-cyan: var(--text-cyan);
+  --ink-amber: var(--text-amber);
+  --ink-green: var(--text-green);
+  --ink-rose: color-mix(in srgb, var(--rose) 72%, var(--text));
+  --ink-violet: color-mix(in srgb, var(--tone-violet) 70%, var(--text));
+
+  /* 元素在局部覆盖这两个令牌；默认落在品牌色上 */
+  --cell: var(--tone-brand);
+  --cell-ink: var(--ink-brand);
+}
+
+/* 画布：整页垫一层比纸白略沉的暖灰（透出 12% 底层，星云主题仍有余辉），
+   顶部再叠一层很淡的暖粉与冷蓝晕染，往下收回画布本色。
+   这样白色面板与卡片才会从背景里“浮”出来，而不是白成一片。 */
+main.org-page,
+main.user-page {
+  background-image:
+    radial-gradient(760px 340px at 6% -120px, color-mix(in srgb, var(--brand) 15%, transparent), transparent 68%),
+    radial-gradient(700px 320px at 98% -80px, color-mix(in srgb, var(--cyan) 13%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--brand) 7%, transparent) 0, transparent 520px);
+  background-repeat: no-repeat;
+  background-color: color-mix(in srgb, var(--bg-soft) 88%, transparent);
+}
+
+/* 组织标签：六个色位循环取色（淡底 + 同色 # 号） */
+.org-page .org-tagrow > .tag:nth-child(6n+1) { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.org-page .org-tagrow > .tag:nth-child(6n+2) { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.org-page .org-tagrow > .tag:nth-child(6n+3) { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.org-page .org-tagrow > .tag:nth-child(6n+4) { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
+.org-page .org-tagrow > .tag:nth-child(6n+5) { --cell: var(--tone-rose); --cell-ink: var(--ink-rose); }
+.org-page .org-tagrow > .tag:nth-child(6n+6) { --cell: var(--tone-violet); --cell-ink: var(--ink-violet); }

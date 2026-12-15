@@ -107,7 +107,12 @@
   flex-wrap: wrap;
   gap: 20px;
   padding: 20px 24px;
-  background: var(--surface);
+  /* 铭牌纸面：左侧一抹品牌暖粉，右侧收一点冷蓝，中段回到纸白 */
+  background:
+    linear-gradient(105deg,
+      color-mix(in srgb, var(--brand) 8%, var(--surface)) 0%,
+      var(--surface) 46%,
+      color-mix(in srgb, var(--cyan) 6%, var(--surface)) 100%);
   box-shadow: inset 0 0 0 1px var(--ink-line);
 }
 .org-page .org-head::after {
@@ -249,7 +254,7 @@
 }
 .org-page .org-state.is-ok > svg { color: var(--text-green); }
 
-/* 资料带：账本式分格条，单元格自适应铺满整行 */
+/* 资料带：账本式分格条，每格按语义取一个淡色底 + 同色图标 */
 .org-page .org-facts {
   display: flex;
   flex-wrap: wrap;
@@ -271,9 +276,16 @@
   min-width: 0;
   padding: 11px 16px;
   white-space: nowrap;
+  background: color-mix(in srgb, var(--cell) 8%, var(--surface));
   box-shadow: inset 1px 0 0 var(--ink-line);
 }
-.org-page .org-facts svg { flex: none; color: var(--brand); opacity: .9; }
+.org-page .org-facts > span:nth-child(6n+1) { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.org-page .org-facts > span:nth-child(6n+2) { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.org-page .org-facts > span:nth-child(6n+3) { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.org-page .org-facts > span:nth-child(6n+4) { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
+.org-page .org-facts > span:nth-child(6n+5) { --cell: var(--tone-rose); --cell-ink: var(--ink-rose); }
+.org-page .org-facts > span:nth-child(6n+6) { --cell: var(--tone-violet); --cell-ink: var(--ink-violet); }
+.org-page .org-facts svg { flex: none; color: var(--cell-ink); opacity: 1; }
 .org-page .org-facts b {
   color: var(--text);
   font-size: 14.5px;
@@ -312,7 +324,11 @@
   white-space: nowrap;
   transition: color .16s ease, background-color .16s ease;
 }
-.org-page .org-tabs button.is-on { color: var(--text); font-weight: 700; }
+.org-page .org-tabs button.is-on {
+  color: var(--text);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--brand) 7%, transparent);
+}
 .org-page .org-tabs button.is-on::after {
   content: '';
   position: absolute;
@@ -348,11 +364,18 @@
 .org-grid .res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 
 .org-page .org-panel {
+  --pa: var(--tone-brand);
+  --pa-ink: var(--ink-brand);
   position: relative;
   padding: 20px 22px 22px;
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--ink-line);
 }
+/* 面板色系：标题带、竖条、「更多」悬停随面板主色变化 */
+.org-page .org-panel.is-accent-cyan { --pa: var(--tone-cyan); --pa-ink: var(--ink-cyan); }
+.org-page .org-panel.is-accent-amber { --pa: var(--tone-amber); --pa-ink: var(--ink-amber); }
+.org-page .org-panel.is-accent-green { --pa: var(--tone-green); --pa-ink: var(--ink-green); }
+.org-page .org-panel.is-accent-red { --pa: var(--red); --pa-ink: var(--text-red); }
 .org-page .org-panel::after {
   /* 面板右上角裁切标记 */
   content: '';
@@ -379,8 +402,18 @@
   line-height: 1.3;
   color: var(--text);
 }
-.org-page .org-panel-head .bar { flex: none; width: 4px; height: 15px; background: var(--brand); }
-.org-page .org-panel-head > svg { flex: none; color: var(--brand); }
+/* 面板自己的标题（面板首个子元素）：整条淡色标题带，从左向右淡出到纸白 */
+.org-page .org-panel-head:first-child {
+  margin: -20px -22px 14px;
+  padding: 12px 22px 11px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--pa) 14%, var(--surface)) 0%,
+    color-mix(in srgb, var(--pa) 5%, var(--surface)) 56%,
+    var(--surface) 100%);
+  border-bottom-color: color-mix(in srgb, var(--pa) 28%, var(--ink-line));
+}
+.org-page .org-panel-head .bar { flex: none; width: 4px; height: 15px; background: var(--pa-ink); }
+.org-page .org-panel-head > svg { flex: none; color: var(--pa-ink); }
 .org-page .org-panel-head .more {
   margin-left: auto;
   padding: 2px 0 2px 8px;
@@ -403,13 +436,16 @@
 
 .org-page .org-notice {
   padding: 10px 14px 10px 12px;
-  border-left: 3px solid var(--brand);
-  background: var(--ink-wash);
+  /* 公告用暖琥珀便签底，与简介的品牌粉区分开 */
+  border-left: 3px solid var(--ink-amber);
+  background: color-mix(in srgb, var(--amber) 11%, var(--surface));
   font-size: 13px;
   color: var(--text-2);
   line-height: 1.8;
   white-space: pre-wrap;
 }
+/* 简介面板里嵌套的「组织公告」小标题，喇叭图标跟随公告的琥珀色 */
+.org-page .org-panel-head:not(:first-child) > svg { color: var(--ink-amber); }
 
 .org-page .org-tagrow { display: flex; flex-wrap: wrap; gap: 7px; }
 .org-page .org-tagrow .tag {
@@ -420,15 +456,15 @@
   font-weight: 600;
   letter-spacing: .02em;
   color: var(--text-2);
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--ink-line);
+  background: color-mix(in srgb, var(--cell) 9%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cell) 26%, var(--ink-line));
 }
 .org-page .org-tagrow .tag::before {
   content: '#';
   font-family: var(--mono);
   font-size: 11px;
-  font-weight: 500;
-  color: var(--text-3);
+  font-weight: 600;
+  color: var(--cell-ink);
 }
 
 /* 资料清单：虚线账本行 */
@@ -515,9 +551,18 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber, #fbbf24) 42%, transparent);
 }
 
-/* 数据面板：大号数字 + 方形标点 */
+/* 数据面板：大号数字 + 四格淡彩底 + 同色方形标点 */
 .org-page .org-statgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--ink-line); }
-.org-page .org-statgrid div { padding: 16px 16px 15px; background: var(--surface); }
+.org-page .org-statgrid div {
+  --cell: var(--tone-brand);
+  --cell-ink: var(--ink-brand);
+  padding: 16px 16px 15px;
+  background: color-mix(in srgb, var(--cell) 11%, var(--surface));
+}
+.org-page .org-statgrid div:nth-child(1) { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.org-page .org-statgrid div:nth-child(2) { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.org-page .org-statgrid div:nth-child(3) { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.org-page .org-statgrid div:nth-child(4) { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
 .org-page .org-statgrid b {
   display: block;
   font-size: 27px;
@@ -541,10 +586,10 @@
   width: 5px;
   height: 5px;
   flex: none;
-  background: var(--brand);
+  background: var(--cell-ink);
 }
 
-/* 空状态：斜纹底 + 墨线框 */
+/* 空状态：品牌淡彩斜纹底 + 细线框 */
 .org-page .org-empty {
   padding: 32px 16px;
   text-align: center;
@@ -554,8 +599,9 @@
   background:
     repeating-linear-gradient(135deg,
       transparent 0 9px,
-      color-mix(in srgb, var(--text) 5%, transparent) 9px 10px);
-  box-shadow: inset 0 0 0 1px var(--tile-edge);
+      color-mix(in srgb, var(--brand) 8%, transparent) 9px 10px),
+    color-mix(in srgb, var(--brand) 3%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 16%, var(--ink-line));
 }
 
 /* 主题列表行 */
@@ -568,6 +614,10 @@
   transition: background-color .16s ease, box-shadow .16s ease;
 }
 .org-page .topic-row:last-child { border-bottom: 0; }
+/* 隔行一层极淡的纸影，长列表不糊成一片白 */
+.org-page .topic-list .topic-row:nth-child(even):not(:hover) {
+  background: color-mix(in srgb, var(--text) 2.4%, transparent);
+}
 .org-page .topic-title {
   font-size: 14.5px;
   font-weight: 600;
@@ -575,7 +625,7 @@
   color: var(--text);
   transition: color .16s ease;
 }
-.org-page .topic-title svg { color: var(--brand); }
+.org-page .topic-title svg { color: var(--pa-ink, var(--ink-brand)); }
 .org-page .topic-meta {
   display: flex;
   align-items: center;
@@ -604,15 +654,19 @@
 .org-page .res-body { padding: 15px 16px; }
 .org-page .res-title { color: var(--text); transition: color .16s ease; }
 .org-page .res-summary { color: var(--text-2); }
-.org-page .res-foot { border-top: 1px solid var(--ink-line); color: var(--text-2); }
+.org-page .res-foot {
+  border-top: 1px solid var(--ink-line);
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--text) 3%, var(--surface));
+}
 
 /* ---------------- 组织主页：指针设备上的悬停反馈 ---------------- */
 @media (hover: hover) and (pointer: fine) {
   .org-page .org-cover-edit:hover { background: var(--bg); color: var(--brand); }
   .org-page .org-ava-wrap.is-editable:hover::after { opacity: 1; }
   .org-page .org-tabs button:hover { color: var(--text); background: var(--ink-wash); }
-  .org-page .org-tabs button.is-on:hover { background: transparent; }
-  .org-page .org-panel-head .more:hover { color: var(--brand); }
+  .org-page .org-tabs button.is-on:hover { background: color-mix(in srgb, var(--brand) 7%, transparent); }
+  .org-page .org-panel-head .more:hover { color: var(--pa-ink); }
   .org-page .org-facts a:hover { color: var(--brand) !important; text-decoration-color: currentColor; }
   .org-page .org-factlist a:hover { text-decoration-color: currentColor; }
   .org-page .org-member:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
@@ -631,11 +685,15 @@
 .orgtile {
   display: flex;
   flex-direction: column;
-  background: var(--tile-fill);
-  box-shadow: inset 0 0 0 1px var(--tile-edge);
+  /* 每张卡片从顶部的组织主色淡入纸白，收尾再压一道同色浅底 */
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--oc, var(--brand)) 8%, var(--surface)) 0,
+      var(--surface) 58%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oc, var(--brand)) 20%, var(--ink-line));
   transition: box-shadow .16s;
 }
-.orgtile:hover { box-shadow: inset 0 0 0 1px var(--ink-line-strong); }
+.orgtile:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oc, var(--brand)) 50%, var(--ink-line)); }
 .orgtile-top {
   height: 76px;
   background: linear-gradient(120deg, color-mix(in srgb, var(--oc, #7c5cff) 46%, var(--bg)), color-mix(in srgb, var(--oc, #7c5cff) 10%, var(--bg)));
@@ -649,7 +707,7 @@
   margin-top: 6px;
   font-size: 12.5px;
   line-height: 1.65;
-  color: var(--text-3);
+  color: var(--text-2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -660,11 +718,12 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 12px;
-  padding-top: 11px;
+  margin: 12px -16px -16px;
+  padding: 10px 16px 12px;
   border-top: 1px solid var(--ink-line);
+  background: color-mix(in srgb, var(--oc, var(--brand)) 6%, var(--surface));
   font-size: 11.5px;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .orgtile-foot b { color: var(--text-2); font-weight: 650; }
 .orgtile-kind { padding: 1px 6px; font-size: 10.5px; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--ink-line-strong); }
@@ -673,6 +732,11 @@
 .org-apply-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
 .org-steps { counter-reset: s; display: grid; gap: 14px; }
 .org-steps li { list-style: none; display: flex; gap: 10px; font-size: 12.5px; color: var(--text-2); line-height: 1.7; }
+/* 步骤序号：四步四色，淡彩方框 + 同色数字 */
+.org-steps li:nth-child(4n+1) { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.org-steps li:nth-child(4n+2) { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.org-steps li:nth-child(4n+3) { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.org-steps li:nth-child(4n+4) { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
 .org-steps li::before {
   counter-increment: s;
   content: counter(s);
@@ -683,8 +747,9 @@
   place-items: center;
   font-size: 11px;
   font-weight: 700;
-  color: var(--brand);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 42%, transparent);
+  color: var(--cell-ink);
+  background: color-mix(in srgb, var(--cell) 11%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cell) 34%, var(--ink-line));
 }
 
 /* ---------------- 头图编辑器（编辑弹窗 / 申请页共用） ---------------- */
@@ -789,6 +854,7 @@
   .org-page .org-tabs button.is-on::after { left: 7px; right: 7px; }
   .org-page .org-grid, .org-page .org-col { gap: 14px; }
   .org-page .org-panel { padding: 16px 14px 18px; }
+  .org-page .org-panel-head:first-child { margin: -16px -14px 12px; padding: 12px 14px 10px; }
   .org-page .org-panel::after { top: 6px; right: 6px; width: 6px; height: 6px; }
   .org-page .org-panel-head { margin-bottom: 12px; padding-bottom: 10px; font-size: 14px; }
   .org-page .org-facts { font-size: 12px; }

@@ -3,8 +3,8 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=991a8476';
-import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=991a8476';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=162667c0';
+import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=162667c0';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -241,13 +241,13 @@ async function loadOverview(host) {
           ${tags ? `<div class="divider" style="margin:14px 0"></div><div class="org-tagrow">${tags}</div>` : ''}
         </section>
 
-        <section class="org-panel">
+        <section class="org-panel is-accent-cyan">
           <div class="org-panel-head"><span class="bar"></span>组织作品
             ${stats.resources ? '<a class="more" data-go="resources">全部资源 →</a>' : ''}</div>
           ${res.length ? `<div class="res-grid">${res.map((r) => resCard(r)).join('')}</div>` : '<div class="org-empty">这个组织还没有以组织名义发布资源</div>'}
         </section>
 
-        <section class="org-panel">
+        <section class="org-panel is-accent-amber">
           <div class="org-panel-head"><span class="bar"></span>组织动态
             ${stats.topics ? '<a class="more" data-go="topics">全部主题 →</a>' : ''}</div>
           ${tops.length ? `<div class="topic-list">${tops.map(topicRow).join('')}</div>` : '<div class="org-empty">还没有以组织名义发布的主题</div>'}
@@ -270,7 +270,7 @@ async function loadOverview(host) {
           <div class="org-member-list">${core}</div>
         </section>
 
-        <section class="org-panel">
+        <section class="org-panel is-accent-green">
           <div class="org-panel-head"><span class="bar"></span>组织资料</div>
           ${factList()}
         </section>
@@ -395,7 +395,7 @@ async function loadMembers(host) {
       </div>
 
       ${canManage && d.invites?.length ? `
-      <div class="org-panel" style="margin-top:16px">
+      <div class="org-panel is-accent-amber" style="margin-top:16px">
         <div class="org-panel-head"><span class="bar"></span>待接受的邀请</div>
         <div class="org-member-list">
           ${d.invites.map((v) => `
@@ -483,7 +483,7 @@ function loadAbout(host) {
           ${(org.tags || []).length ? `<div class="divider" style="margin:16px 0"></div><div class="org-tagrow">${org.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
         </section>
         ${viewer.isOwner ? `
-        <section class="org-panel">
+        <section class="org-panel is-accent-red">
           <div class="org-panel-head"><span class="bar"></span>危险区</div>
           <div class="text-3" style="font-size:12.5px;line-height:1.8">解散后成员关系会被清除，已发布的内容不再以组织名义展示；操作不可撤销。</div>
           <button class="btn btn-danger btn-sm mt-12" id="org-dissolve">解散组织</button>
@@ -494,7 +494,7 @@ function loadAbout(host) {
           <div class="org-panel-head"><span class="bar"></span>资料</div>
           ${factList()}
         </section>
-        <section class="org-panel">
+        <section class="org-panel is-accent-cyan">
           <div class="org-panel-head"><span class="bar"></span>合作与联系</div>
           ${org.contact || org.website ? `<div class="org-prose" style="font-size:13px">${org.contact ? `联系：${escapeHtml(org.contact)}\n` : ''}${org.website ? `官网：${escapeHtml(org.website)}` : ''}</div>` : '<div class="org-empty">暂未公开联系方式</div>'}
         </section>
