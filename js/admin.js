@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=39ff2b02';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=39ff2b02';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=c25e2cd1';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=c25e2cd1';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=39ff2b02')
+import('./mode-toggle.js?v=c25e2cd1')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -2225,7 +2225,6 @@ function openPackForm(item = null) {
             <div class="field" style="flex:1"><label class="label">舞台下移 %</label><input class="input mono" type="number" step="0.1" data-f="stageTop" value="${item?.stageTop ?? 0}"></div>
           </div>
           <div class="row gap-12">
-            <div class="field" style="flex:1"><label class="label">白雾浓度 %</label><input class="input mono" type="number" min="0" max="95" step="1" data-f="veil" value="${item?.veil ?? 70}"></div>
             <div class="field" style="flex:1"><label class="label">排序</label><input class="input mono" type="number" step="1" data-f="sort" value="${item?.sort ?? 0}"></div>
           </div>
         </div>
@@ -2251,7 +2250,6 @@ function openPackForm(item = null) {
       height: g('height', '100') || '100',
       origin: g('origin', '50% 60%') || '50% 60%',
       stageTop: g('stageTop', '0') || '0',
-      veil: g('veil', '70') || '70',
       sort: g('sort', '0') || '0',
     };
   };

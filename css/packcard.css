@@ -5,8 +5,7 @@
      .pb-stage  舞台：按整图比例铺满卡片宽度，超出卡片的部分裁掉
        .pb-bg   整图（人物仍画在里面）
        .pb-cut  人物抠像：与整图里的人物像素级重合，盖住整图人物
-     .pb-scrim  底部与左侧的暗角：只负责 hover 之后文字的可读性
-     .pb-veil   淡白雾：静止时压在整张图上，hover 淡出
+     .pb-scrim  底部与左侧的常驻暗角：负责白字的可读性
      .pb-inner  文字层
 
    人物层始终盖住整图里的人物，hover 只做「原点放大 + 几像素磁吸」，
@@ -27,7 +26,7 @@
 
 /* ---------------- 多背景包轮播场景 ---------------- */
 /* 每个场景自带一套 packVars，叠放后靠 .is-active 淡入淡出；
-   舞台 / 暗角 / 白雾都收在场景内，hover 与磁吸规则依旧按 .pb-card 命中。 */
+   舞台 / 暗角都收在场景内，hover 与磁吸规则依旧按 .pb-card 命中。 */
 .pb-scene {
   position: absolute;
   inset: 0;
@@ -45,7 +44,6 @@
 /* 场景内的舞台与覆盖层沿用原有定位，z-index 相对场景自身 */
 .pb-scene > .pb-stage { z-index: 0; }
 .pb-scene > .pb-scrim { z-index: 1; }
-.pb-scene > .pb-veil { z-index: 2; }
 
 /* ---------------- 舞台 ---------------- */
 .pb-stage {
@@ -96,7 +94,7 @@
   transform: scale(1.06);
 }
 
-/* hover：淡雾退场 + 人物原地放大 + 磁吸 + 一点投影把人从背景里托出来 */
+/* hover：人物原地放大 + 磁吸 + 一点投影把人从背景里托出来 */
 .pb-card:hover .pb-cut,
 .pb-card:focus-visible .pb-cut {
   transform: translate3d(var(--mx, 0px), var(--my, 0px), 0) scale(var(--pb-hover, 1.12));
@@ -106,7 +104,8 @@
 }
 .pb-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-/* ---------------- 暗角与淡白雾 ---------------- */
+/* ---------------- 暗角 ----------------
+   不再使用白雾遮罩：整图原样露出，底部与左侧常驻暗角保证文字可读。 */
 .pb-scrim {
   position: absolute;
   inset: 0;
@@ -115,59 +114,38 @@
   background:
     linear-gradient(to top, rgb(0 0 0 / .72) 0%, rgb(0 0 0 / .34) 32%, rgb(0 0 0 / 0) 60%),
     linear-gradient(to right, rgb(0 0 0 / .64) 0%, rgb(0 0 0 / .22) 36%, rgb(0 0 0 / 0) 56%);
-  opacity: 0;
-  transition: opacity .34s ease;
 }
-.pb-card:hover .pb-scrim,
-.pb-card:focus-visible .pb-scrim { opacity: 1; }
-
-.pb-veil {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background: rgb(250 250 253);
-  opacity: var(--pb-veil, .66);
-  transition: opacity .34s ease;
-}
-.pb-card:hover .pb-veil,
-.pb-card:focus-visible .pb-veil { opacity: 0; }
 
 /* ---------------- 文字层 ---------------- */
-/* 静止：白雾上的深墨字；hover：暗角上的白字。两层都要过 AA 对比度。 */
-.pb-inner { position: relative; z-index: 3; color: #12151c; }
+/* 暗角上统一用白字 + 双层投影，静止与 hover 同色，过 AA 对比度。 */
+.pb-inner {
+  position: relative;
+  z-index: 3;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .6), 0 2px 12px rgb(0 0 0 / .4);
+}
 .pb-inner .rf-board-desc,
 .pb-inner .cat-count,
 .pb-inner .rf-board-last,
-.pb-inner .rf-board-nums span { color: #4a5160; }
+.pb-inner .rf-board-nums span { color: rgb(255 255 255 / .82); }
 .pb-inner .rf-board-nums b,
-.pb-inner b { color: #12151c; }
+.pb-inner b { color: #fff; }
 
-.pb-card:hover .pb-inner,
-.pb-card:hover .pb-inner *,
-.pb-card:focus-visible .pb-inner,
-.pb-card:focus-visible .pb-inner * {
-  color: #fff !important;
-  text-shadow: 0 1px 2px rgb(0 0 0 / .7), 0 2px 12px rgb(0 0 0 / .45);
-}
-.pb-card:hover .pb-inner .rf-board-last,
-.pb-card:focus-visible .pb-inner .rf-board-last {
-  border-color: rgb(255 255 255 / .28) !important;
-}
-
-/* 图标小块：静止时是白底深描边，hover 后转成磨砂白 */
-.pb-card .pb-ico {
-  background: rgb(255 255 255 / .7) !important;
-  border: 1px solid rgb(0 0 0 / .08) !important;
-  color: #1b1f27 !important;
-  transition: background .3s ease, color .3s ease, border-color .3s ease;
-}
-.pb-card:hover .pb-ico,
-.pb-card:focus-visible .pb-ico {
+/* 图标小块：常驻磨砂白，hover 略微提亮 */
+.pb-card .pb-ico,
+.pb-card .rf-board-ico {
   background: rgb(255 255 255 / .18) !important;
-  border-color: rgb(255 255 255 / .34) !important;
+  border: 1px solid rgb(255 255 255 / .34) !important;
   color: #fff !important;
   backdrop-filter: blur(6px);
+  transition: background .3s ease, border-color .3s ease, color .3s ease;
+}
+.pb-card:hover .pb-ico,
+.pb-card:focus-visible .pb-ico,
+.pb-card:hover .rf-board-ico,
+.pb-card:focus-visible .rf-board-ico {
+  background: rgb(255 255 255 / .26) !important;
+  border-color: rgb(255 255 255 / .46) !important;
 }
 
 /* ---------------- 资源分类卡（首页四列） ---------------- */
@@ -221,7 +199,7 @@
 .rf-board.pb-card .rf-board-nums { margin-left: auto; gap: 10px; }
 .rf-board.pb-card .rf-board-nums b { font-size: 14px; }
 .rf-board.pb-card .rf-board-last {
-  border-top: 1px solid rgb(0 0 0 / .1);
+  border-top: 1px solid rgb(255 255 255 / .28);
   padding-top: 8px;
   font-size: 12px;
   transition: color .3s ease, border-color .3s ease;
@@ -257,15 +235,11 @@
 @media (prefers-reduced-motion: reduce) {
   .pb-cut { transition: none; transform: none !important; }
   .pb-bg { transition: none; }
-  .pb-veil, .pb-scrim { transition: none; }
+  .pb-scrim { transition: none; }
 }
 
 /* 触摸设备：没有 hover，人物保持静止原位，避免"卡在放大态" */
 @media (hover: none) {
   .pb-card:hover .pb-bg { filter: none; transform: none; }
   .pb-card:hover .pb-cut { transform: scale(var(--pb-rest, 1.008)); filter: none; }
-  .pb-card:hover .pb-veil { opacity: var(--pb-veil, .66); }
-  .pb-card:hover .pb-scrim { opacity: 0; }
-  .pb-card:hover .pb-inner,
-  .pb-card:hover .pb-inner * { color: #12151c !important; text-shadow: none; }
 }

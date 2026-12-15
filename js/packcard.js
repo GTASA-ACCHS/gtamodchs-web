@@ -75,13 +75,12 @@ export function packVars(pack) {
     `--pb-origin:${box.origin}`,
     `--pb-safe:${safe}%`,
     `--pb-tone:${/^#[0-9a-f]{6}$/i.test(String(pack.tone || '')) ? pack.tone : '#0d0f14'}`,
-    `--pb-veil:${(Number(pack.veil) >= 0 ? Number(pack.veil) : 66) / 100}`,
     `--pb-rest:${Number(pack.restScale) || 1.008}`,
     `--pb-hover:${Number(pack.hoverScale) || 1.12}`,
   ].join(';');
 }
 
-/** 图层 HTML：舞台（整图 + 抠像）、暗角、淡白雾 */
+/** 图层 HTML：舞台（整图 + 抠像）、常驻暗角 */
 export function packCardLayers(pack) {
   if (!pack || !pack.bg) return '';
   const bgSet = pack.bg640 && pack.bg640 !== pack.bg
@@ -98,8 +97,7 @@ export function packCardLayers(pack) {
       <img class="pb-bg" src="${esc(pack.bg)}"${bgSet} alt="" loading="lazy" decoding="async">
       ${cut ? `<img class="pb-cut" src="${esc(cut)}"${cutSet} data-oy="${oy}" alt="" loading="lazy" decoding="async">` : ''}
     </span>
-    <span class="pb-scrim" aria-hidden="true"></span>
-    <span class="pb-veil" aria-hidden="true"></span>`;
+    <span class="pb-scrim" aria-hidden="true"></span>`;
 }
 
 /* ---------------- 多背景包轮播 ----------------
@@ -124,7 +122,6 @@ export function packCarouselLayers(packs) {
         <img class="pb-cut" src="${esc(pack.cut)}"${cutSet} data-oy="${oy}" alt="" loading="lazy" decoding="async">
       </span>
       <span class="pb-scrim"></span>
-      <span class="pb-veil"></span>
     </span>`;
   }).join('');
 }

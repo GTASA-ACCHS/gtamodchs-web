@@ -92,7 +92,7 @@ html[data-mode="dark"] .bgc-warn { color: #e5b25d; }
 .bgc-ro { font-size: 11px; color: var(--text-3); }
 
 /* ---------------- 预览（列表卡 / 编辑弹窗共用） ----------------
-   后台看的是「原图 + 人物层」的真实叠加，不叠前台静止态的白雾，
+   后台看的是「原图 + 人物层」的真实叠加，和前台卡片同一张图，
    这样才看得清整图与人物对位。 */
 .bpf-prev {
   position: relative;

@@ -308,7 +308,6 @@ CREATE TABLE IF NOT EXISTS background_packs (
   cut_h       REAL NOT NULL DEFAULT 100,
   cut_origin  TEXT NOT NULL DEFAULT '50% 60%',
   stage_top   REAL NOT NULL DEFAULT 0,
-  veil        INTEGER NOT NULL DEFAULT 70,
   sort        INTEGER NOT NULL DEFAULT 0,
   enabled     INTEGER NOT NULL DEFAULT 1,
   created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),

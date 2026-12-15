@@ -45,7 +45,6 @@ class Backgrounds
   cut_h       REAL NOT NULL DEFAULT 100,
   cut_origin  TEXT NOT NULL DEFAULT '50% 60%',
   stage_top   REAL NOT NULL DEFAULT 0,
-  veil        INTEGER NOT NULL DEFAULT 70,
   sort        INTEGER NOT NULL DEFAULT 0,
   enabled     INTEGER NOT NULL DEFAULT 1,
   created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
@@ -66,7 +65,6 @@ class Backgrounds
   cut_h       DECIMAL(6,3) NOT NULL DEFAULT 100,
   cut_origin  VARCHAR(24) NOT NULL DEFAULT '50% 60%',
   stage_top   DECIMAL(6,3) NOT NULL DEFAULT 0,
-  veil        TINYINT NOT NULL DEFAULT 70,
   sort        INT NOT NULL DEFAULT 0,
   enabled     TINYINT(1) NOT NULL DEFAULT 1,
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -122,7 +120,6 @@ class Backgrounds
                 'height'    => (float) ($j['cut']['height'] ?? 100),
                 'origin'    => (string) ($j['cut']['origin'] ?? '50% 60%'),
                 'stageTop'  => (float) ($j['stageTop'] ?? 0),
-                'veil'      => max(0, min(95, (int) ($j['veil'] ?? 70))),
                 'sort'      => (int) ($j['sort'] ?? 0),
                 'enabled'   => 1,
             ];
@@ -222,7 +219,6 @@ class Backgrounds
             'height'   => (float) $r['height'],
             'origin'   => $r['origin'],
             'stageTop' => (float) $r['stageTop'],
-            'veil'     => (int) $r['veil'],
         ];
     }
 
@@ -290,7 +286,6 @@ class Backgrounds
             'height'   => $h,
             'origin'   => (string) $r['cut_origin'],
             'stageTop' => (float) $r['stage_top'],
-            'veil'     => (int) $r['veil'],
             'sort'     => (int) $r['sort'],
             'enabled'  => (int) $r['enabled'],
             'needsAlign' => $needsAlign,
@@ -360,7 +355,6 @@ class Backgrounds
             'cut_h'      => $height,
             'cut_origin' => $origin,
             'stage_top'  => round($num($in['stageTop'] ?? 0, 0, -20, 20), 3),
-            'veil'       => (int) $num($in['veil'] ?? 70, 70, 0, 95),
             'sort'       => (int) ($in['sort'] ?? 0),
         ];
     }
