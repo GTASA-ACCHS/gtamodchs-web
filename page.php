@@ -37,19 +37,31 @@ function page_vcs_enhance(string $content, string $slug): string
     $btn = '<a class="btn btn-primary vcs-download-btn" id="celebrateBtn" href="api.php?p=vcs/download">立即下载 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>';
     $content = preg_replace('#<button\b[^>]*\bid=["\']celebrateBtn["\'][^>]*>.*?</button>#is', $btn, $content, 1);
 
-    // 2) 极简样式
+    // 2) 极简样式：黑底 + 顶部横幅图（保持比例）+ 下方立即下载按钮
     $style = <<<'HTML'
 <style id="vcs-minimal">
-/* VCS 极简下载页：仅保留主视觉背景、标题与一个立即下载按钮 */
+/* VCS 极简下载页：网页背景黑色，横幅图保持比例放在上方，下载按钮位于下方 */
+html, body { background: #000 !important; }
 header.nav, footer.footer, #toTop, #confettiLayer,
 main > *:not(.hero), .marquee,
-.hero .seal, .hero .hero-bottom, .hero .hero-lead,
-.hero .hero-actions > a:not(.vcs-download-btn),
+.hero::before, .hero > *:not(.hero-content),
 #vcs-res, .vcs-res { display: none !important; }
-.hero { padding: 90px 0 !important; }
-.hero .hero-content { text-align: center; display: flex; flex-direction: column; align-items: center; }
-.hero .hero-eyebrow { justify-content: center; }
-.hero .hero-actions { justify-content: center; margin-top: 42px; }
+.hero .hero-content > *:not(.vcs-banner):not(.hero-actions) { display: none !important; }
+.hero {
+  min-height: 100dvh; padding: 0 0 56px !important;
+  background: #000 !important; overflow: hidden;
+  display: flex; align-items: flex-start; justify-content: center;
+}
+.hero .hero-content {
+  width: 100% !important; max-width: none; margin: 0 !important; padding: 0 !important;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+}
+.hero .vcs-banner { width: 100%; max-width: 1600px; margin: 0 auto; }
+.hero .vcs-banner img { display: block; width: 100%; height: auto; }
+.hero .hero-actions {
+  justify-content: center; margin: clamp(20px, 3.2vw, 40px) 0 0 !important; padding: 0 20px;
+}
+.hero .hero-actions > a:not(.vcs-download-btn) { display: none !important; }
 .hero #celebrateBtn.vcs-download-btn {
   min-height: 58px; padding: 0 40px; font-size: 16px; letter-spacing: .14em;
   font-weight: 900; color: #1a1028; border: 2px solid #fff4d6; border-radius: 999px;
@@ -65,7 +77,7 @@ main > *:not(.hero), .marquee,
 .hero #celebrateBtn.vcs-download-btn:active { transform: translateY(0) scale(.98); }
 .hero #celebrateBtn.vcs-download-btn svg { width: 18px; height: 18px; }
 @media (max-width: 640px) {
-  .hero { padding: 64px 0 !important; }
+  .hero { padding-bottom: 40px !important; }
   .hero #celebrateBtn.vcs-download-btn { min-height: 54px; padding: 0 30px; font-size: 15px; }
 }
 </style>
@@ -74,6 +86,18 @@ HTML;
         $content = preg_replace('/<\/head>/i', $style . "\n</head>", $content, 1);
     } else {
         $content = $style . $content;
+    }
+
+    // 2.5) 在 hero 内容顶部注入横幅图（黑底融为一体的原始 PNG，随页面宽度等比缩放）
+    if (strpos($content, 'class="vcs-banner"') === false && preg_match(
+        '/<div\b[^>]*\bclass=["\'][^"\']*\bhero-content\b[^"\']*["\'][^>]*>/i',
+        $content,
+        $m,
+        PREG_OFFSET_CAPTURE
+    )) {
+        $banner = '<div class="vcs-banner"><img src="/assets/vcs/vcs20-banner.png" alt="Grand Theft Auto: Vice City Stories 20th Anniversary Edition" width="3840" height="1536" decoding="async"></div>';
+        $insertAt = $m[0][1] + strlen($m[0][0]);
+        $content = substr_replace($content, $banner, $insertAt, 0);
     }
 
     // 3) 清理多余区块与旧按钮事件，确保页面上只剩一个可点的下载按钮
