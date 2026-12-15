@@ -24,7 +24,7 @@ switch ($type) {
         seo_robots();
         break;
     case 'render':
-        seo_render((string) ($_GET['file'] ?? ''), (int) ($_GET['id'] ?? 0));
+        seo_render((string) ($_GET['file'] ?? ''), (int) ($_GET['id'] ?? 0), (string) ($_GET['slug'] ?? ''));
         break;
     default:
         http_response_code(404);
@@ -89,6 +89,18 @@ function seo_sitemap(): void
         }
     } catch (Throwable $e) {}
 
+    // 组织主页（已认证）
+    try {
+        $rows = DB::all(
+            "SELECT slug, updated_at, approved_at FROM orgs
+             WHERE status = 'active' ORDER BY id DESC LIMIT 1000"
+        );
+        foreach ($rows as $r) {
+            $lm = substr((string) ($r['updated_at'] ?: $r['approved_at']), 0, 10) ?: date('Y-m-d');
+            $urls[] = [$base . '/org.html?o=' . rawurlencode((string) $r['slug']), $lm, 'weekly', '0.7'];
+        }
+    } catch (Throwable $e) {}
+
     header('Content-Type: application/xml; charset=utf-8');
     header('Cache-Control: public, max-age=3600');
 
@@ -150,10 +162,10 @@ function seo_robots(): void
 /* ============================================================
    详情页 / 列表页 的服务端 meta 注入
    ============================================================ */
-function seo_render(string $file, int $id): void
+function seo_render(string $file, int $id, string $slug = ''): void
 {
     // 白名单，防止被当作任意文件读取
-    $allowed = ['resource.html', 'post.html', 'resources.html', 'forum.html', 'index.html'];
+    $allowed = ['resource.html', 'post.html', 'org.html', 'resources.html', 'forum.html', 'index.html'];
     if (!in_array($file, $allowed, true)) {
         http_response_code(400);
         exit('bad file');
@@ -166,7 +178,7 @@ function seo_render(string $file, int $id): void
     }
 
     $html = (string) file_get_contents($path);
-    $meta = seo_meta_for($file, $id);
+    $meta = seo_meta_for($file, $id, $slug);
     $head = seo_head_html($meta);
 
     // 先摘掉静态页里已有的 title / description / keywords / og:，
@@ -185,7 +197,7 @@ function seo_render(string $file, int $id): void
 }
 
 /** 按页面类型取 SEO 数据 */
-function seo_meta_for(string $file, int $id): array
+function seo_meta_for(string $file, int $id, string $slug = ''): array
 {
     $site = site_meta();
     $base = site_base_url();
@@ -281,6 +293,45 @@ function seo_meta_for(string $file, int $id): array
                     'datePublished' => substr((string) $t['created_at'], 0, 10),
                     'author'   => ['@type' => 'Person', 'name' => $t['username'] ?: '匿名'],
                 ];
+            } else {
+                $out['robots'] = 'noindex,follow';
+            }
+        } catch (Throwable $e) {
+            $out['robots'] = 'noindex,follow';
+        }
+    }
+
+    if ($file === 'org.html') {
+        $slug = trim($slug);
+        if ($slug === '') {
+            $out['robots'] = 'noindex,follow';
+            return $out;
+        }
+        try {
+            $org = DB::one("SELECT * FROM orgs WHERE slug = ? AND status = 'active'", [$slug]);
+            if ($org) {
+                $desc = trim(preg_replace('/\s+/', ' ', (string) ($org['intro'] ?: $org['about'] ?: '')));
+                $desc = mb_substr($desc, 0, 150, 'UTF-8');
+                $out['title']       = $org['name'] . ' — ' . $name;
+                $out['description'] = $desc;
+                $tags = array_filter(array_map('trim', preg_split('/[,，]/u', (string) ($org['tags'] ?? '')) ?: []));
+                $out['keywords']    = implode(',', array_merge([$org['name']], $tags));
+                $out['canonical']   = $base . '/org.html?o=' . rawurlencode((string) $org['slug']);
+                if (!empty($org['cover'])) {
+                    $cover = (string) $org['cover'];
+                    $out['image'] = preg_match('~^https?://~i', $cover)
+                        ? $cover
+                        : $base . '/uploads/' . implode('/', array_map('rawurlencode', explode('/', $cover)));
+                }
+                $out['jsonld'] = [
+                    '@context'    => 'https://schema.org',
+                    '@type'       => 'Organization',
+                    'name'        => $org['name'],
+                    'description' => $desc,
+                    'url'         => $out['canonical'],
+                ];
+                if ($out['image'] !== '') $out['jsonld']['image'] = $out['image'];
+                if (!empty($org['website'])) $out['jsonld']['sameAs'] = $org['website'];
             } else {
                 $out['robots'] = 'noindex,follow';
             }

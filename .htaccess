@@ -88,4 +88,7 @@ ErrorDocument 404 /404.html
 
   RewriteCond %{QUERY_STRING} (^|&)id=([0-9]+)
   RewriteRule ^post\.html$ seo.php?type=render&file=post.html&id=%2 [L,QSA]
+
+  RewriteCond %{QUERY_STRING} (^|&)o=([a-zA-Z0-9-]+)
+  RewriteRule ^org\.html$ seo.php?type=render&file=org.html&slug=%2 [L,QSA]
 </IfModule>

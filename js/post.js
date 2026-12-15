@@ -1,5 +1,5 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js?v=4f9c2a7e';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=4f9c2a7e';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js?v=a8d3f6c2';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=a8d3f6c2';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;

@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=4f9c2a7e';
-import { getMe, avatarHtml, orgAvatarHtml, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=4f9c2a7e';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=a8d3f6c2';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=a8d3f6c2';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=4f9c2a7e')
+import('./mode-toggle.js?v=a8d3f6c2')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -811,8 +811,9 @@ async function renderOrgs() {
       <tbody>${d.items.map((o) => {
         const [label, cls] = ORG_STATUS[o.status] || [o.status, 'tag-gray'];
         return `<tr>
-          <td style="max-width:260px">
+          <td style="max-width:280px">
             <div class="row gap-8">
+              ${o.cover ? `<img src="${escapeHtml(orgCoverUrl(o.cover))}" alt="" loading="lazy" style="width:58px;height:36px;object-fit:cover;border-radius:4px;flex:none;box-shadow:inset 0 0 0 1px var(--ink-line)">` : ''}
               ${orgAvatarHtml(o, 'sm')}
               <div style="min-width:0">
                 <a class="link-btn" href="org.html?o=${encodeURIComponent(o.slug)}" target="_blank" style="font-weight:560;font-size:12.8px">${escapeHtml(o.name)}</a>
@@ -832,6 +833,7 @@ async function renderOrgs() {
               ${o.status === 'pending' ? `<button class="mini-btn danger" data-reject="${o.id}" data-name="${escapeHtml(o.name)}">驳回</button>` : ''}
               ${o.status === 'active' ? `<button class="mini-btn danger" data-suspend="${o.id}" data-name="${escapeHtml(o.name)}">停用</button>` : ''}
               ${o.status === 'suspended' ? `<button class="mini-btn ok" data-restore="${o.id}" data-name="${escapeHtml(o.name)}">恢复</button>` : ''}
+              ${o.cover ? `<button class="mini-btn danger" data-cover-rm="${o.id}" data-name="${escapeHtml(o.name)}">移除头图</button>` : ''}
             </div>
           </td>
         </tr>`;
@@ -886,6 +888,21 @@ async function renderOrgs() {
       try {
         await patch(`/api/admin/orgs/${b.dataset.restore}`, { status: 'active' });
         after('组织已恢复');
+      } catch (e) { toast(e.message, 'error'); }
+    }));
+
+    main.querySelectorAll('[data-cover-rm]').forEach((b) => b.addEventListener('click', async () => {
+      if (!isAdmin) return toast('仅管理员可移除组织头图', 'error');
+      const ok = await confirmDialog({
+        title: `移除「${b.dataset.name}」的头图`,
+        message: '移除后组织主页与目录卡片会恢复为主色渐变底，此操作不可撤销。',
+        confirmText: '移除头图',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await patch(`/api/admin/orgs/${b.dataset.coverRm}`, { cover: '' });
+        after('头图已移除');
       } catch (e) { toast(e.message, 'error'); }
     }));
   }

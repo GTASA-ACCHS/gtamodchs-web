@@ -3,8 +3,8 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=4f9c2a7e';
-import { initLayout, userAvatarLink, orgAvatarHtml, icon, boardIcon, resCard, pagination, confirmDialog, siteName } from './ui.js?v=4f9c2a7e';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=a8d3f6c2';
+import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=a8d3f6c2';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -47,6 +47,9 @@ function emptyState(title, sub) {
 
 function renderShell() {
   document.title = `${org.name} — ${siteName()}`;
+  applySocialMeta();
+  const coverUrl = orgCoverUrl(org.cover);
+  const coverPos = orgCoverPos(org.coverPos);
   const cur = TABS.find(([k]) => k === tab) || TABS[0];
   const stateBanner = org.status === 'active' ? '' : `
     <div class="org-state ${org.status === 'rejected' ? 'is-danger' : ''}">
@@ -60,10 +63,10 @@ function renderShell() {
     </div>`;
 
   root.innerHTML = `
-    <div class="org-cover" id="org-cover" style="--oc:${org.color}">
-      ${org.cover ? `<img src="uploads/${escapeHtml(org.cover)}" alt="${escapeHtml(org.name)} 的封面">` : ''}
+    <div class="org-cover" id="org-cover" style="--oc:${org.color};--oc-pos:${coverPos}">
+      ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(org.name)} 的封面" style="object-position:center ${coverPos}">` : ''}
       <div class="org-cover-veil"></div>
-      ${viewer.canManage ? `<button class="org-cover-edit" id="cover-btn">${icon('image', 14)} 更换封面</button>` : ''}
+      ${viewer.canManage ? `<button class="org-cover-edit" id="cover-btn">${icon('image', 14)} 更换头图</button>` : ''}
       <input type="file" id="cover-input" accept="image/*" class="hidden">
     </div>
 
@@ -159,11 +162,32 @@ async function uploadImage(kind, input) {
   fd.append(kind, file);
   try {
     const r = await api(`/api/orgs/${encodeURIComponent(slug)}/${kind}`, { method: 'POST', form: fd });
-    if (kind === 'avatar') org.avatar = r.avatar; else org.cover = r.cover;
-    toast(kind === 'avatar' ? '头像已更新' : '封面已更新', 'success');
+    if (kind === 'avatar') org.avatar = r.avatar;
+    else { org.cover = r.cover; org.coverPos = r.coverPos || 'center'; }
+    toast(kind === 'avatar' ? '头像已更新' : '头图已更新', 'success');
     renderShell();
     setTab(tab, true);
   } catch (e) { toast(e.message, 'error'); }
+  finally { input.value = ''; }
+}
+
+/** 分享卡片兜底：让客户端/执行 JS 的爬虫也能拿到组织名、简介与头图 */
+function applySocialMeta() {
+  const setMeta = (attr, key, val) => {
+    let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+    if (!val) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute(attr, key);
+      document.head.appendChild(el);
+    }
+    el.setAttribute('content', val);
+  };
+  setMeta('name', 'description', org.intro || '');
+  setMeta('property', 'og:title', `${org.name} — ${siteName()}`);
+  setMeta('property', 'og:description', org.intro || '');
+  const img = orgCoverUrl(org.cover);
+  setMeta('property', 'og:image', img ? new URL(img, location.href).href : '');
 }
 
 /* ---------------- Tab 切换 ---------------- */
@@ -338,9 +362,9 @@ async function loadMembers(host) {
       const btns = [];
       if (isOwner) {
         btns.push(m.role === 'admin'
-          ? `<button class="mini-btn" data-role="${m.userId}" data-to="member">取消管理员</button>`
-          : `<button class="mini-btn" data-role="${m.userId}" data-to="admin">设为管理员</button>`);
-        btns.push(`<button class="mini-btn" data-title="${m.userId}" data-cur="${escapeHtml(m.title || '')}">设头衔</button>`);
+          ? `<button class="mini-btn" data-role="${m.userId}" data-to="member" data-name="${escapeHtml(m.username)}">取消管理员</button>`
+          : `<button class="mini-btn" data-role="${m.userId}" data-to="admin" data-name="${escapeHtml(m.username)}">设为管理员</button>`);
+        btns.push(`<button class="mini-btn" data-title="${m.userId}" data-name="${escapeHtml(m.username)}" data-cur="${escapeHtml(m.title || '')}">设头衔</button>`);
       }
       if (m.userId !== myId || isOwner) {
         btns.push(`<button class="mini-btn danger" data-remove="${m.userId}" data-name="${escapeHtml(m.username)}">移除</button>`);
@@ -391,6 +415,16 @@ async function loadMembers(host) {
     document.querySelector('#m-invite')?.addEventListener('click', openInvite);
 
     host.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', async () => {
+      const toAdmin = b.dataset.to === 'admin';
+      const who = b.dataset.name || '该成员';
+      const ok = await confirmDialog({
+        title: toAdmin ? `任命 ${who} 为管理员` : `取消 ${who} 的管理员身份`,
+        message: toAdmin
+          ? '管理员可以编辑组织资料、邀请与移除成员，也能以组织名义发布内容。'
+          : '对方会保留成员身份，但不能继续管理组织资料与成员。',
+        confirmText: toAdmin ? '设为管理员' : '取消管理员',
+      });
+      if (!ok) return;
       try {
         await patch(`/api/orgs/${encodeURIComponent(slug)}/members/${b.dataset.role}`, { role: b.dataset.to });
         toast('成员身份已更新', 'success');
@@ -399,13 +433,21 @@ async function loadMembers(host) {
     }));
 
     host.querySelectorAll('[data-title]').forEach((b) => b.addEventListener('click', async () => {
-      const v = prompt('设置组织内的头衔（留空则清除）', b.dataset.cur || '');
-      if (v === null) return;
-      try {
-        await patch(`/api/orgs/${encodeURIComponent(slug)}/members/${b.dataset.title}`, { title: v.trim() });
-        toast('头衔已更新', 'success');
-        loadMembers(host);
-      } catch (e) { toast(e.message, 'error'); }
+      const uid = b.dataset.title;
+      const who = b.dataset.name || '该成员';
+      const ok = await formModal({
+        title: `设置 ${who} 的组织头衔`,
+        subtitle: '头衔会显示在成员列表与组织主页，留空则清除',
+        fields: [{ name: 'title', label: '头衔', value: b.dataset.cur || '', placeholder: '例如：主程序 / 美术负责人' }],
+        submitText: '保存头衔',
+        onSubmit: async (v) => {
+          await patch(`/api/orgs/${encodeURIComponent(slug)}/members/${uid}`, { title: v.title.trim() });
+          return true;
+        },
+      });
+      if (!ok) return;
+      toast('头衔已更新', 'success');
+      loadMembers(host);
     }));
 
     const removeFn = async (uid, name, invited) => {
@@ -503,7 +545,36 @@ function modalShell(title, sub, bodyHTML, okText = '保存') {
 function openEditOrg() {
   const kinds = ['studio', 'team', 'community', 'media', 'other'];
   const kindLabels = { studio: '工作室', team: '团队', community: '社区', media: '媒体', other: '其他' };
+  const initialCover = orgCoverUrl(org.cover);
+  const initialExternal = /^https?:\/\//i.test(String(org.cover || '')) ? String(org.cover) : '';
+  const coverState = {
+    file: null,                 // 待上传的本机文件（点保存才上传）
+    url: initialCover,          // 预览地址：已有图 / 外链 / blob
+    removed: !initialCover,     // 是否已移除原头图
+    pos: orgCoverPos(org.coverPos),
+  };
+  const posLabels = [['top', '上部'], ['center', '居中'], ['bottom', '下部']];
   const body = `
+    <div class="field">
+      <label class="label">组织头图</label>
+      <div class="org-cover-editor" id="ed-cover">
+        <div class="org-cover-prev" id="ed-cover-prev" style="--oc:${escapeHtml(org.color || '#7c5cff')};--oc-pos:${coverState.pos}"></div>
+        <div class="row gap-8 wrap" style="margin-top:10px;align-items:center">
+          <button type="button" class="btn btn-soft btn-sm" id="ed-cover-pick">${icon('upload', 13)} 上传图片</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="ed-cover-rm">移除头图</button>
+          <span class="text-3" style="font-size:11.5px;margin-left:auto">JPG / PNG / WEBP / GIF，≤ 6MB</span>
+          <input type="file" id="ed-cover-file" accept="image/*" class="hidden">
+        </div>
+        <input class="input" id="ed-cover-url" maxlength="255" placeholder="或粘贴图片外链 https://…" value="${escapeHtml(initialExternal)}" style="margin-top:10px">
+        <div class="org-cover-posrow">
+          <span>图片焦点</span>
+          <div class="org-cover-pos" id="ed-cover-pos">
+            ${posLabels.map(([v, l]) => `<button type="button" data-pos="${v}" class="${coverState.pos === v ? 'is-on' : ''}">${l}</button>`).join('')}
+          </div>
+        </div>
+        <div class="field-hint">显示在组织主页顶部与组织目录卡片；选图后点下方「保存」才生效。</div>
+      </div>
+    </div>
     <div class="row gap-12" style="align-items:flex-start">
       <div class="field grow"><label class="label">组织名称</label>
         <input class="input" data-f="name" maxlength="60" value="${escapeHtml(org.name)}"></div>
@@ -535,17 +606,105 @@ function openEditOrg() {
         <input class="input" data-f="color" type="color" style="height:42px;padding:4px" value="${escapeHtml(org.color || '#7c5cff')}"></div>
     </div>`;
   const { mask, close } = modalShell('编辑组织资料', '资料会立刻展示在组织主页上', body);
+
+  /* 头图编辑器：本地预览，点保存才统一提交 */
+  const edPrev = mask.querySelector('#ed-cover-prev');
+  const edFile = mask.querySelector('#ed-cover-file');
+  const edUrl = mask.querySelector('#ed-cover-url');
+  const edRm = mask.querySelector('#ed-cover-rm');
+  const revokeBlob = () => {
+    if (coverState.url.startsWith('blob:')) URL.revokeObjectURL(coverState.url);
+  };
+  const drawCover = () => {
+    edPrev.style.setProperty('--oc-pos', coverState.pos);
+    edPrev.classList.toggle('is-empty', !coverState.url);
+    edPrev.innerHTML = coverState.url
+      ? `<img src="${escapeHtml(coverState.url)}" alt="头图预览" style="object-position:center ${coverState.pos}">`
+      : `<span class="org-cover-prev-empty">${icon('image', 18)} 未设置头图，使用主色渐变底</span>`;
+    edRm.disabled = !coverState.url;
+  };
+  drawCover();
+  mask.querySelector('#ed-cover-pick').addEventListener('click', () => edFile.click());
+  mask.querySelector('[data-f="color"]')?.addEventListener('input', (e) => {
+    edPrev.style.setProperty('--oc', e.target.value);
+  });
+  edPrev.addEventListener('click', () => edFile.click());
+  edFile.addEventListener('change', () => {
+    const f = edFile.files?.[0];
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { edFile.value = ''; return toast('请选择图片文件', 'error'); }
+    if (f.size > 6 * 1024 * 1024) { edFile.value = ''; return toast('头图不能超过 6MB', 'error'); }
+    revokeBlob();
+    coverState.file = f;
+    coverState.url = URL.createObjectURL(f);
+    coverState.removed = false;
+    edUrl.value = '';
+    drawCover();
+  });
+  edUrl.addEventListener('input', () => {
+    const v = edUrl.value.trim();
+    if (coverState.file) { revokeBlob(); coverState.file = null; edFile.value = ''; }
+    if (v) { coverState.url = v; coverState.removed = false; }
+    else { coverState.url = initialCover; coverState.removed = false; }   // 清空外链输入恢复原头图，要移除请点「移除头图」
+    drawCover();
+  });
+  edRm.addEventListener('click', () => {
+    revokeBlob();
+    coverState.file = null;
+    coverState.url = '';
+    coverState.removed = true;
+    edFile.value = '';
+    edUrl.value = '';
+    drawCover();
+  });
+  mask.querySelectorAll('#ed-cover-pos [data-pos]').forEach((b) => b.addEventListener('click', () => {
+    coverState.pos = b.dataset.pos;
+    mask.querySelectorAll('#ed-cover-pos [data-pos]').forEach((x) => x.classList.toggle('is-on', x === b));
+    drawCover();
+  }));
+
   mask.querySelector('[data-ok]').onclick = async () => {
+    const okBtn = mask.querySelector('[data-ok]');
     const v = {};
     mask.querySelectorAll('[data-f]').forEach((el) => { v[el.dataset.f] = String(el.value).trim(); });
+
+    const urlVal = edUrl.value.trim();
+    let coverPatch;                       // undefined=不动；null=移除；string=外链
+    if (!coverState.file) {
+      if (coverState.removed) { if (initialCover) coverPatch = null; }
+      else if (urlVal !== initialExternal) coverPatch = urlVal || null;
+    }
+    if (coverPatch !== undefined) v.cover = coverPatch === null ? '' : coverPatch;
+    if (coverState.pos !== orgCoverPos(org.coverPos)) v.coverPos = coverState.pos;
+
+    okBtn.disabled = true;
     try {
       const r = await patch(`/api/orgs/${encodeURIComponent(slug)}`, v);
       org = r.org;
-      toast('组织资料已更新', 'success');
-      close();
-      renderShell();
-      setTab(tab, true);
-    } catch (e) { toast(e.message, 'error'); }
+    } catch (e) {
+      okBtn.disabled = false;
+      return toast(e.message, 'error');
+    }
+
+    let uploadErr = '';
+    if (coverState.file) {
+      try {
+        const fd = new FormData();
+        fd.append('cover', coverState.file);
+        fd.append('pos', coverState.pos);
+        const up = await api(`/api/orgs/${encodeURIComponent(slug)}/cover`, { method: 'POST', form: fd });
+        org.cover = up.cover;
+        org.coverPos = up.coverPos || coverState.pos;
+      } catch (e) {
+        uploadErr = e.message;
+      }
+    }
+
+    close();
+    renderShell();
+    setTab(tab, true);
+    if (uploadErr) toast('资料已保存，但头图上传失败：' + uploadErr, 'error', 4500);
+    else toast('组织资料已更新', 'success');
   };
 }
 

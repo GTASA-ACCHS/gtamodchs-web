@@ -74,6 +74,7 @@ class Orgs
   kind          TEXT NOT NULL DEFAULT 'studio',
   avatar        TEXT,
   cover         TEXT,
+  cover_pos     TEXT NOT NULL DEFAULT 'center',
   intro         TEXT,
   about         TEXT,
   notice        TEXT,
@@ -110,6 +111,7 @@ class Orgs
   kind          VARCHAR(20)  NOT NULL DEFAULT 'studio',
   avatar        VARCHAR(255) DEFAULT NULL,
   cover         VARCHAR(255) DEFAULT NULL,
+  cover_pos     VARCHAR(10)  NOT NULL DEFAULT 'center',
   intro         VARCHAR(255) DEFAULT NULL,
   about         TEXT,
   notice        VARCHAR(500) DEFAULT NULL,
@@ -151,6 +153,8 @@ class Orgs
             // 内容归属：老库补列（新库 schema.sql 里已有）
             self::ensureColumn('resources', 'org_id', $driver === 'sqlite' ? 'INTEGER' : 'INT UNSIGNED NULL');
             self::ensureColumn('topics', 'org_id', $driver === 'sqlite' ? 'INTEGER' : 'INT UNSIGNED NULL');
+            // 组织头图裁切位置（top / center / bottom），老库补列
+            self::ensureColumn('orgs', 'cover_pos', $driver === 'sqlite' ? 'TEXT' : 'VARCHAR(10) NULL');
 
             // 补列可能因库权限失败，这里再确认一次；不通过就不启用组织署名，
             // 让内容查询退化成个人署名，而不是整站 500
@@ -221,6 +225,7 @@ class Orgs
             'kindLabel'   => self::kindLabel((string) $o['kind']),
             'avatar'      => $o['avatar'],
             'cover'       => $o['cover'],
+            'coverPos'    => in_array(($o['cover_pos'] ?? ''), ['top', 'center', 'bottom'], true) ? $o['cover_pos'] : 'center',
             'intro'       => $o['intro'],
             'about'       => $o['about'],
             'notice'      => $o['notice'],

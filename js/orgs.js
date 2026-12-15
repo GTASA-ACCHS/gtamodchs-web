@@ -1,8 +1,8 @@
 /**
  * 组织目录：搜索、按类型/规模筛选，登录用户还能看到自己所在的组织与待处理邀请
  */
-import { get, post, escapeHtml, fmtNum, toast } from './api.js?v=4f9c2a7e';
-import { initLayout, orgAvatarHtml, icon, pagination, confirmDialog } from './ui.js?v=4f9c2a7e';
+import { get, post, escapeHtml, fmtNum, toast } from './api.js?v=a8d3f6c2';
+import { initLayout, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, pagination, confirmDialog } from './ui.js?v=a8d3f6c2';
 
 const me = await initLayout('orgs');
 const $ = (s) => document.querySelector(s);
@@ -108,9 +108,13 @@ async function load() {
 }
 
 function tile(o) {
-  const cover = o.cover
-    ? `style="--oc:${o.color};background-image:url(uploads/${encodeURIComponent(o.cover)})"`
-    : `style="--oc:${o.color}"`;
+  const coverUrl = orgCoverUrl(o.cover);
+  const pos = orgCoverPos(o.coverPos);
+  // CSS url() 内单引号需转义，避免外链带引号/括号破坏样式
+  const safeUrl = coverUrl.replace(/['"()\s]/g, (c) => encodeURIComponent(c));
+  const cover = coverUrl
+    ? `style="--oc:${escapeHtml(o.color || '#7c5cff')};background-position:center ${pos};background-image:url('${escapeHtml(safeUrl)}')"`
+    : `style="--oc:${escapeHtml(o.color || '#7c5cff')}"`;
   return `
     <a class="orgtile" href="org.html?o=${encodeURIComponent(o.slug)}">
       <div class="orgtile-top" ${cover}></div>

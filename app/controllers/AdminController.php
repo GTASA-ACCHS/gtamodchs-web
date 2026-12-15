@@ -461,6 +461,15 @@ class AdminController
             notify((int) $org['owner_id'], 'system', '组织状态有变动', '「' . $org['name'] . '」当前状态：' . (Orgs::STATUS_LABEL[$status] ?? $status), '/org.html?o=' . $org['slug']);
         }
         if (inp('reason') !== null) $data['reject_reason'] = s_inp('reason', 200) ?: null;
+        if (inp('cover') !== null) {
+            // 后台只支持移除头图（违规/不合适），不支持替组织更换
+            if (trim((string) inp('cover')) !== '') fail('后台仅支持移除头图');
+            if (!empty($org['cover']) && str_starts_with((string) $org['cover'], 'orgs/')) {
+                $abs = ROOT . '/uploads/' . $org['cover'];
+                if (is_file($abs)) @unlink($abs);
+            }
+            $data['cover'] = null;
+        }
         if (!$data) fail('没有需要更新的内容');
         $data['updated_at'] = now_str();
 

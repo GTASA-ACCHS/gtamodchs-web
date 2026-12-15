@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS orgs (
   kind          VARCHAR(20)  NOT NULL DEFAULT 'studio',
   avatar        VARCHAR(255) DEFAULT NULL,
   cover         VARCHAR(255) DEFAULT NULL,
+  cover_pos     VARCHAR(10)  NOT NULL DEFAULT 'center',
   intro         VARCHAR(255) DEFAULT NULL,
   about         TEXT,
   notice        VARCHAR(500) DEFAULT NULL,

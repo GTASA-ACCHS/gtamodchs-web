@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS orgs (
   kind          TEXT NOT NULL DEFAULT 'studio',
   avatar        TEXT,
   cover         TEXT,
+  cover_pos     TEXT NOT NULL DEFAULT 'center',
   intro         TEXT,
   about         TEXT,
   notice        TEXT,

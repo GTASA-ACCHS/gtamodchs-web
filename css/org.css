@@ -25,7 +25,7 @@
   opacity: .5;
   pointer-events: none;
 }
-.org-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.org-cover img { width: 100%; height: 100%; object-fit: cover; object-position: var(--oc-pos, center); display: block; }
 .org-cover-veil {
   position: absolute;
   inset: 0;
@@ -289,6 +289,71 @@
   color: var(--brand);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 42%, transparent);
 }
+
+/* ---------------- 头图编辑器（编辑弹窗 / 申请页共用） ---------------- */
+
+.org-cover-editor {
+  padding: 10px;
+  background: var(--tile-fill);
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+}
+.org-cover-prev {
+  position: relative;
+  height: 132px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--oc, #7c5cff) 42%, var(--bg)), color-mix(in srgb, var(--oc, #7c5cff) 12%, var(--bg)) 62%),
+    var(--bg);
+}
+.org-cover-prev.is-empty {
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+}
+.org-cover-prev img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--oc-pos, center);
+  display: block;
+}
+.org-cover-prev-empty {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.org-cover-posrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.org-cover-pos {
+  display: inline-flex;
+  box-shadow: inset 0 0 0 1px var(--ink-line-strong);
+}
+.org-cover-pos button {
+  border: 0;
+  background: none;
+  padding: 5px 12px;
+  font-size: 11.5px;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.org-cover-pos button:hover { color: var(--text); }
+.org-cover-pos button.is-on {
+  color: var(--text);
+  background: color-mix(in srgb, var(--brand) 20%, transparent);
+}
+.org-cover-editor .btn[disabled] { opacity: .45; cursor: not-allowed; }
 
 /* ---------------- 响应式 ---------------- */
 @media (max-width: 1080px) {

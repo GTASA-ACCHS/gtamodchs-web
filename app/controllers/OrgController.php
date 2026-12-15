@@ -409,6 +409,17 @@ class OrgController
         if (inp('tags') !== null) $data['tags'] = self::cleanTags(s_inp('tags', 255));
         if (inp('color') !== null) $data['color'] = self::cleanColor(s_inp('color', 20));
         if (inp('founded') !== null) $data['founded'] = s_inp('founded', 20);
+        if (inp('cover') !== null) {
+            // 自定义头图：空字符串 = 移除；http(s) 外链或本站上传路径二选一
+            $newCover = self::cleanCover((string) inp('cover'));
+            if ($newCover !== $org['cover']) {
+                self::removeLocal($org['cover']);
+                $data['cover'] = $newCover;
+            }
+        }
+        if (inp('coverPos') !== null) {
+            $data['cover_pos'] = self::cleanCoverPos((string) inp('coverPos'));
+        }
 
         if (!$data) fail('没有需要更新的内容');
         $data['updated_at'] = now_str();
@@ -437,8 +448,10 @@ class OrgController
         if (!Orgs::canManage($me, (int) $org['id'])) fail('无权修改该组织的封面', 403);
         $path = self::saveImage('cover', 'orgs/cover', (int) $org['id']);
         self::removeLocal($org['cover']);
-        DB::update('orgs', ['cover' => $path, 'updated_at' => now_str()], 'id = ?', [(int) $org['id']]);
-        json_out(['ok' => true, 'cover' => $path]);
+        $pos = $org['cover_pos'] ?? 'center';
+        if (inp('pos') !== null) $pos = self::cleanCoverPos((string) inp('pos'));
+        DB::update('orgs', ['cover' => $path, 'cover_pos' => $pos, 'updated_at' => now_str()], 'id = ?', [(int) $org['id']]);
+        json_out(['ok' => true, 'cover' => $path, 'coverPos' => $pos]);
     }
 
     /** 邀请成员（按用户名） */
@@ -617,6 +630,27 @@ class OrgController
     private static function cleanColor(string $color): string
     {
         return preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? $color : '#7c5cff';
+    }
+
+    /** 头图取值：空 = 移除；允许 http(s) 图片外链或本站上传路径 */
+    private static function cleanCover(string $v): ?string
+    {
+        $v = trim($v);
+        if ($v === '') return null;
+        if (preg_match('~^https?://~i', $v)) {
+            if (!filter_var($v, FILTER_VALIDATE_URL)) fail('头图链接格式不正确');
+            if (mb_strlen($v, 'UTF-8') > 255) fail('头图链接过长，请换一个较短的地址');
+            return $v;
+        }
+        if (preg_match('~^orgs/cover/[A-Za-z0-9._-]+$~', $v)) return $v;
+        fail('头图需为本地上传图片或 http(s) 图片链接');
+    }
+
+    /** 头图裁切位置：top / center / bottom */
+    private static function cleanCoverPos(string $v): string
+    {
+        $v = trim($v);
+        return in_array($v, ['top', 'center', 'bottom'], true) ? $v : 'center';
     }
 
     private static function cleanTags(string $tags): ?string

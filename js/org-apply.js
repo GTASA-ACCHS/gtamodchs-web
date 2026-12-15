@@ -2,8 +2,8 @@
  * 申请创建组织
  * 已提交过申请的用户直接看到进度卡片，避免重复提交
  */
-import { get, post, escapeHtml, fmtDate, toast } from './api.js?v=4f9c2a7e';
-import { initLayout, icon } from './ui.js?v=4f9c2a7e';
+import { get, post, patch, api, escapeHtml, fmtDate, toast } from './api.js?v=a8d3f6c2';
+import { initLayout, icon } from './ui.js?v=a8d3f6c2';
 
 const me = await initLayout('orgs');
 if (!me) location.replace('login.html?next=' + encodeURIComponent('/org-apply.html'));
@@ -48,6 +48,64 @@ $('input[name="name"]')?.addEventListener('input', (e) => {
 });
 $('input[name="slug"]')?.addEventListener('input', (e) => { e.target.dataset.touched = '1'; });
 
+/* 头图（可选）：本地预览，提交申请成功后再一并保存 */
+const coverState = { file: null, url: '', pos: 'center' };
+const cPrev = $('#apply-cover-prev');
+const cFile = $('#apply-cover-file');
+const cUrl = $('#apply-cover-url');
+const cRm = $('#apply-cover-rm');
+const cColor = $('#apply-form input[name="color"]');
+
+function revokeCoverBlob() {
+  if (coverState.url.startsWith('blob:')) URL.revokeObjectURL(coverState.url);
+}
+function drawCover() {
+  if (!cPrev) return;
+  cPrev.style.setProperty('--oc-pos', coverState.pos);
+  cPrev.classList.toggle('is-empty', !coverState.url);
+  cPrev.innerHTML = coverState.url
+    ? `<img src="${escapeHtml(coverState.url)}" alt="头图预览" style="object-position:center ${coverState.pos}">`
+    : `<span class="org-cover-prev-empty">${icon('image', 18)} 暂未选择头图，使用主色渐变底</span>`;
+  if (cRm) cRm.disabled = !coverState.url;
+}
+
+if (cPrev) {
+  drawCover();
+  cColor?.addEventListener('input', () => cPrev.style.setProperty('--oc', cColor.value));
+  $('#apply-cover-pick')?.addEventListener('click', () => cFile.click());
+  cPrev.addEventListener('click', () => cFile.click());
+  cFile?.addEventListener('change', () => {
+    const f = cFile.files?.[0];
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { cFile.value = ''; return toast('请选择图片文件', 'error'); }
+    if (f.size > 6 * 1024 * 1024) { cFile.value = ''; return toast('头图不能超过 6MB', 'error'); }
+    revokeCoverBlob();
+    coverState.file = f;
+    coverState.url = URL.createObjectURL(f);
+    cUrl.value = '';
+    drawCover();
+  });
+  cUrl?.addEventListener('input', () => {
+    const v = cUrl.value.trim();
+    if (coverState.file) { revokeCoverBlob(); coverState.file = null; cFile.value = ''; }
+    coverState.url = v;
+    drawCover();
+  });
+  cRm?.addEventListener('click', () => {
+    revokeCoverBlob();
+    coverState.file = null;
+    coverState.url = '';
+    cFile.value = '';
+    cUrl.value = '';
+    drawCover();
+  });
+  document.querySelectorAll('#apply-cover-pos [data-pos]').forEach((b) => b.addEventListener('click', () => {
+    coverState.pos = b.dataset.pos;
+    document.querySelectorAll('#apply-cover-pos [data-pos]').forEach((x) => x.classList.toggle('is-on', x === b));
+    drawCover();
+  }));
+}
+
 $('#apply-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
@@ -60,8 +118,25 @@ $('#apply-form')?.addEventListener('submit', async (e) => {
   btn.disabled = true;
   try {
     const r = await post('/api/orgs/apply', v);
-    toast('申请已提交，等待管理员审核', 'success', 3000);
-    setTimeout(() => { location.href = `org.html?o=${encodeURIComponent(r.org.slug)}`; }, 900);
+    // 申请已创建，组织负责人就是当前用户，顺手把刚选的头图保存上去
+    const slug = r.org?.slug || v.slug;
+    const coverUrl = cUrl?.value.trim() || '';
+    let coverErrMsg = '';
+    try {
+      if (coverState.file) {
+        const coverFd = new FormData();
+        coverFd.append('cover', coverState.file);
+        coverFd.append('pos', coverState.pos);
+        await api(`/api/orgs/${encodeURIComponent(slug)}/cover`, { method: 'POST', form: coverFd });
+      } else if (coverUrl) {
+        await patch(`/api/orgs/${encodeURIComponent(slug)}`, { cover: coverUrl, coverPos: coverState.pos });
+      }
+    } catch (coverErr) {
+      coverErrMsg = coverErr.message;
+    }
+    toast(coverErrMsg ? `申请已提交，但头图设置失败：${coverErrMsg}` : '申请已提交，等待管理员审核',
+      coverErrMsg ? 'error' : 'success', 4200);
+    setTimeout(() => { location.href = `org.html?o=${encodeURIComponent(slug)}`; }, 900);
   } catch (err) {
     toast(err.message, 'error');
     btn.disabled = false;

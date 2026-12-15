@@ -8,12 +8,12 @@
 <title>申请创建组织 — GTAmod中文组</title>
 <meta name="description" content="申请一个组织账号：审核通过后，成员可以以组织名义协作发布内容。">
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=4f9c2a7e">
-<link rel="stylesheet" href="css/pages.css?v=4f9c2a7e">
-<link rel="stylesheet" href="css/refine.css?v=4f9c2a7e">
-<link rel="stylesheet" href="css/handmade.css?v=4f9c2a7e">
-<link rel="stylesheet" href="css/org.css?v=4f9c2a7e">
-<link rel="stylesheet" href="css/mobile.css?v=4f9c2a7e">
+<link rel="stylesheet" href="css/base.css?v=a8d3f6c2">
+<link rel="stylesheet" href="css/pages.css?v=a8d3f6c2">
+<link rel="stylesheet" href="css/refine.css?v=a8d3f6c2">
+<link rel="stylesheet" href="css/handmade.css?v=a8d3f6c2">
+<link rel="stylesheet" href="css/org.css?v=a8d3f6c2">
+<link rel="stylesheet" href="css/mobile.css?v=a8d3f6c2">
 </head>
 <body>
 <div id="site-nav"></div>
@@ -66,6 +66,29 @@
             <label class="label">一句话简介 <span class="req">*</span></label>
             <input class="input" name="intro" maxlength="255" placeholder="用一句话说清你们是谁、做什么" required>
             <span class="hint">至少 10 个字，会显示在组织列表与主页顶部</span>
+          </div>
+
+          <div class="field">
+            <label class="label">组织头图（可选）</label>
+            <div class="org-cover-editor" id="apply-cover">
+              <div class="org-cover-prev is-empty" id="apply-cover-prev" style="--oc:#7c5cff;--oc-pos:center"></div>
+              <div class="row gap-8 wrap" style="margin-top:10px;align-items:center">
+                <button type="button" class="btn btn-soft btn-sm" id="apply-cover-pick">上传图片</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="apply-cover-rm">移除头图</button>
+                <span class="text-3" style="font-size:11.5px;margin-left:auto">JPG / PNG / WEBP / GIF，≤ 6MB</span>
+                <input type="file" id="apply-cover-file" accept="image/*" class="hidden">
+              </div>
+              <input class="input" id="apply-cover-url" maxlength="255" placeholder="或粘贴图片外链 https://…" style="margin-top:10px">
+              <div class="org-cover-posrow">
+                <span>图片焦点</span>
+                <div class="org-cover-pos" id="apply-cover-pos">
+                  <button type="button" data-pos="top">上部</button>
+                  <button type="button" data-pos="center" class="is-on">居中</button>
+                  <button type="button" data-pos="bottom">下部</button>
+                </div>
+              </div>
+              <div class="field-hint">通过审核后会显示在组织主页顶部与组织目录卡片，可稍后在组织主页继续修改。</div>
+            </div>
           </div>
 
           <div class="field">
@@ -132,6 +155,6 @@
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/org-apply.js?v=4f9c2a7e"></script>
+<script type="module" src="js/org-apply.js?v=a8d3f6c2"></script>
 </body>
 </html>

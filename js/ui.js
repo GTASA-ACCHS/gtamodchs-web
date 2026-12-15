@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=4f9c2a7e';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=a8d3f6c2';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=4f9c2a7e').catch((e) => {
+    themeModPromise = import('./theme.js?v=a8d3f6c2').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -643,6 +643,19 @@ export function orgAvatarHtml(org, cls = '') {
   return avatarHtml({ username: org.name || '?', avatar: org.avatar }, cls);
 }
 
+/** 组织头图地址：支持 http(s) 外链与本站 uploads 相对路径 */
+export function orgCoverUrl(cover) {
+  const s = String(cover || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  return 'uploads/' + s.split('/').map(encodeURIComponent).join('/');
+}
+
+/** 组织头图裁切位置：top / center / bottom，异常值回退居中 */
+export function orgCoverPos(pos) {
+  return ['top', 'center', 'bottom'].includes(pos) ? pos : 'center';
+}
+
 /**
  * 署名行：有组织时以组织为主，个人身份以小字保留（责任可追溯）；
  * 没有组织时仍是原来的个人署名。
@@ -902,7 +915,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=4f9c2a7e')
+    import('./mode-toggle.js?v=a8d3f6c2')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
