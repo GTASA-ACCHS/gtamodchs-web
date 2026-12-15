@@ -59,7 +59,8 @@ main > *:not(.hero), .marquee,
 .hero .vcs-banner { width: 100%; max-width: 1600px; margin: 0 auto; }
 .hero .vcs-banner img { display: block; width: 100%; height: auto; }
 .hero .hero-actions {
-  justify-content: center; margin: clamp(20px, 3.2vw, 40px) 0 0 !important; padding: 0 20px;
+  flex-direction: column; align-items: center; justify-content: center;
+  margin: clamp(20px, 3.2vw, 40px) 0 0 !important; padding: 0 20px;
 }
 .hero .hero-actions > a:not(.vcs-download-btn) { display: none !important; }
 .hero #celebrateBtn.vcs-download-btn {
@@ -85,9 +86,27 @@ main > *:not(.hero), .marquee,
 .hero #celebrateBtn.vcs-download-btn:hover::before { background: #ff6a9b; }
 .hero #celebrateBtn.vcs-download-btn:active { transform: translateY(0) scale(.98); }
 .hero #celebrateBtn.vcs-download-btn svg { width: 15px; height: 15px; }
+/* 下载按钮下方的两个跳转链接：modx 资源站下载 / 加入 QQ 交流群 */
+.hero .vcs-extra-links {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px;
+}
+.hero .vcs-extra-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid rgba(255, 158, 196, .45);
+  background: rgba(255, 79, 135, .12);
+  color: #ffd6e6; font-size: 13px; font-weight: 700; line-height: 1; letter-spacing: .03em;
+  text-decoration: none;
+  transition: background .2s, border-color .2s, color .2s, transform .2s;
+}
+.hero .vcs-extra-link:hover {
+  background: rgba(255, 79, 135, .3); border-color: #ff9ec4; color: #fff; transform: translateY(-1px);
+}
+.hero .vcs-extra-link svg { width: 14px; height: 14px; flex: none; }
 @media (max-width: 640px) {
   .hero { padding-bottom: 40px !important; }
   .hero #celebrateBtn.vcs-download-btn { min-height: 42px; padding: 0 28px; font-size: 13px; }
+  .hero .vcs-extra-link { min-height: 34px; padding: 0 13px; font-size: 12px; }
 }
 /* 下载前滑块人机验证弹层（复用 js/slide-verify.js 的 DOM 结构，独立配色避免依赖主题变量） */
 .slide-verify-mask { position:fixed; inset:0; z-index:99999; background:rgba(4,6,12,.72); display:flex; align-items:center; justify-content:center; padding:20px; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); }
@@ -126,6 +145,27 @@ HTML;
         $banner = '<div class="vcs-banner"><img src="/assets/vcs/vcs20-banner.png" alt="Grand Theft Auto: Vice City Stories 20th Anniversary Edition" width="3840" height="1536" decoding="async"></div>';
         $insertAt = $m[0][1] + strlen($m[0][0]);
         $content = substr_replace($content, $banner, $insertAt, 0);
+    }
+
+    // 2.6) 下载按钮下方注入两个跳转链接（modx 资源站下载 / 加入 QQ 交流群）
+    if (strpos($content, 'class="vcs-extra-links"') === false && preg_match(
+        '#(<div\b[^>]*\bclass=["\'][^"\']*\bhero-actions\b[^"\']*["\'][^>]*>)([\s\S]*?)(</div>)#i',
+        $content,
+        $m
+    ) && stripos($m[2], '<div') === false) {
+        $extraLinks = '<div class="vcs-extra-links">'
+            . '<a class="vcs-extra-link" href="https://gtamodx.com/mods/YrFHAgZ9hc4D" target="_blank" rel="noopener noreferrer">'
+            . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>'
+            . 'modx资源站下载</a>'
+            . '<a class="vcs-extra-link" href="https://qm.qq.com/q/O6HewoXC8i" target="_blank" rel="noopener noreferrer">'
+            . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>'
+            . '加入QQ交流群</a>'
+            . '</div>';
+        $pos = strpos($content, $m[0]);
+        $innerClose = $pos !== false ? $pos + strlen($m[1]) + strlen($m[2]) : false;
+        if ($innerClose !== false) {
+            $content = substr_replace($content, $extraLinks, $innerClose, 0);
+        }
     }
 
     // 3) 清理多余区块与旧按钮事件，确保页面上只剩一个可点的下载按钮
