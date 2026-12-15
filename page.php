@@ -106,6 +106,7 @@ function page_render(string $title, string $body, string $css = '', string $desc
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.php">
 <title>{$title}</title>
 <meta name="description" content="{$desc}">
 <meta name="keywords" content="{$keywords}">
@@ -228,6 +229,14 @@ if ($isHtml && preg_match('/<!DOCTYPE\s+html|<html[\s>]/i', $content) === 1) {
         } else {
             $content .= $scriptTag;
         }
+    }
+    // 图标统一走服务端动态入口，避免先闪默认图标再被脚本替换
+    $content = preg_replace('#<link\s+rel=["\'](?:shortcut )?icon["\'][^>]*>#i', '', $content);
+    $iconTag = '<link rel="icon" href="/favicon.php">';
+    if (stripos($content, '</head>') !== false) {
+        $content = preg_replace('/<\/head>/i', $iconTag . "\n</head>", $content, 1);
+    } else {
+        $content = $iconTag . $content;
     }
     http_response_code(200);
     header('Content-Type: text/html; charset=utf-8');

@@ -737,8 +737,13 @@ export function applyAssets() {
       link.rel = 'icon';
       document.head.appendChild(link);
     }
-    link.type = fav.ext === 'svg' ? 'image/svg+xml' : 'image/png';
-    link.href = fav.url;
+    // 页面已由服务端 favicon.php 直接输出当前图标时不再换 href，
+    // 否则浏览器会对新地址再取一次图标，标签页又闪一下
+    const href = link.getAttribute('href') || '';
+    if (!/(^|\/)favicon\.php(?:[?#]|$)/.test(href)) {
+      link.type = fav.ext === 'svg' ? 'image/svg+xml' : 'image/png';
+      link.href = fav.url;
+    }
   }
 
   const bg = siteAssets.background;

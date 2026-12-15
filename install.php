@@ -16,7 +16,7 @@ if (!$GLOBALS['__need_install']) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>站点已安装 — <?= htmlspecialchars($meta['name'], ENT_QUOTES) ?></title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.php">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/install.css">
 </head>
@@ -75,7 +75,7 @@ $env = InstallController::envChecks();
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>安装向导 — GTAmod中文组</title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.php">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/install.css">
 </head>
