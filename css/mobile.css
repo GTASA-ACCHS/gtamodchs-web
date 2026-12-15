@@ -149,13 +149,8 @@
 }
 
 /* ================= 7. 组织页：窄屏收紧封面与信息带 ================= */
-@media (max-width: 560px) {
-  .org-head { gap: 12px; }
-  .org-name { font-size: 21px; gap: 6px; flex-wrap: wrap; }
-  .org-facts { font-size: 12px; gap: 8px 14px; }
-  .org-tabs { margin: 18px 0 14px; }
-  .org-panel { padding: 16px 14px; }
-}
+/* 组织主页的响应式（封面高度、铭牌内边距、信息带分格、标签页与面板）已统一收进
+   css/org.css 的 .org-page 作用域，避免两层样式互相覆盖时出现布局回退。 */
 
 /* ================= 8. 其余细节 ================= */
 @media (max-width: 560px) {

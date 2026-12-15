@@ -3,8 +3,8 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=3f5c6395';
-import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=3f5c6395';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=3657d54b';
+import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=3657d54b';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -496,10 +496,7 @@ function loadAbout(host) {
         </section>
         <section class="org-panel">
           <div class="org-panel-head"><span class="bar"></span>合作与联系</div>
-          ${org.contact || org.website ? `
-          <div class="org-prose" style="font-size:13px">
-            ${org.contact ? `联系：${escapeHtml(org.contact)}\n` : ''}${org.website ? `官网：${escapeHtml(org.website)}` : ''}
-          </div>` : '<div class="org-empty">暂未公开联系方式</div>'}
+          ${org.contact || org.website ? `<div class="org-prose" style="font-size:13px">${org.contact ? `联系：${escapeHtml(org.contact)}\n` : ''}${org.website ? `官网：${escapeHtml(org.website)}` : ''}</div>` : '<div class="org-empty">暂未公开联系方式</div>'}
         </section>
       </div>
     </div>`;
