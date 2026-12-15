@@ -430,15 +430,22 @@ class ResourceController
             throw $ex;
         }
 
+        // 下载时保留原始文件名；旧资源没记录 file_name 时退回「标题 + 扩展名」
+        $downloadName = Storage::sanitizeFilename((string) ($r['file_name'] ?? ''), 160);
+        if ($downloadName === '') {
+            $ext = (string) ($r['file_type'] ?: safe_ext((string) $r['file_path']));
+            $downloadName = Storage::sanitizeFilename(trim(str_replace(['/', '\\'], '_', (string) $r['title'])) . ($ext !== '' ? '.' . $ext : ''), 160);
+        }
+
         if ($isRemote) {
             // 带上资源原始文件名，避免下载到 COS 的随机对象名
-            $url = Storage::downloadUrl($r['file_path'], 7200, (string) ($r['file_name'] ?? ''));
+            $url = Storage::downloadUrl($r['file_path'], 7200, $downloadName);
             header('Cache-Control: no-store');
             header('Location: ' . $url, true, 302);
             exit;
         }
 
-        self::stream_file($abs, $r['file_name'] ?: basename($abs), $r['file_type']);
+        self::stream_file($abs, $downloadName !== '' ? $downloadName : basename($abs), $r['file_type']);
     }
 
     private static function stream_file(string $abs, string $name, ?string $type): void
@@ -458,10 +465,9 @@ class ResourceController
             $mime = $map[strtolower($type)] ?? $mime;
         }
 
-        $ascii = preg_replace('/[^\x20-\x7e]/', '_', $name);
         header('Content-Type: ' . $mime);
         header('Content-Length: ' . filesize($abs));
-        header('Content-Disposition: attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name));
+        header('Content-Disposition: ' . Storage::attachmentDisposition($name));
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: private, max-age=0, must-revalidate');
         readfile($abs);
@@ -550,7 +556,8 @@ class ResourceController
             if (!@move_uploaded_file($f['tmp_name'], $dest)) fail('文件保存失败，请检查目录权限', 500);
 
             $filePath = $sub . '/' . $stored;
-            $fileName = mb_substr(basename($f['name']), 0, 160, 'UTF-8');
+            $fileName = Storage::sanitizeFilename((string) $f['name'], 160);
+            if ($fileName === '') $fileName = 'resource' . ($ext !== '' ? '.' . $ext : '');
             $fileSize = (int) $f['size'];
             $fileType = $ext;
         }
@@ -559,7 +566,8 @@ class ResourceController
         // 注意必须放在"没有文件就报错"的校验之前 —— 否则直传成功的请求也会被拦下。
         if ($filePath === null && $objectKey !== '' && Storage::isRemote() && self::isRemoteKey($objectKey)) {
             $filePath = $objectKey;
-            $fileName = $objectName !== '' ? $objectName : basename($objectKey);
+            $fileName = $objectName !== '' ? Storage::sanitizeFilename($objectName, 160) : '';
+            if ($fileName === '') $fileName = basename($objectKey);
             $fileSize = max(0, $objectSize);
             $fileType = safe_ext($objectKey);
         }
