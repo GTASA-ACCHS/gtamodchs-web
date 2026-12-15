@@ -24,7 +24,7 @@ class VcsController
         $d = json_input();
 
         $key      = trim((string) ($d['objectKey'] ?? ''));
-        $filename = trim((string) ($d['filename'] ?? ''));
+        $filename = Storage::sanitizeFilename(trim((string) ($d['filename'] ?? '')), 180);
         $title    = trim((string) ($d['title'] ?? ''));
         $size     = max(0, (int) ($d['size'] ?? 0));
         $mime     = trim((string) ($d['mime'] ?? ''));
@@ -99,11 +99,15 @@ class VcsController
         $key = trim((string) $item['object_key']);
         self::validateKey($key);
 
+        // 保留上传时的原始文件名；老记录没有 filename 时退回对象键末段
+        $filename = trim((string) ($item['filename'] ?? ''));
+        if ($filename === '') $filename = basename($key);
+
         if (!Storage::isRemote()) {
             $url = 'uploads/' . ltrim($key, '/');
         } else {
             if (!Storage::ready()) fail('对象存储尚未配置完整，请联系站长', 503);
-            $url = Storage::downloadUrl($key, 900); // COS 预签名硬上限 900 秒
+            $url = Storage::downloadUrl($key, 900, $filename); // COS 预签名硬上限 900 秒
         }
 
         header('Cache-Control: no-store, no-cache, max-age=0, must-revalidate');

@@ -431,7 +431,8 @@ class ResourceController
         }
 
         if ($isRemote) {
-            $url = Storage::downloadUrl($r['file_path']);
+            // 带上资源原始文件名，避免下载到 COS 的随机对象名
+            $url = Storage::downloadUrl($r['file_path'], 7200, (string) ($r['file_name'] ?? ''));
             header('Cache-Control: no-store');
             header('Location: ' . $url, true, 302);
             exit;

@@ -81,10 +81,11 @@ class Storage
         return self::presign('PUT', $key, $ttl);
     }
 
-    /** 私有桶下载用的预签名 GET 地址 */
-    public static function presignGet(string $key, int $ttl = 3600): string
+    /** 私有桶下载用的预签名 GET 地址；$disposition 非空时让 COS 回传附件头 */
+    public static function presignGet(string $key, int $ttl = 3600, string $disposition = ''): string
     {
-        return self::presign('GET', $key, $ttl);
+        $extra = $disposition !== '' ? ['response-content-disposition' => $disposition] : [];
+        return self::presign('GET', $key, $ttl, $extra);
     }
 
     /** 公开访问地址（配了 CDN 域名就走 CDN，否则用存储原生地址） */
@@ -104,12 +105,56 @@ class Storage
         return self::objectUrl($key);
     }
 
-    /** 下载地址：公开桶给直链，私有桶给签名地址 */
-    public static function downloadUrl(string $key, int $ttl = 7200): string
+    /**
+     * 下载地址：公开桶给直链，私有桶给签名地址。
+     * 传入 $filename 时附带 Content-Disposition，下载时保留原始文件名（支持中文）。
+     */
+    public static function downloadUrl(string $key, int $ttl = 7200, string $filename = ''): string
     {
         $c = self::config();
-        if (!$c['private']) return self::publicUrl($key);
-        return self::presignGet($key, $ttl);
+        $disp = $filename !== '' ? self::attachmentDisposition($filename) : '';
+        if (!$c['private']) {
+            $url = self::publicUrl($key);
+            if ($disp !== '' && self::isRemote()) {
+                $url .= (str_contains($url, '?') ? '&' : '?')
+                    . 'response-content-disposition=' . rawurlencode($disp);
+            }
+            return $url;
+        }
+        return self::presignGet($key, $ttl, $disp);
+    }
+
+    /** 清理原始文件名：去路径、控制字符与危险引号，限制长度并保留扩展名 */
+    public static function sanitizeFilename(string $filename, int $maxLen = 150): string
+    {
+        $name = str_replace('\\', '/', $filename);
+        $name = basename($name);
+        $name = preg_replace('/[\x00-\x1f\x7f]/', '', $name);
+        $name = str_replace(['"', ';'], '', $name);
+        $name = trim($name, " .\t");
+        if ($name === '' || $name === '.' || $name === '..') return '';
+        if (function_exists('mb_strlen') && mb_strlen($name, 'UTF-8') > $maxLen) {
+            $ext = pathinfo($name, PATHINFO_EXTENSION);
+            $extLen = $ext !== '' ? mb_strlen($ext, 'UTF-8') + 1 : 0;
+            $base = $extLen ? mb_substr($name, 0, mb_strlen($name, 'UTF-8') - $extLen, 'UTF-8') : $name;
+            $name = mb_substr($base, 0, max(1, $maxLen - $extLen), 'UTF-8') . ($ext !== '' ? '.' . $ext : '');
+        }
+        return $name;
+    }
+
+    /** 生成兼容中英文文件名的附件响应头 */
+    public static function attachmentDisposition(string $filename): string
+    {
+        $name = self::sanitizeFilename($filename);
+        if ($name === '') return 'attachment';
+        $ascii = preg_replace('/[^\x20-\x7e]/', '_', $name);
+        $ascii = trim(str_replace(['\\', '"', ';'], '_', (string) $ascii));
+        $ext = preg_replace('/[^A-Za-z0-9]/', '', pathinfo($name, PATHINFO_EXTENSION));
+        $stem = $ext !== '' ? preg_replace('/\.' . preg_quote($ext, '/') . '$/', '', $ascii) : $ascii;
+        if (trim($stem, "_ .") === '') {
+            $ascii = 'download' . ($ext !== '' ? '.' . $ext : '');
+        }
+        return 'attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name);
     }
 
     /** 服务端直接写入；失败时把存储返回的原始错误留在 $lastError */
@@ -351,7 +396,7 @@ class Storage
      * 生成预签名 URL（query 签名，不需要额外请求头）
      * 参考 AWS S3 SigV4 文档的 "Authenticating Requests: Using Query Parameters"
      */
-    private static function presign(string $method, string $key, int $expires): string
+    private static function presign(string $method, string $key, int $expires, array $extraQuery = []): string
     {
         $c = self::config();
         $host = preg_replace('#^https?://#', '', $c['endpoint']);
@@ -370,13 +415,13 @@ class Storage
 
         $scope = $dateStamp . '/' . $c['region'] . '/s3/aws4_request';
 
-        $query = [
+        $query = array_merge([
             'X-Amz-Algorithm'     => 'AWS4-HMAC-SHA256',
             'X-Amz-Credential'    => $c['key'] . '/' . $scope,
             'X-Amz-Date'          => $amzDate,
             'X-Amz-Expires'       => (string) $expires,
             'X-Amz-SignedHeaders' => 'host',
-        ];
+        ], $extraQuery);
         ksort($query);
 
         $pairs = [];

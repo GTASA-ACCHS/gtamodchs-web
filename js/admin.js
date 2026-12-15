@@ -4631,12 +4631,12 @@ async function renderVcs(host = main) {
             <input class="input" id="vcs-title" placeholder="例如：20 周年纪念整合包">
           </div>
           <div class="field" style="flex:1">
-            <label class="label">选择文件（zip / 7z 等）</label>
+            <label class="label">选择文件（zip / 7z / exe 等）</label>
             <input class="input" type="file" id="vcs-file">
           </div>
           <button class="btn btn-primary" id="vcs-upload" style="align-self:flex-end">上传到对象存储</button>
         </div>
-        <div class="field-hint" style="margin-top:10px">文件直传到 COS，不经过网站服务器。上传后自动加入列表，第一条会自动启用。</div>
+        <div class="field-hint" style="margin-top:10px">文件直传到 COS，不经过网站服务器。上传后自动加入列表，第一条会自动启用。下载时会保留上传时的原始文件名（支持中文）。</div>
         <div class="field-hint" style="margin-top:8px">VCS 分站资源区会自动展示主站资源库中标签含 <b>vcs</b> 的已审核资源；在「内容管理 → 资源」给资源加上该标签即可。</div>
         <div class="field-hint" id="vcs-progress" style="margin-top:8px"></div>
       </div>
@@ -4647,7 +4647,7 @@ async function renderVcs(host = main) {
         <table class="table">
           <thead><tr><th>资源</th><th>对象键</th><th>大小</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
           <tbody>${items.length ? items.map((it) => `<tr>
-            <td>${escapeHtml(it.title)}</td>
+            <td><div>${escapeHtml(it.title)}</div>${it.filename && it.filename !== it.title ? `<div class="text-3" style="font-size:11px;margin-top:2px">原始文件名：${escapeHtml(it.filename)}</div>` : ''}</td>
             <td class="mono text-3" style="font-size:11px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(it.object_key)}">${escapeHtml(it.object_key)}</td>
             <td class="mono text-3">${it.size ? (Number(it.size) / 1048576).toFixed(1) + ' MB' : '—'}</td>
             <td>${it.enabled ? '<span class="mini-btn ok" style="pointer-events:none">使用中</span>' : '<span class="text-3">未启用</span>'}</td>
