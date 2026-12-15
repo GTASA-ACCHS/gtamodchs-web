@@ -430,6 +430,9 @@ class ResourceController
             throw $ex;
         }
 
+        // 文件下载统计：同一登录用户每天对同一文件只计一次
+        DownloadStats::track('resource', $id);
+
         // 下载时保留原始文件名；旧资源没记录 file_name 时退回「标题 + 扩展名」
         $downloadName = Storage::sanitizeFilename((string) ($r['file_name'] ?? ''), 160);
         if ($downloadName === '') {
@@ -687,6 +690,7 @@ class ResourceController
         }
         DB::exec('DELETE FROM resource_comments WHERE resource_id = ?', [$id]);
         DB::exec('DELETE FROM downloads WHERE resource_id = ?', [$id]);
+        DownloadStats::purge('resource', $id);
         DB::exec('DELETE FROM favorites WHERE resource_id = ?', [$id]);
         DB::exec("DELETE FROM likes WHERE target_type = 'resource' AND target_id = ?", [$id]);
         DB::exec('DELETE FROM resources WHERE id = ?', [$id]);

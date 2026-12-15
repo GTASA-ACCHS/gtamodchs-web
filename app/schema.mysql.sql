@@ -378,3 +378,15 @@ CREATE TABLE IF NOT EXISTS vcs_packages (
   PRIMARY KEY (id),
   KEY idx_vcs_enabled (enabled)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS download_stats (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  target_type VARCHAR(16) NOT NULL,
+  target_id   INT UNSIGNED NOT NULL,
+  visitor     VARCHAR(80) NOT NULL,
+  day         CHAR(10) NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_dl_stat (target_type, target_id, visitor, day),
+  KEY idx_dl_stat_target (target_type, target_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -85,6 +85,7 @@ class VcsController
         require_admin();
         $id = (int) ($p['id'] ?? 0);
         VcsPackages::destroy($id);
+        DownloadStats::purge('vcs', $id);
         audit_log('vcs.delete', 'vcs:' . $id);
         json_out(['ok' => true]);
     }
@@ -109,6 +110,9 @@ class VcsController
             if (!Storage::ready()) fail('对象存储尚未配置完整，请联系站长', 503);
             $url = Storage::downloadUrl($key, 900, $filename); // COS 预签名硬上限 900 秒
         }
+
+        // 文件下载统计：登录用户按账号、未登录按 IP，每天一次
+        DownloadStats::track('vcs', (int) $item['id']);
 
         header('Cache-Control: no-store, no-cache, max-age=0, must-revalidate');
         header('Location: ' . $url, true, 302);

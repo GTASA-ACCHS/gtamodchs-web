@@ -324,3 +324,13 @@ CREATE TABLE IF NOT EXISTS vcs_packages (
   enabled     INTEGER NOT NULL DEFAULT 0,
   created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+CREATE TABLE IF NOT EXISTS download_stats (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  target_type TEXT NOT NULL,
+  target_id   INTEGER NOT NULL,
+  visitor     TEXT NOT NULL,
+  day         TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE (target_type, target_id, visitor, day)
+);

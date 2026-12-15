@@ -1313,4 +1313,67 @@ class AdminController
         }
         fail('不支持的操作：' . $action);
     }
+
+    /* ---------------- 下载统计 ---------------- */
+    /** 每个文件的累计下载次数（主站资源文件 + VCS 庆典包），实时读取 */
+    public static function downloadStats(array $p): void
+    {
+        require_staff();
+        $counts = DownloadStats::counts();
+
+        $rows = DB::all(
+            "SELECT r.id, r.title, r.file_name, r.file_path, r.file_size, r.status, u.username
+             FROM resources r LEFT JOIN users u ON u.id = r.user_id
+             WHERE r.file_path IS NOT NULL AND r.file_path <> ''
+             ORDER BY r.id DESC"
+        );
+        $resources = [];
+        $resTotal = 0;
+        foreach ($rows as $r) {
+            $id = (int) $r['id'];
+            $c = (int) ($counts['resource'][$id] ?? 0);
+            $resTotal += $c;
+            $fileName = trim((string) ($r['file_name'] ?? ''));
+            if ($fileName === '') $fileName = basename((string) $r['file_path']);
+            $resources[] = [
+                'id'        => $id,
+                'title'     => (string) $r['title'],
+                'fileName'  => $fileName,
+                'fileSize'  => (int) $r['file_size'],
+                'status'    => (string) $r['status'],
+                'author'    => (string) ($r['username'] ?? '已注销'),
+                'downloads' => $c,
+            ];
+        }
+        usort($resources, fn($a, $b) => ($b['downloads'] <=> $a['downloads']) ?: ($b['id'] <=> $a['id']));
+
+        $vcs = [];
+        $vcsTotal = 0;
+        foreach (VcsPackages::all() as $it) {
+            $id = (int) $it['id'];
+            $c = (int) ($counts['vcs'][$id] ?? 0);
+            $vcsTotal += $c;
+            $vcs[] = [
+                'id'        => $id,
+                'title'     => (string) $it['title'],
+                'filename'  => (string) ($it['filename'] ?? ''),
+                'size'      => (int) ($it['size'] ?? 0),
+                'enabled'   => !empty($it['enabled']),
+                'downloads' => $c,
+            ];
+        }
+        usort($vcs, fn($a, $b) => ($b['downloads'] <=> $a['downloads']) ?: ($b['id'] <=> $a['id']));
+
+        json_out([
+            'generatedAt' => date('Y-m-d H:i:s'),
+            'resources'   => $resources,
+            'vcs'         => $vcs,
+            'summary'     => [
+                'resourceFiles'     => count($resources),
+                'resourceDownloads' => $resTotal,
+                'vcsFiles'          => count($vcs),
+                'vcsDownloads'      => $vcsTotal,
+            ],
+        ]);
+    }
 }

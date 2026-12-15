@@ -56,6 +56,7 @@ const VIEWS = {
   files: renderFiles,
   appearance: renderAppearance,
   vcs: renderVcs,
+  downloads: renderDownloadStats,
 };
 
 function currentView() {
@@ -4731,4 +4732,55 @@ async function renderVcs(host = main) {
       renderVcs(host);
     } catch (e) { toast(e.message, 'error'); }
   }));
+}
+
+/* ---------------- 下载统计 ---------------- */
+async function renderDownloadStats(host = main) {
+  const d = await get('/api/admin/download-stats');
+  const res = d.resources || [];
+  const vcs = d.vcs || [];
+  const sum = d.summary || {};
+  const mb = (n) => (n ? (Number(n) / 1048576).toFixed(1) + ' MB' : '—');
+  const resStatus = { approved: '已通过', pending: '待审核', rejected: '已拒绝' };
+  const num = (n) => fmtNum(n || 0);
+
+  host.innerHTML = `
+    <div class="admin-section">
+      <div class="row gap-12" style="align-items:center;flex-wrap:wrap">
+        <div class="admin-card-title" style="margin:0"><span class="bar"></span>下载统计</div>
+        <button class="btn btn-ghost btn-sm" id="dl-refresh">${icon('trend', 14)} 刷新数据</button>
+      </div>
+      <div class="field-hint" style="margin-top:8px">统计口径：同一登录用户（未登录按 IP）每天对同一文件只计 1 次。打开或刷新本页获取的就是最新数据。</div>
+      <div class="field-hint" style="margin-top:4px">数据时间：${escapeHtml(d.generatedAt || '')}</div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>主站资源文件<em class="ilc-count">${res.length}</em><span class="text-3" style="margin-left:12px;font-size:12px">累计下载 <b>${num(sum.resourceDownloads)}</b> 次</span></div>
+      <div class="table-wrap" style="border:none">
+        <table class="table">
+          <thead><tr><th>资源 / 文件</th><th>大小</th><th>状态</th><th style="text-align:right">累计下载次数</th></tr></thead>
+          <tbody>${res.length ? res.map((r) => `<tr>
+            <td><div>${escapeHtml(r.title)}</div><div class="text-3" style="font-size:11px;margin-top:2px">${escapeHtml(r.fileName || '—')}${r.author ? ' · ' + escapeHtml(r.author) : ''}</div></td>
+            <td class="mono text-3">${mb(r.fileSize)}</td>
+            <td class="text-3">${escapeHtml(resStatus[r.status] || r.status || '—')}</td>
+            <td class="mono" style="text-align:right;font-weight:600">${num(r.downloads)}</td>
+          </tr>`).join('') : `<tr><td colspan="4" class="text-3" style="text-align:center;padding:26px">暂无带文件的资源</td></tr>`}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>VCS 庆典包<em class="ilc-count">${vcs.length}</em><span class="text-3" style="margin-left:12px;font-size:12px">累计下载 <b>${num(sum.vcsDownloads)}</b> 次</span></div>
+      <div class="table-wrap" style="border:none">
+        <table class="table">
+          <thead><tr><th>资源 / 文件</th><th>大小</th><th>状态</th><th style="text-align:right">累计下载次数</th></tr></thead>
+          <tbody>${vcs.length ? vcs.map((it) => `<tr>
+            <td><div>${escapeHtml(it.title)}</div>${it.filename && it.filename !== it.title ? `<div class="text-3" style="font-size:11px;margin-top:2px">${escapeHtml(it.filename)}</div>` : ''}</td>
+            <td class="mono text-3">${mb(it.size)}</td>
+            <td>${it.enabled ? '<span class="mini-btn ok" style="pointer-events:none">使用中</span>' : '<span class="text-3">未启用</span>'}</td>
+            <td class="mono" style="text-align:right;font-weight:600">${num(it.downloads)}</td>
+          </tr>`).join('') : `<tr><td colspan="4" class="text-3" style="text-align:center;padding:26px">还没有上传庆典包</td></tr>`}</tbody>
+        </table>
+      </div>
+    </div>`;
+
+  $('#dl-refresh').addEventListener('click', () => renderDownloadStats(host));
 }
