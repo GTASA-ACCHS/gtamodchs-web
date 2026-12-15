@@ -17,6 +17,77 @@ if ($slug === null && isset($_GET['slug'])) {
 }
 
 /**
+ * VCS 分站增强（直接作用于数据库里的 HTML，旧页面也立即生效）：
+ * · 庆典按钮从「只放彩纸」改绑为「放彩纸 + 下载当前启用的庆典包」
+ * · 注入「VCS 资源库」区块，读取主站资源库中标签含 vcs 的已审核资源
+ */
+function page_vcs_enhance(string $content, string $slug): string
+{
+    $isVcs = in_array($slug, ['vcs', 'anniversary'], true)
+        || strpos($content, 'vcs20th') !== false
+        || strpos($content, 'id="celebrateBtn"') !== false;
+    if (!$isVcs) return $content;
+
+    // 1) 按钮接下载：数据库里的旧 HTML 绑的还是 celebrate（只放彩纸）
+    if (strpos($content, 'downloadAnniversary') === false && strpos($content, 'celebrateBtn') !== false) {
+        $content = preg_replace(
+            '/document\.getElementById\(([\'"])celebrateBtn(2?)\1\)\.addEventListener\(([\'"])click\3,\s*celebrate\s*\)/',
+            "document.getElementById('celebrateBtn\$2').addEventListener('click',downloadAnniversary)",
+            $content
+        );
+        $fn = "\n  function downloadAnniversary(){\n    celebrate();\n    window.setTimeout(function(){ window.location.href='api.php?p=vcs/download'; }, 650);\n  }\n";
+        if (preg_match("/document\.getElementById\(['\"]celebrateBtn/", $content, $m, PREG_OFFSET_CAPTURE)) {
+            $content = substr_replace($content, $fn, $m[0][1], 0);
+        }
+    }
+
+    // 2) 资源区样式
+    if (stripos($content, 'vcs-resources.css') === false) {
+        $link = '<link rel="stylesheet" href="css/vcs-resources.css?v=20261215">';
+        if (stripos($content, '</head>') !== false) {
+            $content = preg_replace('/<\/head>/i', $link . "\n</head>", $content, 1);
+        } else {
+            $content = $link . $content;
+        }
+    }
+
+    // 3) 资源区区块：优先放在庆典 section 之前
+    if (strpos($content, 'id="vcs-res"') === false) {
+        $origin = 'https://' . pages_root_domain();
+        $section = <<<HTML
+<section class="vcs-res" id="vcs-res" data-main="{$origin}">
+  <div class="vcs-res-in">
+    <div class="section-kicker">Vice City Library</div>
+    <h2>VCS · <em>资源库</em></h2>
+    <p class="vcs-res-sub">来自主站资源库的 VCS 相关内容，点击卡片直达详情与下载。</p>
+    <div class="vcs-res-grid" id="vcsResGrid"><div class="vcs-res-state">正在读取资源…</div></div>
+  </div>
+</section>
+
+HTML;
+        if (preg_match('/<section\b[^>]*\bid=["\']celebrate["\'][^>]*>/i', $content, $m, PREG_OFFSET_CAPTURE)) {
+            $content = substr_replace($content, $section, $m[0][1], 0);
+        } elseif (stripos($content, '</body>') !== false) {
+            $content = preg_replace('/<\/body>/i', $section . '</body>', $content, 1);
+        } else {
+            $content .= $section;
+        }
+    }
+
+    // 4) 资源区脚本
+    if (stripos($content, 'vcs-resources.js') === false) {
+        $script = '<script src="js/vcs-resources.js?v=20261215" defer></script>';
+        if (stripos($content, '</body>') !== false) {
+            $content = preg_replace('/<\/body>/i', $script . "\n</body>", $content, 1);
+        } else {
+            $content .= $script;
+        }
+    }
+
+    return $content;
+}
+
+/**
  * 输出一个完整的 HTML 页面（含内联样式，独立于主站主题）
  */
 function page_render(string $title, string $body, string $css = '', string $desc = '', string $keywords = '', int $status = 200): void
@@ -161,6 +232,7 @@ if ($isHtml && preg_match('/<!DOCTYPE\s+html|<html[\s>]/i', $content) === 1) {
     http_response_code(200);
     header('Content-Type: text/html; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
+    $content = page_vcs_enhance($content, $slug);
     echo $content;
     exit;
 }

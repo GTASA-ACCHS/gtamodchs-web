@@ -630,7 +630,12 @@ button{font:inherit;cursor:pointer}
       })(i);
     }
   }
-  document.getElementById('celebrateBtn').addEventListener('click',celebrate);
+  // 点击庆典按钮：先放彩纸，再跳下载接口（资源由主站后台管理，链接现签不会过期）
+  function downloadAnniversary(){
+    celebrate();
+    window.setTimeout(function(){ window.location.href='api.php?p=vcs/download'; }, 650);
+  }
+  document.getElementById('celebrateBtn').addEventListener('click',downloadAnniversary);
 
   // 上线倒计时：修改下面的日期即可调整发布时间（UTC+8）
   var launchDate = new Date('2026-12-15T00:00:00+08:00').getTime();

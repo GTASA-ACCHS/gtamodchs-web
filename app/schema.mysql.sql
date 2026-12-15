@@ -365,3 +365,16 @@ CREATE TABLE IF NOT EXISTS background_packs (
   PRIMARY KEY (id),
   UNIQUE KEY uk_bg_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS vcs_packages (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title       VARCHAR(120) NOT NULL,
+  object_key  VARCHAR(300) NOT NULL,
+  filename    VARCHAR(200) NOT NULL DEFAULT '',
+  size        BIGINT NOT NULL DEFAULT 0,
+  mime        VARCHAR(120) NOT NULL DEFAULT '',
+  enabled     TINYINT(1) NOT NULL DEFAULT 0,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_vcs_enabled (enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

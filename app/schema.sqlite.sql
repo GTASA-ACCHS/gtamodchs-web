@@ -313,3 +313,14 @@ CREATE TABLE IF NOT EXISTS background_packs (
   created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+CREATE TABLE IF NOT EXISTS vcs_packages (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  title       TEXT NOT NULL,
+  object_key  TEXT NOT NULL,
+  filename    TEXT NOT NULL DEFAULT '',
+  size        INTEGER NOT NULL DEFAULT 0,
+  mime        TEXT NOT NULL DEFAULT '',
+  enabled     INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);

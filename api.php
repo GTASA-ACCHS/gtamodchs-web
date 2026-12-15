@@ -15,7 +15,7 @@ $__controllers = [
     'AdminController', 'SiteController', 'InstallController', 'ThemeController',
     'SettingsController', 'UploadController', 'DeployController', 'FileController',
     'AppearanceController', 'PageController', 'IconController', 'OrgController',
-    'BackgroundsController',
+    'BackgroundsController', 'VcsController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -65,6 +65,7 @@ if (Settings::bool('maintenance.enabled')) {
         || $path === 'site/icons'
         || $path === 'site/backgrounds'
         || $path === 'site/asset'
+        || $path === 'vcs/download'
         || str_starts_with($path, 'auth/')
         || str_starts_with($path, 'admin/')
         || str_starts_with($path, 'install/');
@@ -209,6 +210,13 @@ Router::post('admin/backgrounds/{id}/toggle', 'BackgroundsController::toggle');
 Router::patch('admin/backgrounds/{id}', 'BackgroundsController::update');
 Router::delete('admin/backgrounds/{id}', 'BackgroundsController::destroy');
 
+/* ---------------- VCS 周年庆典包 ---------------- */
+Router::get('admin/vcs', 'VcsController::adminIndex');
+Router::post('admin/vcs', 'VcsController::adminCreate');
+Router::patch('admin/vcs/{id}', 'VcsController::adminRename');
+Router::post('admin/vcs/{id}/toggle', 'VcsController::adminToggle');
+Router::delete('admin/vcs/{id}', 'VcsController::adminDestroy');
+
 /* ---------------- 独立页面（二级域名） ---------------- */
 Router::get('admin/pages/config', 'PageController::config');
 Router::post('admin/pages/config', 'PageController::saveConfig');
@@ -288,6 +296,7 @@ Router::get('site/overview', 'SiteController::overview');
 Router::get('site/announcements', 'SiteController::announcements');
 Router::get('site/search', 'SiteController::search');
 Router::get('site/leaderboard', 'SiteController::leaderboard');
+Router::get('vcs/download', 'VcsController::download');
 
 // 部署接口禁止缓存：GET 部署响应若被 CDN/浏览器缓存，会出现"点了没反应"
 if (str_starts_with($path, 'admin/deploy/')) {

@@ -1,5 +1,5 @@
 import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=cabc209d';
-import { getMe, avatarHtml, orgAvatarHtml, isStaff, confirmDialog, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=cabc209d';
+import { getMe, avatarHtml, orgAvatarHtml, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=cabc209d';
 
 const $ = (s) => document.querySelector(s);
 
@@ -55,6 +55,7 @@ const VIEWS = {
   deploy: renderDeploy,
   files: renderFiles,
   appearance: renderAppearance,
+  vcs: renderVcs,
 };
 
 function currentView() {
@@ -4613,4 +4614,121 @@ async function renderAppearance() {
       renderAppearance();
     } catch (e) { toast(e.message, 'error'); }
   });
+}
+
+/* ---------------- VCS 周年庆典包 ---------------- */
+async function renderVcs(host = main) {
+  const d = await get('/api/admin/vcs');
+  const items = d.items || [];
+
+  host.innerHTML = `
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>上传新资源</div>
+      <div class="admin-card" style="padding:18px">
+        <div class="row gap-12">
+          <div class="field" style="flex:1">
+            <label class="label">资源名称（可选，默认用文件名）</label>
+            <input class="input" id="vcs-title" placeholder="例如：20 周年纪念整合包">
+          </div>
+          <div class="field" style="flex:1">
+            <label class="label">选择文件（zip / 7z 等）</label>
+            <input class="input" type="file" id="vcs-file">
+          </div>
+          <button class="btn btn-primary" id="vcs-upload" style="align-self:flex-end">上传到对象存储</button>
+        </div>
+        <div class="field-hint" style="margin-top:10px">文件直传到 COS，不经过网站服务器。上传后自动加入列表，第一条会自动启用。</div>
+        <div class="field-hint" style="margin-top:8px">VCS 分站资源区会自动展示主站资源库中标签含 <b>vcs</b> 的已审核资源；在「内容管理 → 资源」给资源加上该标签即可。</div>
+        <div class="field-hint" id="vcs-progress" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>资源列表<em class="ilc-count">${items.length}</em></div>
+      <div class="table-wrap" style="border:none">
+        <table class="table">
+          <thead><tr><th>资源</th><th>对象键</th><th>大小</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
+          <tbody>${items.length ? items.map((it) => `<tr>
+            <td>${escapeHtml(it.title)}</td>
+            <td class="mono text-3" style="font-size:11px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(it.object_key)}">${escapeHtml(it.object_key)}</td>
+            <td class="mono text-3">${it.size ? (Number(it.size) / 1048576).toFixed(1) + ' MB' : '—'}</td>
+            <td>${it.enabled ? '<span class="mini-btn ok" style="pointer-events:none">使用中</span>' : '<span class="text-3">未启用</span>'}</td>
+            <td style="text-align:right;white-space:nowrap">
+              ${it.enabled ? `<button class="mini-btn" data-voff="${it.id}">停用</button>` : `<button class="mini-btn ok" data-von="${it.id}">启用</button>`}
+              ${isAdmin ? `<button class="mini-btn" data-vname="${it.id}">改名</button><button class="mini-btn danger" data-vdel="${it.id}">删除</button>` : ''}
+            </td>
+          </tr>`).join('') : `<tr><td colspan="5" class="text-3" style="text-align:center;padding:26px">还没有资源，先在上面上传一个 zip</td></tr>`}</tbody>
+        </table>
+      </div>
+      <div class="field-hint" style="margin-top:10px">VCS 页按钮使用的下载接口：<span class="mono">${escapeHtml(apiUrl('/api/vcs/download'))}</span></div>
+    </div>`;
+
+  $('#vcs-upload').addEventListener('click', async () => {
+    const file = $('#vcs-file').files && $('#vcs-file').files[0];
+    if (!file) return toast('请先选择文件', 'error');
+    const title = $('#vcs-title').value.trim();
+    const btn = $('#vcs-upload');
+    btn.disabled = true;
+    btn.textContent = '上传中…';
+    try {
+      const sign = await post('/api/upload/sign', { filename: file.name, size: file.size, scope: 'file' });
+      if (sign.driver !== 's3') throw new Error('当前是本地存储，VCS 资源包需要先在「站点设置 → 存储」配置对象存储');
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', sign.uploadUrl, true);
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) $('#vcs-progress').textContent = '上传中 ' + Math.round(ev.loaded / ev.total * 100) + '%';
+        };
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error('上传到对象存储失败（HTTP ' + xhr.status + '）——请检查桶 CORS'));
+        xhr.onerror = () => reject(new Error('无法连接对象存储，请检查 CORS 配置'));
+        xhr.send(file);
+      });
+      await post('/api/admin/vcs', {
+        title, objectKey: sign.objectKey, filename: file.name, size: file.size,
+        mime: file.type || 'application/zip', enabled: items.length === 0
+      });
+      toast('已上传并加入列表', 'success');
+      renderVcs(host);
+    } catch (e) {
+      toast(e.message, 'error');
+      btn.disabled = false;
+      btn.textContent = '上传到对象存储';
+    }
+  });
+
+  host.querySelectorAll('[data-von],[data-voff]').forEach((b) => b.addEventListener('click', async () => {
+    const on = b.dataset.von ? 1 : 0;
+    const id = b.dataset.von || b.dataset.voff;
+    try {
+      await post(`/api/admin/vcs/${id}/toggle`, { enabled: on });
+      toast(on ? '已启用，VCS 按钮现在下载这个包' : '已停用', 'success');
+      renderVcs(host);
+    } catch (e) { toast(e.message, 'error'); }
+  }));
+
+  host.querySelectorAll('[data-vname]').forEach((b) => b.addEventListener('click', async () => {
+    const it = items.find((x) => String(x.id) === b.dataset.vname);
+    if (!it) return;
+    const v = await formModal({
+      title: '修改资源名称', subtitle: '只改后台显示名，不影响下载',
+      fields: [{ name: 'title', label: '资源名称', value: it.title }], submitText: '保存'
+    });
+    if (!v || !v.title) return;
+    try {
+      await patch(`/api/admin/vcs/${it.id}`, { title: v.title });
+      toast('已保存', 'success');
+      renderVcs(host);
+    } catch (e) { toast(e.message, 'error'); }
+  }));
+
+  host.querySelectorAll('[data-vdel]').forEach((b) => b.addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: '删除资源', message: '只删除后台记录，COS 上的文件不会被删除。确定继续吗？',
+      confirmText: '删除', danger: true,
+    });
+    if (!ok) return;
+    try {
+      await del(`/api/admin/vcs/${b.dataset.vdel}`);
+      toast('已删除', 'success');
+      renderVcs(host);
+    } catch (e) { toast(e.message, 'error'); }
+  }));
 }
