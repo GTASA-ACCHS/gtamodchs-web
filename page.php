@@ -17,9 +17,10 @@ if ($slug === null && isset($_GET['slug'])) {
 }
 
 /**
- * VCS 分站增强（直接作用于数据库里的 HTML，旧页面也立即生效）：
- * · 庆典按钮从「只放彩纸」改绑为「放彩纸 + 下载当前启用的庆典包」
- * · 注入「VCS 资源库」区块，读取主站资源库中标签含 vcs 的已审核资源
+ * VCS 分站极简下载页（直接作用于数据库里的 HTML，旧页面也立即生效）：
+ * · 全页只保留主视觉背景、简短标题与一个「立即下载」按钮
+ * · 导航、其余内容区块、资源库卡片与非下载按钮全部隐藏并移除
+ * · 按钮直接指向 api.php?p=vcs/download，保留下载逻辑与统计
  */
 function page_vcs_enhance(string $content, string $slug): string
 {
@@ -28,60 +29,82 @@ function page_vcs_enhance(string $content, string $slug): string
         || strpos($content, 'id="celebrateBtn"') !== false;
     if (!$isVcs) return $content;
 
-    // 1) 按钮接下载：数据库里的旧 HTML 绑的还是 celebrate（只放彩纸）
-    if (strpos($content, 'downloadAnniversary') === false && strpos($content, 'celebrateBtn') !== false) {
-        $content = preg_replace(
-            '/document\.getElementById\(([\'"])celebrateBtn(2?)\1\)\.addEventListener\(([\'"])click\3,\s*celebrate\s*\)/',
-            "document.getElementById('celebrateBtn\$2').addEventListener('click',downloadAnniversary)",
-            $content
-        );
-        $fn = "\n  function downloadAnniversary(){\n    celebrate();\n    window.setTimeout(function(){ window.location.href='api.php?p=vcs/download'; }, 650);\n  }\n";
-        if (preg_match("/document\.getElementById\(['\"]celebrateBtn/", $content, $m, PREG_OFFSET_CAPTURE)) {
-            $content = substr_replace($content, $fn, $m[0][1], 0);
-        }
-    }
+    // 去掉旧版可能注入过的资源区样式与脚本
+    $content = preg_replace('#<link\b[^>]*vcs-resources\.css[^>]*>\s*#i', '', $content);
+    $content = preg_replace('#<script\b[^>]*vcs-resources\.js[^>]*>\s*</script>\s*#i', '', $content);
 
-    // 2) 资源区样式
-    if (stripos($content, 'vcs-resources.css') === false) {
-        $link = '<link rel="stylesheet" href="css/vcs-resources.css?v=20261215">';
-        if (stripos($content, '</head>') !== false) {
-            $content = preg_replace('/<\/head>/i', $link . "\n</head>", $content, 1);
-        } else {
-            $content = $link . $content;
-        }
-    }
+    // 1) 把主按钮替换成「立即下载」直链（原按钮绑定会被脚本清理掉）
+    $btn = '<a class="btn btn-primary vcs-download-btn" id="celebrateBtn" href="api.php?p=vcs/download">立即下载 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>';
+    $content = preg_replace('#<button\b[^>]*\bid=["\']celebrateBtn["\'][^>]*>.*?</button>#is', $btn, $content, 1);
 
-    // 3) 资源区区块：优先放在庆典 section 之前
-    if (strpos($content, 'id="vcs-res"') === false) {
-        $origin = 'https://' . pages_root_domain();
-        $section = <<<HTML
-<section class="vcs-res" id="vcs-res" data-main="{$origin}">
-  <div class="vcs-res-in">
-    <div class="section-kicker">Vice City Library</div>
-    <h2>VCS · <em>资源库</em></h2>
-    <p class="vcs-res-sub">来自主站资源库的 VCS 相关内容，点击卡片直达详情与下载。</p>
-    <div class="vcs-res-grid" id="vcsResGrid"><div class="vcs-res-state">正在读取资源…</div></div>
-  </div>
-</section>
-
+    // 2) 极简样式
+    $style = <<<'HTML'
+<style id="vcs-minimal">
+/* VCS 极简下载页：仅保留主视觉背景、标题与一个立即下载按钮 */
+header.nav, footer.footer, #toTop, #confettiLayer,
+main > *:not(.hero), .marquee,
+.hero .seal, .hero .hero-bottom, .hero .hero-lead,
+.hero .hero-actions > a:not(.vcs-download-btn),
+#vcs-res, .vcs-res { display: none !important; }
+.hero { padding: 90px 0 !important; }
+.hero .hero-content { text-align: center; display: flex; flex-direction: column; align-items: center; }
+.hero .hero-eyebrow { justify-content: center; }
+.hero .hero-actions { justify-content: center; margin-top: 42px; }
+.hero #celebrateBtn.vcs-download-btn {
+  min-height: 58px; padding: 0 40px; font-size: 16px; letter-spacing: .14em;
+  font-weight: 900; color: #1a1028; border: 2px solid #fff4d6; border-radius: 999px;
+  background: linear-gradient(135deg, #ffd166 0%, #ff8a3d 48%, #ff4f87 100%);
+  box-shadow: 0 0 0 4px rgba(255,244,214,.12), 0 14px 38px rgba(255,79,135,.38);
+  transition: transform .25s, box-shadow .25s, filter .25s;
+}
+.hero #celebrateBtn.vcs-download-btn:hover {
+  background: linear-gradient(135deg, #ffe08a 0%, #ff9b55 48%, #ff6a9b 100%);
+  color: #1a1028; transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 0 0 4px rgba(255,244,214,.18), 0 18px 46px rgba(255,79,135,.5);
+}
+.hero #celebrateBtn.vcs-download-btn:active { transform: translateY(0) scale(.98); }
+.hero #celebrateBtn.vcs-download-btn svg { width: 18px; height: 18px; }
+@media (max-width: 640px) {
+  .hero { padding: 64px 0 !important; }
+  .hero #celebrateBtn.vcs-download-btn { min-height: 54px; padding: 0 30px; font-size: 15px; }
+}
+</style>
 HTML;
-        if (preg_match('/<section\b[^>]*\bid=["\']celebrate["\'][^>]*>/i', $content, $m, PREG_OFFSET_CAPTURE)) {
-            $content = substr_replace($content, $section, $m[0][1], 0);
-        } elseif (stripos($content, '</body>') !== false) {
-            $content = preg_replace('/<\/body>/i', $section . '</body>', $content, 1);
-        } else {
-            $content .= $section;
-        }
+    if (stripos($content, '</head>') !== false) {
+        $content = preg_replace('/<\/head>/i', $style . "\n</head>", $content, 1);
+    } else {
+        $content = $style . $content;
     }
 
-    // 4) 资源区脚本
-    if (stripos($content, 'vcs-resources.js') === false) {
-        $script = '<script src="js/vcs-resources.js?v=20261215" defer></script>';
-        if (stripos($content, '</body>') !== false) {
-            $content = preg_replace('/<\/body>/i', $script . "\n</body>", $content, 1);
-        } else {
-            $content .= $script;
-        }
+    // 3) 清理多余区块与旧按钮事件，确保页面上只剩一个可点的下载按钮
+    $script = <<<'HTML'
+<script id="vcs-minimal-js">
+(function () {
+  try {
+    document.querySelectorAll('header.nav, footer.footer, #toTop, #confettiLayer, main > *:not(.hero), #vcs-res, .vcs-res').forEach(function (el) { el.remove(); });
+    var hero = document.querySelector('.hero');
+    if (hero) {
+      hero.querySelectorAll('.seal, .hero-bottom, .hero-lead').forEach(function (el) { el.remove(); });
+      var acts = hero.querySelector('.hero-actions');
+      if (acts) {
+        acts.querySelectorAll('a.btn, button').forEach(function (el) {
+          if (el.id !== 'celebrateBtn') el.remove();
+        });
+      }
+    }
+    var btn = document.getElementById('celebrateBtn');
+    if (btn) {
+      var clean = btn.cloneNode(true);
+      btn.parentNode.replaceChild(clean, btn);
+    }
+  } catch (e) {}
+})();
+</script>
+HTML;
+    if (stripos($content, '</body>') !== false) {
+        $content = preg_replace('/<\/body>/i', $script . "\n</body>", $content, 1);
+    } else {
+        $content .= $script;
     }
 
     return $content;
