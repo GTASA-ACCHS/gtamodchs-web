@@ -1,8 +1,10 @@
 /* ============================================================
    纸面色调层 · paper tones
    ------------------------------------------------------------
-   用途：给组织页（org.html / orgs.html / org-apply.html）与个人主页（user.html）
-   补上柔和的色彩变化与明暗层次。全部限定在 .org-page / .user-page 作用域内。
+   用途：给组织页（org.html / orgs.html / org-apply.html）、个人主页（user.html）
+   以及首页、资源库页、论坛相关页（index / resources / forum / post / new-topic）
+   补上柔和的色彩变化与明暗层次。规则全部限定在各自的页面作用域内：
+   .org-page / .user-page / .home-page / .library-page / .forum-page / .post-page / .newtopic-page。
 
    规则：
    · 五个语义色 + 一个由品牌色与青色混出的紫，只用来调极浅的底色与很小的标记；
@@ -13,7 +15,12 @@
    ============================================================ */
 
 .org-page,
-.user-page {
+.user-page,
+.home-page,
+.library-page,
+.forum-page,
+.post-page,
+.newtopic-page {
   --tone-brand: var(--brand);
   --tone-cyan: var(--cyan);
   --tone-amber: var(--amber);
@@ -37,7 +44,12 @@
    顶部再叠一层很淡的暖粉与冷蓝晕染，往下收回画布本色。
    这样白色面板与卡片才会从背景里“浮”出来，而不是白成一片。 */
 main.org-page,
-main.user-page {
+main.user-page,
+main.home-page,
+main.library-page,
+main.forum-page,
+main.post-page,
+main.newtopic-page {
   background-image:
     radial-gradient(760px 340px at 6% -120px, color-mix(in srgb, var(--brand) 15%, transparent), transparent 68%),
     radial-gradient(700px 320px at 98% -80px, color-mix(in srgb, var(--cyan) 13%, transparent), transparent 70%),
@@ -53,3 +65,509 @@ main.user-page {
 .org-page .org-tagrow > .tag:nth-child(6n+4) { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
 .org-page .org-tagrow > .tag:nth-child(6n+5) { --cell: var(--tone-rose); --cell-ink: var(--ink-rose); }
 .org-page .org-tagrow > .tag:nth-child(6n+6) { --cell: var(--tone-violet); --cell-ink: var(--ink-violet); }
+
+/* ============================================================
+   扩展：首页 / 资源库 / 论坛 / 主题详情 / 发帖
+   ------------------------------------------------------------
+   同一套色调令牌与取色规则，只换页面作用域：
+   · 色值、透明度、混合方式与组织页 / 个人主页完全一致；
+   · 淡色底 = color-mix(语义色, --surface) 或叠透明；
+   · 记号色取 --ink-*（各主题的 --text-* 语义色），保证对比度；
+   · 只改颜色、底色、细边与记号，不改布局、字级与业务逻辑。
+   ============================================================ */
+
+/* ---------------- 顶部导航：与铭牌同一道 粉 → 白 → 蓝 淡染 ---------------- */
+body:has(main.home-page) .nav,
+body:has(main.library-page) .nav,
+body:has(main.forum-page) .nav,
+body:has(main.post-page) .nav,
+body:has(main.newtopic-page) .nav {
+  background: linear-gradient(100deg,
+    color-mix(in srgb, var(--brand) 6%, var(--surface)) 0%,
+    var(--surface) 44%,
+    color-mix(in srgb, var(--cyan) 5%, var(--surface)) 100%) !important;
+}
+
+/* ---------------- 首页：Hero（无头图时的纯色横幅） ---------------- */
+.home-page .hero-banner.no-media .hero-banner-media {
+  background:
+    linear-gradient(108deg,
+      color-mix(in srgb, var(--brand) 11%, var(--surface)) 0%,
+      var(--surface) 46%,
+      color-mix(in srgb, var(--cyan) 8%, var(--surface)) 100%) !important;
+}
+.home-page .hero-banner.no-media .pill {
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface)) !important;
+  border-color: color-mix(in srgb, var(--brand) 26%, var(--ink-line)) !important;
+  color: var(--text-2) !important;
+}
+.home-page .hero-banner.no-media .pill b { color: var(--ink-brand) !important; }
+.home-page .hero-banner.no-media .hero-tags { color: var(--text-2) !important; }
+.home-page .hero-banner.no-media .hero-tags a {
+  background: color-mix(in srgb, var(--cell, var(--tone-brand)) 9%, var(--surface)) !important;
+  border-color: color-mix(in srgb, var(--cell, var(--tone-brand)) 26%, var(--ink-line)) !important;
+  color: var(--text-2) !important;
+}
+.home-page .hero-banner.no-media .hero-tags a:nth-of-type(6n+1) { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.home-page .hero-banner.no-media .hero-tags a:nth-of-type(6n+2) { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.home-page .hero-banner.no-media .hero-tags a:nth-of-type(6n+3) { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.home-page .hero-banner.no-media .hero-tags a:nth-of-type(6n+4) { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
+.home-page .hero-banner.no-media .hero-tags a:nth-of-type(6n+5) { --cell: var(--tone-rose); --cell-ink: var(--ink-rose); }
+.home-page .hero-banner.no-media .hero-tags a:nth-of-type(6n+6) { --cell: var(--tone-violet); --cell-ink: var(--ink-violet); }
+
+/* ---------------- 首页：登录态工作台 ---------------- */
+.home-page .dash-card {
+  --pa: var(--tone-brand);
+  --pa-ink: var(--ink-brand);
+  background: var(--surface) !important;
+  box-shadow: inset 0 0 0 1px var(--ink-line) !important;
+}
+.home-page .dash-checkin { --pa: var(--tone-amber); --pa-ink: var(--ink-amber); }
+.home-page .dash-publish { --pa: var(--tone-cyan); --pa-ink: var(--ink-cyan); }
+.home-page .dash-card-head {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--pa) 14%, var(--surface)) 0%,
+    color-mix(in srgb, var(--pa) 5%, var(--surface)) 56%,
+    var(--surface) 100%);
+  border-bottom-color: color-mix(in srgb, var(--pa) 28%, var(--ink-line));
+}
+.home-page .dash-card-head h2 svg { color: var(--pa-ink); }
+.home-page .dash-checkin-num b { color: var(--ink-amber); }
+.home-page .dash-checkin .dash-tag {
+  background: color-mix(in srgb, var(--amber) 11%, var(--surface)) !important;
+  color: var(--ink-amber);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 34%, var(--ink-line));
+}
+.home-page .dash-publish-grid .dash-pub-item:nth-child(1) { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.home-page .dash-publish-grid .dash-pub-item:nth-child(2) { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.home-page .dash-pub-ico {
+  background: color-mix(in srgb, var(--cell) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--cell) 30%, var(--ink-line));
+  color: var(--cell-ink);
+}
+
+/* ---------------- 首页：账本式数据条（四格四色，同组织资料带） ---------------- */
+.home-page .rf-stats {
+  background: var(--surface) !important;
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  box-shadow: inset 0 2px 0 0 var(--ink-line-strong), inset 0 0 0 1px var(--ink-line);
+}
+.home-page .rf-stats .rf-stat {
+  --cell: var(--tone-brand);
+  --cell-ink: var(--ink-brand);
+  background: color-mix(in srgb, var(--cell) 8%, var(--surface)) !important;
+  border-left-color: var(--ink-line) !important;
+}
+.home-page .rf-stats .rf-stat:nth-child(1) { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.home-page .rf-stats .rf-stat:nth-child(2) { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.home-page .rf-stats .rf-stat:nth-child(3) { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.home-page .rf-stats .rf-stat:nth-child(4) { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
+.home-page .rf-stats .rf-stat-ico {
+  background: color-mix(in srgb, var(--cell) 12%, var(--surface)) !important;
+  color: var(--cell-ink) !important;
+}
+.home-page .rf-stats .rf-stat-label { color: var(--text-2); }
+
+/* ---------------- 首页：快捷入口（四张淡彩卡） ---------------- */
+.home-page .rf-quick-item {
+  --cell: var(--tone-brand);
+  --cell-ink: var(--ink-brand);
+  background: linear-gradient(100deg,
+    color-mix(in srgb, var(--cell) 10%, var(--surface)) 0%,
+    var(--surface) 72%) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cell) 22%, var(--ink-line)) !important;
+}
+.home-page .rf-quick .rf-quick-item:nth-child(1) { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.home-page .rf-quick .rf-quick-item:nth-child(2) { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.home-page .rf-quick .rf-quick-item:nth-child(3) { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.home-page .rf-quick .rf-quick-item:nth-child(4) { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
+.home-page .rf-quick-ico {
+  background: color-mix(in srgb, var(--cell) 13%, var(--surface)) !important;
+  color: var(--cell-ink) !important;
+}
+.home-page .rf-quick-s { color: var(--text-2); }
+
+/* ---------------- 首页 / 论坛：区块标题与小控件 ---------------- */
+.home-page .rf-sec-ico,
+.forum-page .rf-sec-ico {
+  --cell: var(--tone-brand);
+  --cell-ink: var(--ink-brand);
+  background: color-mix(in srgb, var(--cell) 12%, var(--surface)) !important;
+  color: var(--cell-ink) !important;
+}
+.home-page [data-module="boards"] .rf-sec-ico,
+.forum-page .rf-sec-ico { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.home-page [data-module="categories"] .rf-sec-ico,
+.home-page [data-module="latest"] .rf-sec-ico { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.home-page [data-module="featured"] .rf-sec-ico { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.home-page [data-module="latest"] .rf-sec:has(+ #latest-topics) .rf-sec-ico { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.home-page .rf-sec-sub,
+.forum-page .rf-sec-sub { color: var(--text-2); }
+.home-page .rf-sec-count,
+.forum-page .rf-sec-count,
+.post-page .rf-sec-count {
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface)) !important;
+  color: var(--ink-brand);
+}
+.home-page .rf-sec-action,
+.forum-page .rf-sec-action {
+  background: color-mix(in srgb, var(--brand) 7%, var(--surface)) !important;
+  color: var(--text-2);
+}
+
+/* ---------------- 首页 / 论坛：板块卡与分类卡（无背景包时跟随组织/板块主色） ---------------- */
+.home-page .rf-board:not(.pb-card),
+.forum-page .rf-board:not(.pb-card) {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--c, var(--brand)) 8%, var(--surface)) 0,
+    var(--surface) 58%) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--brand)) 20%, var(--ink-line)) !important;
+}
+.home-page .rf-board:not(.pb-card) .rf-board-desc,
+.forum-page .rf-board:not(.pb-card) .rf-board-desc { color: var(--text-2); }
+.home-page .cat-card:not(.pb-card) {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--c, var(--brand)) 8%, var(--surface)) 0,
+    var(--surface) 64%) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--brand)) 20%, var(--ink-line)) !important;
+}
+.home-page .cat-card:not(.pb-card) .cat-ico {
+  background: color-mix(in srgb, var(--c, var(--brand)) 13%, var(--surface)) !important;
+  color: color-mix(in srgb, var(--c, var(--brand)) 72%, var(--text)) !important;
+}
+.home-page .cat-card:not(.pb-card) .cat-count { color: var(--text-2); }
+
+/* ---------------- 首页：编辑精选 ---------------- */
+.home-page .feat-card {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--c, var(--brand)) 7%, var(--surface)) 0,
+    var(--surface) 52%) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--brand)) 20%, var(--ink-line)) !important;
+}
+.home-page .feat-ico {
+  background: color-mix(in srgb, var(--c, var(--brand)) 14%, var(--surface)) !important;
+  color: color-mix(in srgb, var(--c, var(--brand)) 72%, var(--text)) !important;
+}
+.home-page .feat-foot {
+  border-top-color: var(--ink-line);
+  color: var(--text-2);
+}
+
+/* ---------------- 首页 / 论坛：主题列表（白纸底 + 隔行淡影） ---------------- */
+.home-page .rf-topics,
+.forum-page .rf-topics {
+  border-color: var(--ink-line);
+  background: var(--surface);
+}
+.home-page .rf-topics .rf-topic:nth-child(even):not(:hover),
+.forum-page .rf-topics .rf-topic:nth-child(even):not(:hover) {
+  background: color-mix(in srgb, var(--text) 2.4%, transparent);
+}
+
+/* ---------------- 首页 / 资源库：资源卡（白纸卡 + 同款底栏） ---------------- */
+.home-page .res-card,
+.library-page .res-card {
+  background: var(--surface) !important;
+  box-shadow: inset 0 0 0 1px var(--ink-line) !important;
+}
+.home-page .res-card .res-cover,
+.library-page .res-card .res-cover { border-bottom: 1px solid var(--ink-line); }
+.home-page .res-card .res-summary,
+.library-page .res-card .res-summary { color: var(--text-2); }
+.home-page .res-card .res-foot,
+.library-page .res-card .res-foot {
+  border-top: 1px solid var(--ink-line);
+  background: color-mix(in srgb, var(--text) 3%, var(--surface));
+  color: var(--text-2);
+}
+
+/* ---------------- 首页 / 论坛：签到卡与 CTA（与积分余额卡同款琥珀 / 品牌淡彩） ---------------- */
+.home-page .checkin-card {
+  background: linear-gradient(100deg,
+    color-mix(in srgb, var(--amber) 15%, var(--surface)) 0%,
+    var(--surface) 66%) !important;
+  border-left-color: var(--ink-amber) !important;
+  box-shadow: inset 0 0 0 1px var(--ink-line) !important;
+}
+.home-page .checkin-card h4 svg { color: var(--ink-amber); }
+.home-page .checkin-cal { border-color: var(--ink-line); }
+.home-page .cta,
+.forum-page .cta {
+  background: linear-gradient(100deg,
+    color-mix(in srgb, var(--brand) 10%, var(--surface)) 0%,
+    var(--surface) 62%) !important;
+  border-left-color: var(--ink-brand) !important;
+  box-shadow: inset 0 0 0 1px var(--ink-line) !important;
+}
+
+/* ---------------- 首页 / 论坛 / 主题详情 / 发帖：侧栏纸卡与淡彩标题栏 ---------------- */
+.home-page .side-card.card,
+.forum-page .side-card.card,
+.post-page .side-card.card {
+  background: var(--surface) !important;
+  box-shadow: inset 0 0 0 1px var(--ink-line) !important;
+}
+.home-page .side-title,
+.forum-page .side-title,
+.post-page .side-title,
+.newtopic-page .side-title {
+  position: relative;
+  padding: 0 0 10px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--pa, var(--tone-brand)) 24%, var(--ink-line));
+}
+.home-page .side-title::before,
+.forum-page .side-title::before,
+.post-page .side-title::before,
+.newtopic-page .side-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 11px;
+  width: 4px;
+  background: var(--pa-ink, var(--ink-brand));
+}
+/* 各页侧栏卡片的色位：首页 公告/创作者/标签/下载、论坛 版规/之星/提示、发帖 须知/发布后、详情 板块/操作 */
+.home-page .side-stack > .side-card:nth-child(2) { --pa: var(--tone-brand); --pa-ink: var(--ink-brand); }
+.home-page .side-stack > .side-card:nth-child(3) { --pa: var(--tone-cyan); --pa-ink: var(--ink-cyan); }
+.home-page .side-stack > .side-card:nth-child(4) { --pa: var(--tone-green); --pa-ink: var(--ink-green); }
+.home-page .side-stack > .side-card:nth-child(5) { --pa: var(--tone-amber); --pa-ink: var(--ink-amber); }
+.forum-page .side-stack > .side-card:nth-child(1) { --pa: var(--tone-brand); --pa-ink: var(--ink-brand); }
+.forum-page .side-stack > .side-card:nth-child(2) { --pa: var(--tone-amber); --pa-ink: var(--ink-amber); }
+.forum-page .side-stack > .side-card:nth-child(3) { --pa: var(--tone-cyan); --pa-ink: var(--ink-cyan); }
+.post-page .side-stack > .side-card:nth-child(2) { --pa: var(--tone-brand); --pa-ink: var(--ink-brand); }
+.post-page .side-stack > .side-card:nth-child(3) { --pa: var(--tone-cyan); --pa-ink: var(--ink-cyan); }
+.newtopic-page .side-stack > .card:nth-child(1) { --pa: var(--tone-brand); --pa-ink: var(--ink-brand); }
+.newtopic-page .side-stack > .card:nth-child(2) { --pa: var(--tone-cyan); --pa-ink: var(--ink-cyan); }
+
+/* 侧栏公告行 / 热门标签（六色循环，同组织标签） */
+.home-page .rf-ann,
+.forum-page .rf-ann { border-bottom-color: var(--ink-line); }
+.home-page .rf-ann-d,
+.forum-page .rf-ann-d { color: var(--text-2); }
+.home-page .tag-cloud a {
+  background: color-mix(in srgb, var(--cell, var(--tone-brand)) 9%, var(--surface)) !important;
+  border-color: color-mix(in srgb, var(--cell, var(--tone-brand)) 26%, var(--ink-line)) !important;
+}
+.home-page .tag-cloud a:nth-child(6n+1) { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.home-page .tag-cloud a:nth-child(6n+2) { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.home-page .tag-cloud a:nth-child(6n+3) { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.home-page .tag-cloud a:nth-child(6n+4) { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
+.home-page .tag-cloud a:nth-child(6n+5) { --cell: var(--tone-rose); --cell-ink: var(--ink-rose); }
+.home-page .tag-cloud a:nth-child(6n+6) { --cell: var(--tone-violet); --cell-ink: var(--ink-violet); }
+
+/* ---------------- 资源库：工具条 / 排序 / 分类筛选 ---------------- */
+.library-page .toolbar-search input,
+.forum-page .toolbar-search input {
+  background: var(--surface) !important;
+  border-color: var(--ink-line) !important;
+}
+.library-page .toolbar-search input:focus,
+.forum-page .toolbar-search input:focus {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--ink-line)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 12%, transparent);
+}
+.library-page .sort-group {
+  background: var(--surface);
+  border-color: var(--ink-line);
+}
+.library-page .sort-item { color: var(--text-2); }
+.library-page .sort-item.active {
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface));
+  color: var(--ink-brand);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 34%, var(--ink-line));
+}
+.library-page .chip {
+  background: var(--surface) !important;
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+  color: var(--text-2);
+}
+.library-page .chip.active {
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 42%, var(--ink-line));
+  color: var(--ink-brand);
+}
+.library-page .list-meta,
+.forum-page .rf-listbar { color: var(--text-2); }
+
+/* ---------------- 论坛：排序分段控件 / 版规序号 / 提示图标 ---------------- */
+.forum-page .rf-sort {
+  background: var(--surface) !important;
+  border: 0 !important;
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+}
+.forum-page .rf-sort button { color: var(--text-2); }
+.forum-page .rf-sort button.is-active {
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface));
+  color: var(--ink-brand);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 34%, var(--ink-line));
+}
+.forum-page .rf-rules li:nth-child(4n+1) { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.forum-page .rf-rules li:nth-child(4n+2) { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.forum-page .rf-rules li:nth-child(4n+3) { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.forum-page .rf-rules li:nth-child(4n+4) { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
+.forum-page .rf-rules li::before {
+  background: color-mix(in srgb, var(--cell) 11%, var(--surface));
+  color: var(--cell-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cell) 34%, var(--ink-line));
+}
+
+/* 提示条图标：四色循环（论坛发帖提示 / 发帖页须知 / 主题页回复区共用） */
+.forum-page .rf-tip:nth-child(4n+1) .rf-tip-ico,
+.newtopic-page .rf-tip:nth-child(4n+1) .rf-tip-ico { --cell: var(--tone-brand); --cell-ink: var(--ink-brand); }
+.forum-page .rf-tip:nth-child(4n+2) .rf-tip-ico,
+.newtopic-page .rf-tip:nth-child(4n+2) .rf-tip-ico { --cell: var(--tone-cyan); --cell-ink: var(--ink-cyan); }
+.forum-page .rf-tip:nth-child(4n+3) .rf-tip-ico,
+.newtopic-page .rf-tip:nth-child(4n+3) .rf-tip-ico { --cell: var(--tone-amber); --cell-ink: var(--ink-amber); }
+.forum-page .rf-tip:nth-child(4n+4) .rf-tip-ico,
+.newtopic-page .rf-tip:nth-child(4n+4) .rf-tip-ico { --cell: var(--tone-green); --cell-ink: var(--ink-green); }
+.forum-page .rf-tip-ico,
+.newtopic-page .rf-tip-ico {
+  background: color-mix(in srgb, var(--cell, var(--tone-brand)) 10%, var(--surface)) !important;
+  color: var(--cell-ink, var(--ink-brand)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cell, var(--tone-brand)) 26%, var(--ink-line));
+}
+
+/* ---------------- 主题详情：白纸卡片 / 作者条 / 楼层 / 引用 / 回复行 ---------------- */
+.post-page .card,
+.newtopic-page .card {
+  background: var(--surface) !important;
+  box-shadow: inset 0 0 0 1px var(--ink-line) !important;
+}
+.post-page .rf-post-author {
+  background: color-mix(in srgb, var(--brand) 7%, var(--surface)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 22%, var(--ink-line)) !important;
+}
+.post-page .rf-act { border-color: var(--ink-line); }
+.post-page .rf-reply { border-bottom-color: var(--ink-line); }
+.post-page .rf-reply:nth-child(even):not(:hover) { background: color-mix(in srgb, var(--text) 2.4%, transparent); }
+.post-page .rf-reply-floor {
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface));
+  color: var(--ink-brand);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 24%, var(--ink-line));
+}
+.post-page .rf-quote {
+  background: color-mix(in srgb, var(--amber) 10%, var(--surface));
+  border-left: 3px solid var(--ink-amber);
+}
+.post-page .rf-locked-note {
+  background: color-mix(in srgb, var(--amber) 10%, var(--surface));
+  border: 0 !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 26%, var(--ink-line));
+  color: var(--text-2);
+}
+.post-page .rf-empty-ico {
+  background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+  color: var(--ink-brand);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 24%, var(--ink-line));
+}
+.post-page .editor-shell,
+.newtopic-page .editor-shell {
+  border-color: var(--ink-line);
+  background: var(--surface);
+}
+.post-page .editor-bar,
+.newtopic-page .editor-bar { border-bottom-color: var(--ink-line); }
+.newtopic-page .rf-tab.is-active {
+  background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+  color: var(--ink-brand);
+}
+
+/* ---------------- 发帖页：板块选择卡（选中态跟随板块主色） ---------------- */
+.newtopic-page .rf-picker-item {
+  border-color: var(--ink-line);
+  background: var(--surface);
+}
+.newtopic-page .rf-picker-item.is-checked {
+  border-color: color-mix(in srgb, var(--c, var(--brand)) 55%, var(--ink-line));
+  background: color-mix(in srgb, var(--c, var(--brand)) 9%, var(--surface));
+  box-shadow:
+    inset 3px 0 0 0 color-mix(in srgb, var(--c, var(--brand)) 78%, var(--text)),
+    inset 0 0 0 1px color-mix(in srgb, var(--c, var(--brand)) 22%, transparent);
+}
+
+/* ---------------- 空状态：品牌淡彩斜纹（同组织页 / 个人主页） ---------------- */
+.home-page .empty,
+.library-page .empty,
+.forum-page .empty,
+.post-page .empty,
+.newtopic-page .empty {
+  border: 0 !important;
+  background:
+    repeating-linear-gradient(135deg,
+      transparent 0 9px,
+      color-mix(in srgb, var(--brand) 8%, transparent) 9px 10px),
+    color-mix(in srgb, var(--brand) 3%, var(--surface)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 16%, var(--ink-line)) !important;
+}
+.home-page .empty-ico,
+.library-page .empty-ico,
+.forum-page .empty-ico,
+.post-page .empty-ico,
+.newtopic-page .empty-ico { color: var(--ink-brand); }
+.home-page .empty-title,
+.library-page .empty-title,
+.forum-page .empty-title,
+.post-page .empty-title,
+.newtopic-page .empty-title { color: var(--text); }
+
+/* ---------------- 指针设备上的悬停反馈（沿用 160ms 颜色过渡，色位跟随模块） ---------------- */
+@media (hover: hover) and (pointer: fine) {
+  .home-page .hero-banner.no-media .hero-tags a:hover {
+    border-color: var(--cell-ink, var(--ink-brand)) !important;
+    color: var(--cell-ink, var(--ink-brand)) !important;
+  }
+  .home-page .rf-sec-action:hover,
+  .forum-page .rf-sec-action:hover { background: var(--ink-wash) !important; color: var(--ink-brand); }
+  .home-page .rf-quick-item:hover {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cell, var(--tone-brand)) 50%, var(--ink-line)) !important;
+  }
+  .home-page .rf-board:not(.pb-card):hover,
+  .forum-page .rf-board:not(.pb-card):hover {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--brand)) 50%, var(--ink-line)) !important;
+  }
+  .home-page .cat-card:not(.pb-card):hover,
+  .home-page .feat-card:hover {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--brand)) 48%, var(--ink-line)) !important;
+  }
+  .home-page .rf-topics .rf-topic:hover,
+  .forum-page .rf-topics .rf-topic:hover {
+    background: var(--ink-wash);
+    box-shadow: inset 3px 0 0 0 var(--brand);
+  }
+  .home-page .res-card:hover,
+  .library-page .res-card:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-line-strong), inset 0 2px 0 0 var(--brand) !important;
+  }
+  .home-page .res-card:hover .res-title,
+  .library-page .res-card:hover .res-title { color: var(--brand); }
+  .home-page .tag-cloud a:hover {
+    background: color-mix(in srgb, var(--cell, var(--tone-brand)) 14%, var(--surface)) !important;
+    border-color: color-mix(in srgb, var(--cell, var(--tone-brand)) 46%, var(--ink-line)) !important;
+    color: var(--cell-ink, var(--ink-brand));
+  }
+  .home-page .rf-rank:hover,
+  .forum-page .rf-rank:hover { background: var(--ink-wash); }
+  .library-page .sort-item:hover { color: var(--text); }
+  .library-page .chip:hover { box-shadow: inset 0 0 0 1px var(--ink-line-strong); color: var(--text); }
+  .library-page .chip.active:hover {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 52%, var(--ink-line));
+    color: var(--ink-brand);
+  }
+  .forum-page .rf-sort button:hover { color: var(--text); }
+  .forum-page .rf-sort button.is-active:hover { color: var(--ink-brand); }
+  .post-page .rf-act:hover {
+    background: var(--ink-wash);
+    border-color: color-mix(in srgb, var(--brand) 30%, var(--ink-line));
+    color: var(--text);
+  }
+  .newtopic-page .rf-picker-item:hover {
+    border-color: var(--ink-line-strong);
+    background: color-mix(in srgb, var(--text) 3%, var(--surface));
+  }
+  .newtopic-page .rf-picker-item.is-checked:hover {
+    border-color: color-mix(in srgb, var(--c, var(--brand)) 70%, var(--ink-line));
+    background: color-mix(in srgb, var(--c, var(--brand)) 11%, var(--surface));
+  }
+}
