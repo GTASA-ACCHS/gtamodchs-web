@@ -1,0 +1,499 @@
+/* ============================================================
+   个人主页视觉精修（仅 user.html，.user-page 作用域）
+   ------------------------------------------------------------
+   与组织主页共用同一套硬直边印刷物语言：
+   · 身份区是实纸铭牌：1px 墨线内边 + 左上品牌色标签 + 右上裁切标记；
+   · 数据区是账本式横条：六列等宽、2px 墨线顶边、单元格 1px 分隔；
+   · 等级进度、标签页、组织/关注徽章、资源与主题列表统一硬边与对比度；
+   · 只做 160ms 颜色/底色过渡，悬停规则限定在精确指针设备上。
+   ============================================================ */
+
+/* ---------------- 身份铭牌 ---------------- */
+
+.user-page .profile-hero {
+  --hero-pad: 26px;
+  position: relative;
+  padding: 24px var(--hero-pad) 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+  overflow: hidden;
+}
+.user-page .profile-hero::before {
+  /* 左上角品牌色标签 */
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 88px;
+  height: 4px;
+  background: var(--brand);
+  pointer-events: none;
+}
+.user-page .profile-hero::after {
+  /* 右上角裁切标记 */
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-top: 1px solid var(--ink-line-strong);
+  border-right: 1px solid var(--ink-line-strong);
+  pointer-events: none;
+}
+.user-page .profile-hero-inner { display: flex; align-items: flex-start; gap: 22px; flex-wrap: wrap; }
+.user-page .profile-main { flex: 1; min-width: 0; }
+
+.user-page .profile-hero .avatar.xl {
+  width: 104px;
+  height: 104px;
+  font-size: 38px;
+  border: 5px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--ink-line-strong);
+}
+.user-page .avatar-edit { position: relative; cursor: pointer; }
+.user-page .avatar-edit .edit-mask {
+  position: absolute;
+  inset: 5px;
+  display: grid;
+  place-items: center;
+  clip-path: circle(50% at 50% 50%);
+  background: rgb(0 0 0 / .58);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity .15s ease;
+  pointer-events: none;
+}
+
+.user-page .profile-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -.025em;
+  line-height: 1.15;
+  color: var(--text);
+}
+.user-page .profile-name .tag {
+  height: 22px;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 44%, transparent);
+  transform: translateY(1px);
+}
+.user-page .profile-bio {
+  margin-top: 10px;
+  max-width: 60ch;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--text-2);
+}
+.user-page .profile-sign {
+  margin-top: 10px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--ink-line-strong);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+/* 组织 / 用户徽章（个人主页与粉丝关注共用） */
+.user-page .profile-orgs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.user-page .org-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 3px 10px 3px 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+  transition: box-shadow .16s ease, color .16s ease, background-color .16s ease;
+}
+.user-page .org-chip .avatar { width: 26px; height: 26px; flex: none; font-size: 11px; }
+.user-page .org-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-page .org-chip em {
+  margin-left: 2px;
+  padding-left: 8px;
+  border-left: 1px solid var(--ink-line);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.user-page .profile-badges { display: flex; gap: 7px; margin-top: 12px; flex-wrap: wrap; }
+.user-page .profile-badges .tag {
+  height: 24px;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--text-2);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+}
+.user-page .profile-badges .tag-amber {
+  color: var(--text-amber);
+  background: color-mix(in srgb, var(--amber, #fbbf24) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber, #fbbf24) 42%, transparent);
+}
+
+/* 操作区：桌面端竖列，细线隔开身份信息 */
+.user-page .profile-actions {
+  flex: none;
+  align-self: stretch;
+  min-width: 148px;
+  margin-left: auto;
+  padding: 2px 0 0 22px;
+  border-left: 1px solid var(--ink-line);
+  justify-content: flex-start;
+  gap: 8px;
+}
+.user-page .profile-actions .btn { width: 100%; justify-content: center; }
+
+/* ---------------- 账本式数据带 ---------------- */
+
+.user-page .profile-nums {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0;
+  margin: 20px calc(var(--hero-pad) * -1) 0;
+  padding: 0;
+  border-top: 2px solid var(--ink-line-strong);
+}
+.user-page .profile-nums .stat {
+  min-width: 0;
+  gap: 5px;
+  padding: 15px 18px 14px;
+  box-shadow: inset 1px 0 0 var(--ink-line);
+}
+.user-page .profile-nums .stat-num {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.05;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.user-page .profile-nums .stat-num.is-points { color: var(--text-amber); }
+.user-page .profile-nums .stat-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  letter-spacing: .06em;
+  color: var(--text-2);
+}
+.user-page .profile-nums .stat-label::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  flex: none;
+  background: var(--brand);
+}
+
+/* 等级进度 */
+.user-page .profile-lv { margin-top: 16px; }
+.user-page .profile-lv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.user-page .profile-lv-head .profile-lv-cur { color: var(--text); font-weight: 700; letter-spacing: .02em; }
+.user-page .profile-lv-bar {
+  height: 8px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+  overflow: hidden;
+}
+.user-page .profile-lv-bar > i { display: block; height: 100%; background: var(--brand); }
+
+/* ---------------- 标签页 ---------------- */
+
+.user-page .tabs {
+  gap: 2px;
+  margin-top: 22px;
+  border-bottom: 1px solid var(--ink-line-strong);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.user-page .tabs::-webkit-scrollbar { display: none; }
+.user-page .tabs .tab {
+  position: relative;
+  padding: 11px 15px 12px;
+  margin-bottom: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  transition: color .16s ease, background-color .16s ease;
+}
+.user-page .tabs .tab.active { color: var(--text); font-weight: 700; border-bottom-color: transparent; }
+.user-page .tabs .tab.active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 3px;
+  background: var(--brand);
+}
+.user-page #tab-content.mt-16 { margin-top: 18px; }
+
+/* ---------------- 标签页内容：卡片 / 列表 / 表格 ---------------- */
+
+.user-page #tab-content .card {
+  background: var(--surface) !important;
+  box-shadow: inset 0 0 0 1px var(--ink-line) !important;
+  border: 0 !important;
+}
+.user-page #tab-content .card .text-3,
+.user-page #tab-content .card .text-3[style] { color: var(--text-2); }
+.user-page #tab-content .empty {
+  padding: 48px 20px;
+  border: 0 !important;
+  background:
+    repeating-linear-gradient(135deg,
+      transparent 0 9px,
+      color-mix(in srgb, var(--text) 5%, transparent) 9px 10px);
+  box-shadow: inset 0 0 0 1px var(--tile-edge) !important;
+}
+.user-page #tab-content .empty-ico { color: var(--brand); opacity: .9; }
+.user-page #tab-content .empty-title { color: var(--text); font-weight: 700; }
+
+/* 粉丝 / 关注卡片标题 */
+.user-page .profile-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--ink-line);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  line-height: 1.3;
+  color: var(--text);
+}
+.user-page .profile-card-count {
+  padding: 1px 6px;
+  font: 600 11px/1.5 var(--mono);
+  color: var(--text-2);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+  font-variant-numeric: tabular-nums;
+}
+.user-page .profile-empty-note { font-size: 12.5px; color: var(--text-2); }
+
+/* 积分明细 */
+.user-page .profile-points-card {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 18px 20px;
+}
+.user-page .profile-points-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  letter-spacing: .06em;
+  color: var(--text-2);
+}
+.user-page .profile-points-label::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  flex: none;
+  background: var(--brand);
+}
+.user-page .profile-points-bal {
+  margin-top: 6px;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.05;
+  color: var(--text-amber);
+  font-variant-numeric: tabular-nums;
+}
+.user-page .profile-points-rule { font-size: 12.5px; line-height: 1.7; color: var(--text-2); }
+
+.user-page .table-wrap { background: var(--surface); }
+.user-page .table th { color: var(--text-2); background: var(--surface-2); }
+.user-page .table td.text-3 { color: var(--text-2); }
+.user-page .pts-pos { color: var(--text-green); font-weight: 700; font-variant-numeric: tabular-nums; }
+.user-page .pts-neg { color: var(--text-red); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* 资源横排（自己的资源） */
+.user-page .res-row {
+  padding: 13px 16px;
+  background: var(--surface);
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+  transition: box-shadow .16s ease, background-color .16s ease;
+}
+.user-page .res-row-ico {
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--brand)) 30%, transparent);
+}
+.user-page .res-row-title {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
+  transition: color .16s ease;
+}
+.user-page .res-row-meta { gap: 7px; margin-top: 5px; color: var(--text-2); }
+.user-page .res-row-meta .tag {
+  height: 19px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent);
+}
+.user-page .res-row > .text-3 { color: var(--text-2); font-weight: 600; }
+.user-page .res-reject { color: var(--text-red); }
+
+/* 作品卡（资源网格 / 收藏） */
+.user-page .res-card {
+  background: var(--surface) !important;
+  box-shadow: inset 0 0 0 1px var(--ink-line) !important;
+}
+.user-page .res-cover { border-bottom: 1px solid var(--ink-line); }
+.user-page .res-body { padding: 15px 16px; }
+.user-page .res-title { color: var(--text); transition: color .16s ease; }
+.user-page .res-summary { color: var(--text-2); }
+.user-page .res-foot { border-top: 1px solid var(--ink-line); color: var(--text-2); }
+
+/* 主题列表行 */
+.user-page .topic-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 10px;
+  border-bottom: 1px solid var(--ink-line);
+  transition: background-color .16s ease, box-shadow .16s ease;
+}
+.user-page .topic-row:last-child { border-bottom: 0; }
+.user-page .topic-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text);
+  transition: color .16s ease;
+}
+.user-page .topic-title svg { color: var(--brand); }
+.user-page .topic-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.user-page .topic-meta span:nth-child(even) { color: var(--text-3); }
+.user-page .topic-stats { flex: none; min-width: 58px; text-align: right; font-size: 11.5px; color: var(--text-2); }
+.user-page .topic-stats b {
+  display: block;
+  font: 700 15px/1.3 var(--mono);
+  letter-spacing: -.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- 指针设备悬停反馈 ---------------- */
+@media (hover: hover) and (pointer: fine) {
+  .user-page .avatar-edit:hover .edit-mask { opacity: 1; }
+  .user-page .org-chip:hover { color: var(--brand); box-shadow: inset 0 0 0 1px var(--ink-line-strong); }
+  .user-page .tabs .tab:hover { color: var(--text); background: var(--ink-wash); }
+  .user-page .tabs .tab.active:hover { background: transparent; }
+  .user-page .res-row:hover {
+    background: var(--ink-wash);
+    box-shadow: inset 0 0 0 1px var(--ink-line-strong), inset 3px 0 0 0 var(--brand);
+    transform: none;
+  }
+  .user-page .res-row:hover .res-row-title { color: var(--brand); }
+  .user-page .res-card:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-line-strong), inset 0 2px 0 0 var(--brand) !important;
+  }
+  .user-page .res-card:hover .res-title { color: var(--brand); }
+  .user-page .topic-row:hover { background: var(--ink-wash); box-shadow: inset 2px 0 0 var(--brand); }
+  .user-page .topic-row:hover .topic-title { color: var(--brand); }
+}
+
+/* ---------------- 响应式 ---------------- */
+@media (max-width: 900px) {
+  .user-page .profile-hero { --hero-pad: 20px; padding: 20px var(--hero-pad) 18px; }
+  .user-page .profile-name { font-size: 26px; }
+  .user-page .profile-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .user-page .profile-nums .stat { padding: 13px 16px 12px; }
+  .user-page .profile-nums .stat:nth-child(n+4) {
+    box-shadow: inset 1px 0 0 var(--ink-line), inset 0 1px 0 var(--ink-line);
+  }
+}
+@media (max-width: 700px) {
+  .user-page .profile-hero { --hero-pad: 16px; padding: 18px var(--hero-pad) 16px; }
+  .user-page .profile-hero::before { width: 60px; height: 3px; }
+  .user-page .profile-hero::after { top: 8px; right: 8px; width: 6px; height: 6px; }
+  .user-page .profile-hero-inner { flex-direction: column; gap: 14px; }
+  .user-page .profile-hero .avatar.xl { width: 80px; height: 80px; font-size: 30px; border-width: 4px; }
+  .user-page .avatar-edit .edit-mask { inset: 4px; }
+  .user-page .profile-name { font-size: 23px; gap: 8px; }
+  .user-page .profile-name .tag { height: 20px; padding: 0 7px; font-size: 10.5px; }
+  .user-page .profile-bio { max-width: none; margin-top: 8px; font-size: 13.5px; line-height: 1.7; }
+  .user-page .profile-sign { margin-top: 8px; padding-left: 10px; }
+  .user-page .profile-orgs { margin-top: 10px; gap: 7px; }
+  .user-page .org-chip { min-height: 32px; font-size: 12px; }
+  .user-page .profile-badges { margin-top: 10px; gap: 6px; }
+  .user-page .profile-badges .tag { height: 22px; padding: 0 8px; font-size: 11px; }
+  .user-page .profile-actions {
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--ink-line);
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .user-page .profile-actions .btn { flex: 1 1 44%; width: auto; }
+  .user-page .profile-nums { margin-top: 16px; }
+  .user-page .profile-nums .stat { padding: 11px 12px 10px; }
+  .user-page .profile-nums .stat-num { font-size: 20px; }
+  .user-page .profile-nums .stat-label { font-size: 11px; letter-spacing: .04em; }
+  .user-page .profile-lv { margin-top: 14px; }
+  .user-page .profile-lv-head { font-size: 11px; margin-bottom: 7px; }
+  .user-page .tabs { margin-top: 18px; }
+  .user-page .tabs .tab { padding: 10px 11px 11px; font-size: 13.5px; }
+  .user-page .tabs .tab.active::after { left: 7px; right: 7px; }
+  .user-page #tab-content.mt-16 { margin-top: 14px; }
+  .user-page .profile-points-card { gap: 12px 18px; padding: 16px 14px; }
+  .user-page .profile-points-bal { font-size: 26px; }
+  .user-page .res-row { padding: 12px 12px; gap: 12px; }
+  .user-page .topic-row { padding: 12px 6px; gap: 10px; }
+}

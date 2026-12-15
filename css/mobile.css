@@ -73,36 +73,9 @@
   .page-desc { font-size: 13.5px; }
 }
 
-/* ================= 4. 个人主页：纵向堆叠 + 统计五列等宽 ================= */
-@media (max-width: 700px) {
-  .profile-hero { padding: 18px 16px 20px; }
-  .profile-hero-inner { flex-direction: column; gap: 14px; }
-  .profile-hero .avatar.xl { width: 72px; height: 72px; font-size: 26px; }
-  .profile-name { font-size: 20px; flex-wrap: wrap; gap: 8px; }
-  .profile-bio { max-width: none; }
-
-  /* 操作按钮原本靠 inline 的 margin-left:auto 贴右，窄屏改成整行均分 */
-  .profile-actions {
-    width: 100%;
-    margin-left: 0 !important;
-    flex-direction: row !important;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .profile-actions > .btn,
-  .profile-actions > a { flex: 1 1 44%; }
-
-  .profile-nums {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
-    margin-top: 14px;
-    text-align: center;
-  }
-  .profile-nums .stat { align-items: center; }
-  .profile-nums .stat-num { font-size: 17px; }
-  .profile-nums .stat-label { font-size: 11.5px; }
-}
+/* ================= 4. 个人主页：纵向堆叠 + 统计三列两行 ================= */
+/* 个人主页的响应式（铭牌内边距、头像尺寸、操作区整行均分、数据带 3×2 分格、标签页与表格）
+   已统一收进 css/profile.css 的 .user-page 作用域，避免两层样式互相覆盖时出现布局回退。 */
 
 /* ================= 5. 表格：横向滚动更顺手 ================= */
 @media (max-width: 700px) {

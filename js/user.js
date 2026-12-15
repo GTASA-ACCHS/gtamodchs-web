@@ -1,5 +1,5 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=b3f7d1e9';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=b3f7d1e9';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=991a8476';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=991a8476';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -39,15 +39,15 @@ function renderShell() {
           ${isSelf ? '<div class="edit-mask">更换头像</div>' : ''}
           <input type="file" id="avatar-input" class="hidden" accept="image/*">
         </div>
-        <div style="flex:1;min-width:0">
+        <div class="profile-main">
           <div class="profile-name">
             ${escapeHtml(p.username)}
-            ${p.role === 'admin' ? '<span class="tag tag-red" style="font-size:10px">管理员</span>' : p.role === 'moderator' ? '<span class="tag tag-cyan" style="font-size:10px">版主</span>' : ''}
-            <span class="tag" style="color:${LV.color};border-color:${LV.color}44;background:${LV.color}18;font-size:10.5px">Lv${LV.lv} ${LV.name}</span>
+            ${p.role === 'admin' ? '<span class="tag tag-red">管理员</span>' : p.role === 'moderator' ? '<span class="tag tag-cyan">版主</span>' : ''}
+            <span class="tag tag-lv" style="color:${LV.color};background:${LV.color}18">Lv${LV.lv} ${LV.name}</span>
           </div>
           <div class="profile-bio">${escapeHtml(p.bio || (isSelf ? '还没有填写个人简介' : '这个人很神秘，什么也没写'))}</div>
-          ${p.signature ? `<div class="text-3" style="font-size:12.5px;margin-top:6px">“${escapeHtml(p.signature)}”</div>` : ''}
-          ${(p.orgs && p.orgs.length) ? `<div class="row gap-6 wrap" style="margin-top:10px">${p.orgs.map((o) => `
+          ${p.signature ? `<div class="profile-sign">“${escapeHtml(p.signature)}”</div>` : ''}
+          ${(p.orgs && p.orgs.length) ? `<div class="profile-orgs">${p.orgs.map((o) => `
             <a class="org-chip" href="org.html?o=${encodeURIComponent(o.slug)}" style="--oc:${o.color}">
               ${orgAvatarHtml(o, '')}<span>${escapeHtml(o.name)}</span><em>${escapeHtml(o.roleLabel)}</em>
             </a>`).join('')}</div>` : ''}
@@ -55,14 +55,6 @@ function renderShell() {
             <span class="tag tag-gray">加入于 ${fmtDate(p.createdAt)}</span>
             ${p.email ? `<span class="tag tag-gray">${escapeHtml(p.email)}</span>` : ''}
             ${isSelf ? `<span class="tag tag-amber">${fmtNum(p.checkinDays)} 天签到</span>` : ''}
-          </div>
-          <div class="profile-nums">
-            <div class="stat"><span class="stat-num">${fmtNum(p.resourceCount)}</span><span class="stat-label">资源</span></div>
-            <div class="stat"><span class="stat-num">${fmtNum(p.topicCount)}</span><span class="stat-label">主题</span></div>
-            <div class="stat"><span class="stat-num">${fmtNum(p.replyCount)}</span><span class="stat-label">回复</span></div>
-            <div class="stat"><span class="stat-num" style="color:#fcd34d">${fmtNum(p.points)}</span><span class="stat-label">积分</span></div>
-            <div class="stat"><span class="stat-num">${fmtNum(p.likesReceived || 0)}</span><span class="stat-label">获赞</span></div>
-            <div class="stat"><span class="stat-num" id="stat-followers">${fmtNum(p.followers || 0)}</span><span class="stat-label">粉丝</span></div>
           </div>
         </div>
         <div class="stack gap-8 profile-actions">
@@ -82,13 +74,22 @@ function renderShell() {
         </div>
       </div>
 
+      <div class="profile-nums">
+        <div class="stat"><span class="stat-num">${fmtNum(p.resourceCount)}</span><span class="stat-label">资源</span></div>
+        <div class="stat"><span class="stat-num">${fmtNum(p.topicCount)}</span><span class="stat-label">主题</span></div>
+        <div class="stat"><span class="stat-num">${fmtNum(p.replyCount)}</span><span class="stat-label">回复</span></div>
+        <div class="stat"><span class="stat-num is-points">${fmtNum(p.points)}</span><span class="stat-label">积分</span></div>
+        <div class="stat"><span class="stat-num">${fmtNum(p.likesReceived || 0)}</span><span class="stat-label">获赞</span></div>
+        <div class="stat"><span class="stat-num" id="stat-followers">${fmtNum(p.followers || 0)}</span><span class="stat-label">粉丝</span></div>
+      </div>
+
       ${nextLv ? `
-      <div style="margin-top:22px;position:relative">
-        <div class="row between" style="font-size:11.5px;color:var(--text-3);margin-bottom:6px">
-          <span>Lv${LV.lv} ${LV.name}</span>
+      <div class="profile-lv">
+        <div class="profile-lv-head">
+          <span class="profile-lv-cur">Lv${LV.lv} ${LV.name}</span>
           <span>距 Lv${nextLv.lv} ${nextLv.name} 还差 ${fmtNum(Math.max(0, nextLv.min - p.points))} 积分</span>
         </div>
-        <div class="progress"><i style="width:${progress}%"></i></div>
+        <div class="progress profile-lv-bar"><i style="width:${progress}%"></i></div>
       </div>` : ''}
     </div>
 
@@ -201,12 +202,12 @@ async function loadTab(tab) {
         get(`/api/users/${u}/following?pageSize=24`),
       ]);
       const card = (title, list, tip) => `<div class="card card-pad">
-        <div style="font-weight:650;margin-bottom:12px">${title}
-          <span class="text-3" style="font-size:12px;font-weight:400">${list.length} 人</span></div>
+        <div class="profile-card-head">${title}
+          <span class="profile-card-count">${list.length} 人</span></div>
         ${list.length ? `<div class="row gap-8 wrap">${list.map((p) => `
           <a class="org-chip" href="user.html?u=${encodeURIComponent(p.username)}">
             ${avatarHtml(p, 'sm')}<span>${escapeHtml(p.username)}</span><em>Lv${Number(p.level?.lv) || 1}</em>
-          </a>`).join('')}</div>` : `<div class="text-3" style="font-size:12.5px">${tip}</div>`}
+          </a>`).join('')}</div>` : `<div class="profile-empty-note">${tip}</div>`}
       </div>`;
       host.innerHTML = `<div class="stack gap-12">
         ${card('粉丝', fs.items || [], '还没有人关注你')}
@@ -242,15 +243,15 @@ async function loadTab(tab) {
     if (tab === 'points') {
       const d = await get('/api/users/me/points?pageSize=30');
       host.innerHTML = `
-        <div class="card card-pad mb-16" style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">
-          <div><div class="text-3" style="font-size:12px">当前积分</div><div style="font-size:30px;font-weight:750;color:#fcd34d">${fmtNum(d.balance)}</div></div>
+        <div class="card card-pad mb-16 profile-points-card">
+          <div><div class="profile-points-label">当前积分</div><div class="profile-points-bal">${fmtNum(d.balance)}</div></div>
           <div class="grow"></div>
-          <div class="text-3" style="font-size:12.5px">签到 +10 · 发帖 +5 · 回复 +2 · 资源通过审核 +50 · 被点赞 +2</div>
+          <div class="profile-points-rule">签到 +10 · 发帖 +5 · 回复 +2 · 资源通过审核 +50 · 被点赞 +2</div>
         </div>
         <div class="table-wrap"><table class="table">
           <thead><tr><th>变动</th><th>原因</th><th>余额</th><th>时间</th></tr></thead>
           <tbody>${(d.items || []).map((x) => `<tr>
-            <td><b style="color:${x.amount >= 0 ? '#6ee7b7' : '#fda4af'}">${x.amount >= 0 ? '+' : ''}${x.amount}</b></td>
+            <td><b class="${x.amount >= 0 ? 'pts-pos' : 'pts-neg'}">${x.amount >= 0 ? '+' : ''}${x.amount}</b></td>
             <td>${escapeHtml(x.reason)}</td>
             <td class="text-3 mono">${x.balance}</td>
             <td class="text-3">${fmtDate(x.createdAt, true)}</td>
@@ -308,7 +309,7 @@ async function loadOrgs(host) {
   const invites = d.invites || [];
   const app = d.application;
 
-  host.innerHTML = `
+  host.innerHTML = `<div class="org-page">
     ${invites.length ? `
     <div class="org-panel mb-16">
       <div class="org-panel-head"><span class="bar"></span>待处理的邀请 <span class="org-role">${invites.length}</span></div>
@@ -366,7 +367,7 @@ async function loadOrgs(host) {
           工作室、团队、社区都可以申请组织账号：审核通过后，成员能以组织名义发布内容，组织主页集中展示作品与成员。
         </div>
         <a class="btn btn-primary btn-sm mt-12" href="org-apply.html">申请创建组织</a>`}
-    </div>`;
+    </div></div>`;
 
   host.querySelectorAll('[data-accept]').forEach((b) => b.addEventListener('click', async () => {
     try {
@@ -402,7 +403,7 @@ function myResRow(r) {
       <span class="res-row-meta">
         <span class="tag ${badge}" style="font-size:10px;padding:1px 6px">${label}</span>
         ${r.points ? r.points + ' 积分' : '免费'} · ${r.downloads} 次下载 · ${fmtDate(r.createdAt)}
-        ${r.rejectReason ? `<span style="color:#fda4af">· 原因：${escapeHtml(r.rejectReason)}</span>` : ''}
+        ${r.rejectReason ? `<span class="res-reject">· 原因：${escapeHtml(r.rejectReason)}</span>` : ''}
       </span>
     </span>
     <span class="text-3" style="font-size:11.5px">查看 →</span>
