@@ -5,7 +5,7 @@
 class ResourceController
 {
     private const EXT_WHITELIST = [
-        'zip', 'rar', '7z', 'tar', 'gz', 'tgz',
+        'zip', 'exe', 'rar', '7z', 'tar', 'gz', 'tgz',
         'pdf', 'epub', 'mobi', 'txt', 'md', 'json', 'csv',
         'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'key',
         'psd', 'ai', 'sketch', 'fig', 'xd', 'indd',

@@ -188,6 +188,36 @@ function ensure_messages_schema(): void
     Messages::ensureSchema();
 }
 
+/**
+ * 老库升级：上传白名单加入 exe
+ * 只迁移一次（写 upload.ext_migrated_exe 标记），之后可在后台「允许的扩展名」自由增删。
+ */
+function ensure_upload_ext_exe(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (Settings::get('upload.ext_migrated_exe', '') === '1') return;
+        $raw = trim((string) Settings::get('upload.ext', ''));
+        if ($raw !== '') {
+            $list = [];
+            foreach (preg_split('/[,\s]+/', $raw) ?: [] as $e) {
+                $e = strtolower(trim(ltrim(trim($e), '.')));
+                if ($e !== '' && preg_match('/^[a-z0-9]{1,8}$/', $e)) $list[] = $e;
+            }
+            $list = array_values(array_unique($list));
+            if ($list && !in_array('exe', $list, true)) {
+                $list[] = 'exe';
+                Settings::put('upload.ext', implode(',', $list));
+            }
+        }
+        Settings::put('upload.ext_migrated_exe', '1');
+    } catch (Throwable $e) {
+        app_log('ensure_upload_ext_exe failed: ' . $e->getMessage());
+    }
+}
+
 /** 站点基础信息 */
 function site_meta(): array{
     $cfg = $GLOBALS['__cfg'];

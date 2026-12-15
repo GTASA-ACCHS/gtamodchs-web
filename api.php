@@ -56,6 +56,7 @@ ensure_resource_images_columns();
 ensure_org_schema();
 ensure_background_schema();
 ensure_messages_schema();
+ensure_upload_ext_exe();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，

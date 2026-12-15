@@ -70,7 +70,7 @@ class Settings
 
             /* ---------- 上传与频率 ---------- */
             'upload.max_mb'   => '500',
-            'upload.ext'      => 'zip,rar,7z,pdf,psd,ai,sketch,fig,epub,mobi,doc,docx,xls,xlsx,ppt,pptx,mp4,mp3,wav,png,jpg,jpeg,webp,gif,svg,txt,md',
+            'upload.ext'      => 'zip,exe,rar,7z,pdf,psd,ai,sketch,fig,epub,mobi,doc,docx,xls,xlsx,ppt,pptx,mp4,mp3,wav,png,jpg,jpeg,webp,gif,svg,txt,md',
             'limit.topic_per_day'    => '10',
             'limit.resource_per_day' => '5',
             'limit.comment_per_day'  => '50',
