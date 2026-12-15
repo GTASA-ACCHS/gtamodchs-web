@@ -70,9 +70,6 @@
 
 * { box-sizing: border-box; }
 
-/* 主题应用前先隐藏，避免亮色站点闪一下暗色背景 */
-html[data-pending="1"]:not([data-ready="1"]) body { visibility: hidden; }
-
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 
 body {
