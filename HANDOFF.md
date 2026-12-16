@@ -25,7 +25,7 @@
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为，部署后请查 `org_follows` 是否存在及 PHP 错误日志）
 - 线上静态资源版本：11:03 核验时为旧版 `29f9015b`；**部署 `75e7be1` 后应为 `3343cbfe`**，部署后请打开首页查看 `?v=` 确认
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
-- 诊断页 `check.php`、`ping.php` 目前公网可访问，会暴露环境与目录信息（待删，见待办）
+- 诊断/测试文件 `check.php`、`ping.php`、`storage-test.html`、`reset-demo.php` 已从仓库删除（`a5d2074`）；部署只覆盖文件不删除旧文件，线上如仍存在需手动删除
 
 ## 3. 最近关键提交（新 → 旧）
 
@@ -34,6 +34,7 @@
 | `266aae2` | 组织账号支持关注/私信：新增 `app/Accounts.php` 统一账号抽象（`user`/`org`、`u:<id>`/`o:<id>`、`org:slug` 引用、`available`、`controlledBy`）；`org_follows` 表与 `Orgs::follow/unfollow/isFollowing/followerCount/followerList`；`messages` 加 `sender_type/receiver_type/actor_id` 迁移，`DmController` 重写支持 `as=org:slug` 身份（owner/admin 校验）、组织收件、未读合并、`accountRef` 会话去重、`searchAccounts` 混合搜索（个人 + active 组织）；新增接口 `orgs/{slug}/follow`、`orgs/{slug}/followers`、`dm/search`、`dm/accounts`（保留旧 `dm/users`）；未读 `auth/me` 合并管理中组织；`js/dm.js` 组织会话/身份切换/搜索混排高亮、`js/org.js` 关注按钮与私信入口、`js/user.js` 关注/粉丝列表支持组织项；`私信与关注双账号验证说明.md` | 已推送，**待线上部署**（含自动建表/加列迁移） |
 | `dc3f5ad` | 私信搜索框优化：新增登录接口 `GET dm/users`（用户名部分匹配、大小写不敏感、`@` 前缀、精确/前缀优先、LIKE 通配符转义、排除自己/封禁、限 10 人）；`js/dm.js` 本地会话即时筛选 + 远端 200ms 防抖 + 序号防乱序 + 缓存；结果分组/关键词高亮/角色简介、↑↓ 选择 / Enter 打开 / Esc 或清除按钮恢复；空结果区分未找到 / 自己 / 接口失败并可重试，搜索失败或无效用户名不再破坏当前会话；新会话未发消息时在列表临时显示选中行；资源版本 `0eda6af0` | 已推送，**待线上部署** |
 | `ca7d2d7` | 私信页视觉改版：页头说明/通知入口；左栏搜索 + 最近会话（时间、未读态、空态）；聊天气泡按天分隔、同人 10 分钟内共用头像与时间，修复历史消息头像显示问号；手机端选中会话自动定位聊天并支持返回列表，字数将满提示；仅 `dm.html` / `css/dm.css` / `js/dm.js` 行为改动，其余为指纹刷新；资源版本 `dc357be7` | 已推送，**待线上部署** |
+| `a5d2074` | 优化批次 1/2/5/6/7：删除 `check.php`/`ping.php`/`storage-test.html`/`reset-demo.php`；`seo.php` 非管理员维护期返回 503；论坛板块计数分组查询、帖子列表/回复点赞批量查询消除 N+1；新增 `app/Search.php`（MySQL ngram 全文索引 + LIKE 回退）接入全站搜索/帖子列表/资源列表，`schema.mysql.sql` 补 `ft_resources`/`ft_topics`；`ViewStats`/`DownloadStats` 低频清理 90 天前记录；`FileController` 拒绝编辑清单补旧诊断文件 | 已推送，**待线上部署** |
 | `b7dad4b` | 帖子与资源浏览量去重：新增 `app/ViewStats.php`（`view_stats` 表，同一访客每天最多计一次，登录按账号/游客按 IP 摘要，作者本人浏览不计）；`ForumController::show`、`ResourceController::show` 命中首次才 +1；删除资源/帖子/用户时清理对应去重记录 | 已推送，**待线上部署** |
 | `a93c993` | 后台发布人选择器支持组织署名：搜索框混排用户与已认证组织，选组织后二级选择成员作为实际发布人；资源/帖子新建与编辑均写入 `org_id` 并校验组织已认证 + 发布人为成员；后台列表/帖子详情返回并展示组织信息 | 已推送，**待线上部署** |
 | `bdc8e95` | 后台内容管理发布人选择器：资源编辑/帖子编辑/新建帖子的「作者 ID」数字框改为可搜索用户名选择器（复用 `/api/admin/users`）；资源更换发布人时事务内同步双方 `resource_count`；CSS 增加 `.user-picker` | 已推送，**待线上部署** |
@@ -62,8 +63,8 @@
    - 注意：单次 PUT 直传无分片/断点续传，4GB 断线要整包重传，大资源建议提示用户分卷（2GB 左右更稳）
 2. **敏感词配置**：后台 → 设置 → 进阶 → 启用敏感词过滤，命中处理建议「拒绝发布（block）」，把词库粘进敏感词列表（换行/顿号/逗号均可分隔，每行或顿号隔开）。词表口径：广告引流、刷单诈骗、赌博、毒品、色情、黑产、辱骂；**GTA 语境慎用泛词**（外挂、开挂、作弊、辅助、赌场、大麻、赌场、枪、按摩、小姐）和短英文（`sb` 会误伤 `USB`；用中文「傻逼/煞笔」代替）——用「出售外挂」「外挂购买」这类组合短语。涉政涉恐涉黄严重内容不要手堆词库，建议接官方内容安全接口 + 人工审核。
 3. **163 SMTP 验证**：后台 → 设置 → 邮件，`smtp.163.com`、端口 `465`、SSL、账号填完整邮箱、密码填**授权码**（不是登录密码）、发件人邮箱与登录账号一致（否则 553）；保存后到设置页底部「测试发信」→ 填收件邮箱 → 发送测试邮件；主题「【站点名】SMTP 测试邮件」。开启后前台「忘记密码」才可用。
-4. **维护模式验收与关闭**：用无痕窗口/退出登录访问主站，应看到「网站建设中」；管理员登录后访问前台正常。测试完成后：后台 → 设置 → 进阶 → 关「维护模式」→ 保存 → 清 CDN 缓存。
-5. **清理与安全**：测试/验收完成后删除公开的 `check.php`、`ping.php`（或限制访问）；轮换此前在聊天里出现过的宝塔/Cdnfly/Cloudflare/COS 凭据；R2 的 AccessKey ID（32 位）与 Secret（64 位）在后台对象存储设置里确认过再保存（之前曾误把 `cfat_` token 填进 AccessKey）。
+4. **维护模式验收与关闭**：用无痕窗口/退出登录访问主站，应看到「网站建设中」；管理员登录后访问前台正常。测试完成后：后台 → 设置 → 进阶 → 关「维护模式」→ 保存 → 清 CDN 缓存。`seo.php` 维护拦截已在 `a5d2074` 补上（部署后生效）；静态 HTML 直链仍需 CDN/服务器层控制。
+5. **清理与安全**：`check.php`、`ping.php`、`storage-test.html`、`reset-demo.php` 已从仓库删除，部署后到宝塔/文件管理确认线上站点根目录已无残留（部署不会自动删旧文件）；轮换此前在聊天里出现过的宝塔/Cdnfly/Cloudflare/COS 凭据；R2 的 AccessKey ID（32 位）与 Secret（64 位）在后台对象存储设置里确认过再保存（之前曾误把 `cfat_` token 填进 AccessKey）。
 6. **待确认**：旧腾讯云 COS 被封后的资源迁移/缺失资源恢复；VCS 大文件包可从后台重新上传。此项未完成，需和站长确认。
 7. **已知缺口（可选加固）**：维护模式只拦应用层——直接访问静态 HTML/图片直链仍可打开（业务数据接口会 503）；`seo.php?type=render...` 未做维护拦截，会输出详情页标题/摘要；`login.html` 未挡未登录访客（可看到登录框但进不去）。若需更严格，得在 CDN/服务器层加访问控制（站点走 CDN，需处理回源与缓存）或补 `seo.php` 拦截。
 
@@ -75,6 +76,14 @@
 - 前端跳转：`js/ui.js` `initLayout()`（约 868 行）：`site/meta` 返回维护开启且 `!isStaff(me)` → `location.replace('maintenance.html')`
 - 后台设置项在 `js/admin.js` 的「进阶」tab：`maintenance.enabled` / `maintenance.message`
 - 默认文案与旧库迁移在 `app/Settings.php`（旧默认「站点正在升级维护，预计很快恢复。」会被当成未自定义替换为新测试公告）
+
+### 搜索全文索引（`app/Search.php`）
+- MySQL 下首次搜索时自动检查/创建 ngram 全文索引：`resources(title, summary, tags)` 的 `ft_resources`、`topics(title, content)` 的 `ft_topics`；`ALTER TABLE ... WITH PARSER ngram` 需要 MySQL 5.7.6+（MariaDB/旧版本会失败）
+- 建索引失败会写 `settings.search.fulltext=0` 并永久回退 `LIKE`，搜索功能不受影响；关键词长度 < 2 也走 `LIKE`
+- 全站搜索（`SiteController::search`）、帖子列表 `q`、资源列表 `q` 三处接入；SQLite 直接走 `LIKE`
+
+### 浏览量 / 下载量统计表
+- `view_stats`（`app/ViewStats.php`，帖子+资源浏览去重）与 `download_stats`（`app/DownloadStats.php`）每 200 次命中随机触发一次清理，删除 90 天前的去重记录；`rate_limits` 自身按 3 天清理
 
 ### 上传 / 对象存储
 - `UploadController::sign`：登录用户 + `throttle` 30 次/分钟，生成对象键与预签名 PUT；`scope=image` 仅图片，走 `images/` 前缀；先 `upload/storage` 判断 `driver` 是否 `s3`
