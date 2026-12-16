@@ -117,6 +117,9 @@ CREATE TABLE IF NOT EXISTS resources (
   updated_at     TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+CREATE INDEX IF NOT EXISTS idx_res_status_created ON resources (status, created_at);
+CREATE INDEX IF NOT EXISTS idx_res_status_category ON resources (status, category_id);
+
 CREATE TABLE IF NOT EXISTS resource_comments (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   resource_id INTEGER NOT NULL,
@@ -128,6 +131,8 @@ CREATE TABLE IF NOT EXISTS resource_comments (
   created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+CREATE INDEX IF NOT EXISTS idx_rc_resource_status ON resource_comments (resource_id, status, created_at);
+
 CREATE TABLE IF NOT EXISTS downloads (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   resource_id INTEGER NOT NULL,
@@ -136,6 +141,8 @@ CREATE TABLE IF NOT EXISTS downloads (
   ip          TEXT,
   created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+CREATE INDEX IF NOT EXISTS idx_dl_user_res ON downloads (user_id, resource_id);
 
 CREATE TABLE IF NOT EXISTS favorites (
   user_id     INTEGER NOT NULL,
@@ -164,6 +171,9 @@ CREATE TABLE IF NOT EXISTS topics (
   updated_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+CREATE INDEX IF NOT EXISTS idx_topics_board_status ON topics (board_id, status);
+CREATE INDEX IF NOT EXISTS idx_topics_user_status ON topics (user_id, status);
+
 CREATE TABLE IF NOT EXISTS replies (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   topic_id   INTEGER NOT NULL,
@@ -175,6 +185,8 @@ CREATE TABLE IF NOT EXISTS replies (
   status     TEXT NOT NULL DEFAULT 'visible',
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+CREATE INDEX IF NOT EXISTS idx_replies_topic_floor ON replies (topic_id, floor);
 
 CREATE TABLE IF NOT EXISTS likes (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -49,6 +49,42 @@ function ok($data = ['ok' => true], int $status = 200): void
 }
 
 /**
+ * 输出可缓存的 JSON：附带 ETag，浏览器/CDN 在 maxAge 秒内直接用缓存，
+ * 过期后带 If-None-Match 协商，命中返回 304（不重复传输正文）。
+ * 仅用于与登录身份无关的公开接口；维护模式等场景由调用方改用 json_out + no-store。
+ */
+function json_cache_out($data, int $maxAge = 30, bool $public = true): void
+{
+    $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
+    $json = json_encode($data, $flags);
+    if ($json === false) {
+        app_log('json_encode failed: ' . json_last_error_msg());
+        $json = json_encode(['error' => '数据序列化失败：' . json_last_error_msg()], $flags);
+    }
+
+    $etag = '"' . md5((string) $json) . '"';
+    header('ETag: ' . $etag);
+    header('Cache-Control: ' . ($public ? 'public' : 'private') . ', max-age=' . max(0, $maxAge));
+    header('X-Content-Type-Options: nosniff');
+
+    $inm = trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+    if ($inm !== '') {
+        foreach (explode(',', $inm) as $tag) {
+            $tag = trim($tag);
+            if ($tag === '*' || $tag === $etag || $tag === 'W/' . $etag) {
+                http_response_code(304);
+                exit;
+            }
+        }
+    }
+
+    http_response_code(200);
+    header('Content-Type: application/json; charset=utf-8');
+    echo $json;
+    exit;
+}
+
+/**
  * 后端拼 api.php 入口地址（与前端 js/api.js 的 apiUrl 完全同构）
  * apiUrl('/api/image?key=images/x.png') -> 'api.php?key=images%2Fx.png&p=image'
  */

@@ -6,7 +6,13 @@ class SiteController
 {
     public static function meta(array $p): void
     {
-        json_out(site_meta());
+        $data = site_meta();
+        // 维护模式下不缓存：避免管理员请求拿到的 200 元信息被缓存后发给普通访客
+        if (Settings::bool('maintenance.enabled')) {
+            header('Cache-Control: no-store');
+            json_out($data);
+        }
+        json_cache_out($data, 30);
     }
 
     /** 输出站点素材图片（带长缓存，URL 内含版本号） */
@@ -19,7 +25,12 @@ class SiteController
     {
         require_installed();
         $rows = DB::all('SELECT id, title, content, level, created_at FROM announcements WHERE active = 1 ORDER BY id DESC');
-        json_out(['items' => $rows]);
+        $data = ['items' => $rows];
+        if (Settings::bool('maintenance.enabled')) {
+            header('Cache-Control: no-store');
+            json_out($data);
+        }
+        json_cache_out($data, 60);
     }
 
     /** 首页聚合数据 */
@@ -176,7 +187,7 @@ class SiteController
             ];
         }
 
-        json_out([
+        $data = [
             'stats' => $stats,
             'announcements' => $announcements,
             'featured' => $featured,
@@ -186,7 +197,12 @@ class SiteController
             'activeUsers' => $activeUsers,
             'categories' => $categories,
             'boards' => $boards,
-        ]);
+        ];
+        if (Settings::bool('maintenance.enabled')) {
+            header('Cache-Control: no-store');
+            json_out($data);
+        }
+        json_cache_out($data, 30);
     }
 
     /** 全站搜索 */
@@ -259,6 +275,7 @@ class SiteController
     {
         require_installed();
         $type = s_inp('type', 20) ?: 'users';
+        $maintenance = Settings::bool('maintenance.enabled');
         if ($type === 'resources') {
             $rows = DB::all(
                 "SELECT r.id, r.title, r.download_count, r.like_count, r.view_count,
@@ -269,7 +286,9 @@ class SiteController
                  WHERE r.status = 'approved'
                  ORDER BY r.download_count DESC LIMIT 20"
             );
-            json_out(['type' => 'resources', 'items' => $rows]);
+            $data = ['type' => 'resources', 'items' => $rows];
+            if ($maintenance) { header('Cache-Control: no-store'); json_out($data); }
+            json_cache_out($data, 60);
         }
 
         $rows = DB::all(
@@ -278,6 +297,8 @@ class SiteController
              FROM users WHERE status = 'active'
              ORDER BY score DESC, points DESC LIMIT 20"
         );
-        json_out(['type' => 'users', 'items' => $rows]);
+        $data = ['type' => 'users', 'items' => $rows];
+        if ($maintenance) { header('Cache-Control: no-store'); json_out($data); }
+        json_cache_out($data, 60);
     }
 }

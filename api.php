@@ -57,6 +57,7 @@ ensure_org_schema();
 ensure_background_schema();
 ensure_messages_schema();
 ensure_dm_schema();
+ensure_db_indexes();
 ensure_upload_ext_exe();
 
 /* ---------------- 维护模式 ----------------

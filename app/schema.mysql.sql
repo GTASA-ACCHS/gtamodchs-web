@@ -139,6 +139,8 @@ CREATE TABLE IF NOT EXISTS resources (
   KEY idx_category (category_id),
   KEY idx_user (user_id),
   KEY idx_created (created_at),
+  KEY idx_res_status_created (status, created_at),
+  KEY idx_res_status_category (status, category_id),
   FULLTEXT KEY ft_resources (title, summary, tags) WITH PARSER ngram
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -152,7 +154,8 @@ CREATE TABLE IF NOT EXISTS resource_comments (
   status      VARCHAR(20) NOT NULL DEFAULT 'visible',
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  KEY idx_resource (resource_id)
+  KEY idx_resource (resource_id),
+  KEY idx_rc_resource_status (resource_id, status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS downloads (
@@ -164,7 +167,8 @@ CREATE TABLE IF NOT EXISTS downloads (
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_user (user_id),
-  KEY idx_resource (resource_id)
+  KEY idx_resource (resource_id),
+  KEY idx_dl_user_res (user_id, resource_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS favorites (
@@ -196,6 +200,8 @@ CREATE TABLE IF NOT EXISTS topics (
   KEY idx_board (board_id),
   KEY idx_created (created_at),
   KEY idx_last (last_reply_at),
+  KEY idx_topics_board_status (board_id, status),
+  KEY idx_topics_user_status (user_id, status),
   FULLTEXT KEY ft_topics (title, content) WITH PARSER ngram
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -210,7 +216,8 @@ CREATE TABLE IF NOT EXISTS replies (
   status     VARCHAR(20) NOT NULL DEFAULT 'visible',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  KEY idx_topic (topic_id)
+  KEY idx_topic (topic_id),
+  KEY idx_replies_topic_floor (topic_id, floor)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS likes (

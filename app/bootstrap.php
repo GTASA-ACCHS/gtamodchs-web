@@ -207,6 +207,51 @@ function ensure_dm_schema(): void
 }
 
 /**
+ * 老库升级：补齐高频查询复合索引（一次性迁移，写 settings.db.indexes_v1 标记）
+ * 已有索引跳过；单个索引失败只记日志，不阻断其他索引与正常请求。
+ */
+function ensure_db_indexes(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (Settings::get('db.indexes_v1', '') === '1') return;
+        // [表, 索引名, 列清单, 说明]
+        $defs = [
+            ['topics', 'idx_topics_board_status', '(board_id, status)'],
+            ['topics', 'idx_topics_user_status', '(user_id, status)'],
+            ['replies', 'idx_replies_topic_floor', '(topic_id, floor)'],
+            ['resource_comments', 'idx_rc_resource_status', '(resource_id, status, created_at)'],
+            ['resources', 'idx_res_status_created', '(status, created_at)'],
+            ['resources', 'idx_res_status_category', '(status, category_id)'],
+            ['downloads', 'idx_dl_user_res', '(user_id, resource_id)'],
+        ];
+        $driver = DB::driver();
+        foreach ($defs as [$table, $name, $cols]) {
+            try {
+                if ($driver === 'sqlite') {
+                    DB::conn()->exec("CREATE INDEX IF NOT EXISTS {$name} ON {$table} {$cols}");
+                } else {
+                    $exists = DB::val(
+                        'SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ? LIMIT 1',
+                        [$table, $name]
+                    );
+                    if (!$exists) {
+                        DB::conn()->exec("ALTER TABLE `{$table}` ADD INDEX `{$name}` {$cols}");
+                    }
+                }
+            } catch (Throwable $e) {
+                app_log("ensure_db_indexes {$name} failed: " . $e->getMessage());
+            }
+        }
+        Settings::put('db.indexes_v1', '1');
+    } catch (Throwable $e) {
+        app_log('ensure_db_indexes failed: ' . $e->getMessage());
+    }
+}
+
+/**
  * 老库升级：上传白名单加入 exe
  * 只迁移一次（写 upload.ext_migrated_exe 标记），之后可在后台「允许的扩展名」自由增删。
  */

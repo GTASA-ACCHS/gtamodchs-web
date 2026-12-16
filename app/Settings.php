@@ -33,6 +33,7 @@ class Settings
             'seo.description' => '',
             'seo.verify'      => '',             // 站长平台验证 meta
             'search.fulltext' => '1',            // 1 = MySQL 自动启用 ngram 全文索引；0 = 索引建立失败后回退 LIKE
+            'db.indexes_v1'   => '',             // 1 = 老库复合索引已补齐（一次性迁移标记）
 
             /* ---------- 公告弹窗 ---------- */
             'notice.enabled'  => '0',
