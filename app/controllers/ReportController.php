@@ -705,7 +705,7 @@ class ReportController
                         'typeLabel'   => self::TYPES['topic'],
                         'id'          => (int) $x['id'],
                         'title'       => (string) $x['title'],
-                        'excerpt'     => plain_text((string) ($x['content'] ?? ''), 100),
+                        'excerpt'     => plain_text((string) ($x['content'] ?? ''), 100, true),
                         'status'      => $status,
                         'statusLabel' => self::targetStatusLabel($status),
                         'visible'     => $status === 'published',
@@ -735,7 +735,7 @@ class ReportController
                         'typeLabel'   => self::TYPES['reply'],
                         'id'          => (int) $x['id'],
                         'title'       => '回复 #' . (int) $x['floor'] . (!empty($x['topic_title']) ? ' · ' . $x['topic_title'] : ''),
-                        'excerpt'     => plain_text((string) ($x['content'] ?? ''), 100),
+                        'excerpt'     => plain_text((string) ($x['content'] ?? ''), 100, true),
                         'status'      => $status,
                         'statusLabel' => self::targetStatusLabel($status),
                         'visible'     => $status === 'visible' && ($x['topic_status'] ?? '') === 'published',
@@ -762,7 +762,7 @@ class ReportController
                         'typeLabel'   => self::TYPES['resource'],
                         'id'          => (int) $x['id'],
                         'title'       => (string) $x['title'],
-                        'excerpt'     => plain_text((string) ($x['summary'] ?? ''), 100),
+                        'excerpt'     => plain_text((string) ($x['summary'] ?? ''), 100, true),
                         'status'      => $status,
                         'statusLabel' => self::targetStatusLabel($status),
                         'visible'     => $status === 'approved',
@@ -792,7 +792,7 @@ class ReportController
                         'typeLabel'   => self::TYPES['resource_comment'],
                         'id'          => (int) $x['id'],
                         'title'       => '评论' . (!empty($x['resource_title']) ? ' · ' . $x['resource_title'] : ''),
-                        'excerpt'     => plain_text((string) ($x['content'] ?? ''), 100),
+                        'excerpt'     => plain_text((string) ($x['content'] ?? ''), 100, true),
                         'status'      => $status,
                         'statusLabel' => self::targetStatusLabel($status),
                         'visible'     => $status === 'visible' && ($x['resource_status'] ?? '') === 'approved',
@@ -818,7 +818,7 @@ class ReportController
                     if ($status === 'recalled') $excerpt = '消息已撤回';
                     elseif ($status === 'hidden') $excerpt = '消息已隐藏';
                     elseif ($msgType === 'image') $excerpt = '[图片消息]';
-                    else $excerpt = plain_text((string) ($x['content'] ?? ''), 160);
+                    else $excerpt = plain_text((string) ($x['content'] ?? ''), 160, true);
                     $notifyId = (int) ($x['actor_id'] ?? 0);
                     if ($notifyId <= 0 && $senderType === 'user') $notifyId = (int) $x['sender_id'];
                     $out['dm_message:' . (int) $x['id']] = [

@@ -1,8 +1,8 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=e4ffe405';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=e4ffe405';
-import { attachMention } from './mention.js?v=e4ffe405';
-import { openReportDialog } from './report.js?v=e4ffe405';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=e4ffe405';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=e0b544cc';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=e0b544cc';
+import { attachMention } from './mention.js?v=e0b544cc';
+import { openReportDialog } from './report.js?v=e0b544cc';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=e0b544cc';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -284,7 +284,7 @@ function renderReplies() {
         ${quoted ? `
         <div class="rf-quote">
           ${icon('quote', 12)}
-          <span class="q"><a class="mention-link" href="user.html?u=${encodeURIComponent(quoted.user.username)}"><b>@${escapeHtml(quoted.user.username)}</b></a>：${renderStickersInHtml(linkifyMentions(quoted.content.slice(0, 120)))}</span>
+          <span class="q"><a class="mention-link" href="user.html?u=${encodeURIComponent(quoted.user.username)}">@${escapeHtml(quoted.user.username)}</a>：${renderStickersInHtml(linkifyMentions(quoted.content.slice(0, 120)))}</span>
         </div>` : ''}
         <div class="rf-reply-content">${renderStickersInHtml(linkifyMentions(r.content))}</div>
         <div class="rf-reply-actions">

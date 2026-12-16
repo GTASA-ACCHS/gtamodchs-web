@@ -978,7 +978,7 @@
 .report-tabs button.is-on { color: var(--text-brand); background: rgb(var(--brand-rgb) / .12); border-color: rgb(var(--brand-rgb) / .35); }
 .report-tabs .rc { font-size: 11px; color: var(--text-3); font-weight: 500; }
 .report-tabs button.is-on .rc { color: var(--text-brand); }
-.report-toolbar #report-type { width: 150px; height: 34px; margin-left: auto; }
+.report-toolbar #report-type { width: 150px; height: 34px; margin-left: auto; padding: 0 10px 0 12px; font-size: 13px; line-height: 32px; }
 #report-list { display: flex; flex-direction: column; gap: 12px; }
 .report-card {
   padding: 16px 18px;
@@ -999,7 +999,8 @@
 .report-target-link { color: var(--text); text-decoration: none; }
 .report-target-link:hover { color: var(--text-brand); }
 .report-target-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 5px; font-size: 12px; color: var(--text-3); }
-.report-excerpt { margin-top: 7px; font-size: 12.5px; line-height: 1.7; color: var(--text-2); }
+.report-excerpt { margin-top: 7px; font-size: 12.5px; line-height: 1.7; color: var(--text-2); overflow-wrap: anywhere; }
+.report-excerpt .sticker-inline, .report-context-msg .sticker-inline { max-width: 40px; max-height: 40px; }
 .report-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 12px; color: var(--text-3); }
 .report-detail { color: var(--text-2); }
 .report-actions { display: flex; justify-content: flex-end; margin-top: 12px; }

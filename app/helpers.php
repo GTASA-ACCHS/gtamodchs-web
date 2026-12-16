@@ -198,16 +198,27 @@ function level_of($points): array
 }
 
 /** Markdown 转纯文本摘要 */
-function plain_text(?string $text, int $len = 120): string
+function plain_text(?string $text, int $len = 120, bool $keepStickers = false): string
 {
     if (!$text) return '';
     $t = preg_replace('/```[\s\S]*?```/', ' ', $text);
     $t = preg_replace('/!\[[^\]]*\]\([^)]*\)/', ' ', $t);
-    // 表情包标记在纯文本摘要里用占位文字代替，避免列表里露出 [sticker:xxx]
-    $t = preg_replace('/\[sticker:[a-z0-9][a-z0-9_-]{0,39}\]/i', '[表情]', $t);
+    // 表情包标记在纯文本摘要里用占位文字代替，避免列表里露出 [sticker:xxx]；
+    // 举报后台需要展示具体表情，保留原标记并先用占位符避开下面标点清洗（_ 和 - 会被替换）
+    $placeholders = [];
+    if ($keepStickers) {
+        $t = preg_replace_callback('/\[sticker:[a-z0-9][a-z0-9_-]{0,39}\]/i', static function ($m) use (&$placeholders) {
+            $key = '@@STK' . count($placeholders) . '@@';
+            $placeholders[$key] = $m[0];
+            return $key;
+        }, $t);
+    } else {
+        $t = preg_replace('/\[sticker:[a-z0-9][a-z0-9_-]{0,39}\]/i', '[表情]', $t);
+    }
     $t = preg_replace('/\[([^\]]*)\]\([^)]*\)/', '$1', $t);
     $t = preg_replace('/[#>*_`~\-|]/', ' ', $t);
     $t = preg_replace('/\s+/', ' ', trim($t));
+    if ($placeholders) $t = strtr($t, $placeholders);
     return mb_strlen($t, 'UTF-8') > $len ? mb_substr($t, 0, $len, 'UTF-8') . '…' : $t;
 }
 

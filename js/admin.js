@@ -1,5 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=e4ffe405';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=e4ffe405';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=e0b544cc';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=e0b544cc';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=e0b544cc';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +11,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=e4ffe405')
+import('./mode-toggle.js?v=e0b544cc')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -3317,7 +3318,7 @@ async function renderReports() {
     listEl.innerHTML = '<div class="empty">加载中…</div>';
     pager.innerHTML = '';
     try {
-      const d = await get('/api/admin/reports?' + params.toString());
+      const [d] = await Promise.all([get('/api/admin/reports?' + params.toString()), loadStickers()]);
       reportCache = d.items || [];
       main.querySelectorAll('[data-rc]').forEach((el) => {
         const n = Number(d.counts?.[el.dataset.rc] || 0);
@@ -3356,7 +3357,7 @@ async function renderReports() {
           <div class="report-context-title">最近对话摘要（最多 5 条）</div>
           ${t.recentMessages.map((m) => `<div class="report-context-msg">
             <span class="who">${m.fromMe ? '举报人' : escapeHtml(t.title || '对方')}：</span>
-            <span class="txt">${escapeHtml(m.text || '')}</span>
+            <span class="txt">${renderStickersInHtml(escapeHtml(m.text || ''))}</span>
             <time>${escapeHtml(m.at || '')}</time>
           </div>`).join('')}
         </div>`
@@ -3371,7 +3372,7 @@ async function renderReports() {
       <div class="report-target">
         <div class="report-target-title">${link}</div>
         <div class="report-target-meta">${targetTitleText}：${author} · 状态：${targetStatus}</div>
-        ${t.excerpt ? `<div class="report-excerpt">${escapeHtml(t.excerpt)}</div>` : ''}
+        ${t.excerpt ? `<div class="report-excerpt">${renderStickersInHtml(escapeHtml(t.excerpt))}</div>` : ''}
         ${contextHtml}
       </div>
       <div class="report-meta">
