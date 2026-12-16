@@ -8,11 +8,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>私信 — GTAmod中文组</title>
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=dc357be7">
-<link rel="stylesheet" href="css/pages.css?v=dc357be7">
-<link rel="stylesheet" href="css/handmade.css?v=dc357be7">
-<link rel="stylesheet" href="css/mobile.css?v=dc357be7">
-<link rel="stylesheet" href="css/dm.css?v=dc357be7">
+<link rel="stylesheet" href="css/base.css?v=0eda6af0">
+<link rel="stylesheet" href="css/pages.css?v=0eda6af0">
+<link rel="stylesheet" href="css/handmade.css?v=0eda6af0">
+<link rel="stylesheet" href="css/mobile.css?v=0eda6af0">
+<link rel="stylesheet" href="css/dm.css?v=0eda6af0">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
 <body>
@@ -37,13 +37,18 @@
       <!-- 左侧会话列表 -->
       <aside class="dm-conv-list" aria-label="会话列表">
         <div class="dm-conv-head">
-          <div class="dm-search">
+          <div class="dm-search" id="dm-search-box">
             <svg class="dm-search-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="dm-new-input" class="input dm-search-input" type="search" placeholder="输入用户名，回车发起新对话" autocomplete="off" aria-label="输入用户名发起新对话">
+            <input id="dm-new-input" class="input dm-search-input" type="search" placeholder="搜索用户名或会话…" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32" aria-label="搜索用户名或会话，按回车发起对话" aria-describedby="dm-search-status">
+            <span class="dm-search-spinner" id="dm-search-spinner" hidden aria-hidden="true"></span>
+            <button type="button" class="dm-search-clear" id="dm-search-clear" hidden aria-label="清除搜索">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
           </div>
+          <div class="dm-search-status dm-sr" id="dm-search-status" role="status" aria-live="polite"></div>
         </div>
         <div class="dm-list-bar">
-          <span class="dm-eyebrow">最近会话</span>
+          <span class="dm-eyebrow" id="dm-list-title">最近会话</span>
           <span class="dm-list-count" id="dm-conv-count" aria-label="会话数量">0</span>
         </div>
         <div id="dm-conv-list">
@@ -52,9 +57,8 @@
           <div class="skeleton dm-skel-row"></div>
         </div>
         <div class="dm-conv-foot">
-          <span>输入完整用户名后按</span>
-          <kbd>Enter</kbd>
-          <span>发起新对话</span>
+          <span class="dm-foot-browse"><span>输入用户名搜索，按</span> <kbd>Enter</kbd> <span>发起新对话</span></span>
+          <span class="dm-foot-search"><kbd>↑</kbd><kbd>↓</kbd><span>选择</span><kbd>Enter</kbd><span>开始对话</span><kbd>Esc</kbd><span>清除</span></span>
         </div>
       </aside>
 
@@ -93,6 +97,6 @@
   </div>
 </main>
 <div id="site-footer"></div>
-<script type="module" src="js/dm.js?v=dc357be7"></script>
+<script type="module" src="js/dm.js?v=0eda6af0"></script>
 </body>
 </html>

@@ -213,6 +213,53 @@ class DmController
         json_out(['unread' => $n]);
     }
 
+    /* ---------- 搜索用户（私信搜索框，登录可见） ---------- */
+
+    public static function searchUsers(array $p): void
+    {
+        require_login();
+        $me = current_user();
+        $uid = (int) $me['id'];
+
+        $q = trim(s_inp('q', 64));
+        $q = trim(ltrim($q, '@'));
+        if ($q === '') {
+            json_out(['items' => [], 'query' => '']);
+        }
+        if (mb_strlen($q) > 32) $q = mb_substr($q, 0, 32);
+
+        // 用 ! 做 LIKE 转义符（SQLite / MySQL 都支持 ESCAPE），避免用户名里的 _ % 被当通配符
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q);
+        $like = '%' . $escaped . '%';
+        $prefix = $escaped . '%';
+
+        $rows = DB::all(
+            "SELECT id, username, role, avatar, bio FROM users
+             WHERE id <> ? AND COALESCE(status, 'active') <> 'banned'
+               AND LOWER(username) LIKE LOWER(?) ESCAPE '!'
+             ORDER BY CASE
+                 WHEN LOWER(username) = LOWER(?) THEN 0
+                 WHEN LOWER(username) LIKE LOWER(?) ESCAPE '!' THEN 1
+                 ELSE 2
+             END, username ASC
+             LIMIT 10",
+            [$uid, $like, $q, $prefix]
+        );
+
+        $items = array_map(static function (array $u): array {
+            $bio = trim((string) ($u['bio'] ?? ''));
+            return [
+                'id'       => (int) $u['id'],
+                'username' => (string) $u['username'],
+                'avatar'   => $u['avatar'] ? (string) $u['avatar'] : null,
+                'role'     => (string) ($u['role'] ?: 'user'),
+                'bio'      => $bio === '' ? '' : mb_substr($bio, 0, 60),
+            ];
+        }, $rows);
+
+        json_out(['items' => $items, 'query' => $q]);
+    }
+
     /* ---------- 辅助 ---------- */
 
     private static function formatMessage(array $m): array

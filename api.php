@@ -138,6 +138,7 @@ Router::post('users/me/messages/read', 'UserController::readMessages');
 Router::post('dm/send', 'DmController::send');
 Router::get('dm/conversations', 'DmController::conversations');
 Router::get('dm/history', 'DmController::history');
+Router::get('dm/users', 'DmController::searchUsers');
 Router::post('dm/read', 'DmController::read');
 Router::get('dm/unread', 'DmController::unread');
 Router::get('users/me/points', 'UserController::points');
