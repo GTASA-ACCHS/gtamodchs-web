@@ -461,6 +461,43 @@ class AdminController
             notify((int) $org['owner_id'], 'system', '组织状态有变动', '「' . $org['name'] . '」当前状态：' . (Orgs::STATUS_LABEL[$status] ?? $status), '/org.html?o=' . $org['slug']);
         }
         if (inp('reason') !== null) $data['reject_reason'] = s_inp('reason', 200) ?: null;
+
+        // 组织资料编辑（与前台负责人编辑保持同一套校验）
+        if (inp('name') !== null) {
+            $v = s_inp('name', 60);
+            if (mb_strlen($v, 'UTF-8') < 2) fail('组织名称至少 2 个字');
+            if (DB::val('SELECT 1 FROM orgs WHERE name = ? AND id <> ?', [$v, $id])) fail('该组织名称已被使用');
+            $data['name'] = $v;
+        }
+        if (inp('kind') !== null) {
+            $v = s_inp('kind', 20);
+            if (!isset(Orgs::KINDS[$v])) fail('组织类型不合法');
+            $data['kind'] = $v;
+        }
+        if (inp('intro') !== null) {
+            $v = s_inp('intro', 255);
+            if (mb_strlen($v, 'UTF-8') < 10) fail('组织简介至少 10 个字');
+            $data['intro'] = $v;
+        }
+        if (inp('about') !== null) $data['about'] = s_inp('about', 8000) ?: null;
+        if (inp('notice') !== null) $data['notice'] = s_inp('notice', 500) ?: null;
+        if (inp('website') !== null) {
+            $v = trim(s_inp('website', 255));
+            if ($v !== '' && !preg_match('~^https?://~i', $v)) $v = 'https://' . $v;
+            $data['website'] = $v !== '' ? mb_substr($v, 0, 255, 'UTF-8') : null;
+        }
+        if (inp('location') !== null) $data['location'] = s_inp('location', 100) ?: null;
+        if (inp('contact') !== null) $data['contact'] = s_inp('contact', 120) ?: null;
+        if (inp('tags') !== null) {
+            $tags = Orgs::tagsToArray(s_inp('tags', 255));
+            $data['tags'] = $tags ? implode(',', $tags) : null;
+        }
+        if (inp('color') !== null) {
+            $color = s_inp('color', 20);
+            $data['color'] = preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? $color : '#7c5cff';
+        }
+        if (inp('founded') !== null) $data['founded'] = s_inp('founded', 20) ?: null;
+
         if (inp('cover') !== null) {
             // 后台只支持移除头图（违规/不合适），不支持替组织更换
             if (trim((string) inp('cover')) !== '') fail('后台仅支持移除头图');

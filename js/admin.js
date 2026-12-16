@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=3343cbfe';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=3343cbfe';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=4e60717b';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=4e60717b';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=3343cbfe')
+import('./mode-toggle.js?v=4e60717b')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -736,6 +736,53 @@ const ORG_STATUS = {
   dissolved: ['已解散', 'tag-gray'],
 };
 
+const ORG_KINDS = [
+  ['studio', '工作室'],
+  ['team', '团队'],
+  ['community', '社区'],
+  ['media', '媒体'],
+  ['other', '其他'],
+];
+
+/** 后台编辑组织资料：字段与前台负责人编辑一致，另保留状态 / 头图操作在列表里 */
+function openOrgEditor(o, afterSave) {
+  const kindOpts = ORG_KINDS.map(([v, label]) => `<option value="${v}" ${o.kind === v ? 'selected' : ''}>${label}</option>`).join('');
+  openFormModal({
+    title: `编辑组织「${o.name}」`,
+    wide: true,
+    fields: [
+      { name: 'name', label: '组织名称', default: o.name || '', half: true },
+      { name: 'kind', label: '类型', type: 'select', options: kindOpts, half: true },
+      { name: 'intro', label: '一句话简介', default: o.intro || '', placeholder: '至少 10 个字，显示在目录卡片与组织主页顶部' },
+      { name: 'about', label: '详细介绍', type: 'textarea', default: o.about || '', placeholder: '你们做什么、擅长什么、希望和谁合作' },
+      { name: 'notice', label: '组织公告', default: o.notice || '', placeholder: '可选，显示在组织主页介绍下方' },
+      { name: 'website', label: '官网', default: o.website || '', placeholder: 'example.com', half: true },
+      { name: 'location', label: '所在地', default: o.location || '', half: true },
+      { name: 'contact', label: '联系方式', default: o.contact || '', placeholder: '邮箱 / 群号', half: true },
+      { name: 'founded', label: '成立年份', default: o.founded || '', placeholder: '2021', half: true },
+      { name: 'tags', label: '领域标签', default: (o.tags || []).join(','), placeholder: '用逗号分隔，最多 6 个' },
+      { name: 'color', label: '主色', type: 'color', default: o.color || '#7c5cff' },
+    ],
+    onSubmit: async (v) => {
+      await patch(`/api/admin/orgs/${o.id}`, {
+        name: v.name,
+        kind: v.kind,
+        intro: v.intro,
+        about: v.about,
+        notice: v.notice,
+        website: v.website,
+        location: v.location,
+        contact: v.contact,
+        founded: v.founded,
+        tags: v.tags,
+        color: v.color,
+      });
+      toast('组织资料已更新', 'success');
+      afterSave && afterSave();
+    },
+  });
+}
+
 async function renderOrgs() {
   let page = 1;
   let status = 'pending';
@@ -827,8 +874,9 @@ async function renderOrgs() {
           <td><span class="tag ${cls}" ${o.rejectReason ? `title="${escapeHtml(o.rejectReason)}"` : ''}>${escapeHtml(label)}</span></td>
           <td class="text-3" style="font-size:11px">${fmtDate(o.createdAt)}${o.approvedAt ? `<div>通过 ${fmtDate(o.approvedAt)}</div>` : ''}</td>
           <td>
-            <div class="row gap-4" style="justify-content:flex-end">
+            <div class="row gap-4" style="justify-content:flex-end;flex-wrap:wrap">
               <a class="mini-btn" href="org.html?o=${encodeURIComponent(o.slug)}" target="_blank">查看</a>
+              <button class="mini-btn" data-org-edit="${o.id}">编辑</button>
               ${o.status === 'pending' || o.status === 'rejected' ? `<button class="mini-btn ok" data-approve="${o.id}" data-name="${escapeHtml(o.name)}">通过</button>` : ''}
               ${o.status === 'pending' ? `<button class="mini-btn danger" data-reject="${o.id}" data-name="${escapeHtml(o.name)}">驳回</button>` : ''}
               ${o.status === 'active' ? `<button class="mini-btn danger" data-suspend="${o.id}" data-name="${escapeHtml(o.name)}">停用</button>` : ''}
@@ -839,12 +887,18 @@ async function renderOrgs() {
         </tr>`;
       }).join('')}</tbody></table></div>`;
 
-    bind();
+    bind(d);
     renderPager(d, main.querySelector('#org-pager'), (pg) => { page = pg; load(); });
   }
 
-  function bind() {
+  function bind(d) {
     const after = (msg) => { toast(msg, 'success'); load(); };
+
+    main.querySelectorAll('[data-org-edit]').forEach((b) => b.addEventListener('click', () => {
+      if (!isAdmin) return toast('仅管理员可编辑组织', 'error');
+      const org = d.items.find((x) => String(x.id) === b.dataset.orgEdit);
+      if (org) openOrgEditor(org, load);
+    }));
 
     main.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', async () => {
       if (!isAdmin) return toast('仅管理员可审核组织', 'error');
