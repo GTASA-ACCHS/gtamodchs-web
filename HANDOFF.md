@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-16 19:41（北京时间）
+> 最后更新：2026-12-16 20:23（北京时间）
 
 ## 1. 项目速览
 
@@ -21,7 +21,8 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 最新待部署：私信页改版（`ca7d2d7`）与私信搜索优化（`dc3f5ad`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `0eda6af0`
+- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）与组织账号关注/私信统一（`266aae2`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `cd16e32a`
+  - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为，部署后请查 `org_follows` 是否存在及 PHP 错误日志）
 - 线上静态资源版本：11:03 核验时为旧版 `29f9015b`；**部署 `75e7be1` 后应为 `3343cbfe`**，部署后请打开首页查看 `?v=` 确认
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
 - 诊断页 `check.php`、`ping.php` 目前公网可访问，会暴露环境与目录信息（待删，见待办）
@@ -30,6 +31,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `266aae2` | 组织账号支持关注/私信：新增 `app/Accounts.php` 统一账号抽象（`user`/`org`、`u:<id>`/`o:<id>`、`org:slug` 引用、`available`、`controlledBy`）；`org_follows` 表与 `Orgs::follow/unfollow/isFollowing/followerCount/followerList`；`messages` 加 `sender_type/receiver_type/actor_id` 迁移，`DmController` 重写支持 `as=org:slug` 身份（owner/admin 校验）、组织收件、未读合并、`accountRef` 会话去重、`searchAccounts` 混合搜索（个人 + active 组织）；新增接口 `orgs/{slug}/follow`、`orgs/{slug}/followers`、`dm/search`、`dm/accounts`（保留旧 `dm/users`）；未读 `auth/me` 合并管理中组织；`js/dm.js` 组织会话/身份切换/搜索混排高亮、`js/org.js` 关注按钮与私信入口、`js/user.js` 关注/粉丝列表支持组织项；`私信与关注双账号验证说明.md` | 已推送，**待线上部署**（含自动建表/加列迁移） |
 | `dc3f5ad` | 私信搜索框优化：新增登录接口 `GET dm/users`（用户名部分匹配、大小写不敏感、`@` 前缀、精确/前缀优先、LIKE 通配符转义、排除自己/封禁、限 10 人）；`js/dm.js` 本地会话即时筛选 + 远端 200ms 防抖 + 序号防乱序 + 缓存；结果分组/关键词高亮/角色简介、↑↓ 选择 / Enter 打开 / Esc 或清除按钮恢复；空结果区分未找到 / 自己 / 接口失败并可重试，搜索失败或无效用户名不再破坏当前会话；新会话未发消息时在列表临时显示选中行；资源版本 `0eda6af0` | 已推送，**待线上部署** |
 | `ca7d2d7` | 私信页视觉改版：页头说明/通知入口；左栏搜索 + 最近会话（时间、未读态、空态）；聊天气泡按天分隔、同人 10 分钟内共用头像与时间，修复历史消息头像显示问号；手机端选中会话自动定位聊天并支持返回列表，字数将满提示；仅 `dm.html` / `css/dm.css` / `js/dm.js` 行为改动，其余为指纹刷新；资源版本 `dc357be7` | 已推送，**待线上部署** |
 | `b7dad4b` | 帖子与资源浏览量去重：新增 `app/ViewStats.php`（`view_stats` 表，同一访客每天最多计一次，登录按账号/游客按 IP 摘要，作者本人浏览不计）；`ForumController::show`、`ResourceController::show` 命中首次才 +1；删除资源/帖子/用户时清理对应去重记录 | 已推送，**待线上部署** |
@@ -114,7 +116,9 @@
 - `app/controllers/VcsController.php`：VCS 页面/下载/滑块验证
 - `app/RateLimit.php`、`app/schema.sqlite.sql`、`app/schema.mysql.sql`
 - `js/publish.js`（资源发布直传）、`js/admin.js`（后台设置字段与布局，约 3250 行起是 SETTING_TABS）、`js/ui.js`（布局 + 维护跳转）
-- `dm.html` / `css/dm.css` / `js/dm.js`：站内私信页（会话列表 + 聊天气泡 + 搜索框，接口 `dm/*` 与 `dm/users` 在 `app/controllers/DmController.php`）
+- `dm.html` / `css/dm.css` / `js/dm.js`：站内私信页（会话列表 + 聊天气泡 + 搜索框，接口 `dm/*`、`dm/users` 与 `dm/search`、`dm/accounts` 在 `app/controllers/DmController.php`）
+- `app/Accounts.php`：个人/组织双账号抽象（类型、引用解析、公开字段、可用状态、管理权限），`app/Messages.php` 的关注/粉丝计数与列表也合并 active 组织（`org_follows` 表由 `app/Orgs.php` 建表与维护）
+- `私信与关注双账号验证说明.md`：组织/个人账号在关注、私信、权限与异常边界上的口径与验证清单
 - 协作规则：`AGENTS.md` 第 8 条（2026-12-16 站长设置）——前台界面 / 交互体验类同类修改验证通过并刷新指纹后直接提交推送 `origin main`，不再询问；凭据、配置、库结构、破坏性改动仍需先确认
 - `page.php`、`maintenance.html`、`assets/vcs/*`
 - `app/Mailer.php`（socket SMTP 客户端，AUTH LOGIN，支持 SSL 465 / STARTTLS 587 / 明文 25）
