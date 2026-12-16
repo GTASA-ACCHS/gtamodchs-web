@@ -210,6 +210,52 @@ class UserController
     /* ---------------- 关注 ---------------- */
 
     /**
+     * @ 提及补全：按用户名搜索可提及的活跃用户（仅登录用户，限频防枚举）
+     * 返回前缀/精确命中优先，最多 8 条
+     */
+    public static function search(array $p): void
+    {
+        require_installed();
+        $me = require_login();
+        $uid = (int) $me['id'];
+        if (!RateLimit::hit("mention:{$uid}", 60, 'minute')) fail('搜索太频繁，请稍后再试', 429);
+
+        $q = trim(s_inp('q', 32));
+        $q = trim(ltrim($q, '@'));
+        if ($q === '') json_out(['items' => []]);
+        if (mb_strlen($q, 'UTF-8') > 32) $q = mb_substr($q, 0, 32, 'UTF-8');
+
+        // 用 ! 做 LIKE 转义符（SQLite / MySQL 都支持 ESCAPE），避免用户名里的 _ % 被当通配符
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q);
+        $like = '%' . $escaped . '%';
+        $prefix = $escaped . '%';
+
+        $rows = DB::all(
+            "SELECT id, username, avatar, role FROM users
+             WHERE id <> ? AND COALESCE(status, 'active') = 'active'
+               AND LOWER(username) LIKE LOWER(?) ESCAPE '!'
+             ORDER BY CASE
+                 WHEN LOWER(username) = LOWER(?) THEN 0
+                 WHEN LOWER(username) LIKE LOWER(?) ESCAPE '!' THEN 1
+                 ELSE 2
+             END, username ASC
+             LIMIT 8",
+            [$uid, $like, $q, $prefix]
+        );
+
+        $items = [];
+        foreach ($rows as $r) {
+            $items[] = [
+                'id'       => (int) $r['id'],
+                'username' => (string) $r['username'],
+                'avatar'   => $r['avatar'] ? (string) $r['avatar'] : null,
+                'role'     => (string) ($r['role'] ?: 'user'),
+            ];
+        }
+        json_out(['items' => $items]);
+    }
+
+    /**
      * 关注（POST）/ 取关（DELETE）。
      * 做成幂等而不是"切换"：双击、网络重试都不会把状态点反。
      */

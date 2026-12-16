@@ -144,6 +144,7 @@ Router::get('dm/history', 'DmController::history');
 Router::get('dm/users', 'DmController::searchUsers');
 Router::post('dm/read', 'DmController::read');
 Router::get('dm/unread', 'DmController::unread');
+Router::get('users/search', 'UserController::search');
 Router::get('users/me/points', 'UserController::points');
 Router::get('users/me/favorites', 'UserController::favorites');
 Router::get('users/me/resources', 'UserController::myResources');

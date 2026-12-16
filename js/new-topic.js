@@ -1,5 +1,6 @@
-import { get, post, toast, escapeHtml, qs, md, sanitizeHtml } from './api.js?v=cd16e32a';
-import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=cd16e32a';
+import { get, post, toast, escapeHtml, qs, md, sanitizeHtml } from './api.js?v=88f4d166';
+import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=88f4d166';
+import { attachMention } from './mention.js?v=88f4d166';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('forum');
@@ -59,6 +60,7 @@ document.querySelectorAll('[data-md]').forEach((b) => b.addEventListener('click'
   contentInput.value = contentInput.value.slice(0, s) + before + sel + after + contentInput.value.slice(e);
   if ($('#preview').classList.contains('hidden') === false) renderPreview();
   syncCounters();
+  scheduleDraftSave();
   contentInput.focus();
   contentInput.selectionStart = s + before.length;
   contentInput.selectionEnd = s + before.length + sel.length;
@@ -95,6 +97,89 @@ try {
   }
 } catch (_) { /* 没组织就按个人发 */ }
 
+/* ---------- @ 提及补全 ---------- */
+attachMention(contentInput);
+
+/* ---------- 草稿自动保存（按账号分键，保留 7 天） ---------- */
+const DRAFT_KEY = `nebula.draft.topic.${me?.username || 'guest'}`;
+const DRAFT_TTL = 7 * 86400 * 1000;
+let draftTimer = 0;
+let published = false;
+
+function readDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!d || typeof d !== 'object') return null;
+    if (d.at && Date.now() - Number(d.at) > DRAFT_TTL) { localStorage.removeItem(DRAFT_KEY); return null; }
+    return d;
+  } catch (_) { return null; }
+}
+function clearDraft() {
+  clearTimeout(draftTimer);
+  try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+}
+function saveDraft() {
+  if (published) return;
+  const title = titleInput.value;
+  const content = contentInput.value;
+  if (!title.trim() && !content.trim()) { clearDraft(); return; }
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      title,
+      content,
+      boardId: document.querySelector('#board-picker input:checked')?.value || '',
+      orgId: $('#org-select')?.value || '',
+      at: Date.now(),
+    }));
+  } catch (_) {}
+}
+function scheduleDraftSave() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraft, 400);
+}
+
+const draft = readDraft();
+if (draft) {
+  if (draft.title) titleInput.value = String(draft.title);
+  if (draft.content) contentInput.value = String(draft.content);
+  if (draft.boardId) {
+    const radio = document.querySelector(`#board-picker input[value="${String(draft.boardId).replace(/"/g, '')}"]`);
+    if (radio) { radio.checked = true; syncPicker(); }
+  }
+  const orgSel = $('#org-select');
+  if (draft.orgId && orgSel && [...orgSel.options].some((o) => o.value === String(draft.orgId))) {
+    orgSel.value = String(draft.orgId);
+  }
+  if (draft.title || draft.content) {
+    syncCounters();
+    const note = document.createElement('div');
+    note.className = 'draft-note';
+    note.innerHTML = `<span>已恢复上次未发布的草稿</span><button type="button" id="discard-draft">清空草稿</button>`;
+    $('#topic-form').prepend(note);
+    $('#discard-draft').addEventListener('click', () => {
+      titleInput.value = '';
+      contentInput.value = '';
+      clearDraft();
+      note.remove();
+      syncCounters();
+      if (!$('#preview').classList.contains('hidden')) renderPreview();
+      titleInput.focus();
+    });
+  }
+}
+
+titleInput.addEventListener('input', scheduleDraftSave);
+contentInput.addEventListener('input', scheduleDraftSave);
+document.querySelectorAll('#board-picker input').forEach((i) => i.addEventListener('change', scheduleDraftSave));
+$('#org-select')?.addEventListener('change', scheduleDraftSave);
+window.addEventListener('pagehide', () => {
+  if (published) return;
+  clearTimeout(draftTimer);
+  saveDraft();
+});
+
 /* ---------- 发帖须知：用站点版规，不写空话 ---------- */
 const rules = (await getSiteMeta().catch(() => null))?.forum?.rules || [];
 $('#post-tips').innerHTML = (rules.length ? rules : ['标题清晰，正文给足上下文', '禁止侵权、破解与广告']).map((r, i) => `
@@ -117,6 +202,8 @@ $('#topic-form').addEventListener('submit', async (e) => {
   btn.textContent = '发布中…';
   try {
     const res = await post('/api/forum/topics', { boardId: Number(boardId), title, content, orgId: Number(fd.get('orgId') || 0) });
+    published = true;
+    clearDraft();
     toast('发布成功，+5 积分', 'success');
     setTimeout(() => (location.href = 'post.html?id=' + res.id), 600);
   } catch (err) {

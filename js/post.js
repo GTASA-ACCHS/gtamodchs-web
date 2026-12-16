@@ -1,5 +1,6 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js?v=cd16e32a';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=cd16e32a';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js?v=88f4d166';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=88f4d166';
+import { attachMention } from './mention.js?v=88f4d166';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -12,6 +13,7 @@ if (!id) {
 
 let data = null;
 let replyTo = null;
+let replyMention = null;
 
 try {
   data = await get('/api/forum/topics/' + id);
@@ -302,6 +304,8 @@ function bindTopicActions(t) {
 
 function bindReplyForm(t) {
   const host = $('#reply-form-host');
+  replyMention?.destroy();
+  replyMention = null;
   if (!me) {
     host.innerHTML = `
       <div class="rf-locked-note">
@@ -325,10 +329,43 @@ function bindReplyForm(t) {
     </div>
     <div class="rf-replybox-foot">
       <span class="hint">${icon('info', 12)} 回复可获得 +2 积分</span>
+      <span class="hint hidden" id="reply-draft-hint">已恢复上次未发送的草稿</span>
       <button class="btn btn-primary btn-sm" id="reply-submit">${icon('reply', 14)} 发布回复</button>
     </div>`;
 
-  $('#reply-content').addEventListener('keydown', (e) => {
+  const box = $('#reply-content');
+  replyMention = attachMention(box);
+
+  // 回复草稿：按主题 + 账号分键，保留 7 天，发送成功后清除
+  const draftKey = `nebula.draft.reply.${id}.${me.username}`;
+  let draftTimer = 0;
+  try {
+    const raw = localStorage.getItem(draftKey);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && typeof d.content === 'string' && (!d.at || Date.now() - Number(d.at) <= 7 * 86400 * 1000)) {
+        if (d.content) {
+          box.value = d.content;
+          $('#reply-draft-hint')?.classList.remove('hidden');
+        }
+      } else {
+        localStorage.removeItem(draftKey);
+      }
+    }
+  } catch (_) {}
+  const saveReplyDraft = () => {
+    try {
+      if (!box.value.trim()) localStorage.removeItem(draftKey);
+      else localStorage.setItem(draftKey, JSON.stringify({ content: box.value, at: Date.now() }));
+    } catch (_) {}
+  };
+  box.addEventListener('input', () => {
+    $('#reply-draft-hint')?.classList.add('hidden');
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveReplyDraft, 400);
+  });
+
+  box.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submitReply(); }
   });
   $('#reply-submit').addEventListener('click', submitReply);
@@ -342,6 +379,7 @@ async function submitReply() {
   btn.disabled = true;
   try {
     await post(`/api/forum/topics/${id}/replies`, { content, replyTo: replyTo?.id });
+    if (me) { try { localStorage.removeItem(`nebula.draft.reply.${id}.${me.username}`); } catch (_) {} }
     toast('回复成功，+2 积分', 'success');
     replyTo = null;
     $('#reply-target').innerHTML = '';
