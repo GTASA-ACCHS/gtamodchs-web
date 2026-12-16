@@ -21,7 +21,7 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）与组织账号关注/私信统一（`266aae2`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `cd16e32a`
+- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）、组织账号关注/私信统一（`266aae2`）、发帖草稿与 @ 提及补全（`36ae7e8`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `88f4d166`
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为，部署后请查 `org_follows` 是否存在及 PHP 错误日志）
 - 线上静态资源版本：11:03 核验时为旧版 `29f9015b`；**部署 `75e7be1` 后应为 `3343cbfe`**，部署后请打开首页查看 `?v=` 确认
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
@@ -31,6 +31,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `36ae7e8` | 批次 A：发帖/回复草稿自动保存（`new-topic.js`/`post.js`，按账号/主题分键存 `localStorage`，7 天过期，恢复提示与清空、发布/回复成功清除）；`@` 提及自动补全（新增 `js/mention.js`，光标镜像定位 + 防抖 + 缓存 + 键盘↑↓/Enter/Tab/Esc + IME 处理；新增 `GET users/search` 登录接口，限频 60/分、最多 8 条、排除自己，复用 LIKE 转义）；`css/pages.css` 增加 `.mention-menu`/`.draft-note`；资源版本 `88f4d166` | 已推送，**待线上部署** |
 | `96dae04` | 优化批次 8/9：`helpers.php` 新增 `json_cache_out()`（ETag + Cache-Control + If-None-Match 返回 304）；`site/meta` 30s、`site/announcements` 60s、`site/overview` 30s、`site/leaderboard` 60s 公开缓存，维护模式返回 `no-store`；`bootstrap.php` 新增 `ensure_db_indexes()`（`settings.db.indexes_v1` 一次性迁移，补 `topics(board_id,status)`/`topics(user_id,status)`/`replies(topic_id,floor)`/`resource_comments(resource_id,status,created_at)`/`resources(status,created_at)`/`resources(status,category_id)`/`downloads(user_id,resource_id)` 索引）；`schema.mysql.sql`、`schema.sqlite.sql` 同步补索引 | 已推送，**待线上部署** |
 | `266aae2` | 组织账号支持关注/私信：新增 `app/Accounts.php` 统一账号抽象（`user`/`org`、`u:<id>`/`o:<id>`、`org:slug` 引用、`available`、`controlledBy`）；`org_follows` 表与 `Orgs::follow/unfollow/isFollowing/followerCount/followerList`；`messages` 加 `sender_type/receiver_type/actor_id` 迁移，`DmController` 重写支持 `as=org:slug` 身份（owner/admin 校验）、组织收件、未读合并、`accountRef` 会话去重、`searchAccounts` 混合搜索（个人 + active 组织）；新增接口 `orgs/{slug}/follow`、`orgs/{slug}/followers`、`dm/search`、`dm/accounts`（保留旧 `dm/users`）；未读 `auth/me` 合并管理中组织；`js/dm.js` 组织会话/身份切换/搜索混排高亮、`js/org.js` 关注按钮与私信入口、`js/user.js` 关注/粉丝列表支持组织项；`私信与关注双账号验证说明.md` | 已推送，**待线上部署**（含自动建表/加列迁移） |
 | `dc3f5ad` | 私信搜索框优化：新增登录接口 `GET dm/users`（用户名部分匹配、大小写不敏感、`@` 前缀、精确/前缀优先、LIKE 通配符转义、排除自己/封禁、限 10 人）；`js/dm.js` 本地会话即时筛选 + 远端 200ms 防抖 + 序号防乱序 + 缓存；结果分组/关键词高亮/角色简介、↑↓ 选择 / Enter 打开 / Esc 或清除按钮恢复；空结果区分未找到 / 自己 / 接口失败并可重试，搜索失败或无效用户名不再破坏当前会话；新会话未发消息时在列表临时显示选中行；资源版本 `0eda6af0` | 已推送，**待线上部署** |
@@ -77,6 +78,11 @@
 - 前端跳转：`js/ui.js` `initLayout()`（约 868 行）：`site/meta` 返回维护开启且 `!isStaff(me)` → `location.replace('maintenance.html')`
 - 后台设置项在 `js/admin.js` 的「进阶」tab：`maintenance.enabled` / `maintenance.message`
 - 默认文案与旧库迁移在 `app/Settings.php`（旧默认「站点正在升级维护，预计很快恢复。」会被当成未自定义替换为新测试公告）
+
+### 发帖草稿与 @ 提及（前端）
+- 草稿键：`nebula.draft.topic.<username>`（标题/正文/板块/组织，发布成功清空）、`nebula.draft.reply.<topicId>.<username>`（发送成功清空）；7 天过期，恢复时在表单顶部显示提示与「清空草稿」
+- `@` 补全：`js/mention.js` `attachMention(textarea)` 挂在发帖正文 `#content` 与回复框 `#reply-content`；接口 `GET users/search?q=`（`UserController::search`，需登录，`RateLimit` 60 次/分钟，返回 id/username/avatar/role，最多 8 条，排除自己）
+- 后端 `notify_mentions` 仍负责解析正文并通知，前端只做输入辅助
 
 ### 公开接口 JSON 缓存（`helpers.php` `json_cache_out`）
 - `site/meta`（max-age 30）、`site/announcements`（60）、`site/overview`（30）、`site/leaderboard`（60）返回 `ETag` + `Cache-Control: public, max-age=N`，支持 `If-None-Match` 304
