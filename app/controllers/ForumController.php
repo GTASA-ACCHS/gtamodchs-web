@@ -237,6 +237,7 @@ class ForumController
             $replies[] = [
                 'id'        => $rid,
                 'content'   => $r['content'],
+                'images'    => comment_images_view($r['images'] ?? ''),
                 'floor'     => (int) $r['floor'],
                 'likes'     => (int) $r['like_count'],
                 'createdAt' => $r['created_at'],
@@ -312,7 +313,8 @@ class ForumController
         $u = require_login();
         $id = (int) ($p['id'] ?? 0);
         $content = s_inp('content', 20000);
-        if (mb_strlen($content, 'UTF-8') < 2) fail('回复内容太短');
+        $images = comment_images_from_input();
+        if (mb_strlen($content, 'UTF-8') < 2 && !$images) fail('回复内容太短');
 
         assert_daily_quota('replies', (int) $u['id'], Settings::int('limit.comment_per_day', 50), '回帖');
         $content = sensitive_filter($content);
@@ -335,6 +337,7 @@ class ForumController
                 'user_id'    => (int) $u['id'],
                 'reply_to'   => $replyTo,
                 'content'    => $content,
+                'images'     => comment_images_encode($images),
                 'floor'      => $maxFloor + 1,
                 'like_count' => 0,
                 'status'     => 'visible',
@@ -345,14 +348,15 @@ class ForumController
             DB::exec('UPDATE users SET reply_count = reply_count + 1 WHERE id = ?', [(int) $u['id']]);
             add_points((int) $u['id'], pts('reply', 2), '回复主题');
 
+            $summary = trim($content) !== '' ? mb_substr($content, 0, 50, 'UTF-8') : '[图片]';
             if ((int) $t['user_id'] !== (int) $u['id']) {
-                notify((int) $t['user_id'], 'reply', '有人回复了你的帖子', $u['username'] . '：' . mb_substr($content, 0, 50, 'UTF-8'), '/post.html?id=' . $id, (int) $u['id']);
+                notify((int) $t['user_id'], 'reply', '有人回复了你的帖子', $u['username'] . '：' . $summary, '/post.html?id=' . $id, (int) $u['id']);
             }
             $repliedOwner = 0;
             if ($replyTo) {
                 $target = DB::one('SELECT user_id FROM replies WHERE id = ?', [$replyTo]);
                 if ($target && (int) $target['user_id'] !== (int) $u['id'] && (int) $target['user_id'] !== (int) $t['user_id']) {
-                    notify((int) $target['user_id'], 'reply', '有人回复了你', $u['username'] . '：' . mb_substr($content, 0, 50, 'UTF-8'), '/post.html?id=' . $id, (int) $u['id']);
+                    notify((int) $target['user_id'], 'reply', '有人回复了你', $u['username'] . '：' . $summary, '/post.html?id=' . $id, (int) $u['id']);
                 }
                 $repliedOwner = (int) ($target['user_id'] ?? 0);
             }

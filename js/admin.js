@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=adea21b3';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=adea21b3';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=adea21b3';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=8bc0d690';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=8bc0d690';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=8bc0d690';
 
 const $ = (s) => document.querySelector(s);
 
@@ -11,7 +11,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=adea21b3')
+import('./mode-toggle.js?v=8bc0d690')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -3352,6 +3352,9 @@ async function renderReports() {
       ? `<span class="tag tag-gray">${escapeHtml(t.statusLabel || t.status || '')}</span>`
       : '<span class="tag tag-red">内容不存在</span>';
     const targetTitleText = r.targetType === 'dm_account' ? '被举报账号' : (r.targetType === 'dm_message' ? '发送者' : '被举报作者');
+    const imagesHtml = (Array.isArray(t.images) && t.images.length)
+      ? `<div class="report-images">${t.images.map((img) => `<a href="${escapeHtml(img.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(img.url)}" alt="被举报图片" loading="lazy" decoding="async"></a>`).join('')}</div>`
+      : '';
     const contextHtml = (r.targetType === 'dm_account' && Array.isArray(t.recentMessages) && t.recentMessages.length)
       ? `<div class="report-context">
           <div class="report-context-title">最近对话摘要（最多 5 条）</div>
@@ -3373,6 +3376,7 @@ async function renderReports() {
         <div class="report-target-title">${link}</div>
         <div class="report-target-meta">${targetTitleText}：${author} · 状态：${targetStatus}</div>
         ${t.excerpt ? `<div class="report-excerpt">${renderStickersInHtml(escapeHtml(t.excerpt))}</div>` : ''}
+        ${imagesHtml}
         ${contextHtml}
       </div>
       <div class="report-meta">

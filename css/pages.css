@@ -595,6 +595,32 @@
 .comment-actions button { background: none; border: none; color: inherit; padding: 0; font-size: 12.5px; }
 .comment-actions button:hover { color: var(--text-2); }
 
+/* 评论 / 回复图片附件 */
+.comment-images, .rf-reply-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.comment-images a, .rf-reply-images a {
+  display: block; width: 108px; height: 108px; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--border); background: var(--surface-2);
+}
+.comment-images img, .rf-reply-images img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.comment-img-preview { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ci-item {
+  position: relative; width: 72px; height: 72px; border-radius: 9px; overflow: hidden;
+  border: 1px solid var(--border); background: var(--surface-2);
+}
+.ci-item > a { display: block; width: 100%; height: 100%; }
+.ci-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ci-remove {
+  position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; padding: 0;
+  border: none; border-radius: 50%; background: rgba(0, 0, 0, .68); color: #fff;
+  font-size: 13px; line-height: 18px; text-align: center; cursor: pointer;
+}
+.ci-remove:hover { background: var(--red); }
+.ci-uploading { display: grid; place-items: center; font-size: 11px; color: var(--text-3); }
+textarea.is-dragover {
+  border-color: rgb(var(--brand-rgb) / .75) !important;
+  box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / .16);
+}
+
 /* 评分输入 */
 .rating-input { display: flex; gap: 3px; }
 .rating-input svg { cursor: pointer; color: #4b5563; transition: color .15s, transform .15s; }
@@ -1001,6 +1027,9 @@
 .report-target-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 5px; font-size: 12px; color: var(--text-3); }
 .report-excerpt { margin-top: 7px; font-size: 12.5px; line-height: 1.7; color: var(--text-2); overflow-wrap: anywhere; }
 .report-excerpt .sticker-inline, .report-context-msg .sticker-inline { max-width: 40px; max-height: 40px; }
+.report-images { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.report-images a { display: block; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
+.report-images img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .report-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 12px; color: var(--text-3); }
 .report-detail { color: var(--text-2); }
 .report-actions { display: flex; justify-content: flex-end; margin-top: 12px; }

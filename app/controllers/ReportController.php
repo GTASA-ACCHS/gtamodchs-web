@@ -719,7 +719,7 @@ class ReportController
                 }
             } elseif ($type === 'reply') {
                 $rows = DB::all(
-                    "SELECT r.id, r.topic_id, r.floor, r.content, r.status, r.user_id,
+                    "SELECT r.id, r.topic_id, r.floor, r.content, r.images, r.status, r.user_id,
                             u.username, u.avatar, t.title AS topic_title, t.status AS topic_status
                      FROM replies r
                      LEFT JOIN users u ON u.id = r.user_id
@@ -736,6 +736,7 @@ class ReportController
                         'id'          => (int) $x['id'],
                         'title'       => '回复 #' . (int) $x['floor'] . (!empty($x['topic_title']) ? ' · ' . $x['topic_title'] : ''),
                         'excerpt'     => plain_text((string) ($x['content'] ?? ''), 100, true),
+                        'images'      => comment_images_view($x['images'] ?? ''),
                         'status'      => $status,
                         'statusLabel' => self::targetStatusLabel($status),
                         'visible'     => $status === 'visible' && ($x['topic_status'] ?? '') === 'published',
@@ -776,7 +777,7 @@ class ReportController
                 }
             } elseif ($type === 'resource_comment') {
                 $rows = DB::all(
-                    "SELECT c.id, c.resource_id, c.content, c.status, c.user_id,
+                    "SELECT c.id, c.resource_id, c.content, c.images, c.status, c.user_id,
                             u.username, u.avatar, r.title AS resource_title, r.status AS resource_status
                      FROM resource_comments c
                      LEFT JOIN users u ON u.id = c.user_id
@@ -793,6 +794,7 @@ class ReportController
                         'id'          => (int) $x['id'],
                         'title'       => '评论' . (!empty($x['resource_title']) ? ' · ' . $x['resource_title'] : ''),
                         'excerpt'     => plain_text((string) ($x['content'] ?? ''), 100, true),
+                        'images'      => comment_images_view($x['images'] ?? ''),
                         'status'      => $status,
                         'statusLabel' => self::targetStatusLabel($status),
                         'visible'     => $status === 'visible' && ($x['resource_status'] ?? '') === 'approved',

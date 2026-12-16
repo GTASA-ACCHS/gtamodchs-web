@@ -1,9 +1,10 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=adea21b3';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=adea21b3';
-import { slideVerify } from './slide-verify.js?v=adea21b3';
-import { attachMention } from './mention.js?v=adea21b3';
-import { openReportDialog } from './report.js?v=adea21b3';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=adea21b3';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=8bc0d690';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=8bc0d690';
+import { slideVerify } from './slide-verify.js?v=8bc0d690';
+import { attachMention } from './mention.js?v=8bc0d690';
+import { openReportDialog } from './report.js?v=8bc0d690';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=8bc0d690';
+import { attachCommentImages } from './comment-images.js?v=8bc0d690';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -17,6 +18,7 @@ if (!id) {
 let data = null;
 let myRating = 0;
 let commentMention = null;
+let commentImages = null;
 
 try {
   await loadStickers();
@@ -341,7 +343,8 @@ function renderComments(list) {
           ${c.rating ? `<span style="color:var(--text-amber);display:inline-flex;align-items:center;gap:3px">${icon('star', 13)} ${c.rating}</span>` : ''}
           <span class="comment-time">${timeAgo(c.createdAt)}</span>
         </div>
-        <div class="comment-body" style="white-space:pre-wrap">${renderStickersInHtml(linkifyMentions(c.content))}</div>
+        ${c.content ? `<div class="comment-body" style="white-space:pre-wrap">${renderStickersInHtml(linkifyMentions(c.content))}</div>` : ''}
+        ${(c.images && c.images.length) ? `<div class="comment-images">${c.images.map((img) => `<a class="comment-img" href="${escapeHtml(img.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(img.url)}" alt="评论图片" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
         <div class="comment-actions">
           ${!c.mine ? `<button data-report="${c.id}">举报</button>` : ''}
           ${(me && (c.mine || isStaff(me))) ? `<button data-del="${c.id}">删除</button>` : ''}
@@ -369,6 +372,8 @@ function bindCommentForm() {
   const host = $('#comment-form-wrap');
   commentMention?.destroy();
   commentMention = null;
+  commentImages?.destroy();
+  commentImages = null;
   if (!me) {
     host.innerHTML = `<div class="card" style="padding:16px;margin:14px 0;background:rgba(255,255,255,.03)">
       <span class="text-2" style="font-size:13px">登录后可以发表评论与评分 · </span>
@@ -387,10 +392,12 @@ function bindCommentForm() {
           ${[1, 2, 3, 4, 5].map((i) => `<span data-v="${i}">${icon('star', 18).replace('<svg', '<svg fill="none"')}</span>`).join('')}
         </div>
       </div>
-      <textarea class="textarea" id="comment-text" rows="3" placeholder="说说你的使用体验，支持 @ 提及用户…"></textarea>
+      <textarea class="textarea" id="comment-text" rows="3" placeholder="说说你的使用体验，支持 @ 提及用户、粘贴或拖入图片…"></textarea>
+      <div class="comment-img-preview hidden" id="comment-image-preview"></div>
       <div class="row between mt-12">
         <span class="text-3" style="font-size:11.5px">请友善表达，禁止垃圾内容</span>
         <div class="row gap-8" style="align-items:center">
+          <button type="button" class="sticker-open-btn" id="comment-image-btn" title="上传图片（支持粘贴、拖拽）">${icon('image', 14)} 图片</button>
           <button type="button" class="sticker-open-btn" id="comment-sticker-btn" title="选择表情包">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg>
             表情包
@@ -402,6 +409,11 @@ function bindCommentForm() {
 
   commentMention = attachMention($('#comment-text'));
   attachStickerPicker({ input: $('#comment-text'), button: $('#comment-sticker-btn') });
+  commentImages = attachCommentImages({
+    textarea: $('#comment-text'),
+    button: $('#comment-image-btn'),
+    preview: $('#comment-image-preview'),
+  });
 
   const box = $('#rating-input');
   box.querySelectorAll('span').forEach((s) => {
@@ -420,11 +432,13 @@ function bindCommentForm() {
 
   $('#comment-submit').addEventListener('click', async () => {
     const content = $('#comment-text').value.trim();
-    if (content.length < 2) return toast('评论内容太短', 'error');
+    if (commentImages?.isUploading()) return toast('图片正在上传，请稍候再发布', 'error');
+    const images = commentImages ? commentImages.getImages().map((x) => x.key) : [];
+    if (content.length < 2 && !images.length) return toast('评论内容太短，或请至少上传一张图片', 'error');
     const btn = $('#comment-submit');
     btn.disabled = true;
     try {
-      await post(`/api/resources/${id}/comments`, { content, rating: myRating || undefined });
+      await post(`/api/resources/${id}/comments`, { content, rating: myRating || undefined, images });
       toast('评论已发布，+0 积分', 'success');
       const d2 = await get('/api/resources/' + id);
       data = d2;

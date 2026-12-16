@@ -54,6 +54,7 @@ if (str_starts_with($path, 'install/')) {
 
 require_installed();
 ensure_resource_images_columns();
+ensure_comment_images_columns();
 ensure_resource_meta_columns();
 ensure_org_schema();
 ensure_background_schema();
@@ -331,6 +332,7 @@ Router::delete('admin/assets/{slot}', 'ThemeController::removeAsset');
 
 /* ---------------- 站点 ---------------- */
 Router::post('upload/sign', 'UploadController::sign');
+Router::post('upload/image', 'UploadController::uploadImage');
 Router::get('upload/storage', 'UploadController::storage');
 Router::get('image', 'UploadController::image');
 Router::get('site/appearance', 'AppearanceController::show');

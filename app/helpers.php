@@ -222,6 +222,59 @@ function plain_text(?string $text, int $len = 120, bool $keepStickers = false): 
     return mb_strlen($t, 'UTF-8') > $len ? mb_substr($t, 0, $len, 'UTF-8') . '…' : $t;
 }
 
+/** 评论图片：允许的站内图片对象键（images/年-月/24位随机名.ext） */
+function comment_image_key_valid(string $key): bool
+{
+    return (bool) preg_match('#^images/\d{4}-\d{2}/[a-f0-9]{24}\.(png|jpe?g|webp|gif|avif)$#i', $key);
+}
+
+/** 评论图片：把入库的 JSON 字段解析为合法的对象键数组（最多 9 张） */
+function comment_images_parse($raw): array
+{
+    if ($raw === null || $raw === '') return [];
+    $list = is_array($raw) ? $raw : json_decode((string) $raw, true);
+    if (!is_array($list)) return [];
+    $keys = [];
+    foreach ($list as $k) {
+        if (!is_string($k) || !comment_image_key_valid($k)) continue;
+        if (!in_array($k, $keys, true)) $keys[] = $k;
+        if (count($keys) >= 9) break;
+    }
+    return $keys;
+}
+
+/** 评论图片：接口输出结构（对象键 + 可直接访问的图片地址） */
+function comment_images_view($raw): array
+{
+    $out = [];
+    foreach (comment_images_parse($raw) as $key) {
+        $out[] = ['key' => $key, 'url' => UploadController::imageUrl($key)];
+    }
+    return $out;
+}
+
+/** 评论图片：读取并校验提交的图片对象键数组 */
+function comment_images_from_input(): array
+{
+    $raw = inp('images', []);
+    if (is_string($raw)) $raw = trim($raw) === '' ? [] : json_decode($raw, true);
+    if ($raw === null) $raw = [];
+    if (!is_array($raw)) fail('图片参数格式不正确');
+    if (count($raw) > 9) fail('单条内容最多上传 9 张图片');
+    $keys = [];
+    foreach ($raw as $k) {
+        if (!is_string($k) || !comment_image_key_valid($k)) fail('包含无效的图片地址，请重新上传');
+        if (!in_array($k, $keys, true)) $keys[] = $k;
+    }
+    return $keys;
+}
+
+/** 评论图片：入库为 JSON 字符串；无图存 NULL */
+function comment_images_encode(array $keys): ?string
+{
+    return $keys ? json_encode(array_values($keys), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null;
+}
+
 function client_ip(): string
 {
     $fwd = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';

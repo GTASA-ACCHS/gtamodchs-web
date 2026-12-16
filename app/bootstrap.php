@@ -107,6 +107,37 @@ function ensure_resource_images_columns(): void
 }
 
 /**
+ * 老库升级：论坛回复与资源评论的图片附件列（images 存 JSON 图片键数组）
+ * 一次性迁移，写 settings.db.comment_images_v1 标记；失败只记日志不阻断。
+ */
+function ensure_comment_images_columns(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (Settings::get('db.comment_images_v1', '') === '1') return;
+        $driver = DB::driver();
+        foreach (['replies', 'resource_comments'] as $table) {
+            if ($driver === 'sqlite') {
+                $cols = [];
+                foreach (DB::all("PRAGMA table_info({$table})") as $c) $cols[] = $c['name'] ?? '';
+                if (!in_array('images', $cols, true)) {
+                    DB::conn()->exec("ALTER TABLE {$table} ADD COLUMN images TEXT");
+                }
+            } else {
+                if (!DB::val("SHOW COLUMNS FROM {$table} LIKE 'images'")) {
+                    DB::conn()->exec("ALTER TABLE {$table} ADD COLUMN images TEXT NULL");
+                }
+            }
+        }
+        Settings::put('db.comment_images_v1', '1');
+    } catch (Throwable $e) {
+        app_log('ensure_comment_images_columns failed: ' . $e->getMessage());
+    }
+}
+
+/**
  * 老库升级：资源可信度字段（SHA-256 校验和、更新日志、备用下载链接）
  * 一次性迁移，写 settings.db.resource_meta_v1 标记；单列失败只记日志不阻断。
  */

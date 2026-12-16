@@ -129,6 +129,7 @@ CREATE TABLE IF NOT EXISTS resource_comments (
   user_id     INTEGER NOT NULL,
   parent_id   INTEGER,
   content     TEXT NOT NULL,
+  images      TEXT,
   rating      INTEGER,
   status      TEXT NOT NULL DEFAULT 'visible',
   created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
@@ -183,6 +184,7 @@ CREATE TABLE IF NOT EXISTS replies (
   user_id    INTEGER NOT NULL,
   reply_to   INTEGER,
   content    TEXT NOT NULL,
+  images     TEXT,
   floor      INTEGER NOT NULL DEFAULT 1,
   like_count INTEGER NOT NULL DEFAULT 0,
   status     TEXT NOT NULL DEFAULT 'visible',

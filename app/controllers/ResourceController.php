@@ -276,6 +276,7 @@ class ResourceController
             $cItems[] = [
                 'id'        => (int) $c['id'],
                 'content'   => $c['content'],
+                'images'    => comment_images_view($c['images'] ?? ''),
                 'rating'    => $c['rating'] !== null ? (int) $c['rating'] : null,
                 'createdAt' => $c['created_at'],
                 'user'      => [
@@ -792,7 +793,8 @@ class ResourceController
         $u = require_login();
         $id = (int) ($p['id'] ?? 0);
         $content = s_inp('content', 2000);
-        if (mb_strlen($content, 'UTF-8') < 2) fail('评论内容太短');
+        $images = comment_images_from_input();
+        if (mb_strlen($content, 'UTF-8') < 2 && !$images) fail('评论内容太短');
 
         assert_daily_quota('resource_comments', (int) $u['id'], Settings::int('limit.comment_per_day', 50), '评论');
         $content = sensitive_filter($content);
@@ -808,6 +810,7 @@ class ResourceController
             'resource_id' => $id,
             'user_id'     => (int) $u['id'],
             'content'     => $content,
+            'images'      => comment_images_encode($images),
             'rating'      => $rating,
             'status'      => 'visible',
             'created_at'  => now_str(),
@@ -817,8 +820,9 @@ class ResourceController
         if ($rating) {
             DB::exec('UPDATE resources SET rating_sum = rating_sum + ?, rating_count = rating_count + 1 WHERE id = ?', [$rating, $id]);
         }
+        $summary = trim($content) !== '' ? mb_substr($content, 0, 40, 'UTF-8') : '[图片]';
         if ((int) $r['user_id'] !== (int) $u['id']) {
-            notify((int) $r['user_id'], 'comment', '你的资源收到新评论', $u['username'] . '：' . mb_substr($content, 0, 40, 'UTF-8'), '/resource.html?id=' . $id, (int) $u['id']);
+            notify((int) $r['user_id'], 'comment', '你的资源收到新评论', $u['username'] . '：' . $summary, '/resource.html?id=' . $id, (int) $u['id']);
         }
         // 评论区里 @ 到的人：显式 @ 必须进「@我的」通知，即使对方是资源作者也不跳过
         notify_mentions($content, $u, '/resource.html?id=' . $id);
@@ -826,6 +830,7 @@ class ResourceController
         json_out([
             'id'        => $cid,
             'content'   => $content,
+            'images'    => comment_images_view(comment_images_encode($images)),
             'rating'    => $rating,
             'createdAt' => now_str(),
         ], 201);

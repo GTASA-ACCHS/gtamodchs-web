@@ -1,8 +1,9 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=adea21b3';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=adea21b3';
-import { attachMention } from './mention.js?v=adea21b3';
-import { openReportDialog } from './report.js?v=adea21b3';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=adea21b3';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=8bc0d690';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=8bc0d690';
+import { attachMention } from './mention.js?v=8bc0d690';
+import { openReportDialog } from './report.js?v=8bc0d690';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=8bc0d690';
+import { attachCommentImages } from './comment-images.js?v=8bc0d690';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -16,6 +17,7 @@ if (!id) {
 let data = null;
 let replyTo = null;
 let replyMention = null;
+let replyImages = null;
 // 帖子详情快照：楼层筛选/排序/锚点跳转都基于它重渲染回复区
 let topicData = null;
 const replyView = { onlyOp: false, desc: false };
@@ -284,9 +286,10 @@ function renderReplies() {
         ${quoted ? `
         <div class="rf-quote">
           ${icon('quote', 12)}
-          <span class="q"><a class="mention-link" href="user.html?u=${encodeURIComponent(quoted.user.username)}">@${escapeHtml(quoted.user.username)}</a>：${renderStickersInHtml(linkifyMentions(quoted.content.slice(0, 120)))}</span>
+          <span class="q"><a class="mention-link" href="user.html?u=${encodeURIComponent(quoted.user.username)}">@${escapeHtml(quoted.user.username)}</a>：${quoted.content ? renderStickersInHtml(linkifyMentions(quoted.content.slice(0, 120))) : '[图片]'}</span>
         </div>` : ''}
-        <div class="rf-reply-content">${renderStickersInHtml(linkifyMentions(r.content))}</div>
+        ${r.content ? `<div class="rf-reply-content">${renderStickersInHtml(linkifyMentions(r.content))}</div>` : ''}
+        ${(r.images && r.images.length) ? `<div class="rf-reply-images">${r.images.map((img) => `<a class="rf-reply-img" href="${escapeHtml(img.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(img.url)}" alt="回复图片" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
         <div class="rf-reply-actions">
           <button class="rf-mini like-reply ${r.liked ? 'is-on' : ''}" data-rid="${r.id}" title="点赞">
             ${icon('heart', 12)} <span>${r.likes}</span>
@@ -476,6 +479,8 @@ function bindReplyForm(t) {
   const host = $('#reply-form-host');
   replyMention?.destroy();
   replyMention = null;
+  replyImages?.destroy();
+  replyImages = null;
   if (!me) {
     host.innerHTML = `
       <div class="rf-locked-note">
@@ -495,12 +500,14 @@ function bindReplyForm(t) {
       <span>以 <b>${escapeHtml(me.username)}</b> 的身份回复</span>
     </div>
     <div class="editor-shell">
-      <textarea class="textarea" id="reply-content" rows="4" placeholder="友善讨论，支持 @ 提及用户、换行、Ctrl+Enter 快速发送…"></textarea>
+      <textarea class="textarea" id="reply-content" rows="4" placeholder="友善讨论，支持 @ 提及用户、换行、Ctrl+Enter 快速发送；可粘贴或拖入图片…"></textarea>
+      <div class="comment-img-preview hidden" id="reply-image-preview"></div>
     </div>
     <div class="rf-replybox-foot">
       <span class="hint">${icon('info', 12)} 回复可获得 +2 积分</span>
       <span class="hint hidden" id="reply-draft-hint">已恢复上次未发送的草稿</span>
       <div class="row gap-8" style="align-items:center;margin-left:auto">
+        <button type="button" class="sticker-open-btn" id="reply-image-btn" title="上传图片（支持粘贴、拖拽）">${icon('image', 14)} 图片</button>
         <button type="button" class="sticker-open-btn" id="reply-sticker-btn" title="选择表情包">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg>
           表情包
@@ -513,16 +520,43 @@ function bindReplyForm(t) {
   replyMention = attachMention(box);
   attachStickerPicker({ input: box, button: $('#reply-sticker-btn') });
 
-  // 回复草稿：按主题 + 账号分键，保留 7 天，发送成功后清除
+  // 回复草稿：按主题 + 账号分键，保留 7 天，发送成功后清除（含已上传图片）
   const draftKey = `nebula.draft.reply.${id}.${me.username}`;
   let draftTimer = 0;
+  let restoringDraft = false;
+  const saveReplyDraft = () => {
+    try {
+      const imgs = replyImages ? replyImages.getImages() : [];
+      if (!box.value.trim() && !imgs.length) localStorage.removeItem(draftKey);
+      else localStorage.setItem(draftKey, JSON.stringify({ content: box.value, images: imgs, at: Date.now() }));
+    } catch (_) {}
+  };
+  const queueDraftSave = () => {
+    if (!restoringDraft) $('#reply-draft-hint')?.classList.add('hidden');
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveReplyDraft, 400);
+  };
+
+  replyImages = attachCommentImages({
+    textarea: box,
+    button: $('#reply-image-btn'),
+    preview: $('#reply-image-preview'),
+    onChange: queueDraftSave,
+  });
+
   try {
     const raw = localStorage.getItem(draftKey);
     if (raw) {
       const d = JSON.parse(raw);
       if (d && typeof d.content === 'string' && (!d.at || Date.now() - Number(d.at) <= 7 * 86400 * 1000)) {
-        if (d.content) {
-          box.value = d.content;
+        restoringDraft = true;
+        try {
+          if (d.content) box.value = d.content;
+          if (Array.isArray(d.images) && d.images.length) replyImages?.setImages(d.images);
+        } finally {
+          restoringDraft = false;
+        }
+        if (d.content || (Array.isArray(d.images) && d.images.length)) {
           $('#reply-draft-hint')?.classList.remove('hidden');
         }
       } else {
@@ -530,17 +564,7 @@ function bindReplyForm(t) {
       }
     }
   } catch (_) {}
-  const saveReplyDraft = () => {
-    try {
-      if (!box.value.trim()) localStorage.removeItem(draftKey);
-      else localStorage.setItem(draftKey, JSON.stringify({ content: box.value, at: Date.now() }));
-    } catch (_) {}
-  };
-  box.addEventListener('input', () => {
-    $('#reply-draft-hint')?.classList.add('hidden');
-    clearTimeout(draftTimer);
-    draftTimer = setTimeout(saveReplyDraft, 400);
-  });
+  box.addEventListener('input', queueDraftSave);
 
   box.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submitReply(); }
@@ -551,16 +575,19 @@ function bindReplyForm(t) {
 async function submitReply() {
   const box = $('#reply-content');
   const content = box.value.trim();
-  if (content.length < 2) return toast('回复内容太短', 'error');
+  if (replyImages?.isUploading()) return toast('图片正在上传，请稍候再发布', 'error');
+  const images = replyImages ? replyImages.getImages().map((x) => x.key) : [];
+  if (content.length < 2 && !images.length) return toast('回复内容太短，或请至少上传一张图片', 'error');
   const btn = $('#reply-submit');
   btn.disabled = true;
   try {
-    await post(`/api/forum/topics/${id}/replies`, { content, replyTo: replyTo?.id });
+    await post(`/api/forum/topics/${id}/replies`, { content, replyTo: replyTo?.id, images });
     if (me) { try { localStorage.removeItem(`nebula.draft.reply.${id}.${me.username}`); } catch (_) {} }
     toast('回复成功，+2 积分', 'success');
     replyTo = null;
     $('#reply-target').innerHTML = '';
     box.value = '';
+    replyImages?.clear();
     const d = await get('/api/forum/topics/' + id);
     render(d);
     $('#replies-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });

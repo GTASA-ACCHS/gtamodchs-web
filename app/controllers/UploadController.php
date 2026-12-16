@@ -10,6 +10,9 @@ class UploadController
     /** 图片专用后缀（封面/横幅/Markdown 正文配图） */
     private const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg'];
 
+    /** 评论图片允许的后缀（与前端 accept 一致，不放 SVG） */
+    private const COMMENT_IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'];
+
     /**
      * 生成给前端直接 <img src> 用的地址。
      * 私有桶走后端签名接口，本地存储指向 uploads/ 相对路径。
@@ -108,6 +111,58 @@ class UploadController
             'expires'   => $cfg['ttl'],
             'maxMb'     => $maxMb,
         ]);
+    }
+
+    /**
+     * POST upload/image  评论图片上传（multipart，file）
+     * 本地存储模式直接落 uploads/images/年-月/；对象存储模式作为直传失败时的服务端兜底。
+     */
+    public static function uploadImage(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        throttle('comment_img_' . (int) $u['id'], 60, 60);
+
+        if (empty($_FILES['file']) || !is_array($_FILES['file'])) {
+            fail('请选择要上传的图片', 400);
+        }
+        $f = $_FILES['file'];
+        if (($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            fail('图片上传失败（错误码 ' . (int) ($f['error'] ?? 0) . '）', 400);
+        }
+        $maxMb = min(10, max(1, Settings::int('upload.image_max_mb', 10)));
+        if ((int) ($f['size'] ?? 0) <= 0) fail('图片文件为空', 400);
+        if ((int) $f['size'] > $maxMb * 1024 * 1024) fail("单张图片不能超过 {$maxMb}MB");
+        $ext = safe_ext((string) ($f['name'] ?? ''));
+        if (!in_array($ext, self::COMMENT_IMAGE_EXT, true)) {
+            fail('图片仅支持 PNG / JPG / WebP / GIF / AVIF');
+        }
+        $tmp = (string) ($f['tmp_name'] ?? '');
+        if ($tmp === '' || !is_file($tmp)) fail('上传文件无效', 400);
+
+        $info = @getimagesize($tmp);
+        $typeMap = [
+            IMAGETYPE_PNG => ['png', 'image/png'],
+            IMAGETYPE_JPEG => ['jpg', 'image/jpeg'],
+            IMAGETYPE_WEBP => ['webp', 'image/webp'],
+            IMAGETYPE_GIF => ['gif', 'image/gif'],
+        ];
+        if (defined('IMAGETYPE_AVIF')) $typeMap[IMAGETYPE_AVIF] = ['avif', 'image/avif'];
+        $detected = $info ? ($typeMap[(int) ($info[2] ?? 0)] ?? null) : null;
+        if (!$detected) fail('图片内容无效或类型不支持（仅支持 PNG / JPG / WebP / GIF / AVIF）', 400);
+
+        $key = Storage::makeImageKey($detected[0]);
+        if (Storage::isRemote()) {
+            $bytes = @file_get_contents($tmp);
+            if ($bytes === false) fail('读取上传图片失败', 500);
+            if (!Storage::put($key, $bytes, $detected[1])) {
+                fail('图片保存到对象存储失败：' . Storage::lastError(), 500);
+            }
+        } else {
+            $dest = upload_dir(dirname($key)) . '/' . basename($key);
+            if (!@move_uploaded_file($tmp, $dest)) fail('图片保存失败，请检查 uploads 目录写入权限', 500);
+        }
+        json_out(['ok' => true, 'objectKey' => $key, 'url' => self::imageUrl($key), 'maxMb' => $maxMb]);
     }
 
     /** 存储状态（供发布页判断走直传还是本地表单） */
