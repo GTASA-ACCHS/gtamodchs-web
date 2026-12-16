@@ -1905,3 +1905,22 @@
 .res-cover-thumb a { display:block; }
 .res-cover-thumb img { max-width:150px; max-height:90px; border-radius:8px; border:1px solid var(--border); object-fit:cover; display:block; }
 .res-content-preview { max-height:260px; overflow:auto; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); }
+
+/* ===== 后台资源文件嗅探结果 ===== */
+.res-probe { padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); display:flex; flex-direction:column; gap:7px; font-size:12px; }
+.res-probe.risk-ok { border-color:rgb(34 197 94 / .45); background:rgb(34 197 94 / .07); }
+.res-probe.risk-warn { border-color:rgb(245 158 11 / .5); background:rgb(245 158 11 / .09); }
+.res-probe.risk-danger { border-color:rgb(239 68 68 / .55); background:rgb(239 68 68 / .09); }
+.res-probe-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.res-risk-badge { flex:none; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:700; line-height:1.6; }
+.res-risk-badge.ok { background:rgb(34 197 94 / .18); color:#16a34a; }
+.res-risk-badge.warn { background:rgb(245 158 11 / .2); color:#d97706; }
+.res-risk-badge.danger { background:rgb(239 68 68 / .18); color:#ef4444; }
+.res-probe-title { font-weight:650; font-size:12.5px; color:var(--text); }
+.res-probe-meta { display:flex; flex-wrap:wrap; gap:3px 12px; color:var(--text-2); font-size:11.5px; }
+.res-probe-scan { color:var(--text-3); font-size:11px; }
+.res-probe-flags { margin:0; padding-left:16px; color:var(--text-2); display:flex; flex-direction:column; gap:3px; }
+.res-probe-flags li.lv-danger { color:#ef4444; }
+.res-probe-flags li.lv-warn { color:#d97706; }
+.res-probe-flags li.lv-info { color:var(--text-3); }
+.res-probe-clean { color:#16a34a; font-size:11.5px; }

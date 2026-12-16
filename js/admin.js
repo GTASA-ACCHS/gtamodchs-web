@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=92384549';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=92384549';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=93367703';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=93367703';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=92384549')
+import('./mode-toggle.js?v=93367703')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -514,6 +514,9 @@ function resourceSourceHTML(item) {
   if (!item) return '';
   const parts = [];
   if (item.hasFile) {
+    parts.push('<div class="res-probe-host" data-res-probe><div class="res-probe"><div class="res-probe-title">正在扫描文件结构并比对真实类型…</div></div></div>');
+  }
+  if (item.hasFile) {
     const ext = resourceFileExt(item);
     const inlineUrl = apiUrl(`/api/admin/resources/${item.id}/file?inline=1`);
     const dlUrl = apiUrl(`/api/admin/resources/${item.id}/file`);
@@ -558,6 +561,49 @@ function resourceSourceHTML(item) {
   return `<div class="res-source-box">${parts.join('')}</div>`;
 }
 
+/** 渲染文件嗅探结果（真实类型 / 扩展名一致性 / 风险与证据） */
+function probeHTML(res) {
+  if (!res || !res.ok) {
+    return `<div class="res-probe risk-warn"><div class="res-probe-title">文件嗅探失败：${escapeHtml(res?.error || '未知错误')}</div></div>`;
+  }
+  const p = res.probe || {};
+  const risk = ['ok', 'warn', 'danger'].includes(p.risk) ? p.risk : 'warn';
+  const riskText = { ok: '正常', warn: '注意', danger: '高风险' }[risk];
+  const matchText = p.match === true ? '扩展名一致' : (p.match === false ? '扩展名与真实类型不符' : '扩展名一致性无法判断');
+  const flags = Array.isArray(p.flags) ? p.flags : [];
+  const scanNote = p.scan?.note || '';
+  const declared = p.declaredExt ? '.' + p.declaredExt : '无扩展名';
+  return `<div class="res-probe risk-${risk}">
+    <div class="res-probe-head">
+      <span class="res-risk-badge ${risk}">${riskText}</span>
+      <span class="res-probe-title">真实类型：${escapeHtml(p.detectedLabel || '未知 / 未识别类型')}</span>
+    </div>
+    <div class="res-probe-meta">
+      <span>声明：${escapeHtml(declared)}</span>
+      <span>真实：${escapeHtml(p.detectedLabel || '未知')}${p.mime ? ' · ' + escapeHtml(p.mime) : ''}</span>
+      <span>${escapeHtml(matchText)}</span>
+      ${p.categoryLabel ? `<span>分类：${escapeHtml(p.categoryLabel)}</span>` : ''}
+    </div>
+    ${scanNote ? `<div class="res-probe-scan">${escapeHtml(scanNote)}${(!p.scan?.full && p.scan?.hasTail === false) ? '；对象存储未返回尾部样本' : ''}</div>` : ''}
+    ${flags.length
+      ? `<ul class="res-probe-flags">${flags.map((f) => `<li class="lv-${escapeHtml(f.level || 'info')}">${escapeHtml(String(f.message || '') + (f.evidence && !String(f.message || '').includes(String(f.evidence)) ? '（' + f.evidence + '）' : ''))}</li>`).join('')}</ul>`
+      : '<div class="res-probe-clean">未发现扩展名伪装、尾部附加数据或内嵌可执行文件特征</div>'}
+  </div>`;
+}
+
+/** 异步拉取资源文件嗅探结果并填入弹窗 */
+function loadResourceProbe(id) {
+  const host = document.querySelector('[data-res-probe]');
+  if (!host) return;
+  get(`/api/admin/resources/${id}/probe`).then((res) => {
+    if (!host.isConnected) return;
+    host.innerHTML = probeHTML(res);
+  }).catch((e) => {
+    if (!host.isConnected) return;
+    host.innerHTML = `<div class="res-probe risk-warn"><div class="res-probe-title">文件嗅探失败：${escapeHtml(e.message)}</div></div>`;
+  });
+}
+
 /** 资源编辑弹窗：详细说明 Markdown 渲染预览（含正文图片） */
 function resourceContentPreviewHTML(item) {
   if (!item || !String(item.content || '').trim()) {
@@ -599,6 +645,7 @@ function openResourceEditor(item, afterSave, cats) {
       afterSave();
     },
   });
+  if (item?.hasFile) loadResourceProbe(item.id);
 }
 
 function statusTag(s) {

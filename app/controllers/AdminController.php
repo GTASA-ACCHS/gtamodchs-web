@@ -648,6 +648,26 @@ class AdminController
         exit;
     }
 
+    /**
+     * 后台资源嗅探：按文件头尾结构/魔数/内嵌特征判断真实类型，扩展名仅作参考。
+     * 供管理员在「编辑资源」弹窗中审核用户上传文件，只读返回结果，不修改资源状态。
+     */
+    public static function resourceProbe(array $p): void
+    {
+        require_staff();
+        $id = (int) ($p['id'] ?? 0);
+        $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
+        if (!$r) fail('资源不存在', 404);
+        if (empty($r['file_path'])) {
+            json_out(['ok' => false, 'error' => '该资源是外链资源，没有上传文件可嗅探']);
+        }
+        $probe = FileSniffer::sniffResource($r);
+        if (empty($probe['ok'])) {
+            json_out(['ok' => false, 'error' => (string) ($probe['error'] ?? '嗅探失败')]);
+        }
+        json_out(['ok' => true, 'probe' => $probe]);
+    }
+
     /** 后台直接创建资源（仅管理员）：外链或已有对象键，文件请走前台上传流程 */
     public static function createResource(array $p): void
     {

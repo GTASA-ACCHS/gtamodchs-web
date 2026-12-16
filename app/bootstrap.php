@@ -28,6 +28,7 @@ require_once ROOT . '/app/VcsPackages.php';
 require_once ROOT . '/app/DownloadStats.php';
 require_once ROOT . '/app/ViewStats.php';
 require_once ROOT . '/app/Search.php';
+require_once ROOT . '/app/FileSniffer.php';
 require_once ROOT . '/app/RateLimit.php';
 
 // ---------- 配置 ----------

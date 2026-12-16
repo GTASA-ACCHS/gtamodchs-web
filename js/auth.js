@@ -1,5 +1,5 @@
-import { post, toast, qs, escapeHtml } from './api.js?v=92384549';
-import { getMe, setMe, bootTheme } from './ui.js?v=92384549';
+import { post, toast, qs, escapeHtml } from './api.js?v=93367703';
+import { getMe, setMe, bootTheme } from './ui.js?v=93367703';
 
 const page = document.body.dataset.page;
 const form = document.getElementById('auth-form');

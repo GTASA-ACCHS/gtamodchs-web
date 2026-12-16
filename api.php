@@ -187,6 +187,7 @@ Router::patch('admin/users/{id}', 'AdminController::updateUser');
 Router::delete('admin/users/{id}', 'AdminController::deleteUser');
 Router::get('admin/resources', 'AdminController::resources');
 Router::post('admin/resources', 'AdminController::createResource');
+Router::get('admin/resources/{id}/probe', 'AdminController::resourceProbe');
 Router::get('admin/resources/{id}/file', 'AdminController::resourceFile');
 Router::post('admin/resources/{id}/review', 'AdminController::reviewResource');
 Router::patch('admin/resources/{id}', 'AdminController::updateResource');
