@@ -75,9 +75,9 @@ if (Settings::bool('maintenance.enabled')) {
         $isStaff = $viewer && in_array($viewer['role'] ?? '', ['admin', 'moderator'], true);
         if (!$isStaff) {
             json_out([
-                'error'       => Settings::get('maintenance.message', '站点正在维护'),
+                'error'       => Settings::get('maintenance.message', '主站正在内部测试，暂不对外开放，敬请期待。'),
                 'maintenance' => true,
-                'message'     => Settings::get('maintenance.message', '站点正在升级维护，请稍后再来。'),
+                'message'     => Settings::get('maintenance.message', '主站正在内部测试，暂不对外开放，敬请期待。'),
             ], 503);
         }
     }

@@ -4,12 +4,12 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>维护中 — 请稍后再来</title>
+<title>网站建设中 — 敬请期待</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=c25e2cd1">
-<link rel="stylesheet" href="css/pages.css?v=c25e2cd1">
-<link rel="stylesheet" href="css/handmade.css?v=c25e2cd1">
+<link rel="stylesheet" href="css/base.css?v=2cdce973">
+<link rel="stylesheet" href="css/pages.css?v=2cdce973">
+<link rel="stylesheet" href="css/handmade.css?v=2cdce973">
 <style>
   .mnt-wrap {
     min-height: 100vh;
@@ -53,7 +53,7 @@
   }
   @media (prefers-reduced-motion: reduce) { .mnt-dots i { animation: none; opacity: .5; } }
 </style>
-<link rel="stylesheet" href="css/mobile.css?v=c25e2cd1">
+<link rel="stylesheet" href="css/mobile.css?v=2cdce973">
 </head>
 <body>
 <div class="mnt-wrap">
@@ -65,10 +65,10 @@
         <circle cx="12" cy="12" r="2.6"/>
       </svg>
     </div>
-    <div class="mnt-title" id="mnt-title">站点正在维护</div>
-    <div class="mnt-text" id="mnt-text">我们正在升级站点，请稍后再来。</div>
+    <div class="mnt-title" id="mnt-title">网站建设中</div>
+    <div class="mnt-text" id="mnt-text">主站正在内部测试，暂不对外开放，敬请期待。</div>
     <div class="mnt-dots"><i></i><i></i><i></i></div>
-    <div class="mnt-sub" id="mnt-sub">升级通常很快完成，感谢耐心等待</div>
+    <div class="mnt-sub" id="mnt-sub">测试完成后会第一时间开放，感谢理解</div>
   </div>
 </div>
 
@@ -77,7 +77,7 @@
   try {
     const res = await fetch('api.php?p=site/meta', { credentials: 'same-origin', cache: 'no-store' });
     const d = await res.json();
-    if (d && d.name) document.title = '维护中 — ' + d.name;
+    if (d && d.name) document.title = '网站建设中 — ' + d.name;
     if (d && d.maintenance && d.maintenance.message) {
       $('#mnt-text').textContent = d.maintenance.message;
     }

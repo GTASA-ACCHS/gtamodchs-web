@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=c25e2cd1';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=c25e2cd1';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=2cdce973';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=2cdce973';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=c25e2cd1')
+import('./mode-toggle.js?v=2cdce973')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -3306,8 +3306,8 @@ const SETTING_TABS = [
   {
     id: 'advanced', name: '进阶', icon: 'layers',
     fields: [
-      ['switch', 'maintenance.enabled', '维护模式', '开启后前台显示维护页，仅管理员可访问'],
-      ['textarea', 'maintenance.message', '维护提示文案', '', 2],
+      ['switch', 'maintenance.enabled', '维护模式', '开启后主站仅管理员可访问，他人看到“网站建设中”提示页'],
+      ['textarea', 'maintenance.message', '提示页文案', '', 2],
       ['divider', '敏感词', '发帖、回帖、评论都会经过过滤'],
       ['switch', 'sensitive.enabled', '启用敏感词过滤', ''],
       ['select', 'sensitive.action', '命中后处理', '', [['block', '拒绝发布'], ['replace', '替换为 *']]],

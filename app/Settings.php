@@ -75,9 +75,9 @@ class Settings
             'limit.resource_per_day' => '5',
             'limit.comment_per_day'  => '50',
 
-            /* ---------- 维护模式 ---------- */
+            /* ---------- 维护模式（测试阶段公告） ---------- */
             'maintenance.enabled' => '0',
-            'maintenance.message' => '站点正在升级维护，预计很快恢复。',
+            'maintenance.message' => '主站正在内部测试，暂不对外开放，敬请期待。',
 
             /* ---------- 敏感词 ---------- */
             'sensitive.enabled' => '0',
@@ -133,6 +133,10 @@ class Settings
             }
         } catch (Throwable $e) {
             // 未安装或表不存在：只用默认值
+        }
+        // 旧库升级：维护文案若仍是旧默认值，视为未自定义，统一换成新版“测试中”公告
+        if ($out['maintenance.message'] === '站点正在升级维护，预计很快恢复。') {
+            $out['maintenance.message'] = self::defaults()['maintenance.message'];
         }
         return self::$cache = $out;
     }
