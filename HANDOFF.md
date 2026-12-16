@@ -31,6 +31,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `96dae04` | 优化批次 8/9：`helpers.php` 新增 `json_cache_out()`（ETag + Cache-Control + If-None-Match 返回 304）；`site/meta` 30s、`site/announcements` 60s、`site/overview` 30s、`site/leaderboard` 60s 公开缓存，维护模式返回 `no-store`；`bootstrap.php` 新增 `ensure_db_indexes()`（`settings.db.indexes_v1` 一次性迁移，补 `topics(board_id,status)`/`topics(user_id,status)`/`replies(topic_id,floor)`/`resource_comments(resource_id,status,created_at)`/`resources(status,created_at)`/`resources(status,category_id)`/`downloads(user_id,resource_id)` 索引）；`schema.mysql.sql`、`schema.sqlite.sql` 同步补索引 | 已推送，**待线上部署** |
 | `266aae2` | 组织账号支持关注/私信：新增 `app/Accounts.php` 统一账号抽象（`user`/`org`、`u:<id>`/`o:<id>`、`org:slug` 引用、`available`、`controlledBy`）；`org_follows` 表与 `Orgs::follow/unfollow/isFollowing/followerCount/followerList`；`messages` 加 `sender_type/receiver_type/actor_id` 迁移，`DmController` 重写支持 `as=org:slug` 身份（owner/admin 校验）、组织收件、未读合并、`accountRef` 会话去重、`searchAccounts` 混合搜索（个人 + active 组织）；新增接口 `orgs/{slug}/follow`、`orgs/{slug}/followers`、`dm/search`、`dm/accounts`（保留旧 `dm/users`）；未读 `auth/me` 合并管理中组织；`js/dm.js` 组织会话/身份切换/搜索混排高亮、`js/org.js` 关注按钮与私信入口、`js/user.js` 关注/粉丝列表支持组织项；`私信与关注双账号验证说明.md` | 已推送，**待线上部署**（含自动建表/加列迁移） |
 | `dc3f5ad` | 私信搜索框优化：新增登录接口 `GET dm/users`（用户名部分匹配、大小写不敏感、`@` 前缀、精确/前缀优先、LIKE 通配符转义、排除自己/封禁、限 10 人）；`js/dm.js` 本地会话即时筛选 + 远端 200ms 防抖 + 序号防乱序 + 缓存；结果分组/关键词高亮/角色简介、↑↓ 选择 / Enter 打开 / Esc 或清除按钮恢复；空结果区分未找到 / 自己 / 接口失败并可重试，搜索失败或无效用户名不再破坏当前会话；新会话未发消息时在列表临时显示选中行；资源版本 `0eda6af0` | 已推送，**待线上部署** |
 | `ca7d2d7` | 私信页视觉改版：页头说明/通知入口；左栏搜索 + 最近会话（时间、未读态、空态）；聊天气泡按天分隔、同人 10 分钟内共用头像与时间，修复历史消息头像显示问号；手机端选中会话自动定位聊天并支持返回列表，字数将满提示；仅 `dm.html` / `css/dm.css` / `js/dm.js` 行为改动，其余为指纹刷新；资源版本 `dc357be7` | 已推送，**待线上部署** |
@@ -76,6 +77,16 @@
 - 前端跳转：`js/ui.js` `initLayout()`（约 868 行）：`site/meta` 返回维护开启且 `!isStaff(me)` → `location.replace('maintenance.html')`
 - 后台设置项在 `js/admin.js` 的「进阶」tab：`maintenance.enabled` / `maintenance.message`
 - 默认文案与旧库迁移在 `app/Settings.php`（旧默认「站点正在升级维护，预计很快恢复。」会被当成未自定义替换为新测试公告）
+
+### 公开接口 JSON 缓存（`helpers.php` `json_cache_out`）
+- `site/meta`（max-age 30）、`site/announcements`（60）、`site/overview`（30）、`site/leaderboard`（60）返回 `ETag` + `Cache-Control: public, max-age=N`，支持 `If-None-Match` 304
+- 维护模式下这些接口改为 `Cache-Control: no-store` + `json_out`，避免管理员请求的 200 元信息被缓存后发给普通访客；改后台设置后最多 30~60 秒生效（或清 CDN）
+- 登录态与响应体无关，未做 `private`/`Vary: Cookie`
+
+### 复合索引迁移（`bootstrap.php` `ensure_db_indexes`）
+- 一次性迁移：`settings.db.indexes_v1=1` 后跳过；老库首次请求 API 时自动检查并 `ADD INDEX`，失败只记 `app_log` 不阻断
+- 补齐：`topics(board_id,status)`、`topics(user_id,status)`、`replies(topic_id,floor)`、`resource_comments(resource_id,status,created_at)`、`resources(status,created_at)`、`resources(status,category_id)`、`downloads(user_id,resource_id)`；`notifications(user_id,is_read)` 原 schema 已有
+- 新库安装由 `schema.mysql.sql` / `schema.sqlite.sql` 直接建好，无需再迁移
 
 ### 搜索全文索引（`app/Search.php`）
 - MySQL 下首次搜索时自动检查/创建 ngram 全文索引：`resources(title, summary, tags)` 的 `ft_resources`、`topics(title, content)` 的 `ft_topics`；`ALTER TABLE ... WITH PARSER ngram` 需要 MySQL 5.7.6+（MariaDB/旧版本会失败）
