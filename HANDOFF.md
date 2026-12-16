@@ -21,7 +21,7 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）、组织账号关注/私信统一（`266aae2`）、发帖草稿与 @ 提及补全（`36ae7e8`）、@ 提及修复（`b10e190`）、后台资源编辑预览（`f8fdadb`）、前端统一优化 B 批（`b200ef0`）、评论区与正文 @ 修复（`ae90961`）、后台资源文件嗅探（`20cf163`）、上传扩展名白名单同步（`6ea0272`）、资源详情侧栏遮挡修复（`d8133f7`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `6c3752c1`
+- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）、组织账号关注/私信统一（`266aae2`）、发帖草稿与 @ 提及补全（`36ae7e8`）、@ 提及修复（`b10e190`）、后台资源编辑预览（`f8fdadb`）、前端统一优化 B 批（`b200ef0`）、评论区与正文 @ 修复（`ae90961`）、后台资源文件嗅探（`20cf163`）、上传扩展名白名单同步（`6ea0272`）、资源详情侧栏遮挡修复（`d8133f7`）、资源页可信度 C 批（`23d1709`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `e48dcbff`
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为，部署后请查 `org_follows` 是否存在及 PHP 错误日志）
 - 线上静态资源版本：11:03 核验时为旧版 `29f9015b`；**部署 `75e7be1` 后应为 `3343cbfe`**，部署后请打开首页查看 `?v=` 确认
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
@@ -31,6 +31,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `23d1709` | 资源页可信度 C 批：`resources` 新增 `file_sha256`/`changelog`/`mirror_urls` 列（`ensure_resource_meta_columns()` 一次性迁移，schema 同步）；发布页新增更新日志与备用下载链接字段，`js/sha256.js` 计算 SHA-256（≤64MB 走 WebCrypto，大文件 4MB 分块增量实现），本地存储模式服务端 `hash_file` 覆盖；`ResourceController` 新增校验/保存/输出（map 带 `sha256`/`changelog`/`mirrorUrls`），作者编辑与后台资源编辑均可维护；详情页新增「更新日志」区块、下载侧栏 SHA-256（带复制）与备用下载链接；已合并 `d8133f7` 侧栏修复；资源版本 `e48dcbff` | 已推送，**待线上部署** |
 | `d8133f7` | 资源详情页右侧栏修复：原 `.download-box` 单独 `position:sticky`，滚动时吸顶的下载框会盖住下方发布者卡片导致作者名/按钮不可见不可点；改为 `aside.detail-aside` 整栏吸顶（仅 `min-width:1021px` 且 `min-height:760px` 生效，矮屏/移动端退回普通文档流），`.download-box` 取消 sticky；发布者卡片拆 `.detail-author-row/info/name/sub/actions`，长组织名/用户名 `overflow-wrap:anywhere` 换行、按钮允许换行不裁切；`js/resource.js` 渲染结构同步，其余为资源指纹刷新（`6c3752c1`） | 已推送，**待线上部署** |
 | `6ea0272` | 上传白名单同步为 `zip,rar,7z,exe`：`Settings.php` 默认 `upload.ext`、`helpers.php` `allowed_upload_ext()` 兜底、`ResourceController::EXT_WHITELIST` 同步；`publish.js` 按 `/api/upload/storage` 返回的 `ext` 动态设置 `file-input` accept、更新拖拽区提示并做扩展名校验；`ResourceController::stream_file` 与 `AdminController::resourceFile` MIME 表补 `7z`/`exe`；`publish.html`/`help.html` 文案更新；资源版本 `6411ef9b` | 已推送，**待线上部署** |
 | `20cf163` | 后台资源文件嗅探：新增 `app/FileSniffer.php`（魔数识别真实类型、扩展名一致性、PNG/JPEG/GIF/WebP/BMP 结构与尾部附加数据、PDF 脚本/内嵌/Launch、SVG 脚本；全文件特征扫描内嵌 PE/ELF/ZIP/RAR/7Z/PHP；大文件扫前 8MB+后 1MB 并标注未全量；R2 文件用预签名 URL + HTTP Range 读取，结果缓存 `storage/cache/probe_*.json` 1 天）；新增 `GET admin/resources/{id}/probe`（`AdminController::resourceProbe`，require_staff）；`admin.js` 资源编辑弹窗新增嗅探结果卡片（风险徽章/声明 vs 真实类型/证据列表）；`bootstrap.php` 引入 FileSniffer；`pages.css` 新增 `.res-probe*` 样式；资源版本 `93367703` | 已推送，**待线上部署** |
