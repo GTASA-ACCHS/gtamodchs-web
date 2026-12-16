@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-16 21:45（北京时间）
+> 最后更新：2026-12-16 22:09（北京时间）
 
 ## 1. 项目速览
 
@@ -21,8 +21,9 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）、组织账号关注/私信统一（`266aae2`）、发帖草稿与 @ 提及补全（`36ae7e8`）、@ 提及修复（`b10e190`）、后台资源编辑预览（`f8fdadb`）、前端统一优化 B 批（`b200ef0`）、评论区与正文 @ 修复（`ae90961`）、后台资源文件嗅探（`20cf163`）、上传扩展名白名单同步（`6ea0272`）、资源详情侧栏遮挡修复（`d8133f7`）、资源页可信度 C 批（`23d1709`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `e48dcbff`
+- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）、组织账号关注/私信统一（`266aae2`）、发帖草稿与 @ 提及补全（`36ae7e8`）、@ 提及修复（`b10e190`）、后台资源编辑预览（`f8fdadb`）、前端统一优化 B 批（`b200ef0`）、评论区与正文 @ 修复（`ae90961`）、后台资源文件嗅探（`20cf163`）、上传扩展名白名单同步（`6ea0272`）、资源详情侧栏遮挡修复（`d8133f7`）、资源页可信度 C 批（`23d1709`）、G 批（帖子阅读体验 / 后台日志审计 / 组织深化，`5c338da`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `17f3444e`
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为，部署后请查 `org_follows` 是否存在及 PHP 错误日志）
+  - `5c338da`（G 批）带数据库迁移：`org_announcements` 新表（`Orgs::ensureSchema` 幂等建表 + schema 文件已同步），部署后建议在后台「组织管理」或前台组织页确认公告功能可用；组织成员新增 `editor` 编辑身份（无需改表，role 字段原为字符串）
 - 线上静态资源版本：11:03 核验时为旧版 `29f9015b`；**部署 `75e7be1` 后应为 `3343cbfe`**，部署后请打开首页查看 `?v=` 确认
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
 - 诊断/测试文件 `check.php`、`ping.php`、`storage-test.html`、`reset-demo.php` 已从仓库删除（`a5d2074`）；部署只覆盖文件不删除旧文件，线上如仍存在需手动删除
@@ -31,6 +32,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `5c338da` | G 批：**21 帖子阅读体验**：楼层锚点 `#floor-N`（点击楼层号复制本楼链接并高亮定位、URL hash 直达、跳楼输入框）、只看楼主（引用上下文仍按全量回复还原）、正序/倒序切换，提交/删除/点赞后状态保持；**19 后台日志与审计**：`admin/logs` 支持关键词/动作前缀/操作者/起止日期筛选，新增 `GET admin/logs/php`（只读 `storage/logs` 下 `php-error.log` / `app-YYYY-MM.log` 尾部，默认 32KB、最大 200KB，不暴露服务器绝对路径），后台「操作日志」改为「日志与审计」双 tab；**20 组织深化**：`org_announcements` 新表（幂等建表+schema 同步），组织公告列表/发布/编辑/置顶/删除接口（owner/admin/editor，敏感词过滤），发布公告通知有效成员与关注者（排除作者、上限 500），成员新增 `editor` 编辑角色（可管公告与发布，不可改资料/成员），组织主页新增「公告」tab、概览聚合展示最新公告与发布入口；资源版本 `17f3444e` | 已推送，**待线上部署** |
 | `23d1709` | 资源页可信度 C 批：`resources` 新增 `file_sha256`/`changelog`/`mirror_urls` 列（`ensure_resource_meta_columns()` 一次性迁移，schema 同步）；发布页新增更新日志与备用下载链接字段，`js/sha256.js` 计算 SHA-256（≤64MB 走 WebCrypto，大文件 4MB 分块增量实现），本地存储模式服务端 `hash_file` 覆盖；`ResourceController` 新增校验/保存/输出（map 带 `sha256`/`changelog`/`mirrorUrls`），作者编辑与后台资源编辑均可维护；详情页新增「更新日志」区块、下载侧栏 SHA-256（带复制）与备用下载链接；已合并 `d8133f7` 侧栏修复；资源版本 `e48dcbff` | 已推送，**待线上部署** |
 | `d8133f7` | 资源详情页右侧栏修复：原 `.download-box` 单独 `position:sticky`，滚动时吸顶的下载框会盖住下方发布者卡片导致作者名/按钮不可见不可点；改为 `aside.detail-aside` 整栏吸顶（仅 `min-width:1021px` 且 `min-height:760px` 生效，矮屏/移动端退回普通文档流），`.download-box` 取消 sticky；发布者卡片拆 `.detail-author-row/info/name/sub/actions`，长组织名/用户名 `overflow-wrap:anywhere` 换行、按钮允许换行不裁切；`js/resource.js` 渲染结构同步，其余为资源指纹刷新（`6c3752c1`） | 已推送，**待线上部署** |
 | `6ea0272` | 上传白名单同步为 `zip,rar,7z,exe`：`Settings.php` 默认 `upload.ext`、`helpers.php` `allowed_upload_ext()` 兜底、`ResourceController::EXT_WHITELIST` 同步；`publish.js` 按 `/api/upload/storage` 返回的 `ext` 动态设置 `file-input` accept、更新拖拽区提示并做扩展名校验；`ResourceController::stream_file` 与 `AdminController::resourceFile` MIME 表补 `7z`/`exe`；`publish.html`/`help.html` 文案更新；资源版本 `6411ef9b` | 已推送，**待线上部署** |
