@@ -64,7 +64,7 @@ class SettingsController
             'points.reply'           => [0, 10000],
             'points.approved'        => [0, 100000],
             'points.like'            => [0, 10000],
-            'upload.max_mb'          => [1, 2048],
+            'upload.max_mb'          => [1, 4096],
             'limit.topic_per_day'    => [0, 1000],
             'limit.resource_per_day' => [0, 1000],
             'limit.comment_per_day'  => [0, 10000],

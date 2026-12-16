@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=2cdce973';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=2cdce973';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=3343cbfe';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=3343cbfe';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=2cdce973')
+import('./mode-toggle.js?v=3343cbfe')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -3295,7 +3295,7 @@ const SETTING_TABS = [
       ['num', 'points.approved', '资源过审', ''],
       ['num', 'points.like', '被点赞', ''],
       ['divider', '上传限制', '受服务器 php.ini 限制，实际生效值取两者较小者'],
-      ['num', 'upload.max_mb', '单文件上限（MB）', '对象存储直传时文件不经过本站，可设到 2048；本地存储则受 php.ini 的 upload_max_filesize 约束'],
+      ['num', 'upload.max_mb', '单文件上限（MB）', '对象存储直传时文件不经过本站，可设到 4096（4GB）；本地存储则受 php.ini 的 upload_max_filesize 约束'],
       ['textarea', 'upload.ext', '允许的扩展名', '逗号分隔。留空则用内置白名单', 2],
       ['divider', '每日次数', '填 0 表示不限制'],
       ['num', 'limit.topic_per_day', '每天最多发帖', ''],
@@ -3350,7 +3350,7 @@ const SETTING_TABS = [
       ['text', 'storage.prefix', '对象前缀', '文件会存到这个目录下，默认 files'],
       ['switch', 'storage.path_style', 'Path-Style 寻址', 'MinIO 等需要开启；R2 / COS / OSS 一般关闭'],
       ['switch', 'storage.private', '私有桶（下载走签名）', '开启后下载链接带签名，有效期 2 小时；关闭则需桶为公开读'],
-      ['num', 'storage.presign_ttl', '上传签名有效期（秒）', '默认 900。腾讯云 COS 硬上限就是 900，填更大也会被拒'],
+      ['num', 'storage.presign_ttl', '上传签名有效期（秒）', '默认 900；R2/S3 最高 3600（约 1 小时，传 4GB 大文件建议 3600），腾讯云 COS 上限 900'],
     ],
   },
   {
