@@ -1,6 +1,6 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml } from './api.js?v=17f3444e';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=17f3444e';
-import { attachMention } from './mention.js?v=17f3444e';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml } from './api.js?v=21837a9f';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=21837a9f';
+import { attachMention } from './mention.js?v=21837a9f';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;

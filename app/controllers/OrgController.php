@@ -638,6 +638,79 @@ class OrgController
         json_out(['ok' => true, 'cover' => $path, 'coverPos' => $pos]);
     }
 
+    /** 邀请成员候选搜索：按用户名部分匹配，并标注「已是成员 / 已邀请」 */
+    public static function inviteCandidates(array $p): void
+    {
+        Orgs::ensureSchema();
+        $me = require_login();
+        $org = self::orgOrFail((string) ($p['slug'] ?? ''));
+        if (!Orgs::canManage($me, (int) $org['id'])) fail('只有负责人或管理员可以邀请成员', 403);
+
+        $uid = (int) $me['id'];
+        $oid = (int) $org['id'];
+        if (!RateLimit::hit("org_invite:{$uid}", 90, 'minute')) fail('搜索太频繁，请稍后再试', 429);
+
+        $q = trim(s_inp('q', 32));
+        $q = trim(preg_replace('/^[@＠]+/u', '', $q) ?? $q);
+        if (mb_strlen($q, 'UTF-8') > 32) $q = mb_substr($q, 0, 32, 'UTF-8');
+
+        if ($q === '') {
+            // 未输入关键词时给最近登录 / 新注册的活跃用户候选
+            $rows = DB::all(
+                "SELECT u.id, u.username, u.avatar, u.role, m.role AS member_role, m.status AS member_status
+                 FROM users u
+                 LEFT JOIN org_members m ON m.org_id = ? AND m.user_id = u.id
+                 WHERE u.id <> ? AND COALESCE(u.status, 'active') = 'active'
+                 ORDER BY CASE WHEN u.last_login_at IS NULL THEN 1 ELSE 0 END, u.last_login_at DESC, u.id DESC
+                 LIMIT 8",
+                [$oid, $uid]
+            );
+        } else {
+            // 用 ! 做 LIKE 转义符（SQLite / MySQL 都支持 ESCAPE），避免用户名里的 _ % 被当通配符
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q);
+            $like = '%' . $escaped . '%';
+            $prefix = $escaped . '%';
+            $rows = DB::all(
+                "SELECT u.id, u.username, u.avatar, u.role, m.role AS member_role, m.status AS member_status
+                 FROM users u
+                 LEFT JOIN org_members m ON m.org_id = ? AND m.user_id = u.id
+                 WHERE u.id <> ? AND COALESCE(u.status, 'active') = 'active'
+                   AND LOWER(u.username) LIKE LOWER(?) ESCAPE '!'
+                 ORDER BY CASE
+                     WHEN LOWER(u.username) = LOWER(?) THEN 0
+                     WHEN LOWER(u.username) LIKE LOWER(?) ESCAPE '!' THEN 1
+                     ELSE 2
+                   END, u.username ASC
+                 LIMIT 8",
+                [$oid, $uid, $like, $q, $prefix]
+            );
+        }
+
+        $items = [];
+        foreach ($rows as $r) {
+            $state = 'available';
+            $stateLabel = null;
+            $ms = (string) ($r['member_status'] ?? '');
+            if ($ms === 'active') {
+                $state = 'member';
+                $stateLabel = '已是成员';
+            } elseif ($ms === 'invited') {
+                $state = 'invited';
+                $stateLabel = '已邀请';
+            }
+            $items[] = [
+                'id'         => (int) $r['id'],
+                'username'   => (string) $r['username'],
+                'avatar'     => $r['avatar'] ? (string) $r['avatar'] : null,
+                'role'       => (string) ($r['role'] ?: 'user'),
+                'state'      => $state,
+                'stateLabel' => $stateLabel,
+                'memberRole' => $state !== 'available' ? (string) ($r['member_role'] ?? '') : null,
+            ];
+        }
+        json_out(['items' => $items]);
+    }
+
     /** 邀请成员（按用户名） */
     public static function invite(array $p): void
     {

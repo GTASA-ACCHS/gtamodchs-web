@@ -178,6 +178,7 @@ Router::get('orgs/{slug}/members', 'OrgController::members');
 Router::post('orgs/{slug}/follow', 'OrgController::follow');
 Router::delete('orgs/{slug}/follow', 'OrgController::follow');
 Router::get('orgs/{slug}/followers', 'OrgController::followers');
+Router::get('orgs/{slug}/invite-candidates', 'OrgController::inviteCandidates');
 Router::post('orgs/{slug}/members', 'OrgController::invite');
 Router::patch('orgs/{slug}/members/{uid}', 'OrgController::updateMember');
 Router::delete('orgs/{slug}/members/{uid}', 'OrgController::removeMember');

@@ -3,8 +3,8 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=17f3444e';
-import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=17f3444e';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=21837a9f';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=21837a9f';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -903,25 +903,219 @@ function openEditOrg() {
 
 function openInvite() {
   const body = `
-    <div class="field"><label class="label">用户名</label>
-      <input class="input" data-f="username" placeholder="对方在本站的用户名" maxlength="50">
-      <div class="field-hint">对方会收到站内通知，在「我的组织」里确认后才算正式加入</div></div>
+    <div class="field"><label class="label" for="inv-user-input">用户名</label>
+      <input class="input" id="inv-user-input" data-f="username" placeholder="输入部分用户名搜索，或填写完整用户名" maxlength="50" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="inv-user-results">
+      <div class="invite-user-results hidden" id="inv-user-results" role="listbox"></div>
+      <div class="field-hint" id="inv-user-hint">输入关键词即可搜索本站用户并选择；对方会收到站内通知，在「我的组织」里确认后才算正式加入</div></div>
     <div class="row gap-12" style="align-items:flex-start">
       <div class="field grow"><label class="label">身份</label>
         <select class="input" data-f="role"><option value="member" selected>成员（可发布内容）</option><option value="editor">编辑（可管理公告与内容）</option><option value="admin">管理员（可管资料与成员）</option></select></div>
       <div class="field grow"><label class="label">组织内头衔（可选）</label>
         <input class="input" data-f="title" maxlength="40" placeholder="例如：主程序"></div>
     </div>`;
-  const { mask, close } = modalShell('邀请成员', '按用户名邀请，对方同意后加入', body, '发出邀请');
-  mask.querySelector('[data-ok]').onclick = async () => {
+  const { mask, close } = modalShell('邀请成员', '搜索并选择用户，对方同意后加入', body, '发出邀请');
+  const userInput = mask.querySelector('#inv-user-input');
+  const resultsEl = mask.querySelector('#inv-user-results');
+  const hintEl = mask.querySelector('#inv-user-hint');
+  const okBtn = mask.querySelector('[data-ok]');
+  const DEFAULT_HINT = '输入关键词即可搜索本站用户并选择；对方会收到站内通知，在「我的组织」里确认后才算正式加入';
+  const cache = new Map();
+  let candidates = [];
+  let activeIndex = -1;
+  let reqSeq = 0;
+  let timer = 0;
+
+  const closeResults = () => {
+    resultsEl.classList.add('hidden');
+    resultsEl.innerHTML = '';
+    userInput.setAttribute('aria-expanded', 'false');
+    candidates = [];
+    activeIndex = -1;
+  };
+
+  const highlight = (idx) => {
+    activeIndex = idx;
+    resultsEl.querySelectorAll('.invite-user-item').forEach((el, i) => {
+      el.classList.toggle('is-active', i === idx);
+      el.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+      if (i === idx) el.scrollIntoView({ block: 'nearest' });
+    });
+  };
+
+  const moveActive = (dir) => {
+    if (!candidates.length) return;
+    let i = activeIndex;
+    for (let step = 0; step < candidates.length; step++) {
+      i = (i + dir + candidates.length) % candidates.length;
+      if (candidates[i].state === 'available') { highlight(i); return; }
+    }
+  };
+
+  const pick = (idx) => {
+    const u = candidates[idx];
+    if (!u || u.state !== 'available') return;
+    userInput.value = u.username;
+    userInput.dataset.picked = u.username;
+    const roleTag = u.role === 'admin' ? '（管理员）' : u.role === 'moderator' ? '（版主）' : '';
+    hintEl.innerHTML = `已选择 <b>@${escapeHtml(u.username)}</b>${roleTag}，可直接发出邀请；修改输入框可重新搜索`;
+    closeResults();
+    userInput.focus();
+  };
+
+  const renderResults = (list, q) => {
+    candidates = list;
+    activeIndex = -1;
+    if (!list.length) {
+      resultsEl.innerHTML = `<div class="invite-user-empty">${q ? '没有找到匹配的用户，可直接填写完整用户名' : '暂无可邀请的用户'}</div>`;
+      resultsEl.classList.remove('hidden');
+      userInput.setAttribute('aria-expanded', 'true');
+      return;
+    }
+    resultsEl.innerHTML = list.map((u, i) => {
+      const disabled = u.state !== 'available';
+      const roleTag = u.role === 'admin' ? '管理员' : u.role === 'moderator' ? '版主' : '';
+      const right = disabled
+        ? `<span class="invite-user-state ${u.state === 'member' ? 'is-member' : 'is-invited'}">${escapeHtml(u.stateLabel || (u.state === 'member' ? '已是成员' : '已邀请'))}</span>`
+        : (roleTag ? `<span class="invite-user-role">${roleTag}</span>` : '');
+      return `<button type="button" class="invite-user-item${disabled ? ' is-disabled' : ''}" data-i="${i}" role="option" aria-selected="false" ${disabled ? 'disabled' : ''}>
+        ${avatarHtml(u, 'sm')}
+        <span class="invite-user-name">@${escapeHtml(u.username)}</span>
+        ${right}
+      </button>`;
+    }).join('');
+    resultsEl.querySelectorAll('.invite-user-item:not(.is-disabled)').forEach((b) => {
+      b.addEventListener('click', () => pick(Number(b.dataset.i)));
+    });
+    resultsEl.classList.remove('hidden');
+    userInput.setAttribute('aria-expanded', 'true');
+  };
+
+  const fetchResults = async (q) => {
+    const key = q.toLowerCase();
+    if (cache.has(key)) { renderResults(cache.get(key), q); return; }
+    const seq = ++reqSeq;
+    try {
+      const res = await get(`/api/orgs/${encodeURIComponent(slug)}/invite-candidates?q=${encodeURIComponent(q)}`);
+      if (seq !== reqSeq) return;
+      const list = Array.isArray(res?.items) ? res.items : [];
+      cache.set(key, list);
+      renderResults(list, q);
+    } catch (e) {
+      if (seq !== reqSeq) return;
+      closeResults();
+      hintEl.textContent = e.message || '搜索失败，可直接填写完整用户名';
+    }
+  };
+
+  resultsEl.addEventListener('mousedown', (e) => e.preventDefault());
+  mask.addEventListener('mousedown', (e) => {
+    if (e.target === userInput || resultsEl.contains(e.target)) return;
+    if (!resultsEl.classList.contains('hidden')) closeResults();
+  });
+
+  userInput.addEventListener('input', () => {
+    delete userInput.dataset.picked;
+    hintEl.textContent = DEFAULT_HINT;
+    clearTimeout(timer);
+    const q = userInput.value.trim().replace(/^[@＠]/, '');
+    timer = setTimeout(() => fetchResults(q), 160);
+  });
+
+  userInput.addEventListener('focus', () => {
+    const q = userInput.value.trim().replace(/^[@＠]/, '');
+    if (userInput.dataset.picked && userInput.dataset.picked === q) return;
+    if (!resultsEl.classList.contains('hidden')) return;
+    fetchResults(q);
+  });
+
+  userInput.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (resultsEl.classList.contains('hidden')) fetchResults(userInput.value.trim().replace(/^[@＠]/, ''));
+      else moveActive(1);
+    } else if (e.key === 'ArrowUp') {
+      if (!resultsEl.classList.contains('hidden')) { e.preventDefault(); moveActive(-1); }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!resultsEl.classList.contains('hidden') && activeIndex >= 0 && candidates[activeIndex]?.state === 'available') {
+        pick(activeIndex);
+      } else {
+        okBtn.click();
+      }
+    } else if (e.key === 'Escape' && !resultsEl.classList.contains('hidden')) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeResults();
+    }
+  });
+
+  const resolveUsername = async (raw) => {
+    const q = raw.replace(/^[@＠]/, '').trim();
+    if (!q) { toast('请填写用户名', 'error'); return null; }
+    const stateError = (u) => {
+      if (u.state === 'member') { toast(`@${u.username} 已经是组织成员`, 'error'); return true; }
+      if (u.state === 'invited') { toast(`已向 @${u.username} 发出邀请，等待对方接受`, 'error'); return true; }
+      return false;
+    };
+    // 当前已加载候选里精确匹配
+    const exact = candidates.find((c) => c.username.toLowerCase() === q.toLowerCase());
+    if (exact) {
+      if (stateError(exact)) return null;
+      return exact.username;
+    }
+    if (userInput.dataset.picked && userInput.dataset.picked.toLowerCase() === q.toLowerCase()) {
+      return userInput.dataset.picked;
+    }
+    // 重新搜索：兼容完整用户名与唯一模糊匹配
+    let list = [];
+    try {
+      const res = await get(`/api/orgs/${encodeURIComponent(slug)}/invite-candidates?q=${encodeURIComponent(q)}`);
+      list = Array.isArray(res?.items) ? res.items : [];
+      cache.set(q.toLowerCase(), list);
+    } catch (e) {
+      toast(e.message || '搜索失败，请稍后重试', 'error');
+      return null;
+    }
+    const exact2 = list.find((c) => c.username.toLowerCase() === q.toLowerCase());
+    if (exact2) {
+      if (stateError(exact2)) return null;
+      return exact2.username;
+    }
+    if (!list.length) {
+      toast(`未找到用户：${q}`, 'error');
+      return null;
+    }
+    const available = list.filter((c) => c.state === 'available');
+    if (!available.length) {
+      renderResults(list, q);
+      toast('匹配到的用户都已是成员或已邀请，请换一个关键词', 'error');
+      return null;
+    }
+    if (available.length === 1 && list.length === 1) {
+      return available[0].username;
+    }
+    renderResults(list, q);
+    toast('匹配到多个用户，请从下拉列表中选择', 'error');
+    return null;
+  };
+
+  okBtn.onclick = async () => {
     const v = {};
     mask.querySelectorAll('[data-f]').forEach((el) => { v[el.dataset.f] = String(el.value).trim(); });
     if (!v.username) return toast('请填写用户名', 'error');
+    okBtn.disabled = true;
     try {
-      await post(`/api/orgs/${encodeURIComponent(slug)}/members`, v);
+      const username = await resolveUsername(v.username);
+      if (!username) { okBtn.disabled = false; return; }
+      await post(`/api/orgs/${encodeURIComponent(slug)}/members`, { ...v, username });
       toast('邀请已发出', 'success');
       close();
       setTab('members');
-    } catch (e) { toast(e.message, 'error'); }
+    } catch (e) {
+      okBtn.disabled = false;
+      toast(e.message, 'error');
+    }
   };
+
+  setTimeout(() => userInput.focus(), 60);
 }

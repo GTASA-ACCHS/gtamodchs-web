@@ -1,7 +1,7 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml } from './api.js?v=17f3444e';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=17f3444e';
-import { slideVerify } from './slide-verify.js?v=17f3444e';
-import { attachMention } from './mention.js?v=17f3444e';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml } from './api.js?v=21837a9f';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=21837a9f';
+import { slideVerify } from './slide-verify.js?v=21837a9f';
+import { attachMention } from './mention.js?v=21837a9f';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
