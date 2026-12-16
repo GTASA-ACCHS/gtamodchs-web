@@ -1,6 +1,6 @@
 /* @ 提及自动补全：在 textarea 中输入 @前缀 时搜索站内用户，支持鼠标与键盘选择 */
-import { get, escapeHtml } from './api.js?v=88f4d166';
-import { avatarHtml } from './ui.js?v=88f4d166';
+import { get, escapeHtml } from './api.js?v=09be0284';
+import { avatarHtml } from './ui.js?v=09be0284';
 
 const CACHE_MAX = 40;
 const DEBOUNCE_MS = 160;
@@ -60,7 +60,7 @@ export function attachMention(textarea) {
     const pos = textarea.selectionStart ?? 0;
     if (pos !== (textarea.selectionEnd ?? pos)) return null;
     const before = textarea.value.slice(0, pos);
-    const m = /(?:^|[^A-Za-z0-9_\u4e00-\u9fa5])@([A-Za-z0-9_\u4e00-\u9fa5]{0,20})$/.exec(before);
+    const m = /(?:^|[^A-Za-z0-9_.])@([A-Za-z0-9_\u4e00-\u9fa5]{0,20})$/.exec(before);
     if (!m) return null;
     const q = m[1];
     return { q, start: pos - q.length - 1, end: pos };
@@ -136,7 +136,8 @@ export function attachMention(textarea) {
   const handleInput = () => {
     if (composing) return;
     const c = context();
-    if (!c || !c.q) { closeMenu(); return; }
+    if (!c) { closeMenu(); return; }
+    // 只输入 @ 时也打开候选（后端 q 为空会返回活跃用户列表）
     if (menu && c.q === query && c.start === tokenStart) return;
 
     query = c.q;

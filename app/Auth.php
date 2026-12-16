@@ -188,7 +188,7 @@ function notify(int $userId, string $type, string $title, string $content = '', 
 function notify_mentions(string $text, array $actor, string $link, array $skipUserIds = []): void
 {
     if ($text === '') return;
-    if (!preg_match_all('/(?<![a-zA-Z0-9_\x{4e00}-\x{9fa5}])@([a-zA-Z0-9_\x{4e00}-\x{9fa5}]{3,20})/u', $text, $m)) return;
+    if (!preg_match_all('/(?<![a-zA-Z0-9_.])@([a-zA-Z0-9_\x{4e00}-\x{9fa5}]{3,20})/u', $text, $m)) return;
 
     $names = array_slice(array_values(array_unique($m[1])), 0, 8);   // 一条内容最多提醒 8 人，防刷
     if (!$names) return;

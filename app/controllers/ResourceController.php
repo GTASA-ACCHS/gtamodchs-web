@@ -631,6 +631,9 @@ class ResourceController
             }
         }
 
+        // @ 提及通知（正文里的 @用户名，最多提醒 8 人；作者本人自动跳过）
+        notify_mentions($content, $u, '/resource.html?id=' . $rid);
+
         json_out([
             'id'      => $rid,
             'status'  => $status,

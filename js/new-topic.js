@@ -1,6 +1,6 @@
-import { get, post, toast, escapeHtml, qs, md, sanitizeHtml } from './api.js?v=88f4d166';
-import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=88f4d166';
-import { attachMention } from './mention.js?v=88f4d166';
+import { get, post, toast, escapeHtml, qs, md, sanitizeHtml } from './api.js?v=09be0284';
+import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=09be0284';
+import { attachMention } from './mention.js?v=09be0284';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('forum');

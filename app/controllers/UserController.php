@@ -222,26 +222,36 @@ class UserController
 
         $q = trim(s_inp('q', 32));
         $q = trim(ltrim($q, '@'));
-        if ($q === '') json_out(['items' => []]);
         if (mb_strlen($q, 'UTF-8') > 32) $q = mb_substr($q, 0, 32, 'UTF-8');
 
-        // 用 ! 做 LIKE 转义符（SQLite / MySQL 都支持 ESCAPE），避免用户名里的 _ % 被当通配符
-        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q);
-        $like = '%' . $escaped . '%';
-        $prefix = $escaped . '%';
+        if ($q === '') {
+            // 刚输入 @ 还没输前缀：先给最近登录 / 新注册的活跃用户候选
+            $rows = DB::all(
+                "SELECT id, username, avatar, role FROM users
+                 WHERE id <> ? AND COALESCE(status, 'active') = 'active'
+                 ORDER BY CASE WHEN last_login_at IS NULL THEN 1 ELSE 0 END, last_login_at DESC, id DESC
+                 LIMIT 8",
+                [$uid]
+            );
+        } else {
+            // 用 ! 做 LIKE 转义符（SQLite / MySQL 都支持 ESCAPE），避免用户名里的 _ % 被当通配符
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q);
+            $like = '%' . $escaped . '%';
+            $prefix = $escaped . '%';
 
-        $rows = DB::all(
-            "SELECT id, username, avatar, role FROM users
-             WHERE id <> ? AND COALESCE(status, 'active') = 'active'
-               AND LOWER(username) LIKE LOWER(?) ESCAPE '!'
-             ORDER BY CASE
-                 WHEN LOWER(username) = LOWER(?) THEN 0
-                 WHEN LOWER(username) LIKE LOWER(?) ESCAPE '!' THEN 1
-                 ELSE 2
-             END, username ASC
-             LIMIT 8",
-            [$uid, $like, $q, $prefix]
-        );
+            $rows = DB::all(
+                "SELECT id, username, avatar, role FROM users
+                 WHERE id <> ? AND COALESCE(status, 'active') = 'active'
+                   AND LOWER(username) LIKE LOWER(?) ESCAPE '!'
+                 ORDER BY CASE
+                     WHEN LOWER(username) = LOWER(?) THEN 0
+                     WHEN LOWER(username) LIKE LOWER(?) ESCAPE '!' THEN 1
+                     ELSE 2
+                 END, username ASC
+                 LIMIT 8",
+                [$uid, $like, $q, $prefix]
+            );
+        }
 
         $items = [];
         foreach ($rows as $r) {

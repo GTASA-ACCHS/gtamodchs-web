@@ -1,5 +1,6 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs } from './api.js?v=88f4d166';
-import { initLayout, isStaff, icon } from './ui.js?v=88f4d166';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs } from './api.js?v=09be0284';
+import { initLayout, isStaff, icon } from './ui.js?v=09be0284';
+import { attachMention } from './mention.js?v=09be0284';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');
@@ -37,6 +38,7 @@ try {
 /* Markdown 工具栏 */
 const input = $('#md-input');
 const preview = $('#md-preview');
+attachMention(input);
 
 function insert(before, after = '', placeholder = '') {
   const s = input.selectionStart;
