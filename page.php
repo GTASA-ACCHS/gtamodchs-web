@@ -103,7 +103,7 @@ main > *:not(.hero), .marquee,
   background: rgba(255, 79, 135, .3); border-color: #ff9ec4; color: #fff; transform: translateY(-1px);
 }
 .hero .vcs-extra-link svg { width: 14px; height: 14px; flex: none; }
-/* 下载按钮下方常驻的捐赠支持区：细分隔线 + 文案 + 支付宝/微信收款码 */
+/* 下载按钮下方常驻的捐赠支持区：细分隔线 + 文案 + 支付宝/微信赞赏码 */
 .hero .vcs-donate {
   width: min(600px, calc(100vw - 40px)); margin: clamp(30px, 4.5vw, 48px) auto 0;
   padding-top: clamp(24px, 3.2vw, 34px);
@@ -222,7 +222,7 @@ HTML;
         }
     }
 
-    // 2.7) 两个跳转链接下方常驻展示捐赠支持区：版本 A 文案 + 支付宝/微信收款码
+    // 2.7) 两个跳转链接下方常驻展示捐赠支持区：版本 A 文案 + 支付宝/微信赞赏码
     if (strpos($content, 'class="vcs-donate"') === false && preg_match(
         '#<div\b[^>]*\bclass=["\'][^"\']*\bvcs-extra-links\b[^"\']*["\'][^>]*>[\s\S]*?</div>#i',
         $content,
@@ -240,8 +240,8 @@ HTML;
       <figcaption>支付宝</figcaption>
     </figure>
     <figure class="vcs-donate-code">
-      <div class="vcs-donate-qr"><img src="/assets/vcs/donate-wechat.png" alt="微信收款码" width="270" height="267" loading="lazy" decoding="async"></div>
-      <figcaption>微信支付</figcaption>
+      <div class="vcs-donate-qr"><img src="/assets/vcs/donate-wechat.png" alt="微信赞赏码" width="544" height="544" loading="lazy" decoding="async"></div>
+      <figcaption>微信赞赏码</figcaption>
     </figure>
   </div>
   <p class="vcs-donate-note">支持完全自愿，不影响任何资源的下载与使用。感谢每一位 GTA 玩家。</p>
