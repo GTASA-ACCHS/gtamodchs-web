@@ -8,59 +8,83 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>私信 — GTAmod中文组</title>
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=a54b745d">
-<link rel="stylesheet" href="css/pages.css?v=a54b745d">
-<link rel="stylesheet" href="css/handmade.css?v=a54b745d">
-<link rel="stylesheet" href="css/mobile.css?v=a54b745d">
-<link rel="stylesheet" href="css/dm.css?v=a54b745d">
+<link rel="stylesheet" href="css/base.css?v=3f5e34bd">
+<link rel="stylesheet" href="css/pages.css?v=3f5e34bd">
+<link rel="stylesheet" href="css/handmade.css?v=3f5e34bd">
+<link rel="stylesheet" href="css/mobile.css?v=3f5e34bd">
+<link rel="stylesheet" href="css/dm.css?v=3f5e34bd">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
 <body>
 <div id="site-nav"></div>
-<main class="page">
+<main class="page dm-page">
   <div class="container dm-container">
-    <div class="page-head" style="gap:16px;flex-wrap:wrap">
-      <div>
+    <div class="page-head between dm-page-head">
+      <div class="dm-page-head-main">
         <div class="crumbs"><a href="index.html">首页</a><span>/</span><span>私信</span></div>
         <h1 class="page-title">私信</h1>
+        <p class="page-desc">与站内成员一对一交流，消息仅双方可见</p>
       </div>
-      <div class="row gap-8 wrap">
-        <a class="btn btn-ghost btn-sm" href="messages.html">系统通知</a>
+      <div class="row gap-8 wrap dm-head-actions">
+        <a class="btn btn-ghost btn-sm" href="messages.html">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span>系统通知</span>
+        </a>
       </div>
     </div>
 
-    <div class="dm-shell">
+    <div class="dm-shell" id="dm-shell">
       <!-- 左侧会话列表 -->
       <aside class="dm-conv-list" aria-label="会话列表">
         <div class="dm-conv-head">
-          <input id="dm-new-input" class="input" type="search" placeholder="输入用户名发起新对话" style="width:100%;font-size:12.5px">
+          <div class="dm-search">
+            <svg class="dm-search-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="dm-new-input" class="input dm-search-input" type="search" placeholder="输入用户名，回车发起新对话" autocomplete="off" aria-label="输入用户名发起新对话">
+          </div>
+        </div>
+        <div class="dm-list-bar">
+          <span class="dm-eyebrow">最近会话</span>
+          <span class="dm-list-count" id="dm-conv-count" aria-label="会话数量">0</span>
         </div>
         <div id="dm-conv-list">
-          <div class="skeleton" style="height:56px;margin:8px"></div>
-          <div class="skeleton" style="height:56px;margin:8px"></div>
-          <div class="skeleton" style="height:56px;margin:8px"></div>
+          <div class="skeleton dm-skel-row"></div>
+          <div class="skeleton dm-skel-row"></div>
+          <div class="skeleton dm-skel-row"></div>
+        </div>
+        <div class="dm-conv-foot">
+          <span>输入完整用户名后按</span>
+          <kbd>Enter</kbd>
+          <span>发起新对话</span>
         </div>
       </aside>
 
       <!-- 右侧聊天区 -->
-      <section class="dm-chat card" id="dm-chat">
+      <section class="dm-chat" id="dm-chat" aria-label="聊天窗口">
         <div class="dm-chat-empty" id="dm-empty">
-          <div class="empty">
-            <div class="empty-ico">💬</div>
-            <div class="empty-title">选择一个对话开始聊天吧</div>
-            <div class="text-3" style="font-size:12.5px">在左侧搜索用户名发起新对话，或点击已有会话</div>
+          <div class="dm-empty">
+            <span class="dm-empty-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.4 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.8a8.4 8.4 0 0 1-.9-3.8A8.4 8.4 0 0 1 12.4 3h.4a8.4 8.4 0 0 1 8.2 8.2z"/><path d="M8.5 10.6h.01M12 10.6h.01M15.5 10.6h.01" stroke-width="2.4"/></svg>
+            </span>
+            <div class="dm-empty-title">选择一个会话开始聊天</div>
+            <div class="dm-empty-sub">在左侧搜索用户名发起新对话，或点击已有会话继续聊天</div>
           </div>
         </div>
         <div class="dm-chat-hidden" id="dm-chat-inner">
-          <div class="dm-chat-head" id="dm-chat-head">
+          <header class="dm-chat-head" id="dm-chat-head">
             <!-- 对方信息由 JS 填充 -->
-          </div>
-          <div class="dm-chat-messages" id="dm-messages"></div>
+          </header>
+          <div class="dm-chat-messages" id="dm-messages" role="log" aria-live="polite" aria-label="消息记录"></div>
           <div class="dm-chat-input">
-            <textarea id="dm-input" rows="2" placeholder="输入消息…（Ctrl/⌘+Enter 发送）" maxlength="500"></textarea>
+            <textarea id="dm-input" rows="2" placeholder="输入消息…" maxlength="500" aria-label="输入消息"></textarea>
             <div class="dm-input-bar">
-              <span class="text-3" id="dm-count">0 / 500</span>
-              <button class="btn btn-primary btn-sm" id="dm-send">发送</button>
+              <div class="dm-input-meta">
+                <span id="dm-count">0 / 500</span>
+                <span class="dm-keyhint" aria-hidden="true"><kbd>Ctrl</kbd><span>/</span><kbd>⌘</kbd><span>+</span><kbd>Enter</kbd><span>发送</span></span>
+              </div>
+              <button class="btn btn-primary btn-sm dm-send-btn" id="dm-send" type="button">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10.5 13.5"/><path d="M21 3l-6.4 18-4.1-7.5L3 9.4z"/></svg>
+                <span>发送</span>
+              </button>
             </div>
           </div>
         </div>
@@ -69,6 +93,6 @@
   </div>
 </main>
 <div id="site-footer"></div>
-<script type="module" src="js/dm.js?v=a54b745d"></script>
+<script type="module" src="js/dm.js?v=3f5e34bd"></script>
 </body>
 </html>

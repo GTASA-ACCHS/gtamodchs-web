@@ -1,5 +1,5 @@
-import { get, post, toast, escapeHtml, qs, md, sanitizeHtml } from './api.js?v=a54b745d';
-import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=a54b745d';
+import { get, post, toast, escapeHtml, qs, md, sanitizeHtml } from './api.js?v=3f5e34bd';
+import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=3f5e34bd';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('forum');
