@@ -38,7 +38,8 @@ class UploadController
     public static function image(array $p): void
     {
         require_installed();
-        $key = (string) ($p['key'] ?? '');
+        // key 来自 query string（$p 只含路由占位参数，不能从 $p 取）
+        $key = s_inp('key', 300);
 
         // 路径穿越 / 非图片前缀，一律拒绝
         if ($key === '' || str_contains($key, '..') || str_contains($key, "\0")) fail('图片地址无效', 400);
