@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-16 13:07（北京时间）
+> 最后更新：2026-12-16 19:09（北京时间）
 
 ## 1. 项目速览
 
@@ -21,6 +21,7 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
+- 本轮私信页改版（`d746d4c`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `3f5e34bd`
 - 线上静态资源版本：11:03 核验时为旧版 `29f9015b`；**部署 `75e7be1` 后应为 `3343cbfe`**，部署后请打开首页查看 `?v=` 确认
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
 - 诊断页 `check.php`、`ping.php` 目前公网可访问，会暴露环境与目录信息（待删，见待办）
@@ -29,6 +30,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `d746d4c` | 私信页视觉改版：页头说明/通知入口；左栏搜索 + 最近会话（时间、未读态、空态）；聊天气泡按天分隔、同人 10 分钟内共用头像与时间，修复历史消息头像显示问号；手机端选中会话自动定位聊天并支持返回列表，字数将满提示；仅 `dm.html` / `css/dm.css` / `js/dm.js` 行为改动，其余为指纹刷新；资源版本 `3f5e34bd` | 已推送，**待线上部署** |
 | `b7dad4b` | 帖子与资源浏览量去重：新增 `app/ViewStats.php`（`view_stats` 表，同一访客每天最多计一次，登录按账号/游客按 IP 摘要，作者本人浏览不计）；`ForumController::show`、`ResourceController::show` 命中首次才 +1；删除资源/帖子/用户时清理对应去重记录 | 已推送，**待线上部署** |
 | `a93c993` | 后台发布人选择器支持组织署名：搜索框混排用户与已认证组织，选组织后二级选择成员作为实际发布人；资源/帖子新建与编辑均写入 `org_id` 并校验组织已认证 + 发布人为成员；后台列表/帖子详情返回并展示组织信息 | 已推送，**待线上部署** |
 | `bdc8e95` | 后台内容管理发布人选择器：资源编辑/帖子编辑/新建帖子的「作者 ID」数字框改为可搜索用户名选择器（复用 `/api/admin/users`）；资源更换发布人时事务内同步双方 `resource_count`；CSS 增加 `.user-picker` | 已推送，**待线上部署** |
@@ -111,6 +113,7 @@
 - `app/controllers/VcsController.php`：VCS 页面/下载/滑块验证
 - `app/RateLimit.php`、`app/schema.sqlite.sql`、`app/schema.mysql.sql`
 - `js/publish.js`（资源发布直传）、`js/admin.js`（后台设置字段与布局，约 3250 行起是 SETTING_TABS）、`js/ui.js`（布局 + 维护跳转）
+- `dm.html` / `css/dm.css` / `js/dm.js`：站内私信页（会话列表 + 聊天气泡，接口 `dm/*` 在 `app/controllers/DmController.php`）
 - `page.php`、`maintenance.html`、`assets/vcs/*`
 - `app/Mailer.php`（socket SMTP 客户端，AUTH LOGIN，支持 SSL 465 / STARTTLS 587 / 明文 25）
 
