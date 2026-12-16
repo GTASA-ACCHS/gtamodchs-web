@@ -121,6 +121,79 @@ export function toast(message, type = 'info', ms = 3200) {
   el.addEventListener('click', kill);
 }
 
+const MENTION_RE = /@([A-Za-z0-9_\u4e00-\u9fa5]{3,20})/g;
+function isMentionBoundary(text, start, end) {
+  const prev = start > 0 ? text[start - 1] : '';
+  if (prev && /[A-Za-z0-9_.]/.test(prev)) return false;   // 邮箱等不当作提及
+  const next = end < text.length ? text[end] : '';
+  if (next && /[A-Za-z0-9_]/.test(next)) return false;
+  return true;
+}
+function mentionAnchor(name) {
+  return `<a class="mention-link" href="user.html?u=${encodeURIComponent(name)}">@${escapeHtml(name)}</a>`;
+}
+
+/** 纯文本里的 @用户名 → 可点击主页链接（已转义，防 XSS） */
+export function linkifyMentions(text) {
+  const s = String(text ?? '');
+  let out = '';
+  let last = 0;
+  let m;
+  MENTION_RE.lastIndex = 0;
+  while ((m = MENTION_RE.exec(s))) {
+    const start = m.index;
+    const end = start + m[0].length;
+    if (!isMentionBoundary(s, start, end)) continue;
+    out += escapeHtml(s.slice(last, start)) + mentionAnchor(m[1]);
+    last = end;
+  }
+  return out + escapeHtml(s.slice(last));
+}
+
+/** 已渲染 HTML（如 Markdown 正文）里的文本节点 @用户名 → 可点击主页链接，跳过链接/代码块 */
+export function linkifyMentionsHtml(html) {
+  const src = String(html ?? '');
+  if (!src.includes('@') || typeof document === 'undefined') return src;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = src;
+  const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const p = node.parentElement;
+      if (!p || p.closest('a, code, pre, script, style, textarea')) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const text = node.nodeValue || '';
+    if (!text.includes('@')) continue;
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    let m;
+    let changed = false;
+    MENTION_RE.lastIndex = 0;
+    while ((m = MENTION_RE.exec(text))) {
+      const start = m.index;
+      const end = start + m[0].length;
+      if (!isMentionBoundary(text, start, end)) continue;
+      if (start > last) frag.appendChild(document.createTextNode(text.slice(last, start)));
+      const a = document.createElement('a');
+      a.className = 'mention-link';
+      a.href = 'user.html?u=' + encodeURIComponent(m[1]);
+      a.textContent = '@' + m[1];
+      frag.appendChild(a);
+      last = end;
+      changed = true;
+    }
+    if (changed) {
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      node.parentNode.replaceChild(frag, node);
+    }
+  }
+  return tpl.innerHTML;
+}
+
 export function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',

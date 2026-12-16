@@ -198,8 +198,10 @@ function notify_mentions(string $text, array $actor, string $link, array $skipUs
     $skip[] = $actorId;
 
     try {
-        $in = implode(',', array_fill(0, count($names), '?'));
-        $rows = DB::all("SELECT id, username FROM users WHERE username IN ({$in}) AND status = 'active'", $names);
+        // 大小写不敏感匹配，SQLite/MySQL 行为一致（用户手输 @Devil / @devil 都能命中）
+        $lower = array_map(static fn($n) => mb_strtolower($n, 'UTF-8'), $names);
+        $in = implode(',', array_fill(0, count($lower), '?'));
+        $rows = DB::all("SELECT id, username FROM users WHERE LOWER(username) IN ({$in}) AND status = 'active'", $lower);
     } catch (Throwable $t) {
         app_log('mention lookup failed: ' . $t->getMessage());
         return;

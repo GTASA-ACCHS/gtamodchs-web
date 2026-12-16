@@ -356,8 +356,8 @@ class ForumController
                 }
                 $repliedOwner = (int) ($target['user_id'] ?? 0);
             }
-            // 正文里 @ 到的人；上面已经因为回复而收到通知的，不重复打扰
-            notify_mentions($content, $u, '/post.html?id=' . $id, [(int) $t['user_id'], $repliedOwner]);
+            // 正文里 @ 到的人：显式 @ 必须进「@我的」通知，即使对方是楼主/被回复者也不跳过
+            notify_mentions($content, $u, '/post.html?id=' . $id);
             DB::commit();
         } catch (Throwable $ex) {
             DB::rollback();

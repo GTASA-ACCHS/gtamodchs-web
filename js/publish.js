@@ -1,6 +1,6 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs } from './api.js?v=2e053d8a';
-import { initLayout, isStaff, icon } from './ui.js?v=2e053d8a';
-import { attachMention } from './mention.js?v=2e053d8a';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml } from './api.js?v=92384549';
+import { initLayout, isStaff, icon } from './ui.js?v=92384549';
+import { attachMention } from './mention.js?v=92384549';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');
@@ -114,7 +114,7 @@ $('#md-preview-btn').addEventListener('click', () => {
   const btn = $('#md-preview-btn');
   const show = preview.classList.contains('hidden');
   if (show) {
-    preview.innerHTML = md(input.value) || '<p class="text-3">暂无内容</p>';
+    preview.innerHTML = linkifyMentionsHtml(md(input.value)) || '<p class="text-3">暂无内容</p>';
     preview.classList.remove('hidden');
     input.classList.add('hidden');
     btn.innerHTML = `${PENCIL_ICON}<span>编辑</span>`;

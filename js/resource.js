@@ -1,6 +1,7 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl } from './api.js?v=2e053d8a';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=2e053d8a';
-import { slideVerify } from './slide-verify.js?v=2e053d8a';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml } from './api.js?v=92384549';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=92384549';
+import { slideVerify } from './slide-verify.js?v=92384549';
+import { attachMention } from './mention.js?v=92384549';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -13,6 +14,7 @@ if (!id) {
 
 let data = null;
 let myRating = 0;
+let commentMention = null;
 
 try {
   data = await get('/api/resources/' + id);
@@ -60,7 +62,7 @@ function render(d) {
       <div class="stack gap-24" style="min-width:0">
         <div class="card card-pad">
           <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>资源说明</div>
-          <div class="md-body">${md(r.content || r.summary || '作者还没有填写详细说明。')}</div>
+          <div class="md-body">${linkifyMentionsHtml(md(r.content || r.summary || '作者还没有填写详细说明。'))}</div>
         </div>
 
         <div class="card card-pad" id="comments-card">
@@ -284,7 +286,7 @@ function renderComments(list) {
           ${c.rating ? `<span style="color:var(--text-amber);display:inline-flex;align-items:center;gap:3px">${icon('star', 13)} ${c.rating}</span>` : ''}
           <span class="comment-time">${timeAgo(c.createdAt)}</span>
         </div>
-        <div class="comment-body" style="white-space:pre-wrap">${escapeHtml(c.content)}</div>
+        <div class="comment-body" style="white-space:pre-wrap">${linkifyMentions(c.content)}</div>
         <div class="comment-actions">
           ${(me && (c.mine || isStaff(me))) ? `<button data-del="${c.id}">删除</button>` : ''}
         </div>
@@ -304,6 +306,8 @@ function renderComments(list) {
 
 function bindCommentForm() {
   const host = $('#comment-form-wrap');
+  commentMention?.destroy();
+  commentMention = null;
   if (!me) {
     host.innerHTML = `<div class="card" style="padding:16px;margin:14px 0;background:rgba(255,255,255,.03)">
       <span class="text-2" style="font-size:13px">登录后可以发表评论与评分 · </span>
@@ -322,12 +326,14 @@ function bindCommentForm() {
           ${[1, 2, 3, 4, 5].map((i) => `<span data-v="${i}">${icon('star', 18).replace('<svg', '<svg fill="none"')}</span>`).join('')}
         </div>
       </div>
-      <textarea class="textarea" id="comment-text" rows="3" placeholder="说说你的使用体验，对他人很有帮助…"></textarea>
+      <textarea class="textarea" id="comment-text" rows="3" placeholder="说说你的使用体验，支持 @ 提及用户…"></textarea>
       <div class="row between mt-12">
         <span class="text-3" style="font-size:11.5px">请友善表达，禁止垃圾内容</span>
         <button class="btn btn-primary btn-sm" id="comment-submit">发表评论</button>
       </div>
     </div>`;
+
+  commentMention = attachMention($('#comment-text'));
 
   const box = $('#rating-input');
   box.querySelectorAll('span').forEach((s) => {

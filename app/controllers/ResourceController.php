@@ -795,8 +795,8 @@ class ResourceController
         if ((int) $r['user_id'] !== (int) $u['id']) {
             notify((int) $r['user_id'], 'comment', '你的资源收到新评论', $u['username'] . '：' . mb_substr($content, 0, 40, 'UTF-8'), '/resource.html?id=' . $id, (int) $u['id']);
         }
-        // 评论区里 @ 到的人；资源作者已经收到评论通知，不重复打扰
-        notify_mentions($content, $u, '/resource.html?id=' . $id, [(int) $r['user_id']]);
+        // 评论区里 @ 到的人：显式 @ 必须进「@我的」通知，即使对方是资源作者也不跳过
+        notify_mentions($content, $u, '/resource.html?id=' . $id);
 
         json_out([
             'id'        => $cid,

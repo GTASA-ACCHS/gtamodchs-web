@@ -1,6 +1,6 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf } from './api.js?v=2e053d8a';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=2e053d8a';
-import { attachMention } from './mention.js?v=2e053d8a';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml } from './api.js?v=92384549';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=92384549';
+import { attachMention } from './mention.js?v=92384549';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -61,7 +61,7 @@ function render(d) {
           </div>
 
           <div class="divider"></div>
-          <div class="md-body">${md(t.content)}</div>
+          <div class="md-body">${linkifyMentionsHtml(md(t.content))}</div>
 
           <div class="divider"></div>
           <div class="rf-actions">
@@ -187,9 +187,9 @@ function renderReplies(list, topic) {
         ${quoted ? `
         <div class="rf-quote">
           ${icon('quote', 12)}
-          <span class="q"><b>@${escapeHtml(quoted.user.username)}：</b>${escapeHtml(quoted.content.slice(0, 120))}</span>
+          <span class="q"><a class="mention-link" href="user.html?u=${encodeURIComponent(quoted.user.username)}"><b>@${escapeHtml(quoted.user.username)}</b></a>：${linkifyMentions(quoted.content.slice(0, 120))}</span>
         </div>` : ''}
-        <div class="rf-reply-content">${escapeHtml(r.content)}</div>
+        <div class="rf-reply-content">${linkifyMentions(r.content)}</div>
         <div class="rf-reply-actions">
           <button class="rf-mini like-reply ${r.liked ? 'is-on' : ''}" data-rid="${r.id}" title="点赞">
             ${icon('heart', 12)} <span>${r.likes}</span>
@@ -325,7 +325,7 @@ function bindReplyForm(t) {
       <span>以 <b>${escapeHtml(me.username)}</b> 的身份回复</span>
     </div>
     <div class="editor-shell">
-      <textarea class="textarea" id="reply-content" rows="4" placeholder="友善讨论，理性表达。支持换行，Ctrl+Enter 快速发送…"></textarea>
+      <textarea class="textarea" id="reply-content" rows="4" placeholder="友善讨论，支持 @ 提及用户、换行、Ctrl+Enter 快速发送…"></textarea>
     </div>
     <div class="rf-replybox-foot">
       <span class="hint">${icon('info', 12)} 回复可获得 +2 积分</span>

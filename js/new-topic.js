@@ -1,6 +1,6 @@
-import { get, post, toast, escapeHtml, qs, md, sanitizeHtml } from './api.js?v=2e053d8a';
-import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=2e053d8a';
-import { attachMention } from './mention.js?v=2e053d8a';
+import { get, post, toast, escapeHtml, qs, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=92384549';
+import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=92384549';
+import { attachMention } from './mention.js?v=92384549';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('forum');
@@ -67,7 +67,7 @@ document.querySelectorAll('[data-md]').forEach((b) => b.addEventListener('click'
 }));
 
 function renderPreview() {
-  $('#preview').innerHTML = md(contentInput.value.trim() || '');
+  $('#preview').innerHTML = linkifyMentionsHtml(md(contentInput.value.trim() || ''));
 }
 $('#tab-write').addEventListener('click', () => {
   $('#tab-write').classList.add('is-active');

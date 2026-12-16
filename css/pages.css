@@ -1881,6 +1881,9 @@
 .mention-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
 .mention-role { flex:none; font-size:10.5px; color:var(--text-3); border:1px solid var(--border); border-radius:999px; padding:1px 6px; }
 .mention-empty { padding:10px 8px; font-size:12px; color:var(--text-3); text-align:center; }
+.mention-menu { z-index: 3000; }
+.mention-link { color:var(--text-brand, var(--brand)); font-weight:600; text-decoration:none; border-radius:4px; }
+.mention-link:hover { text-decoration:underline; }
 
 /* ===== 草稿恢复提示 ===== */
 .draft-note { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; padding:8px 12px; border:1px dashed var(--border-strong); border-radius:10px; background:var(--surface-2); font-size:12px; color:var(--text-2); }
