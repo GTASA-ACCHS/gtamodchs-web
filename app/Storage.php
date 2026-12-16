@@ -73,6 +73,25 @@ class Storage
         return implode('/', $parts);
     }
 
+    /**
+     * 图片专用对象键：images/年-月/随机名.ext
+     * 图片不带资源前缀（files/），确保 /api/image 与封面校验的 images/ 前缀规则一致
+     */
+    public static function makeImageKey(string $ext = ''): string
+    {
+        $name = bin2hex(random_bytes(12)) . ($ext !== '' ? '.' . strtolower($ext) : '');
+        return 'images/' . date('Y-m') . '/' . $name;
+    }
+
+    /** 是否为图片对象键：images/...（兼容历史误带前缀的 {prefix}/images/...） */
+    public static function isImageKey(string $key): bool
+    {
+        $key = ltrim(trim($key), '/');
+        if (str_starts_with($key, 'images/')) return true;
+        $prefix = trim((string) (self::config()['prefix'] ?? ''), '/');
+        return $prefix !== '' && str_starts_with($key, $prefix . '/images/');
+    }
+
     /** 浏览器上传用的预签名 PUT 地址 */
     public static function presignPut(string $key, int $ttl = 0): string
     {
@@ -306,6 +325,7 @@ class Storage
     {
         if ($path === '' || !self::isRemote()) return false;
         if (str_contains($path, '..')) return false;
+        if (self::isImageKey($path)) return true;
         $prefix = trim(self::config()['prefix'], '/');
         return $prefix === '' || str_starts_with($path, $prefix . '/');
     }

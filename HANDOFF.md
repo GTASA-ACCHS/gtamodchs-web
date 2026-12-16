@@ -31,6 +31,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `5974ef8` | 修复发布页封面/横幅/Markdown 配图上传失败与预览裂图：`Storage::makeKey($ext,'images')` 会带 `files/` 前缀导致 key 为 `files/images/...`，被 `/api/image` 与封面格式校验拒绝；新增 `Storage::makeImageKey()` 固定生成 `images/年-月/随机名.ext`，`Storage::isImageKey()` 兼容历史 `{prefix}/images/` 键；`UploadController::imageUrl()` 去掉 rawurlencode（`apiUrl()` 会再编码一次导致双重编码裂图）；`Storage::isRemoteKey()` 识别图片键便于远程删除 | 已推送，**待线上部署** |
 | `36ae7e8` | 批次 A：发帖/回复草稿自动保存（`new-topic.js`/`post.js`，按账号/主题分键存 `localStorage`，7 天过期，恢复提示与清空、发布/回复成功清除）；`@` 提及自动补全（新增 `js/mention.js`，光标镜像定位 + 防抖 + 缓存 + 键盘↑↓/Enter/Tab/Esc + IME 处理；新增 `GET users/search` 登录接口，限频 60/分、最多 8 条、排除自己，复用 LIKE 转义）；`css/pages.css` 增加 `.mention-menu`/`.draft-note`；资源版本 `88f4d166` | 已推送，**待线上部署** |
 | `96dae04` | 优化批次 8/9：`helpers.php` 新增 `json_cache_out()`（ETag + Cache-Control + If-None-Match 返回 304）；`site/meta` 30s、`site/announcements` 60s、`site/overview` 30s、`site/leaderboard` 60s 公开缓存，维护模式返回 `no-store`；`bootstrap.php` 新增 `ensure_db_indexes()`（`settings.db.indexes_v1` 一次性迁移，补 `topics(board_id,status)`/`topics(user_id,status)`/`replies(topic_id,floor)`/`resource_comments(resource_id,status,created_at)`/`resources(status,created_at)`/`resources(status,category_id)`/`downloads(user_id,resource_id)` 索引）；`schema.mysql.sql`、`schema.sqlite.sql` 同步补索引 | 已推送，**待线上部署** |
 | `266aae2` | 组织账号支持关注/私信：新增 `app/Accounts.php` 统一账号抽象（`user`/`org`、`u:<id>`/`o:<id>`、`org:slug` 引用、`available`、`controlledBy`）；`org_follows` 表与 `Orgs::follow/unfollow/isFollowing/followerCount/followerList`；`messages` 加 `sender_type/receiver_type/actor_id` 迁移，`DmController` 重写支持 `as=org:slug` 身份（owner/admin 校验）、组织收件、未读合并、`accountRef` 会话去重、`searchAccounts` 混合搜索（个人 + active 组织）；新增接口 `orgs/{slug}/follow`、`orgs/{slug}/followers`、`dm/search`、`dm/accounts`（保留旧 `dm/users`）；未读 `auth/me` 合并管理中组织；`js/dm.js` 组织会话/身份切换/搜索混排高亮、`js/org.js` 关注按钮与私信入口、`js/user.js` 关注/粉丝列表支持组织项；`私信与关注双账号验证说明.md` | 已推送，**待线上部署**（含自动建表/加列迁移） |
@@ -78,6 +79,11 @@
 - 前端跳转：`js/ui.js` `initLayout()`（约 868 行）：`site/meta` 返回维护开启且 `!isStaff(me)` → `location.replace('maintenance.html')`
 - 后台设置项在 `js/admin.js` 的「进阶」tab：`maintenance.enabled` / `maintenance.message`
 - 默认文案与旧库迁移在 `app/Settings.php`（旧默认「站点正在升级维护，预计很快恢复。」会被当成未自定义替换为新测试公告）
+
+### 图片对象键与签名地址（坑）
+- 图片键必须是 `images/...`，**不能**用 `Storage::makeKey($ext,'images')`（会拼上 `storage.prefix` 变成 `files/images/...`）；要用 `Storage::makeImageKey($ext)`
+- `imageUrl()` 传给 `apiUrl()` 的 query 值必须是未编码原始 key；`apiUrl()` 内部统一 `rawurlencode`，预先编码会双重编码导致 `/api/image` 404/403、图片裂图
+- `/api/image` 只放行 `Storage::isImageKey()`（`images/` 或历史 `{prefix}/images/`）；`Storage::isRemoteKey()` 已包含图片键
 
 ### 发帖草稿与 @ 提及（前端）
 - 草稿键：`nebula.draft.topic.<username>`（标题/正文/板块/组织，发布成功清空）、`nebula.draft.reply.<topicId>.<username>`（发送成功清空）；7 天过期，恢复时在表单顶部显示提示与「清空草稿」

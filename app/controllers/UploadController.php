@@ -21,11 +21,12 @@ class UploadController
         if ($key === '') return '';
         if (preg_match('#^https?://#i', $key)) return $key; // 外链图片原样放行
         // 对象存储下 images/ 前缀的图片走实时签名接口（私有桶无法直接 <img> 访问）
-        if (Storage::isRemote() && str_starts_with($key, 'images/')) {
-            return apiUrl('/api/image?key=' . rawurlencode($key));
+        // 注意：apiUrl() 内部会 rawurlencode，这里传原始 key，不要再编码一次
+        if (Storage::isRemote() && Storage::isImageKey($key)) {
+            return apiUrl('/api/image?key=' . $key);
         }
         if (Storage::isRemoteKey($key)) {
-            return apiUrl('/api/image?key=' . rawurlencode($key));
+            return apiUrl('/api/image?key=' . $key);
         }
         return 'uploads/' . ltrim($key, '/');
     }
@@ -42,7 +43,7 @@ class UploadController
         // 路径穿越 / 非图片前缀，一律拒绝
         if ($key === '' || str_contains($key, '..') || str_contains($key, "\0")) fail('图片地址无效', 400);
         if (!Storage::isRemote()) fail('当前非对象存储模式', 404);
-        if (!str_starts_with($key, 'images/')) fail('只允许访问 images/ 下的图片', 403);
+        if (!Storage::isImageKey($key)) fail('只允许访问 images/ 下的图片', 403);
 
         $url = Storage::downloadUrl($key, 600);
         header('Cache-Control: no-store');
@@ -90,7 +91,7 @@ class UploadController
 
         // 图片统一放 images/ 前缀，与付费资源文件隔离，便于签名接口单独放行
         $key = $scope === 'image'
-            ? Storage::makeKey($ext, 'images')
+            ? Storage::makeImageKey($ext)
             : Storage::makeKey($ext);
         $cfg = Storage::config();
 
