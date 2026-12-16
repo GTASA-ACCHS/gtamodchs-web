@@ -79,11 +79,19 @@ class VcsController
         json_out(['ok' => true, 'item' => $item]);
     }
 
-    /** 只删后台记录，不删 COS 上的对象，避免误删不可恢复 */
+    /** 同步删除后台记录与 R2/本地存储的对象文件 */
     public static function adminDestroy(array $p): void
     {
         require_admin();
         $id = (int) ($p['id'] ?? 0);
+        $item = VcsPackages::find($id);
+        if ($item) {
+            $key = trim((string) ($item['object_key'] ?? ''));
+            if ($key !== '') {
+                // 先删存储上的对象，失败静默吞掉（网络波动或对象已不存在都不应阻断 DB 删除）
+                Storage::deleteByPath($key);
+            }
+        }
         VcsPackages::destroy($id);
         DownloadStats::purge('vcs', $id);
         audit_log('vcs.delete', 'vcs:' . $id);
