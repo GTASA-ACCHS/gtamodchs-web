@@ -36,5 +36,7 @@ Thumbs.db
 /.vscode/
 /.idea/
 *.swp
-/.trae
+# Trae：只把项目规则入库，其他本地配置忽略
+/.trae/*
+!/.trae/rules/
 /.workbuddy
