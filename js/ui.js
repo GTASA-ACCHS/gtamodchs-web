@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=e0b544cc';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=adea21b3';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=e0b544cc').catch((e) => {
+    themeModPromise = import('./theme.js?v=adea21b3').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -966,7 +966,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=e0b544cc')
+    import('./mode-toggle.js?v=adea21b3')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1060,7 +1060,8 @@ function renderActions(me) {
   if (host) {
     host.innerHTML = `
       <a class="points-chip" href="user.html#points" title="我的积分">${icon('sparkle', 14)} <span id="nav-points">${fmtNum(me.points)}</span></a>
-      <a class="icon-btn" href="messages.html" title="消息中心" id="nav-bell">${icon('bell', 18)}<span class="dot hidden" id="nav-bell-dot"></span></a>
+      <a class="icon-btn nav-bell" href="messages.html" title="消息中心" id="nav-bell" aria-label="消息中心"><span class="icon-btn-ico nav-bell-ico" aria-hidden="true">${icon('bell', 18)}<span class="dot hidden" id="nav-bell-dot"></span></span></a>
+      <a class="icon-btn nav-dm" href="dm.html" title="私信" id="nav-dm" aria-label="私信"><span class="icon-btn-ico nav-dm-ico" aria-hidden="true">${icon('chat', 18)}<span class="dot hidden" id="nav-dm-dot"></span></span></a>
       <div class="user-menu">
         <button class="user-menu-btn" id="user-menu-btn">
           ${avatarHtml(me, 'sm')}
@@ -1104,10 +1105,70 @@ function renderActions(me) {
     });
   }
 
-  // 未读通知
-  api('/api/auth/me').then((d) => {
-    if (d.unread > 0) document.getElementById('nav-bell-dot')?.classList.remove('hidden');
-  }).catch(() => {});
+  // 未读红点：通知显示在铃铛、私信单独显示在私信图标，均由 setNavUnread / setNavDmUnread / refreshNavUnread 维护
+  refreshNavUnread();
+  watchNavUnread();
+}
+
+const NAV_UNREAD_POLL_MS = 15000;
+let navUnreadSeq = 0;
+let navUnreadTimer = null;
+let navUnreadWatching = false;
+
+/** 更新单个导航图标红点：count 为 0 时隐藏，>0 时显示并同步无障碍标签 */
+function setNavDot(dotId, linkId, count, name, unit) {
+  const n = Math.max(0, Number(count) || 0);
+  const dot = document.getElementById(dotId);
+  const link = document.getElementById(linkId);
+  if (dot) {
+    dot.classList.toggle('hidden', n <= 0);
+    if (n > 0) dot.setAttribute('aria-label', `${n} 条未读${unit}`);
+    else dot.removeAttribute('aria-label');
+  }
+  if (link) {
+    const label = n > 0 ? `${name}（${n} 条未读${unit}）` : name;
+    link.setAttribute('title', label);
+    link.setAttribute('aria-label', label);
+  }
+  return n;
+}
+
+/** 通知红点（消息中心铃铛）：只统计系统通知等，不含私信 */
+export function setNavUnread(count) {
+  return setNavDot('nav-bell-dot', 'nav-bell', count, '消息中心', '通知');
+}
+
+/** 私信红点：独立显示在私信图标上（个人 + 管理中的组织私信未读） */
+export function setNavDmUnread(count) {
+  return setNavDot('nav-dm-dot', 'nav-dm', count, '私信', '');
+}
+
+/** 重新读取 auth/me：unread=系统通知未读，dmUnread=私信未读，分别更新两个图标；序号丢弃过期响应 */
+export async function refreshNavUnread() {
+  if (!document.getElementById('nav-bell-dot') && !document.getElementById('nav-dm-dot')) return null;
+  const seq = ++navUnreadSeq;
+  try {
+    const d = await api('/api/auth/me');
+    if (seq !== navUnreadSeq) return null;
+    const unread = setNavUnread(d && d.unread);
+    const dmUnread = setNavDmUnread(d && d.dmUnread);
+    return { unread, dmUnread };
+  } catch (e) {
+    return null;
+  }
+}
+
+/** 任意页面收到新通知/私信或别处标已读后，回前台 / 定时同步一次红点 */
+function watchNavUnread() {
+  if (navUnreadWatching) return;
+  navUnreadWatching = true;
+  navUnreadTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') refreshNavUnread();
+  }, NAV_UNREAD_POLL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshNavUnread();
+  });
+  window.addEventListener('focus', () => refreshNavUnread());
 }
 
 /* ---------------- 通用组件 ---------------- */

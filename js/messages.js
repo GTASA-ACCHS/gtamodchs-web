@@ -1,5 +1,5 @@
-import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=e0b544cc';
-import { initLayout, pagination, icon, userAvatarLink, siteName } from './ui.js?v=e0b544cc';
+import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=adea21b3';
+import { initLayout, pagination, icon, userAvatarLink, siteName, refreshNavUnread } from './ui.js?v=adea21b3';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -171,7 +171,7 @@ $('#msg-list').addEventListener('click', async (e) => {
     row.querySelector('.msg-unread-dot')?.remove();
     item.read = true;
     // 先等写入完成再跳转，避免页面切走把请求丢掉
-    await post('/api/users/me/messages/read', { id }).then((d) => applyUnread(d.unread)).catch(() => {});
+    await post('/api/users/me/messages/read', { id }).then(async (d) => { applyUnread(d.unread); await refreshNavUnread(); }).catch(() => {});
   }
   if (item?.link) location.href = item.link;
 });
@@ -192,6 +192,7 @@ $('#msg-read-all').addEventListener('click', async () => {
   try {
     const d = await post('/api/users/me/messages/read', {});
     applyUnread(d.unread);
+    await refreshNavUnread();
     toast('已全部标为已读', 'success');
     state.page = 1;
     load();
@@ -202,6 +203,7 @@ $('#msg-box-read').addEventListener('click', async () => {
   try {
     const d = await post('/api/users/me/messages/read', { box: state.box });
     applyUnread(d.unread);
+    await refreshNavUnread();
     toast('本栏已全部标为已读', 'success');
     state.page = 1;
     load();

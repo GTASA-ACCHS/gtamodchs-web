@@ -75,11 +75,13 @@ class AuthController
         if (!$u) json_out(['user' => null]);
 
         $uid = (int) $u['id'];
+        // 通知未读（铃铛）与私信未读（私信图标）分开统计，私信不再合并进通知红点
         $unread = (int) DB::val('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0', [$uid]);
-        // 私信未读合并到总未读红点（个人收件 + 自己管理的组织收件）
+        $dmUnread = 0;
         try {
             if (class_exists('DmController')) {
-                $unread += DmController::unreadForUser($uid);
+                // 私信：个人收件 + 自己任负责人/管理员且 active 的组织收件
+                $dmUnread = DmController::unreadForUser($uid);
             }
         } catch (Throwable $e) {}
         $checked = (bool) DB::val('SELECT 1 FROM checkins WHERE user_id = ? AND day = ?', [$uid, today_str()]);
@@ -89,6 +91,7 @@ class AuthController
         json_out([
             'user'          => public_user($u),
             'unread'        => $unread,
+            'dmUnread'      => $dmUnread,
             'checkedIn'     => $checked,
             'favCount'      => $favCount,
             'downloadCount' => $downloads,

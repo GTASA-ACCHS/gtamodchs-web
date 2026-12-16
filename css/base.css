@@ -253,6 +253,7 @@ button { cursor: pointer; }
   transition: background .18s, color .18s, border-color .18s;
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+.icon-btn-ico { position: relative; display: grid; place-items: center; line-height: 0; }
 
 /* 日间 / 夜间切换 */
 .mode-toggle-btn {
@@ -273,6 +274,11 @@ button { cursor: pointer; }
   width: 7px; height: 7px; border-radius: 50%;
   background: var(--red);
   box-shadow: 0 0 0 2px var(--bg);
+}
+/* 红点锚定在各自图标容器上：不同按钮尺寸 / 窄屏下都贴住图标右上角，不随按钮或相邻图标偏移 */
+.icon-btn-ico .dot {
+  top: -1px; right: -1px;
+  pointer-events: none;
 }
 
 .points-chip {

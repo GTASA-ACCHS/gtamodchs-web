@@ -1,7 +1,7 @@
-import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=e0b544cc';
-import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog } from './ui.js?v=e0b544cc';
-import { openReportDialog } from './report.js?v=e0b544cc';
-import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=e0b544cc';
+import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=adea21b3';
+import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=adea21b3';
+import { openReportDialog } from './report.js?v=adea21b3';
+import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=adea21b3';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -744,6 +744,21 @@ async function trySearchSubmit() {
 
 /* ============= 打开 / 加载对话 ============= */
 
+let readSyncSeq = 0;
+
+/** 把当前会话标为已读，等写入成功后再同步左侧未读与私信红点，避免红点读到旧值或永不隐藏 */
+async function syncActiveRead() {
+  const withRef = state.active;
+  if (!withRef) return;
+  const seq = ++readSyncSeq;
+  try {
+    await post('/api/dm/read', withAsBody({ with: withRef }));
+  } catch (e) { /* 标已读失败不阻塞聊天 */ }
+  if (seq !== readSyncSeq) return;
+  await loadConversations();
+  await refreshNavUnread();
+}
+
 async function openConversation(ref) {
   const targetRef = String(ref || '').trim();
   if (!targetRef) return;
@@ -783,12 +798,8 @@ async function openConversation(ref) {
     syncComposerState();
     renderList();
 
-    // 打开后把对方发的未读全部标为已读
-    post('/api/dm/read', withAsBody({ with: state.active })).catch(() => {});
-    // 刷新左侧未读数
-    loadConversations();
-    // 顶部红点更新
-    refreshNavUnread();
+    // 打开后把对方发的未读全部标为已读；写入完成后同步左侧未读与私信红点
+    syncActiveRead();
     // 启动轮询
     startPolling();
     if (hadActive && isMobile()) focusChat();
@@ -1184,6 +1195,7 @@ function startPolling() {
         }
       }
       const blockChanged = oldBlocked !== info.blocked || oldBlockedByOther !== info.blockedByOther;
+      let needRead = false;
       if (changed || blockChanged) {
         state.messages = merged;
         if (!info.list.length) state.hasMoreOlder = false;
@@ -1194,29 +1206,21 @@ function startPolling() {
           syncComposerState();
         }
         renderMessages();
-        if (info.list.length) {
-          post('/api/dm/read', withAsBody({ with: state.active })).catch(() => {});
-        }
+        if (info.list.length) needRead = true;
       }
-      loadConversations();
-      refreshNavUnread();
+      if (needRead && state.active === activeAtRequest) {
+        try {
+          await post('/api/dm/read', withAsBody({ with: state.active }));
+        } catch (e) { /* 静默 */ }
+      }
+      await loadConversations();
+      await refreshNavUnread();
     } catch (e) { /* 静默 */ }
   }, 15000);
 }
 
 function stopPolling() {
   if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
-}
-
-async function refreshNavUnread() {
-  try {
-    // 简单粗暴：重新拉 auth/me 拿 unread（合并后的：个人 + 管理的组织）
-    const d = await get('/api/auth/me');
-    if ((d.unread || 0) > 0) {
-      const dot = document.getElementById('nav-bell-dot');
-      dot?.classList.remove('hidden');
-    }
-  } catch (e) {}
 }
 
 /* ============= 输入计数 ============= */

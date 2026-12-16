@@ -1,5 +1,5 @@
-import { get, post, escapeHtml, timeAgo, toast } from './api.js?v=e0b544cc';
-import { initLayout, pagination, icon } from './ui.js?v=e0b544cc';
+import { get, post, escapeHtml, timeAgo, toast } from './api.js?v=adea21b3';
+import { initLayout, pagination, icon, refreshNavUnread } from './ui.js?v=adea21b3';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -34,6 +34,7 @@ async function load() {
       if (!item.read) {
         await post('/api/users/me/notifications/read', { id }).catch(() => {});
         el.classList.remove('unread');
+        await refreshNavUnread();
       }
       if (item.link) location.href = item.link;
     }));
@@ -46,6 +47,7 @@ async function load() {
 
 $('#read-all').addEventListener('click', async () => {
   await post('/api/users/me/notifications/read', {}).catch(() => {});
+  await refreshNavUnread();
   toast('已全部标为已读', 'success');
   load();
 });

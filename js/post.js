@@ -1,8 +1,8 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=e0b544cc';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=e0b544cc';
-import { attachMention } from './mention.js?v=e0b544cc';
-import { openReportDialog } from './report.js?v=e0b544cc';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=e0b544cc';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=adea21b3';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=adea21b3';
+import { attachMention } from './mention.js?v=adea21b3';
+import { openReportDialog } from './report.js?v=adea21b3';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=adea21b3';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
