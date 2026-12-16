@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-16 22:55（北京时间）
+> 最后更新：2026-12-16 23:00（北京时间）
 
 ## 1. 项目速览
 
@@ -13,21 +13,22 @@
 - 部署方式：本地 `git push` → 后台点「立即部署」（`deploy.php` 从 GitHub 拉取）。部署会自动跑 `app/AssetStamp.php` 更新所有 css/js 引用的 `?v=` 资源指纹；上线后建议清一次 CDN 缓存
 - 本地没有 PHP CLI（改完 PHP 只能靠线上验证或人工审查）；JS 语法检查：`node --input-type=module --check < js/xxx.js`
 
-## 2. 当前线上状态（2026-12-16 11:35）
+## 2. 当前线上状态（2026-12-16 23:00）
 
-- **主站处于维护模式（测试公告）**：`maintenance.enabled=1`，文案「主站正在内部测试，暂不对外开放，敬请期待。」（12-16 11:27 通过 `api.php?p=site/meta` 验证）。
+- **主站仍处于维护模式（测试公告）**：`maintenance.enabled=1`，文案「主站正在内部测试，暂不对外开放，敬请期待。」（12-16 22:56 通过 `api.php?p=site/meta` 复核仍为开启）。
   - 普通访客访问主站会跳转到 `maintenance.html`；admin / moderator 登录后放行
   - VCS 路由（`vcs/*`）和 VCS 子站**不受维护模式影响**
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）、组织账号关注/私信统一（`266aae2`）、发帖草稿与 @ 提及补全（`36ae7e8`）、@ 提及修复（`b10e190`）、后台资源编辑预览（`f8fdadb`）、前端统一优化 B 批（`b200ef0`）、评论区与正文 @ 修复（`ae90961`）、后台资源文件嗅探（`20cf163`）、上传扩展名白名单同步（`6ea0272`）、资源详情侧栏遮挡修复（`d8133f7`）、资源页可信度 C 批（`23d1709`）、G 批（帖子阅读体验 / 后台日志审计 / 组织深化，`5c338da`）、组织邀请成员用户名搜索（`1ffc4f0`）、D 批（内容举报与后台审核队列，`f7bcdf5`）、F 批（私信增强与私信举报，`1f10d2d`）、E 批（SEO 补强，`c82e0f5`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `16f3ecfc`
-  - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为，部署后请查 `org_follows` 是否存在及 PHP 错误日志）
-  - `5c338da`（G 批）带数据库迁移：`org_announcements` 新表（`Orgs::ensureSchema` 幂等建表 + schema 文件已同步），部署后建议在后台「组织管理」或前台组织页确认公告功能可用；组织成员新增 `editor` 编辑身份（无需改表，role 字段原为字符串）
-  - `f7bcdf5`（D 批）带数据库迁移：`reports` 新表（`ReportController::ensureSchema` 幂等建表 + schema 文件已同步，`api.php` 启动时自动建表），部署后可在后台侧栏「举报与审核」确认队列和角标正常；两张历史表 `admin_logs` / `notifications` 无结构变更
-  - `1f10d2d`（F 批）带数据库迁移：`messages` 新增 `msg_type/image_key/status/recalled_at` 列与 `dm_blocks` 新表（`DmController::ensureSchema` 自动建表 + `ALTER TABLE` 补列，schema 文件已同步）；`reports` 新增 `target_ref` 列（`ReportController::ensureSchema` 自动补列，用于私信账号举报）。部署后请打开私信页发一条消息/图片、检查 PHP 错误日志与后台「举报与审核」
-  - `c82e0f5`（E 批）无数据库迁移，但改了 `.htaccess` 与 `seo.php`：部署后请确认 Apache 支持 `.htaccess` 重写（列表页 `resources.html` / `forum.html` 走 `seo.php` 注入 meta）；主动推送需在后台 → 设置 → SEO 填写 `IndexNow Key`（8-128 位字母/数字/短横线，保存后自动提供 `/<key>.txt` 验证文件）与/或 `百度普通收录 Token`，保存后点「提交 URL 到搜索引擎」
-- 线上静态资源版本：11:03 核验时为旧版 `29f9015b`；**最新部署后应为 `16f3ecfc`**，部署后请打开首页查看 `?v=` 确认
+- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）
+  - 线上首页资源版本（12-16 22:56 核验）：**`fbc43f08`**（这是服务器部署时 `app/AssetStamp.php` 重新计算的结果，与本地 Python stamp 的 `16f3ecfc` 不同，属正常；判断是否已部署以线上脚本内容为准）
+  - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为）
+  - `5c338da`（G 批）带数据库迁移：`org_announcements` 新表（`Orgs::ensureSchema` 幂等建表 + schema 文件已同步）；组织成员新增 `editor` 编辑身份（role 字段原为字符串，无需改表）
+  - `f7bcdf5`（D 批）带数据库迁移：`reports` 新表（`ReportController::ensureSchema` 幂等建表 + schema 文件已同步，`api.php` 启动时自动建表）
+  - `1f10d2d`（F 批）带数据库迁移：`messages` 新增 `msg_type/image_key/status/recalled_at` 列与 `dm_blocks` 新表（`DmController::ensureSchema` 自动建表 + `ALTER TABLE` 补列，schema 文件已同步）；`reports` 新增 `target_ref` 列（`ReportController::ensureSchema` 自动补列，用于私信账号举报）
+  - `c82e0f5`（E 批）无数据库迁移，但依赖 `.htaccess` 重写：**12-16 22:56 线上复核发现 `/robots.txt`、`/sitemap.xml` 均为 CDN 返回的 404，`post.html?id=1` 返回静态页（无服务端注入的 canonical / ld+json），说明当前环境未生效 `.htaccess` 重写（源站大概率为 Nginx 或部署未带 `.htaccess`）**；因此 E 批的服务端列表页 meta、sitemap 修正、IndexNow 验证文件需在宝塔站点配置「伪静态」里补等价规则后才生效（见待办）。主动推送接口本身不依赖重写，但 IndexNow 验证文件依赖重写
+- 线上静态资源版本：**`fbc43f08`**（部署时服务器自动 AssetStamp；本地最后一次 stamp 为 `16f3ecfc`）
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
 - 诊断/测试文件 `check.php`、`ping.php`、`storage-test.html`、`reset-demo.php` 已从仓库删除（`a5d2074`）；部署只覆盖文件不删除旧文件，线上如仍存在需手动删除
 
@@ -35,7 +36,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
-| `c82e0f5` | E 批：**18 SEO 补强**：新增 `app/Seo.php` 统一汇总公开 URL（修正 sitemap 分类 `?category=slug` 与板块 `?board=slug`、补充 `/orgs.html`、帖子 lastmod 用 `last_reply_at`），并提供 IndexNow（Key 校验 + `/<key>.txt` 验证文件路由）与百度普通收录推送；`seo.php` 列表页服务端 meta：资源库/论坛及分类/板块/标签页独立标题描述与 canonical，搜索 `?q=` 输出 `noindex,follow`，分页第 1 页 canonical 去 page 参数、第 2+ 页自指并输出 `rel=prev/next`，首页 canonical 指向根路径；详情页 JSON-LD 补全：帖子（DiscussionForumPosting + 评论数/浏览数/板块 + BreadcrumbList）、资源（DigitalDocument + 封面/版本/许可/关键词 + BreadcrumbList）、组织（Organization + logo/成立时间 + BreadcrumbList）、首页 WebSite+SearchAction；head 补 `og:site_name` 与 twitter 标签、默认分享图 `gta-logo.png`；`.htaccess` 增加列表页重写与 IndexNow 验证文件重写；`SettingsController::seoPush` + `POST admin/seo/push`，后台 SEO 设置新增 `seo.indexnow_key`/`seo.baidu_token` 与推送按钮；`js/ui.js` 新增 `applyPageMeta`，帖子/资源/组织页渲染后同步 description/og/twitter/canonical；资源版本 `16f3ecfc` | 已推送，**待线上部署** |
+| `c82e0f5` | E 批：**18 SEO 补强**（已部署，线上资源版本 `fbc43f08`；**服务端重写未生效，待补 Nginx 规则**）：新增 `app/Seo.php` 统一汇总公开 URL（修正 sitemap 分类 `?category=slug` 与板块 `?board=slug`、补充 `/orgs.html`、帖子 lastmod 用 `last_reply_at`），并提供 IndexNow（Key 校验 + `/<key>.txt` 验证文件路由）与百度普通收录推送；`seo.php` 列表页服务端 meta：资源库/论坛及分类/板块/标签页独立标题描述与 canonical，搜索 `?q=` 输出 `noindex,follow`，分页第 1 页 canonical 去 page 参数、第 2+ 页自指并输出 `rel=prev/next`，首页 canonical 指向根路径；详情页 JSON-LD 补全：帖子（DiscussionForumPosting + 评论数/浏览数/板块 + BreadcrumbList）、资源（DigitalDocument + 封面/版本/许可/关键词 + BreadcrumbList）、组织（Organization + logo/成立时间 + BreadcrumbList）、首页 WebSite+SearchAction；head 补 `og:site_name` 与 twitter 标签、默认分享图 `gta-logo.png`；`.htaccess` 增加列表页重写与 IndexNow 验证文件重写；`SettingsController::seoPush` + `POST admin/seo/push`，后台 SEO 设置新增 `seo.indexnow_key`/`seo.baidu_token` 与推送按钮；`js/ui.js` 新增 `applyPageMeta`，帖子/资源/组织页渲染后同步 description/og/twitter/canonical；资源版本 `16f3ecfc` | 已推送，**待线上部署** |
 | `1f10d2d` | F 批：**16 私信增强 + 私信举报**：`messages` 新增 `msg_type/image_key/status/recalled_at` 与 `dm_blocks` 表（幂等建表+补列，schema 同步）；`DmController::send` 支持文字/图片（图片仅限 `images/` 上传键）与双向拉黑校验；`history` 返回最新 50 条 + `hasMore`/`before` 向上翻页及 `blocked/blockedByOther`；新增 `POST dm/recall`（2 分钟内撤回自己的消息，超时/非本人拦截）、`POST dm/block`、`POST dm/unblock`；`formatMessage` 输出 `msgType/imageUrl/status/recallable`，撤回/隐藏消息不返回正文；`ReportController` 扩展 `dm_message`（仅对话参与方且非本人消息，可忽略/隐藏/删除）与 `dm_account`（保存 `target_ref`，后台展示最近 5 条对话摘要，可忽略/警告账号并通知）、同目标待处理举报一并结案；后台举报页支持私信类型与警告按钮；`dm.html/js/css` 新增图片发送按钮与图片气泡、消息悬停撤回/举报操作、加载更早消息、拉黑/取消拉黑与提示条、已撤回/已违规隐藏占位；资源版本 `6d46746b` | 已推送，**待线上部署** |
 | `f7bcdf5` | D 批：**17 举报 + 审核队列**：`reports` 新表（幂等建表 + schema 同步）；`ReportController` 提供 `POST reports`（登录提交，预设理由 spam/illegal/porn/abuse/piracy/other + 补充说明、目标存在与可见性校验、不能举报自己、同对象同举报人仅一条待处理、30 次/小时限频）、`GET admin/reports`（状态/类型筛选、目标快照批量查询、各状态计数）、`POST admin/reports/{id}/handle`（ignore/hide/delete，同内容多条待处理举报一并结案，可填处理说明并通知作者/举报人）；前台帖子/回复/资源/资源评论新增举报入口共用 `js/report.js` 弹窗；后台新增侧栏「举报与审核」（待处理/已处理/已忽略/全部 + 类型筛选、处理弹窗、待处理角标），`admin/stats` 增加 `pendingReports`；操作日志记录 `report.*`；资源版本 `addf2efb` | 已推送，**待线上部署** |
 | `1ffc4f0` | 组织邀请成员优化：新增 `GET orgs/{slug}/invite-candidates`（负责人/管理员，按用户名部分匹配 + 精确/前缀优先，限频 90/分，返回头像/用户名/角色并标注「已是成员 / 已邀请」）；`js/org.js` 邀请弹窗改为输入即搜下拉（160ms 防抖 + 请求序号防乱序 + 本地缓存、键盘 ↑↓/Enter 选择、Esc 关闭下拉），仍兼容完整用户名直接提交与唯一模糊匹配自动识别，多匹配提示从下拉选择；`css/pages.css` 新增 `.invite-user-*` 样式；资源版本 `21837a9f` | 已推送，**待线上部署** |
@@ -74,6 +75,20 @@
 更早的防刷改动（`b3f7d1e9` 一带）：资源下载限频、VCS 下载滑块拼图验证 + IP 限频、预签名 TTL 统一 600 秒、`RateLimit` 表与 `rate_limits` schema。
 
 ## 4. 待办（按优先级）
+
+0. **立即核对（12-16 23:00 线上复核发现）**：
+   - **维护模式仍开启**（`api.php?p=site/meta` 返回 `maintenance.enabled=true`，`seo.php?type=...` 返回 503，`resources.html` 等静态页可直开但业务接口 503）。若测试已结束：后台 → 设置 → 进阶 → 关闭维护模式 → 保存 → 清 CDN 缓存；如仍在测试则忽略，但需知 sitemap/robots 在维护期不可用。
+   - **`.htaccess` 重写未生效**：线上 `robots.txt` / `sitemap.xml` 404，`post.html?id=1` 拿不到服务端 meta。需要在宝塔站点 → 配置/伪静态补 Nginx 规则（等价 `.htaccess`）或确认源站为 Apache 且 `.htaccess` 已被部署覆盖，然后清 CDN：
+     - `/sitemap.xml` → `/seo.php?type=sitemap`
+     - `/robots.txt` → `/seo.php?type=robots`
+     - `/resource.html?id=N` → `/seo.php?type=render&file=resource.html&id=N`
+     - `/post.html?id=N` → `/seo.php?type=render&file=post.html&id=N`
+     - `/org.html?o=slug` → `/seo.php?type=render&file=org.html&slug=slug`
+     - `/resources.html` → `/seo.php?type=render&file=resources.html`（保留 query）
+     - `/forum.html` → `/seo.php?type=render&file=forum.html`（保留 query）
+     - `/<8-128位字母数字短横线>.txt` → `/seo.php?type=indexnow-key&k=$1`（IndexNow 用，需放在 `robots.txt` 规则之后）
+   - 若暂不方便改 Nginx，可先不做服务端 meta：前台 JS 的 `applyPageMeta` 仍会同步分享卡片；但 sitemap/robots 与爬虫不执行 JS 的收录会受限。
+   - E 批主动推送：后台 → 设置 → SEO 填 `IndexNow Key`、`百度普通收录 Token` 并保存，再点「提交 URL 到搜索引擎」（IndexNow 需先让 `/<key>.txt` 可访问）。
 
 1. **上线 4GB 改动**（`75e7be1`）：
    - 后台「立即部署」，等完成；
