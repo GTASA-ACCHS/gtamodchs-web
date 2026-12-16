@@ -1,7 +1,7 @@
-import { get, post, patch, toast, escapeHtml, qs, md, linkifyMentionsHtml, fmtDate, fmtNum } from './api.js?v=63ade74d';
-import { initLayout, icon, siteName } from './ui.js?v=63ade74d';
-import { attachMention } from './mention.js?v=63ade74d';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=63ade74d';
+import { get, post, patch, toast, escapeHtml, qs, md, linkifyMentionsHtml, fmtDate, fmtNum } from './api.js?v=f4915010';
+import { initLayout, icon, siteName } from './ui.js?v=f4915010';
+import { attachMention } from './mention.js?v=f4915010';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=f4915010';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('creator');

@@ -95,7 +95,7 @@ class UserController
             fail('请选择头像图片');
         }
         $f = $_FILES['avatar'];
-        if ($f['size'] > 3 * 1024 * 1024) fail('头像不能超过 3MB');
+        if ($f['size'] > 60 * 1024 * 1024) fail('头像不能超过 60MB');
         $ext = safe_ext($f['name']);
         if (!in_array($ext, ResourceController::IMAGE_EXT, true)) fail('头像仅支持 PNG / JPG / WEBP / GIF');
 

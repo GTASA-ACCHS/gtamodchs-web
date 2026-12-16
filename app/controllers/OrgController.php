@@ -915,7 +915,7 @@ class OrgController
             fail($field === 'cover' ? '请选择封面图片' : '请选择头像图片');
         }
         $f = $_FILES[$field];
-        $max = $field === 'cover' ? 6 * 1024 * 1024 : 3 * 1024 * 1024;
+        $max = 60 * 1024 * 1024;
         if ($f['size'] > $max) fail('图片不能超过 ' . ($max / 1024 / 1024) . 'MB');
         $ext = safe_ext($f['name']);
         if (!in_array($ext, ResourceController::IMAGE_EXT, true)) fail('仅支持 PNG / JPG / WEBP / GIF / AVIF');

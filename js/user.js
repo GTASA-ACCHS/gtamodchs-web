@@ -1,5 +1,5 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=63ade74d';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=63ade74d';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=f4915010';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=f4915010';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -461,7 +461,7 @@ function openEditModal() {
 async function uploadAvatar(e) {
   const file = e.target.files?.[0];
   if (!file) return;
-  if (file.size > 3 * 1024 * 1024) return toast('头像不能超过 3MB', 'error');
+  if (file.size > 60 * 1024 * 1024) return toast('头像不能超过 60MB', 'error');
   const fd = new FormData();
   fd.append('avatar', file);
   try {

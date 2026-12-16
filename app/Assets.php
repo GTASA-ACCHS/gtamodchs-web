@@ -38,7 +38,7 @@ class Assets
         ],
     ];
 
-    private const MAX_BYTES = 4 * 1024 * 1024;
+    private const MAX_BYTES = 60 * 1024 * 1024;
 
     public static function dir(): string
     {
@@ -100,7 +100,7 @@ class Assets
             throw new ApiError('请选择要上传的图片', 400);
         }
         if ((int) $file['size'] > self::MAX_BYTES) {
-            throw new ApiError('图片不能超过 4MB', 400);
+            throw new ApiError('图片不能超过 60MB', 400);
         }
 
         $ext = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));

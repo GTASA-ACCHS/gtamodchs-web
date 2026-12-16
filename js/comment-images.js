@@ -3,10 +3,10 @@
  * 限制：单条最多 9 张、单张 ≤10MB，格式 PNG / JPG / WebP / GIF / AVIF。
  * 对象存储模式走 /api/upload/sign 预签名直传；本地存储走 /api/upload/image。
  */
-import { post, api, escapeHtml, toast } from './api.js?v=63ade74d';
+import { post, api, escapeHtml, toast } from './api.js?v=f4915010';
 
 const MAX_COUNT = 9;
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 60 * 1024 * 1024;
 const MIME_RE = /^image\/(png|jpeg|webp|gif|avif)$/i;
 const EXT_RE = /\.(png|jpe?g|webp|gif|avif)$/i;
 const EXT_BY_MIME = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
@@ -16,7 +16,7 @@ async function uploadOne(file) {
   if (!MIME_RE.test(file.type || '') && !EXT_RE.test(file.name || '')) {
     throw new Error('仅支持 PNG / JPG / WebP / GIF / AVIF 图片');
   }
-  if (file.size > MAX_BYTES) throw new Error('单张图片不能超过 10MB');
+  if (file.size > MAX_BYTES) throw new Error('单张图片不能超过 60MB');
 
   const ext = EXT_BY_MIME[(file.type || '').toLowerCase()] || 'png';
   const filename = file.name && EXT_RE.test(file.name) ? file.name : `image.${ext}`;

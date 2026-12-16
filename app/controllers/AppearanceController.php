@@ -67,7 +67,7 @@ class AppearanceController
         if (empty($_FILES['file'])) fail('没有收到文件');
         $f = $_FILES['file'];
         if (($f['error'] ?? 0) !== UPLOAD_ERR_OK) fail('上传失败（错误码 ' . ($f['error'] ?? '?') . '）');
-        if (($f['size'] ?? 0) > 6 * 1024 * 1024) fail('背景图不要超过 6MB');
+        if (($f['size'] ?? 0) > 60 * 1024 * 1024) fail('背景图不要超过 60MB');
 
         $ext = safe_ext($f['name']);
         if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'avif'], true)) {

@@ -3,8 +3,8 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=63ade74d';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=63ade74d';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=f4915010';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=f4915010';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -199,7 +199,7 @@ async function toggleOrgFollow(btn) {
 async function uploadImage(kind, input) {
   const file = input.files?.[0];
   if (!file) return;
-  const limit = kind === 'cover' ? 6 : 3;
+  const limit = 60;
   if (file.size > limit * 1024 * 1024) return toast(`图片不能超过 ${limit}MB`, 'error');
   const fd = new FormData();
   fd.append(kind, file);
@@ -819,7 +819,7 @@ function openEditOrg() {
     const f = edFile.files?.[0];
     if (!f) return;
     if (!/^image\//.test(f.type)) { edFile.value = ''; return toast('请选择图片文件', 'error'); }
-    if (f.size > 6 * 1024 * 1024) { edFile.value = ''; return toast('头图不能超过 6MB', 'error'); }
+    if (f.size > 60 * 1024 * 1024) { edFile.value = ''; return toast('头图不能超过 60MB', 'error'); }
     revokeBlob();
     coverState.file = f;
     coverState.url = URL.createObjectURL(f);

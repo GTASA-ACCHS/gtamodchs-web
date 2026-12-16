@@ -15,7 +15,7 @@ class Backgrounds
 {
     public const DIR = 'assets/backs';
     public const UPLOAD = 'uploads/backs';
-    public const MAX_BYTES = 3 * 1024 * 1024;
+    public const MAX_BYTES = 60 * 1024 * 1024;
     public const EXT = ['png', 'jpg', 'jpeg', 'webp'];
 
     private static ?array $builtinCache = null;
@@ -429,7 +429,7 @@ class Backgrounds
             throw new ApiError('请选择要上传的图片', 400);
         }
         if ((int) $file['size'] > self::MAX_BYTES) {
-            throw new ApiError('单张图不能超过 ' . round(self::MAX_BYTES / 1048576) . 'MB');
+            throw new ApiError('单张图片不能超过 ' . round(self::MAX_BYTES / 1048576) . 'MB');
         }
 
         $ext = safe_ext((string) ($file['name'] ?? ''));

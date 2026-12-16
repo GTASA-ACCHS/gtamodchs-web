@@ -9,8 +9,8 @@
 
 class Stickers
 {
-    /** 单张表情上限 5MB */
-    public const MAX_FILE = 5 * 1024 * 1024;
+    /** 单张表情上限 60MB */
+    public const MAX_FILE = 60 * 1024 * 1024;
     /** ZIP 导入包上限（受 PHP upload_max_filesize 50M 限制） */
     public const MAX_ZIP = 38 * 1024 * 1024;
     /** ZIP 内最多处理的文件数 */
@@ -197,7 +197,7 @@ class Stickers
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             throw new ApiError(self::uploadErrorText((int) ($file['error'] ?? UPLOAD_ERR_NO_FILE)), 400);
         }
-        if ((int) $file['size'] > self::MAX_FILE) throw new ApiError('单张表情不能超过 5MB');
+        if ((int) $file['size'] > self::MAX_FILE) throw new ApiError('单张表情不能超过 60MB');
         $tmp = (string) ($file['tmp_name'] ?? '');
         if ($tmp === '' || !is_file($tmp)) throw new ApiError('上传文件无效');
         $bytes = @file_get_contents($tmp);
@@ -251,7 +251,7 @@ class Stickers
                     continue;
                 }
                 if ((int) ($stat['size'] ?? 0) > self::MAX_FILE) {
-                    $skipped[] = ['name' => $entry, 'reason' => '超过 5MB'];
+                    $skipped[] = ['name' => $entry, 'reason' => '超过 60MB'];
                     continue;
                 }
                 $processed++;
@@ -432,12 +432,12 @@ class Stickers
         'opacity', 'offset', 'stop-color', 'stop-opacity', 'id',
         'gradientUnits', 'gradientTransform', 'viewBox', 'preserveAspectRatio',
     ];
-    /** 单张 SVG 文本上限（5MB，与图片一致） */
-    private const MAX_SVG_CHARS = 5 * 1024 * 1024;
+    /** 单张 SVG 文本上限（60MB，与图片一致） */
+    private const MAX_SVG_CHARS = 60 * 1024 * 1024;
 
     public static function sanitizeSvg(string $raw): string
     {
-        if (strlen($raw) > self::MAX_SVG_CHARS) throw new ApiError('SVG 文件不能超过 5MB');
+        if (strlen($raw) > self::MAX_SVG_CHARS) throw new ApiError('SVG 文件不能超过 60MB');
         if (!mb_check_encoding($raw, 'UTF-8')) throw new ApiError('SVG 不是有效的 UTF-8 文本');
         foreach (["\0", "\x01", "\x02", "\x03", "\x04", "\x05", "\x06", "\x07", "\x08", "\x0B", "\x0C", "\x0E", "\x0F"] as $ch) {
             $raw = str_replace($ch, '', $raw);

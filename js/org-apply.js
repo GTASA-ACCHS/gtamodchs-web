@@ -2,8 +2,8 @@
  * 申请创建组织
  * 已提交过申请的用户直接看到进度卡片，避免重复提交
  */
-import { get, post, patch, api, escapeHtml, fmtDate, toast } from './api.js?v=63ade74d';
-import { initLayout, icon } from './ui.js?v=63ade74d';
+import { get, post, patch, api, escapeHtml, fmtDate, toast } from './api.js?v=f4915010';
+import { initLayout, icon } from './ui.js?v=f4915010';
 
 const me = await initLayout('orgs');
 if (!me) location.replace('login.html?next=' + encodeURIComponent('/org-apply.html'));
@@ -78,7 +78,7 @@ if (cPrev) {
     const f = cFile.files?.[0];
     if (!f) return;
     if (!/^image\//.test(f.type)) { cFile.value = ''; return toast('请选择图片文件', 'error'); }
-    if (f.size > 6 * 1024 * 1024) { cFile.value = ''; return toast('头图不能超过 6MB', 'error'); }
+    if (f.size > 60 * 1024 * 1024) { cFile.value = ''; return toast('头图不能超过 60MB', 'error'); }
     revokeCoverBlob();
     coverState.file = f;
     coverState.url = URL.createObjectURL(f);
