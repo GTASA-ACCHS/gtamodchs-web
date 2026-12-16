@@ -460,6 +460,11 @@
 
 /* ---------------- 资源详情 ---------------- */
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 26px; align-items: start; }
+.detail-aside { min-width: 0; }
+/* 整个右侧栏作为一个整体吸顶：原先只让下载框 sticky，它会在滚动时盖住下方的发布者卡片 */
+@media (min-width: 1021px) and (min-height: 760px) {
+  .detail-aside { position: sticky; top: calc(var(--nav-h) + 20px); align-self: start; }
+}
 @media (max-width: 1020px) { .detail-grid { grid-template-columns: 1fr; } }
 
 .detail-hero {
@@ -494,13 +499,12 @@
 .detail-stat span { font-size: 12.5px; color: var(--text-3); }
 
 .download-box {
-  position: sticky; top: calc(var(--nav-h) + 20px);
   padding: 22px;
   border-radius: var(--radius);
   background: linear-gradient(165deg, rgb(var(--white) / .065), rgb(var(--white) / .02));
   border: 1px solid var(--border-strong);
+  min-width: 0;
 }
-@media (max-width: 1020px) { .download-box { position: static; } }
 .dl-price { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 16px; }
 .dl-price b { font-size: 30px; font-weight: 800; letter-spacing: -.03em; color: var(--text-amber); }
 .dl-price.free b { color: var(--text-green); }
@@ -521,6 +525,19 @@
 .dl-actions { display: flex; gap: 8px; }
 .dl-actions .btn-primary { flex: 1; }
 .dl-note { display: flex; gap: 7px; font-size: 12.5px; color: var(--text-3); margin-top: 14px; line-height: 1.6; }
+
+/* 发布者卡片：长名称/长用户名换行显示，按钮不被裁切 */
+.detail-author { min-width: 0; }
+.detail-author-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.detail-author-info { flex: 1; min-width: 0; }
+.detail-author-name { display: block; font-weight: 650; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.detail-author-sub { font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.detail-author-divider { margin: 14px 0; }
+.detail-author-actions { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.detail-author-actions .btn {
+  height: auto; min-height: 32px; padding: 6px 12px;
+  white-space: normal; line-height: 1.4; text-align: center; overflow-wrap: anywhere;
+}
 
 .md-body { font-size: 15.5px; line-height: 1.85; color: var(--prose); }
 .md-body h2 { font-size: 19px; margin: 28px 0 10px; padding-left: 11px; border-left: 3px solid var(--brand); }

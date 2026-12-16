@@ -1,7 +1,7 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml } from './api.js?v=6411ef9b';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=6411ef9b';
-import { slideVerify } from './slide-verify.js?v=6411ef9b';
-import { attachMention } from './mention.js?v=6411ef9b';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml } from './api.js?v=6c3752c1';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=6c3752c1';
+import { slideVerify } from './slide-verify.js?v=6c3752c1';
+import { attachMention } from './mention.js?v=6c3752c1';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -81,7 +81,7 @@ function render(d) {
         </div>` : ''}
       </div>
 
-      <aside class="stack gap-16">
+      <aside class="stack gap-16 detail-aside">
         <div class="download-box reveal">
           <div class="text-3" style="font-size:12px">下载所需</div>
           <div class="dl-price ${free ? 'free' : ''}">
@@ -126,28 +126,32 @@ function render(d) {
           ${pending && r.rejectReason ? `<div class="dl-note" style="color:#fda4af">未通过原因：${escapeHtml(r.rejectReason)}</div>` : ''}` : ''}
         </div>
 
-        <div class="card card-pad">
+        <div class="card card-pad detail-author">
           ${r.org ? `
-          <div class="row gap-12">
+          <div class="detail-author-row">
             ${orgAvatarLink(r.org, 'lg')}
-            <div style="min-width:0">
-              <a href="org.html?o=${encodeURIComponent(r.org.slug)}" style="font-weight:650;font-size:14px">${escapeHtml(r.org.name)}</a>
-              <div class="text-3" style="font-size:11.5px">组织发布 · 由 @${escapeHtml(r.author.username)} 发布</div>
+            <div class="detail-author-info">
+              <a class="detail-author-name" href="org.html?o=${encodeURIComponent(r.org.slug)}">${escapeHtml(r.org.name)}</a>
+              <div class="detail-author-sub text-3">组织发布 · 由 @${escapeHtml(r.author.username)} 发布</div>
             </div>
           </div>
-          <div class="divider" style="margin:14px 0"></div>
-          <a class="btn btn-soft btn-block btn-sm" href="org.html?o=${encodeURIComponent(r.org.slug)}">查看组织主页</a>
-          <a class="btn btn-ghost btn-block btn-sm mt-8" href="user.html?u=${encodeURIComponent(r.author.username)}">发布者：${escapeHtml(r.author.username)}</a>` : `
-          <div class="row gap-12">
+          <div class="divider detail-author-divider"></div>
+          <div class="detail-author-actions">
+            <a class="btn btn-soft btn-block btn-sm" href="org.html?o=${encodeURIComponent(r.org.slug)}">查看组织主页</a>
+            <a class="btn btn-ghost btn-block btn-sm" href="user.html?u=${encodeURIComponent(r.author.username)}">发布者：${escapeHtml(r.author.username)}</a>
+          </div>` : `
+          <div class="detail-author-row">
             ${userAvatarLink(r.author, 'lg')}
-            <div style="min-width:0">
-              <a href="user.html?u=${encodeURIComponent(r.author.username)}" style="font-weight:650;font-size:14px">${escapeHtml(r.author.username)}</a>
-              <div class="text-3" style="font-size:11.5px">${levelOf(r.author.points).name} · ${fmtNum(r.author.points)} 积分</div>
+            <div class="detail-author-info">
+              <a class="detail-author-name" href="user.html?u=${encodeURIComponent(r.author.username)}">${escapeHtml(r.author.username)}</a>
+              <div class="detail-author-sub text-3">${levelOf(r.author.points).name} · ${fmtNum(r.author.points)} 积分</div>
             </div>
           </div>
-          <div class="divider" style="margin:14px 0"></div>
-          <a class="btn btn-soft btn-block btn-sm" href="user.html?u=${encodeURIComponent(r.author.username)}">查看主页</a>
-          <a class="btn btn-ghost btn-block btn-sm mt-8" href="publish.html">我也要投稿</a>`}
+          <div class="divider detail-author-divider"></div>
+          <div class="detail-author-actions">
+            <a class="btn btn-soft btn-block btn-sm" href="user.html?u=${encodeURIComponent(r.author.username)}">查看主页</a>
+            <a class="btn btn-ghost btn-block btn-sm" href="publish.html">我也要投稿</a>
+          </div>`}
         </div>
       </aside>
     </div>`;
