@@ -5007,7 +5007,7 @@ async function renderVcs(host = main) {
 
   host.querySelectorAll('[data-vdel]').forEach((b) => b.addEventListener('click', async () => {
     const ok = await confirmDialog({
-      title: '删除资源', message: '只删除后台记录，COS 上的文件不会被删除。确定继续吗？',
+      title: '删除资源', message: '删除后不可恢复，记录与存储桶中的文件将一并清除。确定继续吗？',
       confirmText: '删除', danger: true,
     });
     if (!ok) return;
