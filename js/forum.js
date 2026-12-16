@@ -1,6 +1,6 @@
-import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=21837a9f';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds, siteName } from './ui.js?v=21837a9f';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=21837a9f';
+import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=addf2efb';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds, siteName } from './ui.js?v=addf2efb';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=addf2efb';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');

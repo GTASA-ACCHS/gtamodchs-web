@@ -1,5 +1,5 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=21837a9f';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=21837a9f';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=addf2efb';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=addf2efb';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');

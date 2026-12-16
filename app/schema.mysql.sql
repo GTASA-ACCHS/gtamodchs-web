@@ -433,3 +433,24 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   updated_at  DATETIME NOT NULL,
   PRIMARY KEY (bucket, window_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS reports (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  target_type   VARCHAR(20) NOT NULL,
+  target_id     INT UNSIGNED NOT NULL,
+  reporter_id   INT UNSIGNED NOT NULL,
+  reason        VARCHAR(40) NOT NULL,
+  detail        VARCHAR(500) DEFAULT NULL,
+  status        VARCHAR(20) NOT NULL DEFAULT 'pending',
+  handler_id    INT UNSIGNED DEFAULT NULL,
+  handler_name  VARCHAR(50) DEFAULT NULL,
+  handle_action VARCHAR(20) DEFAULT NULL,
+  handle_note   VARCHAR(500) DEFAULT NULL,
+  ip            VARCHAR(45) DEFAULT NULL,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  handled_at    DATETIME DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY idx_reports_status (status, created_at),
+  KEY idx_reports_target (target_type, target_id),
+  KEY idx_reports_reporter (reporter_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

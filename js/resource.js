@@ -1,7 +1,8 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml } from './api.js?v=21837a9f';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=21837a9f';
-import { slideVerify } from './slide-verify.js?v=21837a9f';
-import { attachMention } from './mention.js?v=21837a9f';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml } from './api.js?v=addf2efb';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=addf2efb';
+import { slideVerify } from './slide-verify.js?v=addf2efb';
+import { attachMention } from './mention.js?v=addf2efb';
+import { openReportDialog } from './report.js?v=addf2efb';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -169,6 +170,7 @@ function render(d) {
             <a class="btn btn-ghost btn-block btn-sm" href="publish.html">我也要投稿</a>
           </div>`}
         </div>
+        ${r.status === 'approved' && !(me && me.id === r.author?.id) ? `<button class="btn btn-ghost btn-block btn-sm" id="report-resource">${icon('alert', 13)} 举报该资源</button>` : ''}
       </aside>
     </div>`;
 
@@ -304,6 +306,11 @@ function bindActions(d) {
       setTimeout(() => (location.href = 'resources.html'), 700);
     } catch (e) { toast(e.message, 'error'); }
   });
+
+  $('#report-resource')?.addEventListener('click', () => {
+    if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
+    openReportDialog('resource', r.id, '资源');
+  });
 }
 
 /* ---------------- 评论 ---------------- */
@@ -314,7 +321,7 @@ function renderComments(list) {
     return;
   }
   host.innerHTML = list.map((c) => `
-    <div class="comment" data-cid="${c.id}">
+    <div class="comment" id="comment-${c.id}" data-cid="${c.id}">
       ${userAvatarLink(c.user, '')}
       <div class="comment-main">
         <div class="comment-head">
@@ -325,6 +332,7 @@ function renderComments(list) {
         </div>
         <div class="comment-body" style="white-space:pre-wrap">${linkifyMentions(c.content)}</div>
         <div class="comment-actions">
+          ${!c.mine ? `<button data-report="${c.id}">举报</button>` : ''}
           ${(me && (c.mine || isStaff(me))) ? `<button data-del="${c.id}">删除</button>` : ''}
         </div>
       </div>
@@ -338,6 +346,11 @@ function renderComments(list) {
       b.closest('.comment').remove();
       toast('已删除', 'success');
     } catch (e) { toast(e.message, 'error'); }
+  }));
+
+  host.querySelectorAll('[data-report]').forEach((b) => b.addEventListener('click', () => {
+    if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
+    openReportDialog('resource_comment', Number(b.dataset.report), '资源评论');
   }));
 }
 

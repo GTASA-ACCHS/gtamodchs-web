@@ -1,6 +1,7 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml } from './api.js?v=21837a9f';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=21837a9f';
-import { attachMention } from './mention.js?v=21837a9f';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml } from './api.js?v=addf2efb';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=addf2efb';
+import { attachMention } from './mention.js?v=addf2efb';
+import { openReportDialog } from './report.js?v=addf2efb';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -75,6 +76,7 @@ function render(d) {
             </button>
             <a class="rf-act" href="#replies">${icon('reply', 14)} 跳到回复</a>
             <button class="rf-act" id="copy-link" title="复制主题链接">${icon('link', 14)} 复制链接</button>
+            ${!t.mine ? `<button class="rf-act" id="report-topic">${icon('alert', 14)} 举报</button>` : ''}
             <span class="spacer"></span>
             <span class="rf-act-group">
               ${isStaff(me) ? `
@@ -282,6 +284,7 @@ function renderReplies() {
             ${icon('heart', 12)} <span>${r.likes}</span>
           </button>
           <button class="rf-mini reply-to" data-rid="${r.id}" data-user="${escapeHtml(r.user.username)}">${icon('reply', 12)} 回复</button>
+          ${!r.mine ? `<button class="rf-mini report-reply" data-rid="${r.id}" data-user="${escapeHtml(r.user.username)}">${icon('alert', 12)} 举报</button>` : ''}
           ${(me && (r.mine || isStaff(me))) ? `<button class="rf-mini is-danger del-reply" data-rid="${r.id}">${icon('trash', 12)} 删除</button>` : ''}
         </div>
       </div>
@@ -318,6 +321,11 @@ function renderReplies() {
     $('#cancel-reply').onclick = () => { replyTo = null; $('#reply-target').innerHTML = ''; };
     $('#reply-content')?.focus();
     $('#reply-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+
+  host.querySelectorAll('.report-reply').forEach((b) => b.addEventListener('click', () => {
+    if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
+    openReportDialog('reply', Number(b.dataset.rid), `回复 @${b.dataset.user}`);
   }));
 
   host.querySelectorAll('.del-reply').forEach((b) => b.addEventListener('click', async () => {
@@ -408,6 +416,11 @@ function bindTopicActions(t) {
   $('#copy-link')?.addEventListener('click', async () => {
     if (await copyText(location.href)) toast('链接已复制', 'success');
     else toast('复制失败，请手动复制地址栏链接', 'error');
+  });
+
+  $('#report-topic')?.addEventListener('click', () => {
+    if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
+    openReportDialog('topic', t.id, '帖子');
   });
 
   document.querySelectorAll('[data-mod]').forEach((b) => b.addEventListener('click', async () => {

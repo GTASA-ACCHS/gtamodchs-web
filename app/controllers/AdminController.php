@@ -9,6 +9,11 @@ class AdminController
     {
         require_staff();
         $todayStart = date('Y-m-d 00:00:00');
+        $pendingReports = 0;
+        try {
+            ReportController::ensureSchema();
+            $pendingReports = (int) DB::val("SELECT COUNT(*) FROM reports WHERE status = 'pending'");
+        } catch (Throwable $e) {}
 
         $totals = [
             'users'            => (int) DB::val('SELECT COUNT(*) FROM users'),
@@ -21,6 +26,7 @@ class AdminController
             'downloadTotal'    => (int) DB::val('SELECT COALESCE(SUM(download_count), 0) FROM resources'),
             'pointsIssued'     => (int) DB::val('SELECT COALESCE(SUM(amount), 0) FROM point_logs WHERE amount > 0'),
             'bannedUsers'      => (int) DB::val("SELECT COUNT(*) FROM users WHERE status = 'banned'"),
+            'pendingReports'   => $pendingReports,
         ];
 
         $days = [];

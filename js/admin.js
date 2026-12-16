@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=21837a9f';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=21837a9f';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=addf2efb';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=addf2efb';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=21837a9f')
+import('./mode-toggle.js?v=addf2efb')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -37,6 +37,7 @@ const canRole = isAdmin;
 const VIEWS = {
   overview: renderOverview,
   content: renderContent,
+  reports: renderReports,
   // 旧链接兼容：统一落到内容管理的对应标签
   resources: () => renderContent('resources'),
   topics: () => renderContent('topics'),
@@ -93,8 +94,16 @@ async function refreshPendingBadge() {
     const d = await get('/api/admin/stats');
     const n = d.totals.pendingResources;
     const b = $('#pending-badge');
-    if (n > 0) { b.textContent = n; b.classList.remove('hidden'); }
-    else b.classList.add('hidden');
+    if (b) {
+      if (n > 0) { b.textContent = n; b.classList.remove('hidden'); }
+      else b.classList.add('hidden');
+    }
+    const rn = Number(d.totals.pendingReports || 0);
+    const rb = $('#report-badge');
+    if (rb) {
+      if (rn > 0) { rb.textContent = rn; rb.classList.remove('hidden'); }
+      else rb.classList.add('hidden');
+    }
   } catch (_) {}
 }
 
@@ -2981,6 +2990,198 @@ function openPageEditor(pg) {
       btn.disabled = false; btn.textContent = isNew ? '创建页面' : '保存修改';
     }
   });
+}
+
+/* ---------------- 举报与审核 ---------------- */
+async function renderReports() {
+  const state = { status: 'pending', type: '', page: 1 };
+  const TABS = [['pending', '待处理'], ['resolved', '已处理'], ['ignored', '已忽略'], ['all', '全部']];
+  const TYPE_OPTIONS = [['topic', '帖子'], ['reply', '回复'], ['resource', '资源'], ['resource_comment', '资源评论']];
+  const ACTION_META = {
+    ignore: { label: '忽略举报', desc: '不处理内容，仅将举报标记为已忽略', danger: false },
+    hide: { label: '隐藏内容', desc: '前台立即不可见，可后续在内容管理中恢复', danger: false },
+    delete: { label: '删除内容', desc: '删除后不可恢复（资源会同时清理评论、下载与收藏）', danger: true },
+  };
+  let reportCache = [];
+
+  main.innerHTML = `
+    <div class="admin-head"><div><div class="admin-title">举报与审核</div><div class="admin-sub">处理前台用户提交的内容举报，支持忽略、隐藏或删除被举报内容</div></div></div>
+    <div class="report-toolbar">
+      <div class="report-tabs" id="report-tabs">
+        ${TABS.map(([k, l]) => `<button type="button" data-rs="${k}" class="${k === state.status ? 'is-on' : ''}">${l}<span class="rc" data-rc="${k}"></span></button>`).join('')}
+      </div>
+      <select class="input" id="report-type">
+        <option value="">全部类型</option>
+        ${TYPE_OPTIONS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}
+      </select>
+    </div>
+    <div id="report-list"></div>
+    <div class="pagination" id="report-pager"></div>`;
+
+  main.querySelectorAll('#report-tabs [data-rs]').forEach((b) => b.addEventListener('click', () => {
+    if (state.status === b.dataset.rs) return;
+    state.status = b.dataset.rs;
+    state.page = 1;
+    main.querySelectorAll('#report-tabs [data-rs]').forEach((x) => x.classList.toggle('is-on', x.dataset.rs === state.status));
+    loadReports();
+  }));
+  $('#report-type').addEventListener('change', (e) => {
+    state.type = e.target.value;
+    state.page = 1;
+    loadReports();
+  });
+
+  async function loadReports() {
+    const listEl = $('#report-list');
+    const pager = $('#report-pager');
+    const params = new URLSearchParams({ status: state.status, page: String(state.page), pageSize: '15' });
+    if (state.type) params.set('type', state.type);
+    listEl.innerHTML = '<div class="empty">加载中…</div>';
+    pager.innerHTML = '';
+    try {
+      const d = await get('/api/admin/reports?' + params.toString());
+      reportCache = d.items || [];
+      main.querySelectorAll('[data-rc]').forEach((el) => {
+        const n = Number(d.counts?.[el.dataset.rc] || 0);
+        el.textContent = n ? ` ${n}` : '';
+      });
+      if (!reportCache.length) {
+        const isPending = state.status === 'pending';
+        listEl.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">${isPending ? '暂无待处理举报' : '没有符合条件的举报记录'}</div><div>${isPending ? '前台内容被举报后会出现在这里' : '可以切换状态或类型筛选查看'}</div></div>`;
+        return;
+      }
+      listEl.innerHTML = reportCache.map(renderReportCard).join('');
+      listEl.querySelectorAll('[data-report-handle]').forEach((b) => b.addEventListener('click', () => {
+        const report = reportCache.find((x) => String(x.id) === b.dataset.reportHandle);
+        if (report) openReportHandle(report);
+      }));
+      if (d.pages > 1) renderPager(d, pager, (pg) => { state.page = pg; loadReports(); });
+    } catch (e) {
+      listEl.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+    }
+  }
+
+  function renderReportCard(r) {
+    const t = r.target || {};
+    const title = escapeHtml(t.title || '内容');
+    const link = t.url ? `<a class="report-target-link" href="${escapeHtml(t.url)}" target="_blank" rel="noopener">${title} ↗</a>` : title;
+    const author = t.author?.username ? `@${escapeHtml(t.author.username)}` : '—';
+    const statusTag = r.status === 'pending'
+      ? '<span class="tag tag-amber">待处理</span>'
+      : r.status === 'resolved' ? '<span class="tag tag-green">已处理</span>' : '<span class="tag tag-gray">已忽略</span>';
+    const targetStatus = t.exists
+      ? `<span class="tag tag-gray">${escapeHtml(t.statusLabel || t.status || '')}</span>`
+      : '<span class="tag tag-red">内容不存在</span>';
+    return `<article class="report-card">
+      <div class="report-card-head">
+        ${statusTag}
+        <span class="tag tag-brand">${escapeHtml(r.targetTypeLabel)} #${r.targetId}</span>
+        <span class="report-reason">${escapeHtml(r.reasonLabel)}</span>
+        <span class="report-time">${fmtDate(r.createdAt, true)}</span>
+      </div>
+      <div class="report-target">
+        <div class="report-target-title">${link}</div>
+        <div class="report-target-meta">被举报作者：${author} · 状态：${targetStatus}</div>
+        ${t.excerpt ? `<div class="report-excerpt">${escapeHtml(t.excerpt)}</div>` : ''}
+      </div>
+      <div class="report-meta">
+        <span>举报人：${escapeHtml(r.reporter?.username || '已注销')}</span>
+        ${r.detail ? `<span class="report-detail">补充说明：${escapeHtml(r.detail)}</span>` : ''}
+      </div>
+      ${r.status !== 'pending' ? `<div class="report-result">
+          <span>处理人：${escapeHtml(r.handlerName || '—')}</span>
+          <span>操作：${escapeHtml(r.handleActionLabel || '—')}</span>
+          <span>时间：${fmtDate(r.handledAt, true)}</span>
+          ${r.handleNote ? `<div class="report-note">处理说明：${escapeHtml(r.handleNote)}</div>` : ''}
+        </div>`
+        : `<div class="report-actions"><button type="button" class="btn btn-primary btn-sm" data-report-handle="${r.id}">处理举报</button></div>`}
+    </article>`;
+  }
+
+  function openReportHandle(report) {
+    const t = report.target || {};
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = `
+      <div class="modal" style="max-width:560px">
+        <div class="modal-title">处理举报</div>
+        <div class="modal-sub">${escapeHtml(report.targetTypeLabel)} · ${escapeHtml(t.title || '内容')} · 举报理由：${escapeHtml(report.reasonLabel)}</div>
+        <div class="stack gap-12">
+          <div class="field">
+            <label class="label">处理方式</label>
+            <div class="report-actions-pick">
+              ${Object.entries(ACTION_META).map(([k, m], i) => `
+                <label class="report-action-opt ${m.danger ? 'is-danger' : ''}">
+                  <input type="radio" name="rh-action" value="${k}" ${i === 0 ? 'checked' : ''}>
+                  <span>
+                    <b>${escapeHtml(m.label)}</b>
+                    <small>${escapeHtml(m.desc)}</small>
+                  </span>
+                </label>`).join('')}
+            </div>
+          </div>
+          <div class="field">
+            <label class="label">处理说明（选填，会写进通知与操作日志）</label>
+            <textarea class="textarea" id="rh-note" rows="3" maxlength="300" placeholder="例如：经核实为广告内容，已隐藏处理"></textarea>
+          </div>
+          <div class="report-checks">
+            <label><input type="checkbox" id="rh-notify-author" checked> 通知被举报作者（仅隐藏 / 删除时发送）</label>
+            <label><input type="checkbox" id="rh-notify-reporter" checked> 通知举报人处理结果</label>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-x>取消</button>
+          <button type="button" class="btn btn-primary" data-ok>确认处理</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+
+    let onKey = null;
+    const close = () => {
+      if (onKey) document.removeEventListener('keydown', onKey, true);
+      mask.remove();
+    };
+    mask.querySelector('[data-x]').onclick = close;
+    mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+    onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', onKey, true);
+
+    const okBtn = mask.querySelector('[data-ok]');
+    okBtn.onclick = async () => {
+      const sel = mask.querySelector('input[name="rh-action"]:checked');
+      if (!sel) return toast('请选择处理方式', 'error');
+      const action = sel.value;
+      const meta = ACTION_META[action];
+      const note = mask.querySelector('#rh-note').value.trim();
+      if (action === 'delete') {
+        const yes = await confirmDialog({
+          title: '确认删除被举报内容？',
+          message: `${meta.desc}。举报人：${report.reporter?.username || '—'}`,
+          confirmText: '确认删除',
+          danger: true,
+        });
+        if (!yes) return;
+      }
+      okBtn.disabled = true;
+      try {
+        const res = await post(`/api/admin/reports/${report.id}/handle`, {
+          action,
+          note,
+          notifyAuthor: mask.querySelector('#rh-notify-author').checked,
+          notifyReporter: mask.querySelector('#rh-notify-reporter').checked,
+        });
+        toast(`${meta.label}成功${res.affected > 1 ? `，同时结案 ${res.affected} 条举报` : ''}`, 'success');
+        close();
+        refreshPendingBadge();
+        loadReports();
+      } catch (e) {
+        toast(e.message, 'error');
+        okBtn.disabled = false;
+      }
+    };
+  }
+
+  await loadReports();
 }
 
 /* ---------------- 日志与审计 ---------------- */

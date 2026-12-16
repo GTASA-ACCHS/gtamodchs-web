@@ -15,7 +15,7 @@ $__controllers = [
     'AdminController', 'SiteController', 'InstallController', 'ThemeController',
     'SettingsController', 'UploadController', 'DeployController', 'FileController',
     'AppearanceController', 'PageController', 'IconController', 'OrgController',
-    'BackgroundsController', 'VcsController', 'DmController',
+    'BackgroundsController', 'VcsController', 'DmController', 'ReportController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -60,6 +60,7 @@ ensure_messages_schema();
 ensure_dm_schema();
 ensure_db_indexes();
 ensure_upload_ext_exe();
+ReportController::ensureSchema();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，
@@ -125,6 +126,9 @@ Router::post('forum/topics/{id}/replies', 'ForumController::reply');
 Router::post('forum/topics/{id}/like', 'ForumController::likeTopic');
 Router::post('forum/replies/{id}/like', 'ForumController::likeReply');
 Router::delete('forum/replies/{id}', 'ForumController::destroyReply');
+
+/* ---------------- 举报 ---------------- */
+Router::post('reports', 'ReportController::create');
 
 /* ---------------- 用户（me 系列必须先于 {username}） ---------------- */
 Router::get('users/me', 'UserController::me');
@@ -217,6 +221,8 @@ Router::delete('admin/boards/{id}', 'AdminController::deleteBoard');
 Router::get('admin/logs', 'AdminController::logs');
 Router::get('admin/logs/php', 'AdminController::phpLogs');
 Router::post('admin/batch', 'AdminController::batch');
+Router::get('admin/reports', 'ReportController::adminIndex');
+Router::post('admin/reports/{id}/handle', 'ReportController::adminHandle');
 Router::get('admin/orgs', 'AdminController::orgs');
 Router::post('admin/orgs/{id}/review', 'AdminController::reviewOrg');
 Router::patch('admin/orgs/{id}', 'AdminController::updateOrg');

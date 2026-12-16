@@ -380,3 +380,24 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   updated_at  TEXT NOT NULL,
   PRIMARY KEY (bucket, window_key)
 );
+
+CREATE TABLE IF NOT EXISTS reports (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  target_type   TEXT NOT NULL,
+  target_id     INTEGER NOT NULL,
+  reporter_id   INTEGER NOT NULL,
+  reason        TEXT NOT NULL,
+  detail        TEXT,
+  status        TEXT NOT NULL DEFAULT 'pending',
+  handler_id    INTEGER,
+  handler_name  TEXT,
+  handle_action TEXT,
+  handle_note   TEXT,
+  ip            TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  handled_at    TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status, created_at);
+CREATE INDEX IF NOT EXISTS idx_reports_target ON reports (target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_reports_reporter ON reports (reporter_id);
