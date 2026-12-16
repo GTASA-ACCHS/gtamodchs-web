@@ -332,6 +332,23 @@ CREATE TABLE IF NOT EXISTS icon_library (
   updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+CREATE TABLE IF NOT EXISTS stickers (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL UNIQUE,
+  label      TEXT NOT NULL,
+  group_name TEXT NOT NULL DEFAULT '默认',
+  keywords   TEXT,
+  url        TEXT NOT NULL,
+  ext        TEXT NOT NULL DEFAULT 'png',
+  size       INTEGER NOT NULL DEFAULT 0,
+  width      INTEGER NOT NULL DEFAULT 0,
+  height     INTEGER NOT NULL DEFAULT 0,
+  sort       INTEGER NOT NULL DEFAULT 0,
+  enabled    INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
 CREATE TABLE IF NOT EXISTS background_packs (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   name        TEXT NOT NULL UNIQUE,

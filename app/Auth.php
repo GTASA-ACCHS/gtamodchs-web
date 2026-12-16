@@ -163,6 +163,8 @@ function notify(int $userId, string $type, string $title, string $content = '', 
                 [$userId, $type, $actorId, mb_substr($link, 0, 255)]
             );
         }
+        // 通知正文是纯文本，表情包标记换成占位文字
+        $content = preg_replace('/\[sticker:[a-z0-9][a-z0-9_-]{0,39}\]/i', '[表情]', $content);
         DB::insert('notifications', [
             'user_id'    => $userId,
             'actor_id'   => $actorId,

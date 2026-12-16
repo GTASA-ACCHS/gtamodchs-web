@@ -69,6 +69,7 @@ if (Settings::bool('maintenance.enabled')) {
     $allowPath = $path === 'site/meta'
         || $path === 'site/icons'
         || $path === 'site/backgrounds'
+        || $path === 'site/stickers'
         || $path === 'site/asset'
         || str_starts_with($path, 'vcs/')
         || str_starts_with($path, 'auth/')
@@ -238,6 +239,14 @@ Router::post('admin/icons/{id}/toggle', 'IconController::toggle');
 Router::patch('admin/icons/{id}', 'IconController::update');
 Router::delete('admin/icons/{id}', 'IconController::destroy');
 
+/* ---------------- 表情包 ---------------- */
+Router::get('admin/stickers', 'StickerController::index');
+Router::post('admin/stickers/upload', 'StickerController::upload');
+Router::post('admin/stickers/import-zip', 'StickerController::importZip');
+Router::post('admin/stickers/{id}/toggle', 'StickerController::toggle');
+Router::patch('admin/stickers/{id}', 'StickerController::update');
+Router::delete('admin/stickers/{id}', 'StickerController::destroy');
+
 /* ---------------- 卡片背景包 ---------------- */
 Router::get('admin/backgrounds', 'BackgroundsController::index');
 Router::post('admin/backgrounds', 'BackgroundsController::create');
@@ -328,6 +337,7 @@ Router::get('pages/{slug}', 'PageController::publicShow');
 Router::get('site/meta', 'SiteController::meta');
 Router::get('site/icons', 'IconController::publicIndex');
 Router::get('site/backgrounds', 'BackgroundsController::publicIndex');
+Router::get('site/stickers', 'StickerController::publicIndex');
 Router::get('site/asset', 'SiteController::asset');
 Router::get('site/overview', 'SiteController::overview');
 Router::get('site/announcements', 'SiteController::announcements');

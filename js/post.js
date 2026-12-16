@@ -1,7 +1,8 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=16f3ecfc';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=16f3ecfc';
-import { attachMention } from './mention.js?v=16f3ecfc';
-import { openReportDialog } from './report.js?v=16f3ecfc';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=e4ffe405';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=e4ffe405';
+import { attachMention } from './mention.js?v=e4ffe405';
+import { openReportDialog } from './report.js?v=e4ffe405';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=e4ffe405';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -20,6 +21,7 @@ let topicData = null;
 const replyView = { onlyOp: false, desc: false };
 
 try {
+  await loadStickers();
   data = await get('/api/forum/topics/' + id);
   render(data);
   handleHashJump();
@@ -73,7 +75,7 @@ function render(d) {
           </div>
 
           <div class="divider"></div>
-          <div class="md-body">${linkifyMentionsHtml(md(t.content))}</div>
+          <div class="md-body">${renderStickersInHtml(linkifyMentionsHtml(md(t.content)))}</div>
 
           <div class="divider"></div>
           <div class="rf-actions">
@@ -282,9 +284,9 @@ function renderReplies() {
         ${quoted ? `
         <div class="rf-quote">
           ${icon('quote', 12)}
-          <span class="q"><a class="mention-link" href="user.html?u=${encodeURIComponent(quoted.user.username)}"><b>@${escapeHtml(quoted.user.username)}</b></a>：${linkifyMentions(quoted.content.slice(0, 120))}</span>
+          <span class="q"><a class="mention-link" href="user.html?u=${encodeURIComponent(quoted.user.username)}"><b>@${escapeHtml(quoted.user.username)}</b></a>：${renderStickersInHtml(linkifyMentions(quoted.content.slice(0, 120)))}</span>
         </div>` : ''}
-        <div class="rf-reply-content">${linkifyMentions(r.content)}</div>
+        <div class="rf-reply-content">${renderStickersInHtml(linkifyMentions(r.content))}</div>
         <div class="rf-reply-actions">
           <button class="rf-mini like-reply ${r.liked ? 'is-on' : ''}" data-rid="${r.id}" title="点赞">
             ${icon('heart', 12)} <span>${r.likes}</span>
@@ -498,11 +500,18 @@ function bindReplyForm(t) {
     <div class="rf-replybox-foot">
       <span class="hint">${icon('info', 12)} 回复可获得 +2 积分</span>
       <span class="hint hidden" id="reply-draft-hint">已恢复上次未发送的草稿</span>
-      <button class="btn btn-primary btn-sm" id="reply-submit">${icon('reply', 14)} 发布回复</button>
+      <div class="row gap-8" style="align-items:center;margin-left:auto">
+        <button type="button" class="sticker-open-btn" id="reply-sticker-btn" title="选择表情包">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg>
+          表情包
+        </button>
+        <button class="btn btn-primary btn-sm" id="reply-submit">${icon('reply', 14)} 发布回复</button>
+      </div>
     </div>`;
 
   const box = $('#reply-content');
   replyMention = attachMention(box);
+  attachStickerPicker({ input: box, button: $('#reply-sticker-btn') });
 
   // 回复草稿：按主题 + 账号分键，保留 7 天，发送成功后清除
   const draftKey = `nebula.draft.reply.${id}.${me.username}`;

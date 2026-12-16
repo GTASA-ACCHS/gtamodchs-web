@@ -2039,6 +2039,80 @@
 /* Markdown 图片 */
 .md-body .md-img { max-width:100%; height:auto; display:block; margin:16px auto; border:1px solid var(--border); box-shadow:0 8px 24px rgb(0 0 0 / .25); }
 
+/* ===== 表情包：输入框入口、选择面板、正文内联与后台素材库 ===== */
+.sticker-open-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: transparent; color: var(--text-2);
+  font-size: 12px; font-weight: 550; cursor: pointer; transition: background .16s, color .16s, border-color .16s;
+}
+.sticker-open-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+.sticker-inline { display: inline-block; max-width: 74px; max-height: 74px; width: auto; height: auto; vertical-align: middle; margin: 0 2px; border-radius: 6px; }
+.rf-quote .sticker-inline { max-width: 40px; max-height: 40px; }
+.dm-msg-bubble .sticker-inline { max-width: 96px; max-height: 96px; }
+
+.sticker-picker {
+  position: fixed; z-index: 2400;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px;
+  box-shadow: 0 16px 44px rgb(0 0 0 / .42);
+  padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 380px;
+}
+.sticker-picker[hidden] { display: none; }
+.sticker-picker-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.sticker-picker-tabs::-webkit-scrollbar { display: none; }
+.sticker-picker-tab {
+  flex: none; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);
+  background: transparent; color: var(--text-2); font-size: 12px; cursor: pointer;
+}
+.sticker-picker-tab.is-on { background: rgb(var(--brand-rgb) / .15); border-color: rgb(var(--brand-rgb) / .45); color: var(--text); font-weight: 600; }
+.sticker-picker-search .input { width: 100%; height: 32px; font-size: 12.5px; }
+.sticker-picker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; overflow-y: auto; padding: 2px; }
+.sticker-pick-item {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 4px; border: 1px solid transparent; border-radius: 10px;
+  background: transparent; cursor: pointer; color: var(--text-2); min-width: 0;
+}
+.sticker-pick-item:hover { background: var(--surface-2); border-color: var(--border); }
+.sticker-pick-item img { width: 56px; height: 56px; object-fit: contain; }
+.sticker-pick-item span { font-size: 10.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sticker-picker-empty { grid-column: 1 / -1; padding: 26px 10px; text-align: center; color: var(--text-3); font-size: 12.5px; }
+
+.stk-toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.stk-toolbar .input { flex: 1; min-width: 200px; }
+.stk-toolbar select.input { flex: none; width: 180px; }
+.stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.stk-card {
+  position: relative; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface-2); padding: 10px; display: flex; flex-direction: column; gap: 6px;
+}
+.stk-card.is-off { opacity: .55; }
+.stk-prev {
+  height: 104px; display: flex; align-items: center; justify-content: center;
+  background: repeating-conic-gradient(rgb(255 255 255 / .04) 0 25%, transparent 0 50%) 50% / 16px 16px;
+  border-radius: 8px; overflow: hidden;
+}
+.stk-prev img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.stk-label { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stk-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--text-3); }
+.stk-meta code { font-size: 10.5px; color: var(--text-2); background: rgb(255 255 255 / .05); padding: 1px 5px; border-radius: 4px; }
+.stk-meta .tag { font-size: 10px; padding: 1px 6px; }
+.stk-off { position: absolute; top: 16px; right: 16px; font-size: 10px; padding: 2px 6px; border-radius: 999px; background: rgb(var(--red-rgb) / .18); color: var(--text-red); }
+.stk-ops { display: flex; gap: 4px; margin-top: auto; }
+.stk-ops .mini-btn { flex: 1; padding: 4px 2px; font-size: 11.5px; text-align: center; }
+.stk-edit-prev {
+  height: 140px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: repeating-conic-gradient(rgb(255 255 255 / .04) 0 25%, transparent 0 50%) 50% / 16px 16px;
+}
+.stk-edit-prev img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.stk-import-progress {
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-2); font-size: 12.5px; color: var(--text-2); line-height: 1.7;
+}
+.stk-import-progress[hidden] { display: none; }
+.stk-import-skip { margin: 6px 0 0; padding-left: 18px; color: var(--text-3); font-size: 12px; }
+.stk-import-skip b { color: var(--text-2); font-weight: 600; }
+
 /* Markdown 视频（B站 / YouTube 自适应 16:9） */
 .md-body .md-video { position:relative; width:100%; aspect-ratio:16/9; margin:18px 0; border-radius:12px; overflow:hidden; background:#000; border:1px solid var(--border); }
 .md-body .md-video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }

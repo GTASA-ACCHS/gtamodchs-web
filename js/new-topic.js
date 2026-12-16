@@ -1,6 +1,7 @@
-import { get, post, toast, escapeHtml, qs, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=16f3ecfc';
-import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=16f3ecfc';
-import { attachMention } from './mention.js?v=16f3ecfc';
+import { get, post, toast, escapeHtml, qs, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=e4ffe405';
+import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=e4ffe405';
+import { attachMention } from './mention.js?v=e4ffe405';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=e4ffe405';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('forum');
@@ -67,7 +68,7 @@ document.querySelectorAll('[data-md]').forEach((b) => b.addEventListener('click'
 }));
 
 function renderPreview() {
-  $('#preview').innerHTML = linkifyMentionsHtml(md(contentInput.value.trim() || ''));
+  $('#preview').innerHTML = renderStickersInHtml(linkifyMentionsHtml(md(contentInput.value.trim() || '')));
 }
 $('#tab-write').addEventListener('click', () => {
   $('#tab-write').classList.add('is-active');
@@ -97,8 +98,10 @@ try {
   }
 } catch (_) { /* 没组织就按个人发 */ }
 
-/* ---------- @ 提及补全 ---------- */
+/* ---------- @ 提及补全与表情包 ---------- */
 attachMention(contentInput);
+await loadStickers();
+attachStickerPicker({ input: contentInput, button: $('#topic-sticker-btn') });
 
 /* ---------- 草稿自动保存（按账号分键，保留 7 天） ---------- */
 const DRAFT_KEY = `nebula.draft.topic.${me?.username || 'guest'}`;

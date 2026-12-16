@@ -1,8 +1,9 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=16f3ecfc';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=16f3ecfc';
-import { slideVerify } from './slide-verify.js?v=16f3ecfc';
-import { attachMention } from './mention.js?v=16f3ecfc';
-import { openReportDialog } from './report.js?v=16f3ecfc';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=e4ffe405';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=e4ffe405';
+import { slideVerify } from './slide-verify.js?v=e4ffe405';
+import { attachMention } from './mention.js?v=e4ffe405';
+import { openReportDialog } from './report.js?v=e4ffe405';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=e4ffe405';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -18,6 +19,7 @@ let myRating = 0;
 let commentMention = null;
 
 try {
+  await loadStickers();
   data = await get('/api/resources/' + id);
   render(data);
 } catch (e) {
@@ -72,13 +74,13 @@ function render(d) {
       <div class="stack gap-24" style="min-width:0">
         <div class="card card-pad">
           <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>资源说明</div>
-          <div class="md-body">${linkifyMentionsHtml(md(r.content || r.summary || '作者还没有填写详细说明。'))}</div>
+          <div class="md-body">${renderStickersInHtml(linkifyMentionsHtml(md(r.content || r.summary || '作者还没有填写详细说明。')))}</div>
         </div>
 
         ${r.changelog ? `
         <div class="card card-pad">
           <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>更新日志</div>
-          <div class="md-body">${linkifyMentionsHtml(md(r.changelog))}</div>
+          <div class="md-body">${renderStickersInHtml(linkifyMentionsHtml(md(r.changelog)))}</div>
         </div>` : ''}
 
         <div class="card card-pad" id="comments-card">
@@ -339,7 +341,7 @@ function renderComments(list) {
           ${c.rating ? `<span style="color:var(--text-amber);display:inline-flex;align-items:center;gap:3px">${icon('star', 13)} ${c.rating}</span>` : ''}
           <span class="comment-time">${timeAgo(c.createdAt)}</span>
         </div>
-        <div class="comment-body" style="white-space:pre-wrap">${linkifyMentions(c.content)}</div>
+        <div class="comment-body" style="white-space:pre-wrap">${renderStickersInHtml(linkifyMentions(c.content))}</div>
         <div class="comment-actions">
           ${!c.mine ? `<button data-report="${c.id}">举报</button>` : ''}
           ${(me && (c.mine || isStaff(me))) ? `<button data-del="${c.id}">删除</button>` : ''}
@@ -388,11 +390,18 @@ function bindCommentForm() {
       <textarea class="textarea" id="comment-text" rows="3" placeholder="说说你的使用体验，支持 @ 提及用户…"></textarea>
       <div class="row between mt-12">
         <span class="text-3" style="font-size:11.5px">请友善表达，禁止垃圾内容</span>
-        <button class="btn btn-primary btn-sm" id="comment-submit">发表评论</button>
+        <div class="row gap-8" style="align-items:center">
+          <button type="button" class="sticker-open-btn" id="comment-sticker-btn" title="选择表情包">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg>
+            表情包
+          </button>
+          <button class="btn btn-primary btn-sm" id="comment-submit">发表评论</button>
+        </div>
       </div>
     </div>`;
 
   commentMention = attachMention($('#comment-text'));
+  attachStickerPicker({ input: $('#comment-text'), button: $('#comment-sticker-btn') });
 
   const box = $('#rating-input');
   box.querySelectorAll('span').forEach((s) => {

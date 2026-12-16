@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=16f3ecfc';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=16f3ecfc';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=e4ffe405';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=e4ffe405';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=16f3ecfc')
+import('./mode-toggle.js?v=e4ffe405')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -47,6 +47,7 @@ const VIEWS = {
   assets: renderAssets,
   // 旧链接兼容：以前的「图标库」现在并进了素材库
   icons: () => renderAssets('icons'),
+  stickers: () => renderAssets('stickers'),
   announcements: renderAnnouncements,
   pages: renderPages,
   orgs: renderOrgs,
@@ -1992,21 +1993,26 @@ function openIconForm(item = null) {
   setTimeout(() => pick('[data-f="label"]')?.focus(), 30);
 }
 
-/* ---------------- 素材库：背景包 + 图标库 ----------------
-   两块内容共用一个侧栏入口，页内用二级标签切换：
-   背景包给资源分类 / 论坛板块当卡片底图，图标库管分类与板块的小图标。 */
+/* ---------------- 素材库：背景包 + 图标库 + 表情包 ----------------
+   三块内容共用一个侧栏入口，页内用二级标签切换：
+   背景包给资源分类 / 论坛板块当卡片底图，图标库管分类与板块的小图标，
+   表情包供论坛、资源评论与私信插入 [sticker:标识] 使用。 */
 let assetsTab = 'packs';
 let assetsPane = null;
 let packLib = [];
+const stickerFilters = { q: '', group: 'all' };
 
 function repaintAssets() {
   if (!assetsPane) return Promise.resolve();
-  return assetsTab === 'icons' ? renderIcons(assetsPane) : renderPacks(assetsPane);
+  if (assetsTab === 'icons') return renderIcons(assetsPane);
+  if (assetsTab === 'stickers') return renderStickers(assetsPane);
+  return renderPacks(assetsPane);
 }
 
 async function renderAssets(forceTab) {
-  if (forceTab === 'icons' || forceTab === 'packs') assetsTab = forceTab;
+  if (forceTab === 'icons' || forceTab === 'packs' || forceTab === 'stickers') assetsTab = forceTab;
   else if ((location.hash || '') === '#icons') assetsTab = 'icons';
+  else if ((location.hash || '') === '#stickers') assetsTab = 'stickers';
   else {
     try { assetsTab = sessionStorage.getItem('adminAssetsTab') || 'packs'; } catch (_) { assetsTab = 'packs'; }
   }
@@ -2015,13 +2021,14 @@ async function renderAssets(forceTab) {
     <div class="admin-head">
       <div>
         <div class="admin-title">素材库</div>
-        <div class="admin-sub">卡片背景包与图标放在一起管；改完立刻同步到资源分类和论坛板块</div>
+        <div class="admin-sub">卡片背景包、图标与表情包放在一起管；表情包可在论坛发帖 / 回复、资源评论与私信里插入</div>
       </div>
       ${isAdmin ? `<button class="btn btn-primary btn-sm" id="assets-add"></button>` : ''}
     </div>
     <div class="as-tabs" role="tablist">
       <button type="button" class="as-tab" data-atab="packs">背景包</button>
       <button type="button" class="as-tab" data-atab="icons">图标库</button>
+      <button type="button" class="as-tab" data-atab="stickers">表情包</button>
     </div>
     <div id="assets-pane"></div>`;
 
@@ -2031,8 +2038,9 @@ async function renderAssets(forceTab) {
   const sync = () => {
     document.querySelectorAll('[data-atab]').forEach((b) => b.classList.toggle('is-on', b.dataset.atab === assetsTab));
     if (add) {
-      add.textContent = assetsTab === 'icons' ? '新增图标' : '新增背景包';
-      add.onclick = () => (assetsTab === 'icons' ? openIconForm() : openPackForm());
+      if (assetsTab === 'icons') { add.textContent = '新增图标'; add.onclick = () => openIconForm(); }
+      else if (assetsTab === 'stickers') { add.textContent = '导入表情包'; add.onclick = () => openStickerImport(); }
+      else { add.textContent = '新增背景包'; add.onclick = () => openPackForm(); }
     }
     try { sessionStorage.setItem('adminAssetsTab', assetsTab); } catch (_) {}
   };
@@ -2046,6 +2054,275 @@ async function renderAssets(forceTab) {
 
   sync();
   await repaintAssets();
+}
+
+/* ---------------- 素材库：表情包 ---------------- */
+let stickerLib = [];
+let stickerHost = null;
+
+async function renderStickers(host = main) {
+  stickerHost = host;
+  const d = await get('/api/admin/stickers');
+  stickerLib = d.items || [];
+  const st = d.stats || {};
+  const groups = [];
+  stickerLib.forEach((it) => { const g = it.group || '默认'; if (!groups.includes(g)) groups.push(g); });
+  if (stickerFilters.group !== 'all' && !groups.includes(stickerFilters.group)) stickerFilters.group = 'all';
+
+  host.innerHTML = `
+    <div class="ilc-stats">
+      <div><span>全部表情</span><b>${Number(st.total ?? stickerLib.length)}</b></div>
+      <div><span>启用中</span><b>${Number(st.enabled ?? 0)}</b></div>
+      <div><span>已停用</span><b>${Number(st.disabled ?? 0)}</b></div>
+      <div><span>分组</span><b>${Number(st.groups ?? groups.length)}</b></div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-card-title"><span class="bar"></span>表情包一览<em class="ilc-count" id="stk-count"></em></div>
+      <div class="stk-toolbar">
+        <input class="input" type="search" id="stk-q" placeholder="搜索显示名称、标识或关键词…" value="${escapeHtml(stickerFilters.q)}" autocomplete="off">
+        <select class="input" id="stk-group">
+          <option value="all">全部分组</option>
+          ${groups.map((g) => `<option value="${escapeHtml(g)}"${g === stickerFilters.group ? ' selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="stk-grid" id="stk-grid"></div>
+      <div class="field-hint" style="margin-top:12px">
+        前台内容里用 <code>[sticker:标识]</code> 引用；修改标识会让已发布内容里的旧表情失效。支持 PNG / JPG / WEBP / GIF / SVG，单张 ≤5MB；批量导入可多选图片或上传 ZIP 压缩包。
+      </div>
+    </div>`;
+
+  const qInput = host.querySelector('#stk-q');
+  const gSelect = host.querySelector('#stk-group');
+  qInput?.addEventListener('input', () => { stickerFilters.q = qInput.value; paintStickerGrid(); });
+  gSelect?.addEventListener('change', () => { stickerFilters.group = gSelect.value; paintStickerGrid(); });
+  paintStickerGrid();
+}
+
+function paintStickerGrid() {
+  const grid = stickerHost?.querySelector('#stk-grid');
+  if (!grid) return;
+  const q = stickerFilters.q.trim().toLowerCase();
+  const list = stickerLib.filter((it) => {
+    const g = it.group || '默认';
+    if (stickerFilters.group !== 'all' && g !== stickerFilters.group) return false;
+    if (!q) return true;
+    return [it.label, it.name, g, it.keywords || ''].join(' ').toLowerCase().includes(q);
+  });
+  const countEl = stickerHost?.querySelector('#stk-count');
+  if (countEl) countEl.textContent = String(list.length);
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1;padding:34px 12px">
+      <div class="empty-title">${stickerLib.length ? '没有匹配的表情包' : '还没有表情包'}</div>
+      <div class="text-3" style="font-size:12px">${stickerLib.length ? '换个关键词或分组试试' : '点右上角「导入表情包」批量上传图片，或导入 ZIP 压缩包'}</div>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map((it) => {
+    const off = !it.enabled;
+    return `<div class="stk-card${off ? ' is-off' : ''}">
+      <div class="stk-prev"><img src="${escapeHtml(it.url)}" alt="${escapeHtml(it.label)}" loading="lazy" decoding="async"></div>
+      <div class="stk-label" title="${escapeHtml(it.label)}">${escapeHtml(it.label)}</div>
+      <div class="stk-meta"><code>${escapeHtml(it.name)}</code><span class="tag">${escapeHtml(it.group || '默认')}</span></div>
+      ${off ? '<span class="stk-off">已停用</span>' : ''}
+      <div class="stk-ops">
+        <button class="mini-btn" data-stk-act="edit" data-id="${it.id}">编辑</button>
+        <button class="mini-btn" data-stk-act="toggle" data-id="${it.id}">${it.enabled ? '停用' : '启用'}</button>
+        <button class="mini-btn danger" data-stk-act="del" data-id="${it.id}">删除</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  grid.querySelectorAll('[data-stk-act]').forEach((btn) => btn.addEventListener('click', async () => {
+    const item = stickerLib.find((x) => Number(x.id) === Number(btn.dataset.id));
+    if (!item) return;
+    const act = btn.dataset.stkAct;
+    if (act === 'edit') return openStickerForm(item);
+    if (act === 'toggle') {
+      try {
+        await post(`/api/admin/stickers/${item.id}/toggle`, { enabled: item.enabled ? 0 : 1 });
+        toast(item.enabled ? '已停用，前台选择器里不再显示' : '已启用', 'success');
+        await renderStickers(stickerHost || main);
+      } catch (e) { toast(e.message, 'error'); }
+      return;
+    }
+    const ok = await confirmDialog({
+      title: '删除表情包',
+      message: `确定删除「${item.label}」（${item.name}）吗？已发布内容里的 [sticker:${item.name}] 将无法再显示为图片。`,
+      confirmText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await del(`/api/admin/stickers/${item.id}`);
+      toast('已删除', 'success');
+      await renderStickers(stickerHost || main);
+    } catch (e) { toast(e.message, 'error'); }
+  }));
+}
+
+function openStickerForm(item) {
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask';
+  mask.innerHTML = `
+    <div class="modal" style="max-width:620px">
+      <div class="modal-title">编辑表情包</div>
+      <div class="modal-sub">标识用于前台 [sticker:标识] 引用，修改后已发布内容里的旧引用会失效</div>
+      <div class="stack gap-12">
+        <div class="stk-edit-prev"><img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.label || '')}"></div>
+        <div class="ilc-form-row">
+          <div class="field">
+            <label class="label">显示名称</label>
+            <input class="input" data-f="label" maxlength="20" value="${escapeHtml(item.label || '')}" placeholder="例如：大笑">
+          </div>
+          <div class="field">
+            <label class="label">表情标识</label>
+            <input class="input mono" data-f="name" maxlength="40" value="${escapeHtml(item.name || '')}" placeholder="laugh" spellcheck="false" autocomplete="off">
+            <div class="field-hint">小写字母、数字、下划线、连字符；以字母或数字开头</div>
+          </div>
+        </div>
+        <div class="ilc-form-row">
+          <div class="field">
+            <label class="label">分组</label>
+            <input class="input" data-f="group" maxlength="20" value="${escapeHtml(item.group || '默认')}" placeholder="默认">
+          </div>
+          <div class="field">
+            <label class="label">排序</label>
+            <input class="input" type="number" data-f="sort" value="${Number(item.sort) || 0}">
+            <div class="field-hint">数字越小，在前台表情面板里越靠前</div>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label">搜索关键词</label>
+          <input class="input" data-f="keywords" maxlength="100" value="${escapeHtml(item.keywords || '')}" placeholder="搞笑 大笑 表情">
+          <div class="field-hint">前台表情面板里搜这些词也能找到</div>
+        </div>
+        <label class="checkbox"><input type="checkbox" data-f="enabled" ${item.enabled ? 'checked' : ''}> 在前台表情选择器里显示</label>
+      </div>
+      <div class="modal-actions modal-actions-form">
+        <button class="btn btn-ghost" data-x>取消</button>
+        <button class="btn btn-primary" data-ok>保存</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+
+  const pick = (s) => mask.querySelector(s);
+  const close = () => mask.remove();
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  pick('[data-x]')?.addEventListener('click', close);
+  pick('[data-ok]')?.addEventListener('click', async () => {
+    const v = {};
+    mask.querySelectorAll('[data-f]').forEach((el) => {
+      v[el.dataset.f] = el.type === 'checkbox' ? el.checked : String(el.value).trim();
+    });
+    const ok = pick('[data-ok]');
+    ok.disabled = true;
+    try {
+      await patch(`/api/admin/stickers/${item.id}`, {
+        name: v.name,
+        label: v.label,
+        group: v.group,
+        keywords: v.keywords,
+        sort: Number(v.sort) || 0,
+        enabled: v.enabled ? 1 : 0,
+      });
+      toast('已保存', 'success');
+      close();
+      await renderStickers(stickerHost || main);
+    } catch (e) {
+      toast(e.message, 'error');
+      ok.disabled = false;
+    }
+  });
+  setTimeout(() => pick('[data-f="label"]')?.focus(), 30);
+}
+
+function openStickerImport() {
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask';
+  mask.innerHTML = `
+    <div class="modal" style="max-width:600px">
+      <div class="modal-title">导入表情包</div>
+      <div class="modal-sub">可以一次多选图片，或上传 ZIP 压缩包批量导入</div>
+      <div class="stack gap-12">
+        <div class="field">
+          <label class="label">分组名称（可选）</label>
+          <input class="input" id="stk-import-group" maxlength="20" placeholder="留空归到「默认」；ZIP 会按压缩包或文件夹名分组">
+          <div class="field-hint">想并入已有分组，直接填相同的分组名</div>
+        </div>
+        <div class="field">
+          <label class="label">选择文件</label>
+          <input type="file" id="stk-import-files" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.zip">
+          <div class="field-hint">PNG / JPG / WEBP / GIF / SVG，单张 ≤5MB；ZIP ≤38MB，单次最多处理 300 个文件</div>
+        </div>
+        <div class="stk-import-progress" id="stk-import-progress" hidden></div>
+      </div>
+      <div class="modal-actions modal-actions-form">
+        <button class="btn btn-ghost" data-x>取消</button>
+        <button class="btn btn-primary" data-ok>开始导入</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+
+  const pick = (s) => mask.querySelector(s);
+  const close = () => mask.remove();
+  const okBtn = pick('[data-ok]');
+  const cancelBtn = pick('[data-x]');
+  const prog = pick('#stk-import-progress');
+  let busy = false;
+  mask.addEventListener('click', (e) => { if (e.target === mask && !busy) close(); });
+  cancelBtn?.addEventListener('click', () => { if (!busy) close(); });
+
+  okBtn?.addEventListener('click', async () => {
+    const files = [...(pick('#stk-import-files')?.files || [])];
+    if (!files.length) return toast('请先选择要导入的图片或 ZIP', 'error');
+    const group = (pick('#stk-import-group')?.value || '').trim();
+    busy = true;
+    okBtn.disabled = true;
+    cancelBtn.disabled = true;
+    prog.hidden = false;
+
+    let imported = 0;
+    const skipped = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      prog.textContent = `正在导入 ${i + 1} / ${files.length}：${f.name}`;
+      const fd = new FormData();
+      fd.append('file', f);
+      if (group) fd.append('group', group);
+      try {
+        if (/\.zip$/i.test(f.name)) {
+          const r = await postForm('/api/admin/stickers/import-zip', fd);
+          imported += Number(r.imported || 0);
+          if (Array.isArray(r.skipped)) skipped.push(...r.skipped);
+        } else {
+          await postForm('/api/admin/stickers/upload', fd);
+          imported += 1;
+        }
+      } catch (e) {
+        skipped.push({ name: f.name, reason: e.message || '导入失败' });
+      }
+    }
+    busy = false;
+    await renderStickers(stickerHost || main).catch(() => {});
+
+    if (skipped.length) {
+      const lines = skipped.slice(0, 12).map((s) => `<li><b>${escapeHtml(s.name)}</b>：${escapeHtml(s.reason)}</li>`).join('');
+      prog.innerHTML = `<div>已导入 <b>${imported}</b> 个，跳过 <b>${skipped.length}</b> 个：</div>
+        <ul class="stk-import-skip">${lines}${skipped.length > 12 ? '<li>…还有更多跳过项</li>' : ''}</ul>`;
+      toast(imported ? `已导入 ${imported} 个，部分文件被跳过` : '没有导入成功，请查看跳过原因', imported ? 'success' : 'error');
+      const closeBtn = okBtn.cloneNode(true);
+      closeBtn.textContent = '关闭';
+      closeBtn.disabled = false;
+      closeBtn.addEventListener('click', close);
+      okBtn.replaceWith(closeBtn);
+      cancelBtn.classList.add('hidden');
+      return;
+    }
+    toast(`已导入 ${imported} 个表情包`, 'success');
+    close();
+  });
 }
 
 /** 后台预览：按背景包真实参数摆图层，能直接看出人物位置对不对 */

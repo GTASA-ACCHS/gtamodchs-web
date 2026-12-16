@@ -1,10 +1,12 @@
-import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=16f3ecfc';
-import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog } from './ui.js?v=16f3ecfc';
-import { openReportDialog } from './report.js?v=16f3ecfc';
+import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=e4ffe405';
+import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog } from './ui.js?v=e4ffe405';
+import { openReportDialog } from './report.js?v=e4ffe405';
+import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=e4ffe405';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
 if (!me) location.replace('login.html?next=' + encodeURIComponent('/dm.html'));
+await loadStickers();
 
 const SEARCH_DEBOUNCE = 200;
 const SEARCH_CACHE_MAX = 30;
@@ -380,7 +382,7 @@ function convItemHtml(c, q = '') {
     ? '消息已撤回'
     : lastStatus === 'hidden'
       ? '该消息因违规已被隐藏'
-      : (last.msgType === 'image' ? '[图片]' : (last.content || ''));
+      : (last.msgType === 'image' ? '[图片]' : (last.content || '').replace(/\[sticker:[a-z0-9][a-z0-9_-]{0,39}\]/gi, '[表情]'));
   const preview = escapeHtml(previewRaw);
   const mine = !isVirtual && last.senderKey ? last.senderKey === identityKey() : false;
   const unread = Number(c.unread || 0);
@@ -920,7 +922,7 @@ function renderMessages(options = {}) {
     } else if (m.msgType === 'image' && m.imageUrl) {
       bubbleHtml = `<div class="dm-msg-bubble dm-msg-image"><a href="${escapeHtml(m.imageUrl)}" target="_blank" rel="noopener"><img src="${escapeHtml(m.imageUrl)}" alt="图片消息" loading="lazy" decoding="async"></a></div>`;
     } else {
-      bubbleHtml = `<div class="dm-msg-bubble">${escapeHtml(m.content || '')}</div>`;
+      bubbleHtml = `<div class="dm-msg-bubble">${renderStickerText(m.content || '')}</div>`;
     }
 
     const metaBits = [];
@@ -957,6 +959,7 @@ function syncComposerState() {
   const input = $('#dm-input');
   const btn = $('#dm-send');
   const imgBtn = $('#dm-img-btn');
+  const stickerBtn = $('#dm-sticker-btn');
   if (!input || !btn) return;
   const canSend = !state.blocked && !state.blockedByOther;
   input.disabled = !canSend;
@@ -965,6 +968,7 @@ function syncComposerState() {
     imgBtn.disabled = !canSend || state.uploadingImage;
     imgBtn.classList.toggle('is-loading', state.uploadingImage);
   }
+  if (stickerBtn) stickerBtn.disabled = !canSend || state.uploadingImage;
   input.placeholder = canSend
     ? '输入消息…'
     : (state.blocked ? '你已拉黑对方，取消拉黑后才能继续发送消息' : '对方已拉黑你，无法发送消息');
@@ -1232,6 +1236,7 @@ $('#dm-input').addEventListener('keydown', (e) => {
 });
 $('#dm-send').addEventListener('click', sendMessage);
 $('#dm-img-btn')?.addEventListener('click', () => $('#dm-img-input')?.click());
+attachStickerPicker({ input: $('#dm-input'), button: $('#dm-sticker-btn') });
 $('#dm-img-input')?.addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0];
   if (f) sendImageMessage(f);

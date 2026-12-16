@@ -203,6 +203,8 @@ function plain_text(?string $text, int $len = 120): string
     if (!$text) return '';
     $t = preg_replace('/```[\s\S]*?```/', ' ', $text);
     $t = preg_replace('/!\[[^\]]*\]\([^)]*\)/', ' ', $t);
+    // 表情包标记在纯文本摘要里用占位文字代替，避免列表里露出 [sticker:xxx]
+    $t = preg_replace('/\[sticker:[a-z0-9][a-z0-9_-]{0,39}\]/i', '[表情]', $t);
     $t = preg_replace('/\[([^\]]*)\]\([^)]*\)/', '$1', $t);
     $t = preg_replace('/[#>*_`~\-|]/', ' ', $t);
     $t = preg_replace('/\s+/', ' ', trim($t));

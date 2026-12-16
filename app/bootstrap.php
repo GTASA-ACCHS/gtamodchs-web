@@ -21,6 +21,7 @@ require_once ROOT . '/app/Theme.php';
 require_once ROOT . '/app/Assets.php';
 require_once ROOT . '/app/Icons.php';
 require_once ROOT . '/app/Backgrounds.php';
+require_once ROOT . '/app/Stickers.php';
 require_once ROOT . '/app/Messages.php';
 require_once ROOT . '/app/Orgs.php';
 require_once ROOT . '/app/Accounts.php';
