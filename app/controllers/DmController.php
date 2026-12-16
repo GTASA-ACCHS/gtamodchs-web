@@ -146,7 +146,7 @@ class DmController
         $me = current_user();
         $uid = (int) $me['id'];
 
-        $otherName = trim((string) ($p['with'] ?? ''));
+        $otherName = s_inp('with');
         if ($otherName === '') fail('缺少对话对象');
         $other = DB::one('SELECT id, username, role, avatar FROM users WHERE username = ?', [$otherName]);
         if (!$other) fail('用户不存在', 404);
@@ -154,7 +154,7 @@ class DmController
         if ($oid === $uid) fail('不能和自己对话');
 
         // 分页
-        $page = max(1, (int) ($p['page'] ?? 1));
+        $page = max(1, i_inp('page', 1));
         $size = 50;
         $offset = ($page - 1) * $size;
 
