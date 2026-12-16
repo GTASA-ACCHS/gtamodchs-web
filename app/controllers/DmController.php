@@ -105,57 +105,26 @@ class DmController
         $me = current_user();
         $uid = (int) $me['id'];
 
-        // 找到所有跟我有关的对方用户，以及最新一条消息
-        // SQLite / MySQL 兼容的写法：子查询先按 pair 分组取 max id，再 join 拿完整消息行
-        $sql = "
-            SELECT m.*,
-                   u.username AS other_username,
-                   u.role      AS other_role,
-                   u.avatar    AS other_avatar,
-                   other_unread.cnt AS unread_count
-            FROM messages m
-            INNER JOIN (
-                SELECT MAX(id) AS mid
-                FROM messages
-                WHERE sender_id = ? OR receiver_id = ?
-                GROUP BY CASE
-                    WHEN sender_id = ? THEN receiver_id
-                    ELSE sender_id
-                END
-            ) AS latest ON m.id = latest.mid
-            INNER JOIN users u ON u.id = CASE
-                WHEN m.sender_id = ? THEN m.receiver_id
-                ELSE m.sender_id
-            END
-            LEFT JOIN (
-                SELECT receiver_id AS uid, COUNT(*) AS cnt
-                FROM messages
-                WHERE receiver_id = ? AND is_read = 0
-                GROUP BY receiver_id, sender_id
-            ) AS other_unread ON other_unread.uid = ? AND other_unread.cnt = 0 OR other_unread.uid = m.sender_id AND m.receiver_id = ? AND other_unread.cnt = other_unread.cnt
-        ";
+        // 全量拉取跟我有关的消息（通常数量不会很大），在 PHP 里按对方分组
+        $rows = DB::all(
+            'SELECT * FROM messages WHERE sender_id = ? OR receiver_id = ? ORDER BY id ASC',
+            [$uid, $uid]
+        );
 
-        // 简化版：先查出所有对方用户，再分别取最新一条消息
-        // 这个写法不依赖数据库具体的 GROUP BY 行为，SQLite/MySQL 都能工作
-        $rows = DB::all("
-            SELECT m.*
-            FROM messages m
-            WHERE m.id IN (
-                SELECT MAX(id) FROM messages
-                WHERE sender_id = ? OR receiver_id = ?
-                GROUP BY CASE
-                    WHEN sender_id = ? THEN receiver_id
-                    ELSE sender_id
-                END
-            )
-            ORDER BY m.id DESC
-        ", [$uid, $uid, $uid]);
-
-        $result = [];
+        // 按「对方」分组，取最新一条
+        $byOther = [];   // otherId => latest row
         foreach ($rows as $m) {
             $otherId = (int) ((int) $m['sender_id'] === $uid ? $m['receiver_id'] : $m['sender_id']);
-            $other = DB::one('SELECT id, username, role, avatar FROM users WHERE id = ?', [$otherId]);
-            if (!$other) continue;
+            $byOther[$otherId] = $m;   // 自然按 id 升序覆盖，留下最后一条
+        }
+
+        // 按最新消息 id 倒序
+        uasort($byOther, static fn($a, $b) => (int) $b['id'] <=> (int) $a['id']);
+
+        $result = [];
+        foreach ($byOther as $otherId => $m) {
+            $other = DB::one('SELECT id, username, role, avatar, status FROM users WHERE id = ?', [$otherId]);
+            if (!$other || ($other['status'] ?? '') === 'banned') continue;
             $unread = (int) DB::val('SELECT COUNT(*) FROM messages WHERE sender_id = ? AND receiver_id = ? AND is_read = 0', [$otherId, $uid]);
 
             $result[] = [

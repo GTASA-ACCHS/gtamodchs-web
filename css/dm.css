@@ -12,8 +12,8 @@
 
 /* 左侧会话列表 */
 .dm-conv-list {
-  background: var(--card-bg, #fff);
-  border: 1px solid var(--border, #e6e6e6);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   display: flex;
   flex-direction: column;
@@ -21,7 +21,7 @@
 }
 .dm-conv-head {
   padding: 12px;
-  border-bottom: 1px solid var(--border, #e6e6e6);
+  border-bottom: 1px solid var(--border);
 }
 #dm-conv-list {
   flex: 1;
@@ -40,10 +40,10 @@
   width: 100%;
   border: none;
   background: transparent;
-  color: inherit;
+  color: var(--text);
 }
-.dm-conv-item:hover { background: var(--hover-bg, #f5f5f5); }
-.dm-conv-item.active { background: var(--accent-soft, #e8f0ff); }
+.dm-conv-item:hover { background: var(--surface-2); }
+.dm-conv-item.active { background: var(--surface-2); border: 1px solid var(--border-strong); }
 .dm-conv-avatar { flex-shrink: 0; }
 .dm-conv-body {
   flex: 1;
@@ -52,13 +52,14 @@
 .dm-conv-name {
   font-weight: 600;
   font-size: 13.5px;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .dm-conv-preview {
   font-size: 12px;
-  color: var(--text-3, #888);
+  color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -79,7 +80,7 @@
   font-weight: 600;
 }
 .dm-conv-unread:empty { display: none; }
-#dm-conv-list .empty { padding: 30px 16px; text-align: center; font-size: 13px; color: var(--text-3, #888); }
+#dm-conv-list .empty { padding: 30px 16px; text-align: center; font-size: 13px; color: var(--text-3); }
 
 /* 右侧聊天区 */
 .dm-chat {
@@ -87,6 +88,9 @@
   flex-direction: column;
   overflow: hidden;
   padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 .dm-chat-empty {
   flex: 1;
@@ -97,21 +101,23 @@
 .dm-chat-hidden { display: none; }
 .dm-chat-head {
   padding: 12px 20px;
-  border-bottom: 1px solid var(--border, #e6e6e6);
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   gap: 12px;
+  background: var(--surface);
 }
 .dm-chat-head .dm-head-info { flex: 1; min-width: 0; }
 .dm-chat-head .dm-head-name {
   font-weight: 650;
   font-size: 14.5px;
+  color: var(--text);
 }
-.dm-chat-head .dm-head-name a { color: inherit; text-decoration: none; }
+.dm-chat-head .dm-head-name a { color: var(--text); text-decoration: none; }
 .dm-chat-head .dm-head-name a:hover { text-decoration: underline; }
 .dm-chat-head .dm-head-sub {
   font-size: 12px;
-  color: var(--text-3, #888);
+  color: var(--text-3);
 }
 .dm-chat-messages {
   flex: 1;
@@ -120,6 +126,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  background: var(--surface);
 }
 .dm-msg {
   display: flex;
@@ -144,44 +151,45 @@
   line-height: 1.5;
   word-break: break-word;
   white-space: pre-wrap;
+  color: var(--text);
 }
 .dm-msg:not(.mine) .dm-msg-bubble {
-  background: var(--hover-bg, #f2f2f2);
-  color: var(--text-1, #1a1a1a);
+  background: var(--surface-2);
   border-top-left-radius: 4px;
 }
 .dm-msg.mine .dm-msg-bubble {
-  background: var(--accent, #3b82f6);
+  background: var(--brand, #3b82f6);
   color: #fff;
   border-top-right-radius: 4px;
 }
 .dm-msg-time {
   font-size: 11px;
-  color: var(--text-3, #999);
+  color: var(--text-3);
   padding: 0 4px;
 }
 
 /* 输入区 */
 .dm-chat-input {
-  border-top: 1px solid var(--border, #e6e6e6);
+  border-top: 1px solid var(--border);
   padding: 12px 16px;
-  background: var(--card-bg, #fff);
+  background: var(--surface);
 }
 .dm-chat-input textarea {
   width: 100%;
-  border: 1px solid var(--border, #e6e6e6);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 13.5px;
   resize: none;
   font-family: inherit;
-  background: var(--input-bg, #fff);
-  color: inherit;
+  background: var(--surface);
+  color: var(--text);
   line-height: 1.5;
 }
+.dm-chat-input textarea::placeholder { color: var(--text-3); }
 .dm-chat-input textarea:focus {
   outline: none;
-  border-color: var(--accent, #3b82f6);
+  border-color: var(--brand, #3b82f6);
 }
 .dm-input-bar {
   display: flex;
@@ -189,7 +197,7 @@
   align-items: center;
   margin-top: 8px;
 }
-#dm-count { font-size: 11.5px; }
+#dm-count { font-size: 11.5px; color: var(--text-3); }
 
 /* 移动端 */
 @media (max-width: 720px) {
@@ -205,10 +213,4 @@
     min-height: 400px;
   }
   .dm-msg { max-width: 90%; }
-}
-
-/* 深色模式微调 */
-html[data-mode="dark"] .dm-msg:not(.mine) .dm-msg-bubble {
-  background: #2a2a2a;
-  color: #e5e5e5;
 }
