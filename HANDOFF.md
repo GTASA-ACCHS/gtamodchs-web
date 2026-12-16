@@ -29,6 +29,12 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `bdc8e95` | 后台内容管理发布人选择器：资源编辑/帖子编辑/新建帖子的「作者 ID」数字框改为可搜索用户名选择器（复用 `/api/admin/users`）；资源更换发布人时事务内同步双方 `resource_count`；CSS 增加 `.user-picker` | 已推送，**待线上部署** |
+| `c304e6e` | 私信 history 接口改用 `s_inp('with')` / `i_inp('page')` 取 query 参数（`$p` 只含路由占位参数） | 已推送，**待线上部署** |
+| `d544192` | 私信会话列表改 PHP 分组（规避 MySQL `ONLY_FULL_GROUP_BY`）；`css/dm.css` 变量修正为项目规范 `--surface/--text/--border/--brand` | 已推送，**待线上部署** |
+| `825a540` | 新增站内私信进阶版：`DmController`（send/conversations/history/read/unread）+ `messages` 表 + `dm.html/js/css`；顶部未读红点合并私信；个人页/下拉菜单加入口 | 已推送，**待线上部署** |
+| `9243b54` | VCS 庆典包删除确认文案更新为「记录与存储桶文件一并清除」 | 已推送，**待线上部署** |
+| `3794b3a` | VCS 庆典包删除时先 `Storage::deleteByPath()` 清理 R2/本地对象，再删 DB 记录 | 已推送，**待线上部署** |
 | `17defae` | 背景包卡片悬浮交互：拆分背景裁切层 / 人物层，hover 时人物可向顶部与左右越界（底边固定不向下溢出）并置于暗角之上，暗角完整连续；同步 `js/packcard.js` 图层结构、`pack-preview.html` 演示数据与 `背景包与卡片说明.md`；资源版本 `a54b745d` | 已推送，**待线上部署** |
 | `7a66ce0` | 后台组织管理新增「编辑」：可修改组织名称/类型/简介/详情/公告/官网/所在地/联系方式/成立年份/标签/主色，接口沿用前台组织编辑校验；资源版本 `4e60717b` | 已推送，**待线上部署** |
 | `75e7be1` | 资源直传单文件上限放开到 4096MB（4GB）：`app/controllers/SettingsController.php` 校验 `[1,4096]`；`js/admin.js` 更新上限与签名 TTL 提示；资源版本 `3343cbfe` | 已推送，**待线上部署 + 后台设置** |
