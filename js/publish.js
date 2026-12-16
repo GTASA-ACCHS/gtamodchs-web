@@ -1,5 +1,5 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs } from './api.js?v=3f5e34bd';
-import { initLayout, isStaff, icon } from './ui.js?v=3f5e34bd';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs } from './api.js?v=dc357be7';
+import { initLayout, isStaff, icon } from './ui.js?v=dc357be7';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');
