@@ -26,11 +26,12 @@ export function apiUrl(path) {
 }
 
 const API_TIMEOUT_MS = 20000;
+const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;   // 文件上传给 5 分钟
 const API_RETRY_DELAY_MS = 450;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function api(path, options = {}) {
-  const { method = 'GET', body, form, headers = {} } = options;
+  const { method = 'GET', body, form, headers = {}, timeout } = options;
   const cfg = { method, credentials: 'same-origin', headers: { ...headers } };
 
   if (form) {
@@ -40,14 +41,19 @@ export async function api(path, options = {}) {
     cfg.body = JSON.stringify(body);
   }
 
+  // 默认超时：上传（有 FormData）5 分钟，普通请求 20 秒；可由调用方显式覆盖
+  const effectiveTimeout = timeout !== undefined
+    ? timeout
+    : (form ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS);
+
   const url = apiUrl(path);
-  const canRetry = method === 'GET';
+  const canRetry = method === 'GET' && !form;  // 上传请求不自动重试，避免重复提交
   let attempt = 0;
 
   while (true) {
     attempt++;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
+    const timer = setTimeout(() => ctrl.abort(), effectiveTimeout);
     let res;
     try {
       res = await fetch(url, { ...cfg, signal: ctrl.signal });

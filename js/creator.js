@@ -1,5 +1,5 @@
-import { get, patch, del, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, debounce } from './api.js?v=f4915010';
-import { initLayout, pagination, icon, avatarHtml, confirmDialog } from './ui.js?v=f4915010';
+import { get, patch, del, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, debounce } from './api.js?v=7b03c85c';
+import { initLayout, pagination, icon, avatarHtml, confirmDialog } from './ui.js?v=7b03c85c';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('creator');
