@@ -349,7 +349,36 @@
   padding-bottom: 12px; margin-bottom: 4px;
   border-bottom: 1px solid var(--border);
 }
-.rf-reply { display: flex; gap: 12px; padding: 16px 0; border-bottom: 1px solid rgb(var(--white) / 0.06); }
+.rf-reply-tools { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rf-tool-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 28px; padding: 0 9px;
+  border-radius: 7px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text-2);
+  font-size: 12.5px; font-weight: 550;
+  transition: background .16s, border-color .16s, color .16s;
+}
+.rf-tool-btn:hover:not(:disabled) { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+.rf-tool-btn.is-on { color: var(--text-brand); background: rgb(var(--brand-rgb) / 0.12); border-color: rgb(var(--brand-rgb) / 0.3); }
+.rf-tool-btn:disabled { opacity: .45; cursor: not-allowed; }
+.rf-floor-jump { display: inline-flex; align-items: center; gap: 4px; }
+.rf-floor-jump input {
+  width: 62px; height: 28px; padding: 0 7px;
+  border-radius: 7px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text);
+  font-size: 12.5px; outline: none;
+  -moz-appearance: textfield;
+}
+.rf-floor-jump input::-webkit-outer-spin-button,
+.rf-floor-jump input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.rf-floor-jump input:focus { border-color: rgb(var(--brand-rgb) / .6); box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / .12); }
+.rf-floor-jump input:disabled { opacity: .45; }
+.rf-reply { display: flex; gap: 12px; padding: 16px 0; border-bottom: 1px solid rgb(var(--white) / 0.06); scroll-margin-top: 96px; }
+.rf-reply.is-target { animation: rfFloorFlash 2.6s ease-out; border-radius: 10px; }
+@keyframes rfFloorFlash {
+  0%, 30% { background: rgb(var(--brand-rgb) / .16); box-shadow: inset 0 0 0 1px rgb(var(--brand-rgb) / .45); }
+  100% { background: transparent; box-shadow: none; }
+}
 .rf-reply:last-child { border-bottom: none; padding-bottom: 0; }
 .rf-reply-main { flex: 1; min-width: 0; }
 .rf-reply-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13.5px; }
@@ -361,7 +390,10 @@
   font: 600 11.5px/1 var(--mono); color: var(--text-3);
   padding: 4px 6px; border-radius: 5px;
   background: var(--surface-2); border: 1px solid var(--border);
+  text-decoration: none; cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s;
 }
+.rf-reply-floor:hover { color: var(--text-brand); border-color: rgb(var(--brand-rgb) / .35); background: rgb(var(--brand-rgb) / .08); }
 .rf-reply-content { margin-top: 7px; font-size: 15px; line-height: 1.8; color: var(--prose); white-space: pre-wrap; word-break: break-word; }
 .rf-quote {
   display: flex; gap: 7px; align-items: flex-start;
@@ -413,6 +445,12 @@
   font-size: 13.5px; color: var(--text-3);
 }
 .rf-locked-note svg { width: 15px; height: 15px; }
+@media (max-width: 640px) {
+  .rf-replies-head { flex-wrap: wrap; }
+  .rf-reply-tools { width: 100%; margin-left: 0; }
+  .rf-floor-jump { margin-left: auto; }
+  .rf-floor-jump input { width: 56px; }
+}
 
 /* ---------------- 发帖页 ---------------- */
 .rf-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

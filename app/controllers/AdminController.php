@@ -1389,13 +1389,113 @@ class AdminController
     }
 
     /* ---------------- 日志 ---------------- */
+    /** 操作审计：支持关键词 / 动作类别 / 操作者 / 起止日期筛选 */
     public static function logs(array $p): void
     {
         require_admin();
         [$page, $size, $offset] = page_params(20, 100);
-        $total = (int) DB::val('SELECT COUNT(*) FROM admin_logs');
-        $rows = DB::all('SELECT * FROM admin_logs ORDER BY id DESC LIMIT ' . (int) $size . ' OFFSET ' . (int) $offset);
+
+        $q      = s_inp('q', 100);
+        $action = s_inp('action', 60);
+        $admin  = s_inp('admin', 50);
+        $from   = s_inp('from', 10);
+        $to     = s_inp('to', 10);
+
+        $where = ['1 = 1'];
+        $params = [];
+        if ($q !== '') {
+            $like = '%' . $q . '%';
+            $where[] = '(action LIKE ? OR target LIKE ? OR detail LIKE ? OR admin_name LIKE ?)';
+            array_push($params, $like, $like, $like, $like);
+        }
+        if ($action !== '') {
+            // 支持按动作前缀（resource / topic / org...）或完整动作名筛选
+            $where[] = '(action = ? OR action LIKE ?)';
+            array_push($params, $action, $action . '.%');
+        }
+        if ($admin !== '') {
+            $where[] = 'admin_name LIKE ?';
+            $params[] = '%' . $admin . '%';
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
+            $where[] = 'created_at >= ?';
+            $params[] = $from . ' 00:00:00';
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
+            $where[] = 'created_at <= ?';
+            $params[] = $to . ' 23:59:59';
+        }
+        $whereSql = implode(' AND ', $where);
+
+        $total = (int) DB::val("SELECT COUNT(*) FROM admin_logs WHERE $whereSql", $params);
+        $rows = DB::all(
+            "SELECT * FROM admin_logs WHERE $whereSql ORDER BY id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            $params
+        );
         json_out(['items' => $rows, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    /** PHP 错误日志：读取 storage/logs 下日志文件尾部（默认 32KB，最大 200KB） */
+    public static function phpLogs(array $p): void
+    {
+        require_admin();
+        $dir = ROOT . '/storage/logs';
+        $allowed = '/^(php-error\.log|app-\d{4}-\d{2}\.log)$/';
+        $files = [];
+        if (is_dir($dir)) {
+            foreach (scandir($dir) ?: [] as $name) {
+                if ($name === '.' || $name === '..' || !preg_match($allowed, $name)) continue;
+                $abs = $dir . '/' . $name;
+                if (!is_file($abs)) continue;
+                $files[] = [
+                    'name'  => $name,
+                    'size'  => (int) filesize($abs),
+                    'mtime' => date('Y-m-d H:i:s', (int) filemtime($abs)),
+                ];
+            }
+        }
+        // 最近更新的日志排前面，默认查看最新文件
+        usort($files, static fn($a, $b) => strcmp($b['mtime'], $a['mtime']) ?: strcmp($b['name'], $a['name']));
+
+        $file = basename(s_inp('file', 80));
+        if ($file === '' || !preg_match($allowed, $file)) $file = $files[0]['name'] ?? '';
+        $tailKb = i_inp('tail', 32);
+        if ($tailKb < 4) $tailKb = 4;
+        if ($tailKb > 200) $tailKb = 200;
+
+        $content = '';
+        $size = 0;
+        $truncated = false;
+        if ($file !== '') {
+            $abs = $dir . '/' . $file;
+            if (is_file($abs)) {
+                $size = (int) filesize($abs);
+                $maxBytes = $tailKb * 1024;
+                $readBytes = min($size, $maxBytes);
+                $truncated = $size > $readBytes;
+                $fp = @fopen($abs, 'rb');
+                if ($fp) {
+                    if ($truncated) @fseek($fp, -$readBytes, SEEK_END);
+                    $raw = $readBytes > 0 ? (string) fread($fp, $readBytes) : '';
+                    fclose($fp);
+                    // 截断时可能切在多字节字符或半行中间，丢掉第一行残片
+                    if ($truncated && ($pos = strpos($raw, "\n")) !== false && $pos < 4096) {
+                        $raw = substr($raw, $pos + 1);
+                    }
+                    $content = mb_scrub($raw, 'UTF-8');
+                }
+            }
+        }
+
+        json_out([
+            'files'     => $files,
+            'file'      => $file,
+            'tailKb'    => $tailKb,
+            'maxTailKb' => 200,
+            'size'      => $size,
+            'truncated' => $truncated,
+            'content'   => $content,
+        ]);
     }
 
     /* ---------------- 批量操作 ---------------- */

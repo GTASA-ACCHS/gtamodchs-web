@@ -82,7 +82,7 @@ class OrgController
         $isStaff = $me && $me['role'] === 'admin';
         $role = $me ? Orgs::roleOf((int) $org['id'], (int) $me['id']) : null;
 
-        if ($org['status'] !== 'active' && !$isStaff && $role !== 'owner' && $role !== 'admin') {
+        if ($org['status'] !== 'active' && !$isStaff && !in_array($role, ['owner', 'admin', 'editor'], true)) {
             fail('组织不存在，或尚未通过审核', 404);
         }
 
@@ -101,7 +101,9 @@ class OrgController
                 'roleLabel'  => $role ? Orgs::roleLabel($role) : null,
                 'canManage'  => Orgs::canManage($me, (int) $org['id']),
                 'canPublish' => $role !== null && $org['status'] === 'active',
+                'canAnnounce' => $org['status'] === 'active' && Orgs::canAnnounce($me, (int) $org['id']),
                 'isOwner'    => $role === 'owner',
+                'isEditor'   => $role === 'editor',
                 'isStaff'    => (bool) $isStaff,
                 'isMember'   => $role !== null,
                 // 只有组织自己的负责人/管理员能进组织私信收件箱；站内 admin 不默认具备此身份
@@ -231,6 +233,129 @@ class OrgController
         json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pages' => max(1, (int) ceil($total / $size))]);
     }
 
+    /* ---------------- 组织公告 ---------------- */
+
+    /** 组织公告列表 */
+    public static function announcements(array $p): void
+    {
+        Orgs::ensureSchema();
+        $org = self::orgOrFail((string) ($p['slug'] ?? ''));
+        $me = current_user();
+        $role = $me ? Orgs::roleOf((int) $org['id'], (int) $me['id']) : null;
+        $visible = $org['status'] === 'active' || ($me && $me['role'] === 'admin') || $role !== null;
+        if (!$visible) fail('组织不存在，或尚未通过审核', 404);
+
+        [$page, $size, $offset] = page_params(10, 50);
+        $total = (int) DB::val('SELECT COUNT(*) FROM org_announcements WHERE org_id = ?', [(int) $org['id']]);
+        $rows = DB::all(
+            "SELECT a.*, u.username AS author_username, u.avatar AS author_avatar
+             FROM org_announcements a LEFT JOIN users u ON u.id = a.user_id
+             WHERE a.org_id = ?
+             ORDER BY a.pinned DESC, a.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            [(int) $org['id']]
+        );
+        $items = [];
+        foreach ($rows as $r) $items[] = self::mapAnnouncement($r);
+
+        json_out([
+            'items'     => $items,
+            'total'     => $total,
+            'page'      => $page,
+            'pageSize'  => $size,
+            'pages'     => max(1, (int) ceil($total / $size)),
+            'canManage' => $org['status'] === 'active' && Orgs::canAnnounce($me, (int) $org['id']),
+        ]);
+    }
+
+    /** 发布组织公告（负责人 / 管理员 / 编辑） */
+    public static function createAnnouncement(array $p): void
+    {
+        Orgs::ensureSchema();
+        $me = require_login();
+        $org = self::orgOrFail((string) ($p['slug'] ?? ''));
+        if (!Orgs::canAnnounce($me, (int) $org['id'])) fail('只有负责人、管理员或编辑可以发布组织公告', 403);
+        if ($org['status'] !== 'active') fail('组织通过审核后才能发布公告', 403);
+
+        $title = sensitive_filter(s_inp('title', 120));
+        $content = sensitive_filter(s_inp('content', 5000));
+        if (mb_strlen($title, 'UTF-8') < 2) fail('公告标题至少 2 个字');
+        if (mb_strlen($content, 'UTF-8') < 2) fail('公告内容至少 2 个字');
+        $pinned = b_inp('pinned') ? 1 : 0;
+        $now = now_str();
+        $id = DB::insert('org_announcements', [
+            'org_id'     => (int) $org['id'],
+            'user_id'    => (int) $me['id'],
+            'title'      => $title,
+            'content'    => $content,
+            'pinned'     => $pinned,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        self::notifyAnnouncement($org, $me, $title);
+        audit_log('org.announcement.create', 'org:' . $org['id'], $title);
+
+        $row = DB::one(
+            "SELECT a.*, u.username AS author_username, u.avatar AS author_avatar
+             FROM org_announcements a LEFT JOIN users u ON u.id = a.user_id WHERE a.id = ?",
+            [$id]
+        );
+        json_out(['ok' => true, 'announcement' => self::mapAnnouncement($row ?: [])], 201);
+    }
+
+    /** 编辑 / 置顶组织公告 */
+    public static function updateAnnouncement(array $p): void
+    {
+        Orgs::ensureSchema();
+        $me = require_login();
+        $org = self::orgOrFail((string) ($p['slug'] ?? ''));
+        if (!Orgs::canAnnounce($me, (int) $org['id'])) fail('无权编辑该组织的公告', 403);
+        $id = (int) ($p['id'] ?? 0);
+        $row = DB::one('SELECT * FROM org_announcements WHERE id = ? AND org_id = ?', [$id, (int) $org['id']]);
+        if (!$row) fail('公告不存在', 404);
+
+        $data = [];
+        if (inp('title') !== null) {
+            $title = sensitive_filter(s_inp('title', 120));
+            if (mb_strlen($title, 'UTF-8') < 2) fail('公告标题至少 2 个字');
+            $data['title'] = $title;
+        }
+        if (inp('content') !== null) {
+            $content = sensitive_filter(s_inp('content', 5000));
+            if (mb_strlen($content, 'UTF-8') < 2) fail('公告内容至少 2 个字');
+            $data['content'] = $content;
+        }
+        if (inp('pinned') !== null) $data['pinned'] = b_inp('pinned') ? 1 : 0;
+        if (!$data) fail('没有需要更新的内容');
+        $data['updated_at'] = now_str();
+
+        DB::update('org_announcements', $data, 'id = ?', [$id]);
+        audit_log('org.announcement.update', 'org:' . $org['id'], $id . ' / ' . json_encode(array_keys($data), JSON_UNESCAPED_UNICODE));
+
+        $fresh = DB::one(
+            "SELECT a.*, u.username AS author_username, u.avatar AS author_avatar
+             FROM org_announcements a LEFT JOIN users u ON u.id = a.user_id WHERE a.id = ?",
+            [$id]
+        );
+        json_out(['ok' => true, 'announcement' => self::mapAnnouncement($fresh ?: [])]);
+    }
+
+    /** 删除组织公告 */
+    public static function deleteAnnouncement(array $p): void
+    {
+        Orgs::ensureSchema();
+        $me = require_login();
+        $org = self::orgOrFail((string) ($p['slug'] ?? ''));
+        if (!Orgs::canAnnounce($me, (int) $org['id'])) fail('无权删除该组织的公告', 403);
+        $id = (int) ($p['id'] ?? 0);
+        $row = DB::one('SELECT * FROM org_announcements WHERE id = ? AND org_id = ?', [$id, (int) $org['id']]);
+        if (!$row) fail('公告不存在', 404);
+
+        DB::exec('DELETE FROM org_announcements WHERE id = ?', [$id]);
+        audit_log('org.announcement.delete', 'org:' . $org['id'], $row['title']);
+        json_out(['ok' => true]);
+    }
+
     /** 完整成员名单 */
     public static function members(array $p): void
     {
@@ -354,7 +479,7 @@ class OrgController
                     (SELECT COUNT(*) FROM resources r WHERE r.org_id = o.id AND r.status = 'approved') AS resource_count
              FROM org_members m JOIN orgs o ON o.id = m.org_id
              WHERE m.user_id = ? AND m.status = 'active' AND o.status IN ('active','pending','suspended')
-             ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, o.name ASC",
+             ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'editor' THEN 2 ELSE 3 END, o.name ASC",
             [$uid]
         );
         $orgs = [];
@@ -528,7 +653,7 @@ class OrgController
         if ($target['status'] !== 'active') fail('该账号已被封禁，无法邀请');
 
         $role = s_inp('role', 20) ?: 'member';
-        if (!in_array($role, ['admin', 'member'], true)) $role = 'member';
+        if (!in_array($role, ['admin', 'editor', 'member'], true)) $role = 'member';
         if ($role === 'admin' && !Orgs::isManager(Orgs::roleOf((int) $org['id'], (int) $me['id']))) {
             fail('只有负责人或管理员可以任命管理员', 403);
         }
@@ -579,8 +704,8 @@ class OrgController
         $data = [];
         if (inp('role') !== null) {
             $role = s_inp('role', 20);
-            if (!in_array($role, ['admin', 'member'], true)) fail('角色不合法');
-            if ($myRole !== 'owner' && !$isSiteAdmin) fail('只有负责人可以任免管理员', 403);
+            if (!in_array($role, ['admin', 'editor', 'member'], true)) fail('角色不合法');
+            if ($myRole !== 'owner' && !$isSiteAdmin) fail('只有负责人可以调整成员角色', 403);
             if ($row['role'] === 'admin' && $role !== 'admin' && $myRole !== 'owner' && !$isSiteAdmin) {
                 fail('只有负责人可以撤销管理员', 403);
             }
@@ -641,12 +766,58 @@ class OrgController
         try {
             Orgs::ensureSchema();
             DB::exec('DELETE FROM org_follows WHERE org_id = ?', [(int) $org['id']]);
+            DB::exec('DELETE FROM org_announcements WHERE org_id = ?', [(int) $org['id']]);
         } catch (Throwable $e) {}
         audit_log('org.dissolve', 'org:' . $org['id'], $org['name']);
         json_out(['ok' => true]);
     }
 
     /* ---------------- 内部工具 ---------------- */
+
+    /** 公告输出结构 */
+    private static function mapAnnouncement(array $r): array
+    {
+        return [
+            'id'        => (int) ($r['id'] ?? 0),
+            'title'     => (string) ($r['title'] ?? ''),
+            'content'   => (string) ($r['content'] ?? ''),
+            'pinned'    => !empty($r['pinned']),
+            'createdAt' => $r['created_at'] ?? '',
+            'updatedAt' => $r['updated_at'] ?? ($r['created_at'] ?? ''),
+            'author'    => [
+                'id'       => (int) ($r['user_id'] ?? 0),
+                'username' => $r['author_username'] ?? '已注销',
+                'avatar'   => $r['author_avatar'] ?? null,
+            ],
+        ];
+    }
+
+    /** 公告通知：组织有效成员 + 关注者（排除发布者，单次最多 500 人） */
+    private static function notifyAnnouncement(array $org, array $actor, string $title): void
+    {
+        $orgId = (int) $org['id'];
+        $actorId = (int) $actor['id'];
+        $ids = [];
+        try {
+            foreach (DB::all("SELECT user_id FROM org_members WHERE org_id = ? AND status = 'active'", [$orgId]) as $r) {
+                $ids[(int) $r['user_id']] = true;
+            }
+        } catch (Throwable $e) {}
+        try {
+            foreach (DB::all('SELECT user_id FROM org_follows WHERE org_id = ?', [$orgId]) as $r) {
+                $ids[(int) $r['user_id']] = true;
+            }
+        } catch (Throwable $e) {}
+        unset($ids[$actorId]);
+
+        $link = '/org.html?o=' . $org['slug'] . '#announcements';
+        $sent = 0;
+        foreach (array_keys($ids) as $uid) {
+            if ($sent >= 500) break;
+            notify((int) $uid, 'system', '「' . $org['name'] . '」发布了新公告', $title, $link);
+            $sent++;
+        }
+    }
 
     public static function orgOrFail(string $slug): array
     {

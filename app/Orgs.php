@@ -7,6 +7,7 @@
  * · 一个用户可以加入多个组织，在组织内的身份由 org_members.role 决定：
  *     owner  负责人（创建者，唯一）
  *     admin  管理员（可改资料、审成员、以组织名义发布）
+ *     editor 编辑（可管理组织公告、以组织名义发布，不可改资料与成员）
  *     member 成员（只能以组织名义发布）
  * · 内容署名：resources.org_id / topics.org_id 指向组织，user_id 仍是实际发布的人，
  *   前台按「组织为主 + 由 @成员 发布」展示，责任可追溯。
@@ -22,7 +23,7 @@ class Orgs
         'other'     => '其他',
     ];
 
-    public const ROLES = ['owner', 'admin', 'member'];
+    public const ROLES = ['owner', 'admin', 'editor', 'member'];
 
     /**
      * 组织表是否就绪。建表/补列失败时整站降级成「没有组织」，
@@ -111,6 +112,17 @@ class Orgs
   UNIQUE (user_id, org_id)
 )");
                 DB::conn()->exec('CREATE INDEX IF NOT EXISTS idx_org_follows_org ON org_follows (org_id)');
+                DB::conn()->exec("CREATE TABLE IF NOT EXISTS org_announcements (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_id     INTEGER NOT NULL,
+  user_id    INTEGER NOT NULL,
+  title      TEXT NOT NULL,
+  content    TEXT NOT NULL,
+  pinned     INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+)");
+                DB::conn()->exec('CREATE INDEX IF NOT EXISTS idx_org_ann_org ON org_announcements (org_id, pinned, id)');
             } else {
                 DB::conn()->exec("CREATE TABLE IF NOT EXISTS orgs (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -164,6 +176,18 @@ class Orgs
   PRIMARY KEY (id),
   UNIQUE KEY uk_org_follow (user_id, org_id),
   KEY idx_org_follows_org (org_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+                DB::conn()->exec("CREATE TABLE IF NOT EXISTS org_announcements (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id     INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  title      VARCHAR(120) NOT NULL,
+  content    TEXT NOT NULL,
+  pinned     TINYINT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_org_ann (org_id, pinned, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
             }
 
@@ -220,7 +244,7 @@ class Orgs
 
     public static function roleLabel(string $role): string
     {
-        return ['owner' => '负责人', 'admin' => '管理员', 'member' => '成员'][$role] ?? '成员';
+        return ['owner' => '负责人', 'admin' => '管理员', 'editor' => '编辑', 'member' => '成员'][$role] ?? '成员';
     }
 
     public static function slugOk(string $slug): bool
@@ -294,6 +318,20 @@ class Orgs
         return $role === 'owner' || $role === 'admin';
     }
 
+    /** 编辑及以上（负责人 / 管理员 / 编辑）：可管理组织公告 */
+    public static function isEditor(?string $role): bool
+    {
+        return in_array($role, ['owner', 'admin', 'editor'], true);
+    }
+
+    /** 是否能发布 / 编辑 / 删除组织公告（站内管理员视同负责人） */
+    public static function canAnnounce(?array $user, int $orgId): bool
+    {
+        if (!$user) return false;
+        if (($user['role'] ?? '') === 'admin') return true;
+        return self::isEditor(self::roleOf($orgId, (int) $user['id']));
+    }
+
     /** 站内管理员在组织事务上视同负责人（可在后台处理） */
     public static function canManage(?array $user, int $orgId): bool
     {
@@ -321,7 +359,7 @@ class Orgs
                 FROM org_members m JOIN users u ON u.id = m.user_id
                 WHERE m.org_id = ?";
         if ($onlyActive) $sql .= " AND m.status = 'active'";
-        $sql .= " ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END ASC, m.id ASC";
+        $sql .= " ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'editor' THEN 2 ELSE 3 END ASC, m.id ASC";
         $rows = DB::all($sql, [$orgId]);
         $out = [];
         foreach ($rows as $r) {
@@ -425,11 +463,13 @@ class Orgs
     /** 组织的内容与成员规模（实时统计，避免计数器不同步） */
     public static function stats(int $orgId): array
     {
+        self::ensureSchema();
         return [
-            'members'   => (int) DB::val("SELECT COUNT(*) FROM org_members WHERE org_id = ? AND status = 'active'", [$orgId]),
-            'resources' => (int) DB::val("SELECT COUNT(*) FROM resources WHERE org_id = ? AND status = 'approved'", [$orgId]),
-            'topics'    => (int) DB::val("SELECT COUNT(*) FROM topics WHERE org_id = ? AND status = 'published'", [$orgId]),
-            'downloads' => (int) DB::val("SELECT COALESCE(SUM(download_count),0) FROM resources WHERE org_id = ? AND status = 'approved'", [$orgId]),
+            'members'       => (int) DB::val("SELECT COUNT(*) FROM org_members WHERE org_id = ? AND status = 'active'", [$orgId]),
+            'resources'     => (int) DB::val("SELECT COUNT(*) FROM resources WHERE org_id = ? AND status = 'approved'", [$orgId]),
+            'topics'        => (int) DB::val("SELECT COUNT(*) FROM topics WHERE org_id = ? AND status = 'published'", [$orgId]),
+            'downloads'     => (int) DB::val("SELECT COALESCE(SUM(download_count),0) FROM resources WHERE org_id = ? AND status = 'approved'", [$orgId]),
+            'announcements' => (int) DB::val('SELECT COUNT(*) FROM org_announcements WHERE org_id = ?', [$orgId]),
         ];
     }
 
@@ -441,7 +481,7 @@ class Orgs
         $rows = DB::all(
             "SELECT o.*, m.role, m.title FROM org_members m JOIN orgs o ON o.id = m.org_id
              WHERE m.user_id = ? AND m.status = 'active' AND o.status = 'active'
-             ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, o.name ASC",
+             ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'editor' THEN 2 ELSE 3 END, o.name ASC",
             [(int) $user['id']]
         );
         $out = [];

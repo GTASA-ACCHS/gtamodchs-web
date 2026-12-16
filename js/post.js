@@ -1,6 +1,6 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml } from './api.js?v=e48dcbff';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=e48dcbff';
-import { attachMention } from './mention.js?v=e48dcbff';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml } from './api.js?v=17f3444e';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=17f3444e';
+import { attachMention } from './mention.js?v=17f3444e';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -14,15 +14,20 @@ if (!id) {
 let data = null;
 let replyTo = null;
 let replyMention = null;
+// 帖子详情快照：楼层筛选/排序/锚点跳转都基于它重渲染回复区
+let topicData = null;
+const replyView = { onlyOp: false, desc: false };
 
 try {
   data = await get('/api/forum/topics/' + id);
   render(data);
+  handleHashJump();
 } catch (e) {
   $('#post-root').innerHTML = `<div class="empty"><div class="empty-ico">${icon('ban', 22)}</div><div class="empty-title">${escapeHtml(e.message)}</div><div><a href="forum.html">返回论坛</a></div></div>`;
 }
 
 function render(d) {
+  topicData = d;
   const t = d.topic;
   const b = t.board;
   const floorCount = d.replies.length;
@@ -87,8 +92,16 @@ function render(d) {
           <div class="rf-replies-head">
             ${icon('chat', 16)}
             <span class="rf-sec-title" style="font-size:15px">全部回复</span>
-            <span class="rf-sec-count">${floorCount}</span>
+            <span class="rf-sec-count" id="rf-count">${floorCount}</span>
             ${t.locked ? badge('locked') : ''}
+            ${floorCount ? `<div class="rf-reply-tools">
+              <button class="rf-tool-btn" type="button" id="rf-only-op" aria-pressed="false" title="只显示楼主发布的回复">只看楼主</button>
+              <button class="rf-tool-btn" type="button" id="rf-sort" title="切换回复排序">正序</button>
+              <span class="rf-floor-jump">
+                <input id="rf-floor-input" type="number" min="1" max="${floorCount}" inputmode="numeric" placeholder="楼层" aria-label="跳转到指定楼层">
+                <button class="rf-tool-btn" type="button" id="rf-floor-go">跳转</button>
+              </span>
+            </div>` : ''}
           </div>
           <div id="replies"></div>
         </section>
@@ -148,14 +161,70 @@ function render(d) {
       </aside>
     </div>`;
 
-  renderReplies(d.replies, t);
+  renderReplies();
   bindTopicActions(t);
   bindReplyForm(t);
 }
 
-function renderReplies(list, topic) {
+function renderReplies() {
   const host = $('#replies');
-  if (!list.length) {
+  if (!host || !topicData) return;
+  const list = topicData.replies || [];
+  const topic = topicData.topic;
+  const opId = topic?.author?.id;
+  const total = list.length;
+  const opCount = opId ? list.filter((r) => r.user?.id === opId).length : 0;
+
+  const onlyBtn = $('#rf-only-op');
+  const sortBtn = $('#rf-sort');
+  const countEl = $('#rf-count');
+  const jumpInput = $('#rf-floor-input');
+  const goBtn = $('#rf-floor-go');
+
+  if (onlyBtn) {
+    if (!opId) replyView.onlyOp = false;
+    onlyBtn.disabled = !opId || !total;
+    onlyBtn.classList.toggle('is-on', replyView.onlyOp);
+    onlyBtn.setAttribute('aria-pressed', replyView.onlyOp ? 'true' : 'false');
+    onlyBtn.title = opCount ? `只显示楼主发布的回复（共 ${opCount} 条）` : '楼主还没有回复';
+    onlyBtn.onclick = () => {
+      if (!opId || !total) return;
+      replyView.onlyOp = !replyView.onlyOp;
+      renderReplies();
+    };
+  }
+  if (sortBtn) {
+    sortBtn.disabled = !total;
+    sortBtn.classList.toggle('is-on', replyView.desc);
+    sortBtn.textContent = replyView.desc ? '倒序' : '正序';
+    sortBtn.title = replyView.desc ? '当前倒序，点击切换为正序' : '当前正序，点击切换为倒序';
+    sortBtn.onclick = () => {
+      if (!total) return;
+      replyView.desc = !replyView.desc;
+      renderReplies();
+    };
+  }
+  if (jumpInput) {
+    jumpInput.max = String(total);
+    jumpInput.disabled = !total;
+  }
+  if (goBtn) goBtn.disabled = !total;
+
+  const doJump = () => {
+    if (!jumpInput) return;
+    const v = Number(jumpInput.value);
+    if (!Number.isInteger(v) || v < 1) return toast('请输入要跳转的楼层号', 'error');
+    if (v > total) return toast(`本帖共 ${total} 层回复`, 'error');
+    if (focusFloor(v)) {
+      history.replaceState(null, '', `#floor-${v}`);
+      jumpInput.value = '';
+    }
+  };
+  if (goBtn) goBtn.onclick = doJump;
+  if (jumpInput) jumpInput.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); doJump(); } };
+
+  if (!total) {
+    if (countEl) countEl.textContent = '0';
     host.innerHTML = `
       <div class="rf-empty">
         <span class="rf-empty-ico">${icon('chat', 18)}</span>
@@ -165,15 +234,33 @@ function renderReplies(list, topic) {
     return;
   }
 
-  // 引用关系：接口只返回 replyTo 的 id，这里用已加载的回复列表还原上下文
-  const byId = new Map(list.map((r) => [r.id, r]));
-  const opId = topic.author?.id;
+  const visible = list.filter((r) => !replyView.onlyOp || (opId && r.user?.id === opId));
+  if (replyView.desc) visible.reverse();
 
-  host.innerHTML = list.map((r) => {
+  if (countEl) {
+    countEl.textContent = (replyView.onlyOp || replyView.desc)
+      ? `${visible.length}${visible.length !== total ? '/' + total : ''}`
+      : String(total);
+  }
+
+  if (!visible.length) {
+    host.innerHTML = `
+      <div class="rf-empty">
+        <span class="rf-empty-ico">${icon('chat', 18)}</span>
+        <div class="rf-empty-t">楼主还没有回复</div>
+        <div class="rf-empty-s">目前只有其他用户的回复，点「只看楼主」可恢复显示全部</div>
+      </div>`;
+    return;
+  }
+
+  // 引用关系：接口只返回 replyTo 的 id，用完整回复列表还原，避免只看楼主时引用上下文丢失
+  const byId = new Map(list.map((r) => [r.id, r]));
+
+  host.innerHTML = visible.map((r) => {
     const quoted = r.replyTo && byId.get(r.replyTo);
     const isOp = opId && r.user?.id === opId;
     return `
-    <article class="rf-reply" data-rid="${r.id}">
+    <article class="rf-reply" id="floor-${r.floor}" data-rid="${r.id}" data-floor="${r.floor}">
       ${userAvatarLink(r.user, '')}
       <div class="rf-reply-main">
         <div class="rf-reply-head">
@@ -182,7 +269,7 @@ function renderReplies(list, topic) {
           ${isOp ? badge('op') : ''}
           ${r.user.role !== 'user' ? `<span class="tag tag-brand">${r.user.role === 'admin' ? '管理员' : '版主'}</span>` : ''}
           <span class="rf-reply-time">${icon('clock', 11)}${timeAgo(r.createdAt)}</span>
-          <span class="rf-reply-floor">#${r.floor}</span>
+          <a class="rf-reply-floor" href="#floor-${r.floor}" data-floor-link="${r.floor}" title="点击复制本楼链接">#${r.floor}</a>
         </div>
         ${quoted ? `
         <div class="rf-quote">
@@ -201,12 +288,24 @@ function renderReplies(list, topic) {
     </article>`;
   }).join('');
 
+  host.querySelectorAll('[data-floor-link]').forEach((a) => a.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const floor = Number(a.dataset.floorLink);
+    history.replaceState(null, '', `#floor-${floor}`);
+    focusFloor(floor);
+    const ok = await copyText(location.href);
+    if (ok) toast(`已复制 #${floor} 楼链接`, 'success');
+    else toast('已定位，复制链接失败，请手动复制地址栏链接', 'error');
+  }));
+
   host.querySelectorAll('.like-reply').forEach((b) => b.addEventListener('click', async () => {
     if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
     try {
       const res = await post(`/api/forum/replies/${b.dataset.rid}/like`, {});
       b.classList.toggle('is-on', res.liked);
       b.querySelector('span').textContent = res.count;
+      const item = topicData?.replies?.find((r) => String(r.id) === String(b.dataset.rid));
+      if (item) { item.liked = !!res.liked; item.likes = Number(res.count) || 0; }
     } catch (e) { toast(e.message, 'error'); }
   }));
 
@@ -226,10 +325,73 @@ function renderReplies(list, topic) {
     if (!ok) return;
     try {
       await del('/api/forum/replies/' + b.dataset.rid);
-      b.closest('.rf-reply')?.remove();
+      if (topicData) {
+        const rid = Number(b.dataset.rid);
+        topicData.replies = (topicData.replies || []).filter((r) => Number(r.id) !== rid);
+        if (topicData.topic) topicData.topic.replies = Math.max(0, (Number(topicData.topic.replies) || 0) - 1);
+      }
+      renderReplies();
       toast('已删除', 'success');
     } catch (e) { toast(e.message, 'error'); }
   }));
+}
+
+/** 定位到指定楼层并高亮（只看楼主过滤掉该楼时会自动恢复全部显示） */
+function focusFloor(floor, smooth = true) {
+  const list = topicData?.replies || [];
+  const target = list.find((r) => Number(r.floor) === Number(floor));
+  if (!target) {
+    toast(`没有找到 #${floor} 楼`, 'error');
+    return false;
+  }
+  const opId = topicData.topic?.author?.id;
+  if (replyView.onlyOp && opId && target.user?.id !== opId) {
+    replyView.onlyOp = false;
+    renderReplies();
+  }
+  const el = document.getElementById(`floor-${floor}`);
+  if (!el) return false;
+  el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+  el.classList.remove('is-target');
+  void el.offsetWidth;
+  el.classList.add('is-target');
+  clearTimeout(el._targetTimer);
+  el._targetTimer = setTimeout(() => el.classList.remove('is-target'), 2600);
+  return true;
+}
+
+function handleHashJump() {
+  if (!topicData) return;
+  const m = /^#floor-(\d+)$/.exec(location.hash || '');
+  if (!m) return;
+  const floor = Number(m[1]);
+  // 等页面渲染与布局完成后再定位
+  setTimeout(() => focusFloor(floor), 80);
+}
+
+window.addEventListener('hashchange', handleHashJump);
+
+/** 复制文本：优先 Clipboard API，失败回退到临时 textarea */
+async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (_) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (_) {
+    return false;
+  }
 }
 
 function bindTopicActions(t) {
@@ -244,21 +406,8 @@ function bindTopicActions(t) {
   });
 
   $('#copy-link')?.addEventListener('click', async () => {
-    const url = location.href;
-    try {
-      await navigator.clipboard.writeText(url);
-      toast('链接已复制', 'success');
-    } catch (_) {
-      const ta = document.createElement('textarea');
-      ta.value = url;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); toast('链接已复制', 'success'); }
-      catch (e) { toast('复制失败，请手动复制地址栏链接', 'error'); }
-      ta.remove();
-    }
+    if (await copyText(location.href)) toast('链接已复制', 'success');
+    else toast('复制失败，请手动复制地址栏链接', 'error');
   });
 
   document.querySelectorAll('[data-mod]').forEach((b) => b.addEventListener('click', async () => {

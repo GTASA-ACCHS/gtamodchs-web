@@ -234,6 +234,19 @@ CREATE TABLE IF NOT EXISTS org_follows (
 
 CREATE INDEX IF NOT EXISTS idx_org_follows_org ON org_follows (org_id);
 
+CREATE TABLE IF NOT EXISTS org_announcements (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_id     INTEGER NOT NULL,
+  user_id    INTEGER NOT NULL,
+  title      TEXT NOT NULL,
+  content    TEXT NOT NULL,
+  pinned     INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_org_ann_org ON org_announcements (org_id, pinned, id);
+
 CREATE TABLE IF NOT EXISTS announcements (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   title      TEXT NOT NULL,

@@ -867,3 +867,68 @@
   .org-page .org-empty { padding: 28px 12px; }
   .org-page .topic-row { padding: 12px 6px; gap: 10px; }
 }
+
+/* 编辑角色 */
+.org-page .org-role.is-editor {
+  color: var(--ink-cyan, var(--text-brand));
+  background: color-mix(in srgb, var(--cyan, #22d3ee) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan, #22d3ee) 42%, transparent);
+}
+.org-page .mini-select {
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+.org-page .mini-select:hover,
+.org-page .mini-select:focus { border-color: var(--border-strong); color: var(--text); }
+
+/* 组织公告 */
+.org-page .org-ann-head-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.org-page .org-panel-head .org-ann-head-actions .more { margin-left: 0; }
+.org-page .org-ann-list { display: flex; flex-direction: column; gap: 12px; }
+.org-page .org-ann {
+  padding: 14px 16px;
+  border-left: 3px solid var(--ink-amber);
+  background: color-mix(in srgb, var(--amber) 8%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 18%, var(--ink-line));
+}
+.org-page .org-ann.is-compact { padding: 11px 13px; }
+.org-page .org-ann-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.org-page .org-ann-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  color: var(--text-amber);
+  background: color-mix(in srgb, var(--amber) 16%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 38%, transparent);
+}
+.org-page .org-ann-pin svg { width: 11px; height: 11px; }
+.org-page .org-ann-title { font-size: 14.5px; font-weight: 700; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+.org-page .org-ann.is-compact .org-ann-title { font-size: 13.5px; }
+.org-page .org-ann-meta { margin-left: auto; font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+.org-page .org-ann-body {
+  margin-top: 8px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--prose);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.org-page .org-ann-body.is-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.org-page .org-ann-ops { display: flex; gap: 6px; margin-top: 11px; padding-top: 10px; border-top: 1px dashed var(--ink-line); flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .org-page .org-member .ops { flex-wrap: wrap; justify-content: flex-end; }
+  .org-page .org-ann-meta { margin-left: 0; width: 100%; white-space: normal; }
+  .org-page .org-ann-head-actions { width: 100%; margin-left: 0; }
+}

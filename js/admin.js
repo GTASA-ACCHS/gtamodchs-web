@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=e48dcbff';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=e48dcbff';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=17f3444e';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=17f3444e';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=e48dcbff')
+import('./mode-toggle.js?v=17f3444e')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -2983,35 +2983,174 @@ function openPageEditor(pg) {
   });
 }
 
-/* ---------------- 日志 ---------------- */
+/* ---------------- 日志与审计 ---------------- */
 async function renderLogs() {
   if (!isAdmin) {
-    main.innerHTML = `<div class="empty" style="margin-top:40px"><div class="empty-ico">${icon('lock', 22)}</div><div class="empty-title">仅管理员可查看操作日志</div></div>`;
+    main.innerHTML = `<div class="empty" style="margin-top:40px"><div class="empty-ico">${icon('lock', 22)}</div><div class="empty-title">仅管理员可查看日志与审计</div></div>`;
     return;
   }
-  let page = 1;
-  main.innerHTML = `<div class="admin-head"><div><div class="admin-title">操作日志</div><div class="admin-sub">记录后台的关键操作</div></div></div>
-    <div id="log-table"></div><div class="pagination" id="log-pager"></div>`;
+  const AUDIT_ACTIONS = [
+    ['', '全部动作'],
+    ['resource', '资源'],
+    ['topic', '帖子'],
+    ['user', '用户'],
+    ['org', '组织'],
+    ['announcement', '公告'],
+    ['category', '分类'],
+    ['board', '板块'],
+    ['settings', '设置'],
+    ['deploy', '部署'],
+    ['file', '文件编辑'],
+    ['page', '页面'],
+    ['theme', '主题'],
+    ['appearance', '外观'],
+    ['asset', '素材'],
+    ['icon', '图标'],
+    ['bg', '卡片背景'],
+    ['vcs', 'VCS'],
+    ['storage', '存储'],
+    ['backup', '备份'],
+    ['restore', '恢复'],
+    ['batch', '批量操作'],
+    ['dm', '私信'],
+  ];
+  const auditState = { page: 1, q: '', action: '', admin: '', from: '', to: '' };
+  const phpState = { file: '', tail: 32 };
+  let sub = 'audit';
 
-  async function load() {
-    const d = await get(`/api/admin/logs?page=${page}&pageSize=20`);
-    if (!d.items.length) {
-      $('#log-table').innerHTML = `<div class="empty"><div class="empty-ico">${icon('list', 22)}</div><div class="empty-title">还没有操作记录</div></div>`;
-      return;
-    }
-    $('#log-table').innerHTML = `<div class="table-wrap"><table class="table">
-      <thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>对象</th><th>详情</th><th>IP</th></tr></thead>
-      <tbody>${d.items.map((l) => `<tr>
-        <td class="text-3" style="font-size:11.5px;white-space:nowrap">${fmtDate(l.created_at, true)}</td>
-        <td>${escapeHtml(l.admin_name || '—')}</td>
-        <td><span class="tag tag-brand" style="font-size:10.5px">${escapeHtml(l.action)}</span></td>
-        <td class="mono text-3" style="font-size:11px">${escapeHtml(l.target || '—')}</td>
-        <td class="text-3" style="font-size:11.5px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(l.detail || '')}</td>
-        <td class="mono text-3" style="font-size:10.5px">${escapeHtml(l.ip || '')}</td>
-      </tr>`).join('')}</tbody></table></div>`;
-    renderPager(d, $('#log-pager'), (pg) => { page = pg; load(); });
+  main.innerHTML = `
+    <div class="admin-head"><div><div class="admin-title">日志与审计</div><div class="admin-sub">查询后台操作审计记录，查看 PHP 错误日志</div></div></div>
+    <div class="log-tabs" id="log-tabs">
+      <button type="button" data-lt="audit" class="is-on">操作审计</button>
+      <button type="button" data-lt="php">PHP 错误日志</button>
+    </div>
+    <div id="log-view"></div>`;
+
+  const view = () => $('#log-view');
+  main.querySelectorAll('#log-tabs [data-lt]').forEach((b) => b.addEventListener('click', () => {
+    const next = b.dataset.lt === 'php' ? 'php' : 'audit';
+    if (next === sub) return;
+    sub = next;
+    main.querySelectorAll('#log-tabs [data-lt]').forEach((x) => x.classList.toggle('is-on', x.dataset.lt === sub));
+    if (sub === 'php') loadPhpLogs(); else renderAudit();
+  }));
+
+  /* -------- 操作审计 -------- */
+  function renderAudit() {
+    view().innerHTML = `
+      <div class="log-filters">
+        <input class="input" id="lf-q" placeholder="关键词：动作 / 对象 / 详情" maxlength="100" value="${escapeHtml(auditState.q)}">
+        <select class="input" id="lf-action">${AUDIT_ACTIONS.map(([v, l]) => `<option value="${v}" ${auditState.action === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>
+        <input class="input" id="lf-admin" placeholder="操作者用户名" maxlength="50" value="${escapeHtml(auditState.admin)}">
+        <label class="log-date"><span>从</span><input class="input" type="date" id="lf-from" value="${escapeHtml(auditState.from)}"></label>
+        <label class="log-date"><span>到</span><input class="input" type="date" id="lf-to" value="${escapeHtml(auditState.to)}"></label>
+        <button type="button" class="btn btn-primary btn-sm" id="lf-search">筛选</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="lf-reset">重置</button>
+      </div>
+      <div id="log-table"></div><div class="pagination" id="log-pager"></div>`;
+
+    const readFilters = () => {
+      auditState.q = $('#lf-q').value.trim();
+      auditState.action = $('#lf-action').value;
+      auditState.admin = $('#lf-admin').value.trim();
+      auditState.from = $('#lf-from').value;
+      auditState.to = $('#lf-to').value;
+    };
+    const applyFilters = () => { readFilters(); auditState.page = 1; loadAudit(); };
+    $('#lf-search').addEventListener('click', applyFilters);
+    ['#lf-q', '#lf-admin'].forEach((sel) => $(sel).addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); applyFilters(); }
+    }));
+    $('#lf-reset').addEventListener('click', () => {
+      Object.assign(auditState, { page: 1, q: '', action: '', admin: '', from: '', to: '' });
+      renderAudit();
+    });
+    loadAudit();
   }
-  await load();
+
+  async function loadAudit() {
+    const params = new URLSearchParams({ page: String(auditState.page), pageSize: '20' });
+    Object.entries({ q: auditState.q, action: auditState.action, admin: auditState.admin, from: auditState.from, to: auditState.to })
+      .forEach(([k, v]) => { if (v) params.set(k, v); });
+    const table = $('#log-table');
+    const pager = $('#log-pager');
+    if (table) table.innerHTML = '<div class="empty">加载中…</div>';
+    try {
+      const d = await get('/api/admin/logs?' + params.toString());
+      const filtered = !!(auditState.q || auditState.action || auditState.admin || auditState.from || auditState.to);
+      if (!d.items.length) {
+        table.innerHTML = `<div class="empty"><div class="empty-ico">${icon('list', 22)}</div><div class="empty-title">${filtered ? '没有符合条件的记录' : '还没有操作记录'}</div>${filtered ? '<div>可以调整筛选条件后重试</div>' : ''}</div>`;
+        pager.innerHTML = '';
+        return;
+      }
+      table.innerHTML = `<div class="table-wrap"><table class="table">
+        <thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>对象</th><th>详情</th><th>IP</th></tr></thead>
+        <tbody>${d.items.map((l) => `<tr>
+          <td class="text-3" style="font-size:11.5px;white-space:nowrap">${fmtDate(l.created_at, true)}</td>
+          <td>${escapeHtml(l.admin_name || '—')}</td>
+          <td><span class="tag tag-brand" style="font-size:10.5px">${escapeHtml(l.action)}</span></td>
+          <td class="mono text-3" style="font-size:11px">${escapeHtml(l.target || '—')}</td>
+          <td class="text-3 log-detail" title="${escapeHtml(l.detail || '')}">${escapeHtml(l.detail || '')}</td>
+          <td class="mono text-3" style="font-size:10.5px">${escapeHtml(l.ip || '')}</td>
+        </tr>`).join('')}</tbody></table></div>
+        <div class="text-3" style="font-size:12px;margin-top:10px">共 ${fmtNum(d.total)} 条记录</div>`;
+      renderPager(d, pager, (pg) => { auditState.page = pg; loadAudit(); });
+    } catch (e) {
+      table.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+      pager.innerHTML = '';
+    }
+  }
+
+  /* -------- PHP 错误日志 -------- */
+  function loadPhpLogs() {
+    view().innerHTML = `
+      <div class="log-filters log-php-bar">
+        <label class="log-date"><span>日志文件</span><select class="input" id="lp-file" disabled><option>加载中…</option></select></label>
+        <label class="log-date"><span>末尾</span><select class="input" id="lp-tail">
+          ${[16, 32, 64, 128, 200].map((n) => `<option value="${n}" ${phpState.tail === n ? 'selected' : ''}>${n} KB</option>`).join('')}
+        </select></label>
+        <button type="button" class="btn btn-soft btn-sm" id="lp-refresh">刷新</button>
+        <span class="text-3" id="lp-meta" style="font-size:12px"></span>
+      </div>
+      <div class="log-pre-wrap"><pre class="log-pre" id="lp-content">加载中…</pre></div>`;
+    $('#lp-refresh').addEventListener('click', () => loadPhpLogText());
+    $('#lp-tail').addEventListener('change', (e) => { phpState.tail = Number(e.target.value) || 32; loadPhpLogText(); });
+    $('#lp-file').addEventListener('change', (e) => { phpState.file = e.target.value; loadPhpLogText(); });
+    loadPhpLogText();
+  }
+
+  async function loadPhpLogText() {
+    const pre = $('#lp-content');
+    const fileSel = $('#lp-file');
+    const meta = $('#lp-meta');
+    if (pre) pre.textContent = '加载中…';
+    try {
+      const params = new URLSearchParams({ tail: String(phpState.tail) });
+      if (phpState.file) params.set('file', phpState.file);
+      const d = await get('/api/admin/logs/php?' + params.toString());
+      phpState.file = d.file || '';
+      if (fileSel) {
+        fileSel.disabled = !(d.files && d.files.length);
+        fileSel.innerHTML = (d.files && d.files.length)
+          ? d.files.map((f) => `<option value="${escapeHtml(f.name)}" ${f.name === d.file ? 'selected' : ''}>${escapeHtml(f.name)}（${fmtSize(f.size)}）</option>`).join('')
+          : '<option value="">暂无日志文件</option>';
+      }
+      if (meta) {
+        meta.textContent = d.file
+          ? `${d.file} · ${fmtSize(d.size)}${d.truncated ? ` · 仅显示末尾 ${d.tailKb}KB` : ' · 已显示全部'}`
+          : 'storage/logs 下还没有 PHP 错误日志';
+      }
+      if (pre) {
+        pre.textContent = d.content || (d.file ? '（暂无内容）' : '（暂无日志文件）');
+        pre.scrollTop = pre.scrollHeight;   // 默认滚到底部看最新错误
+      }
+    } catch (e) {
+      if (pre) pre.textContent = '加载失败：' + e.message;
+      if (meta) meta.textContent = '';
+    }
+  }
+
+  renderAudit();
 }
 
 /* ---------------- 通用组件 ---------------- */

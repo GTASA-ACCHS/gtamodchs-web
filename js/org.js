@@ -3,14 +3,14 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=e48dcbff';
-import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=e48dcbff';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=17f3444e';
+import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=17f3444e';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
 const slug = qs('o') || '';
 
-const TABS = [['overview', '概览'], ['resources', '资源'], ['topics', '主题'], ['members', '成员'], ['about', '关于']];
+const TABS = [['overview', '概览'], ['resources', '资源'], ['topics', '主题'], ['announcements', '公告'], ['members', '成员'], ['about', '关于']];
 let tab = (location.hash || '#overview').replace('#', '');
 if (!TABS.some(([k]) => k === tab)) tab = 'overview';
 
@@ -18,6 +18,8 @@ let org = null;
 let stats = { members: 0, resources: 0, topics: 0, downloads: 0, followers: 0 };
 let viewer = {};
 let coreMembers = [];
+let annCache = [];
+let annPage = 1;
 
 if (!slug) {
   root.innerHTML = `<div class="container" style="padding-top:40px">${emptyState('缺少组织参数', '链接里需要带上组织标识，例如 org.html?o=studio-name')}</div>`;
@@ -102,7 +104,7 @@ function renderShell() {
 
         <div class="org-tabs" id="org-tabs">
           ${TABS.map(([k, label]) => {
-            const num = k === 'resources' ? stats.resources : k === 'topics' ? stats.topics : k === 'members' ? stats.members : 0;
+            const num = k === 'resources' ? stats.resources : k === 'topics' ? stats.topics : k === 'announcements' ? stats.announcements : k === 'members' ? stats.members : 0;
             return `<button data-tab="${k}" class="${k === tab ? 'is-on' : ''}">${label}${num ? `<span class="num">${fmtNum(num)}</span>` : ''}</button>`;
           }).join('')}
         </div>
@@ -244,6 +246,7 @@ function setTab(next, force = false) {
   if (tab === 'overview') return loadOverview(host);
   if (tab === 'resources') return loadResources(host, 1);
   if (tab === 'topics') return loadTopics(host, 1);
+  if (tab === 'announcements') return loadAnnouncements(host, 1);
   if (tab === 'members') return loadMembers(host);
   return loadAbout(host);
 }
@@ -251,11 +254,12 @@ function setTab(next, force = false) {
 /* ---------------- 概览 ---------------- */
 
 async function loadOverview(host) {
-  let res = [], tops = [];
+  let res = [], tops = [], anns = [];
   try {
-    [res, tops] = await Promise.all([
+    [res, tops, anns] = await Promise.all([
       get(`/api/orgs/${encodeURIComponent(slug)}/resources?pageSize=3`).then((d) => d.items || []).catch(() => []),
       get(`/api/orgs/${encodeURIComponent(slug)}/topics?pageSize=4`).then((d) => d.items || []).catch(() => []),
+      get(`/api/orgs/${encodeURIComponent(slug)}/announcements?pageSize=3`).then((d) => d.items || []).catch(() => []),
     ]);
   } catch (_) { /* 内容加载失败不影响资料展示 */ }
 
@@ -265,7 +269,7 @@ async function loadOverview(host) {
       ${userAvatarLink(m, 'sm')}
       <div class="grow">
         <div class="nm">${escapeHtml(m.username)}
-          <span class="org-role ${m.role === 'owner' ? 'is-owner' : m.role === 'admin' ? 'is-admin' : ''}">${escapeHtml(m.roleLabel)}</span>
+          <span class="org-role ${m.role === 'owner' ? 'is-owner' : m.role === 'admin' ? 'is-admin' : m.role === 'editor' ? 'is-editor' : ''}">${escapeHtml(m.roleLabel)}</span>
         </div>
         <div class="sub">${m.title ? escapeHtml(m.title) : '组织成员'}</div>
       </div>
@@ -274,11 +278,23 @@ async function loadOverview(host) {
   host.innerHTML = `
     <div class="org-grid">
       <div class="org-col">
+        ${(anns.length || viewer.canAnnounce) ? `
+        <section class="org-panel is-accent-amber">
+          <div class="org-panel-head"><span class="bar"></span>组织公告
+            <span class="org-ann-head-actions">
+              ${viewer.canAnnounce ? `<button class="btn btn-soft btn-sm" id="ov-ann-new">${icon('plus', 13)} 发布公告</button>` : ''}
+              <a class="more" data-go="announcements">全部公告 →</a>
+            </span>
+          </div>
+          ${anns.length
+            ? `<div class="org-ann-list">${anns.map(annItemCompact).join('')}</div>`
+            : '<div class="org-empty">还没有公告，发布公告后成员与关注者会收到通知</div>'}
+        </section>` : ''}
         <section class="org-panel">
           <div class="org-panel-head"><span class="bar"></span>组织简介
             ${org.about ? '<a class="more" data-go="about">完整介绍 →</a>' : ''}</div>
           <div class="org-prose is-clamp">${escapeHtml(org.about || org.intro || '暂时没有更多介绍')}</div>
-          ${org.notice ? `<div class="divider" style="margin:14px 0"></div><div class="org-panel-head" style="margin-bottom:8px;font-size:13px">${icon('megaphone', 14)} 组织公告</div><div class="org-notice">${escapeHtml(org.notice)}</div>` : ''}
+          ${org.notice ? `<div class="divider" style="margin:14px 0"></div><div class="org-panel-head" style="margin-bottom:8px;font-size:13px">${icon('megaphone', 14)} 简介便签</div><div class="org-notice">${escapeHtml(org.notice)}</div>` : ''}
           ${tags ? `<div class="divider" style="margin:14px 0"></div><div class="org-tagrow">${tags}</div>` : ''}
         </section>
 
@@ -321,6 +337,7 @@ async function loadOverview(host) {
   host.querySelectorAll('[data-go]').forEach((a) => {
     a.addEventListener('click', (e) => { e.preventDefault(); setTab(a.dataset.go); });
   });
+  host.querySelector('#ov-ann-new')?.addEventListener('click', () => openAnnouncementModal(null));
 }
 
 function factList() {
@@ -389,6 +406,138 @@ async function loadTopics(host, page) {
   }
 }
 
+/* ---------------- 公告 ---------------- */
+
+function updateAnnTabCount(n) {
+  const btn = document.querySelector('#org-tabs button[data-tab="announcements"]');
+  if (!btn) return;
+  btn.innerHTML = `公告${n ? `<span class="num">${fmtNum(n)}</span>` : ''}`;
+}
+
+function annItemCompact(a) {
+  return `<div class="org-ann is-compact">
+    <div class="org-ann-top">
+      ${a.pinned ? `<span class="org-ann-pin">${icon('pin', 12)} 置顶</span>` : ''}
+      <span class="org-ann-title">${escapeHtml(a.title)}</span>
+      <span class="org-ann-meta">${escapeHtml(a.author?.username || '')} · ${timeAgo(a.createdAt)}</span>
+    </div>
+    <div class="org-ann-body is-clamp">${escapeHtml(a.content)}</div>
+  </div>`;
+}
+
+function annItem(a) {
+  const can = !!viewer.canAnnounce;
+  return `<article class="org-ann" data-ann-id="${a.id}">
+    <div class="org-ann-top">
+      ${a.pinned ? `<span class="org-ann-pin">${icon('pin', 12)} 置顶</span>` : ''}
+      <h3 class="org-ann-title">${escapeHtml(a.title)}</h3>
+      <span class="org-ann-meta">${escapeHtml(a.author?.username || '已注销')} · ${fmtDate(a.createdAt, true)}${a.updatedAt && a.updatedAt !== a.createdAt ? ' · 已编辑' : ''}</span>
+    </div>
+    <div class="org-ann-body">${escapeHtml(a.content)}</div>
+    ${can ? `<div class="org-ann-ops">
+      <button class="mini-btn" data-ann-pin="${a.id}" data-pin="${a.pinned ? '0' : '1'}">${a.pinned ? '取消置顶' : '置顶'}</button>
+      <button class="mini-btn" data-ann-edit="${a.id}">编辑</button>
+      <button class="mini-btn danger" data-ann-del="${a.id}">删除</button>
+    </div>` : ''}
+  </article>`;
+}
+
+async function loadAnnouncements(host, page = 1) {
+  annPage = page;
+  try {
+    const d = await get(`/api/orgs/${encodeURIComponent(slug)}/announcements?page=${page}&pageSize=10`);
+    annCache = d.items || [];
+    if (d.total !== undefined) {
+      stats.announcements = Number(d.total) || 0;
+      updateAnnTabCount(stats.announcements);
+    }
+    const can = !!viewer.canAnnounce;
+    host.innerHTML = `
+      <div class="org-panel">
+        <div class="org-panel-head"><span class="bar"></span>组织公告
+          <span class="text-3" style="font-weight:500;font-size:12px">${fmtNum(d.total || 0)} 条</span>
+          ${can ? `<button class="btn btn-primary btn-sm" id="ann-new" style="margin-left:auto">${icon('plus', 13)} 发布公告</button>` : ''}
+        </div>
+        ${annCache.length
+          ? `<div class="org-ann-list">${annCache.map(annItem).join('')}</div>`
+          : `<div class="org-empty">${can ? '还没有公告，发布第一条公告通知成员与关注者' : '这个组织还没有发布公告'}</div>`}
+      </div>
+      <div class="pagination" id="org-ann-pager"></div>`;
+
+    if (annCache.length && d.pages > 1) {
+      pagination(document.querySelector('#org-ann-pager'), d, (pg) => {
+        const h = document.querySelector('#org-tab');
+        if (!h) return;
+        h.innerHTML = '<div class="org-empty">加载中…</div>';
+        loadAnnouncements(h, pg);
+      });
+    }
+
+    document.querySelector('#ann-new')?.addEventListener('click', () => openAnnouncementModal(null));
+    host.querySelectorAll('[data-ann-edit]').forEach((b) => b.addEventListener('click', () => {
+      const item = annCache.find((a) => String(a.id) === b.dataset.annEdit);
+      if (item) openAnnouncementModal(item);
+    }));
+    host.querySelectorAll('[data-ann-pin]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        await patch(`/api/orgs/${encodeURIComponent(slug)}/announcements/${b.dataset.annPin}`, { pinned: b.dataset.pin === '1' });
+        toast(b.dataset.pin === '1' ? '已置顶' : '已取消置顶', 'success');
+        loadAnnouncements(host, annPage);
+      } catch (e) { b.disabled = false; toast(e.message, 'error'); }
+    }));
+    host.querySelectorAll('[data-ann-del]').forEach((b) => b.addEventListener('click', async () => {
+      const item = annCache.find((a) => String(a.id) === b.dataset.annDel);
+      const ok = await confirmDialog({
+        title: '删除公告',
+        message: `删除「${item?.title || '这条公告'}」后不可恢复。`,
+        confirmText: '删除',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await del(`/api/orgs/${encodeURIComponent(slug)}/announcements/${b.dataset.annDel}`);
+        toast('公告已删除', 'success');
+        const nextPage = annCache.length === 1 && annPage > 1 ? annPage - 1 : annPage;
+        loadAnnouncements(host, nextPage);
+      } catch (e) { toast(e.message, 'error'); }
+    }));
+  } catch (e) {
+    host.innerHTML = `<div class="org-empty">${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function openAnnouncementModal(item) {
+  const editing = !!item;
+  const ok = await formModal({
+    title: editing ? '编辑公告' : '发布公告',
+    subtitle: editing ? '修改后立即生效' : '发布后会通知组织成员与关注者',
+    fields: [
+      { name: 'title', label: '公告标题', value: item?.title || '', placeholder: '例如：新版本发布 / 招募成员' },
+      { name: 'content', label: '公告内容', type: 'textarea', rows: 6, value: item?.content || '', placeholder: '写清楚公告内容，支持多行文本' },
+    ],
+    submitText: editing ? '保存修改' : '发布公告',
+    onSubmit: async (v) => {
+      const title = v.title.trim();
+      const content = v.content.trim();
+      if (title.length < 2) throw new Error('公告标题至少 2 个字');
+      if (content.length < 2) throw new Error('公告内容至少 2 个字');
+      if (editing) {
+        await patch(`/api/orgs/${encodeURIComponent(slug)}/announcements/${item.id}`, { title, content });
+      } else {
+        await post(`/api/orgs/${encodeURIComponent(slug)}/announcements`, { title, content });
+      }
+      return true;
+    },
+  });
+  if (!ok) return;
+  toast(editing ? '公告已更新' : '公告已发布', 'success');
+  const h = document.querySelector('#org-tab');
+  if (!h) return;
+  if (tab === 'announcements') loadAnnouncements(h, editing ? annPage : 1);
+  else if (tab === 'overview') loadOverview(h);
+}
+
 /* ---------------- 成员 ---------------- */
 
 async function loadMembers(host) {
@@ -398,13 +547,14 @@ async function loadMembers(host) {
     const isOwner = d.viewer?.isOwner;
     const myId = me?.id;
 
+    const roleOptions = [['admin', '管理员'], ['editor', '编辑'], ['member', '成员']];
     const ops = (m) => {
       if (!canManage || m.role === 'owner') return '';
       const btns = [];
       if (isOwner) {
-        btns.push(m.role === 'admin'
-          ? `<button class="mini-btn" data-role="${m.userId}" data-to="member" data-name="${escapeHtml(m.username)}">取消管理员</button>`
-          : `<button class="mini-btn" data-role="${m.userId}" data-to="admin" data-name="${escapeHtml(m.username)}">设为管理员</button>`);
+        btns.push(`<select class="mini-select" data-role-select="${m.userId}" data-cur="${escapeHtml(m.role)}" data-name="${escapeHtml(m.username)}" title="调整成员角色">
+          ${roleOptions.map(([v, l]) => `<option value="${v}" ${m.role === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>`);
         btns.push(`<button class="mini-btn" data-title="${m.userId}" data-name="${escapeHtml(m.username)}" data-cur="${escapeHtml(m.title || '')}">设头衔</button>`);
       }
       if (m.userId !== myId || isOwner) {
@@ -425,7 +575,7 @@ async function loadMembers(host) {
             <div class="grow">
               <div class="nm">
                 <a href="user.html?u=${encodeURIComponent(m.username)}">${escapeHtml(m.username)}</a>
-                <span class="org-role ${m.role === 'owner' ? 'is-owner' : m.role === 'admin' ? 'is-admin' : ''}">${escapeHtml(m.roleLabel)}</span>
+                <span class="org-role ${m.role === 'owner' ? 'is-owner' : m.role === 'admin' ? 'is-admin' : m.role === 'editor' ? 'is-editor' : ''}">${escapeHtml(m.roleLabel)}</span>
                 ${m.title ? `<span class="text-3" style="font-size:11px">${escapeHtml(m.title)}</span>` : ''}
               </div>
               <div class="sub">加入于 ${fmtDate(m.joinedAt)} · ${fmtNum(m.points)} 积分</div>
@@ -455,22 +605,27 @@ async function loadMembers(host) {
 
     document.querySelector('#m-invite')?.addEventListener('click', openInvite);
 
-    host.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', async () => {
-      const toAdmin = b.dataset.to === 'admin';
-      const who = b.dataset.name || '该成员';
+    const ROLE_DESC = {
+      admin: '管理员可以编辑组织资料、邀请与移除成员、管理公告，也能以组织名义发布内容。',
+      editor: '编辑可以发布与管理组织公告，并以组织名义发布内容，但不能修改组织资料与成员。',
+      member: '成员可以以组织名义发布内容，但不能管理公告、资料与成员。',
+    };
+    const ROLE_LABEL = { admin: '管理员', editor: '编辑', member: '成员' };
+    host.querySelectorAll('[data-role-select]').forEach((sel) => sel.addEventListener('change', async () => {
+      const to = sel.value;
+      const cur = sel.dataset.cur || '';
+      const who = sel.dataset.name || '该成员';
       const ok = await confirmDialog({
-        title: toAdmin ? `任命 ${who} 为管理员` : `取消 ${who} 的管理员身份`,
-        message: toAdmin
-          ? '管理员可以编辑组织资料、邀请与移除成员，也能以组织名义发布内容。'
-          : '对方会保留成员身份，但不能继续管理组织资料与成员。',
-        confirmText: toAdmin ? '设为管理员' : '取消管理员',
+        title: `把 ${who} 设为${ROLE_LABEL[to] || to}`,
+        message: ROLE_DESC[to] || '',
+        confirmText: '确认调整',
       });
-      if (!ok) return;
+      if (!ok) { sel.value = cur; return; }
       try {
-        await patch(`/api/orgs/${encodeURIComponent(slug)}/members/${b.dataset.role}`, { role: b.dataset.to });
+        await patch(`/api/orgs/${encodeURIComponent(slug)}/members/${sel.dataset.roleSelect}`, { role: to });
         toast('成员身份已更新', 'success');
         loadMembers(host);
-      } catch (e) { toast(e.message, 'error'); }
+      } catch (e) { sel.value = cur; toast(e.message, 'error'); }
     }));
 
     host.querySelectorAll('[data-title]').forEach((b) => b.addEventListener('click', async () => {
@@ -623,7 +778,7 @@ function openEditOrg() {
       <input class="input" data-f="intro" maxlength="255" value="${escapeHtml(org.intro || '')}"></div>
     <div class="field"><label class="label">详细介绍</label>
       <textarea class="textarea" data-f="about" rows="5" placeholder="你们做什么、擅长什么、希望和谁合作">${escapeHtml(org.about || '')}</textarea></div>
-    <div class="field"><label class="label">组织公告</label>
+    <div class="field"><label class="label">简介便签（可选）</label>
       <input class="input" data-f="notice" maxlength="500" placeholder="例如：长期招募场景美术，私信负责人" value="${escapeHtml(org.notice || '')}"></div>
     <div class="row gap-12" style="align-items:flex-start">
       <div class="field grow"><label class="label">官网</label>
@@ -753,7 +908,7 @@ function openInvite() {
       <div class="field-hint">对方会收到站内通知，在「我的组织」里确认后才算正式加入</div></div>
     <div class="row gap-12" style="align-items:flex-start">
       <div class="field grow"><label class="label">身份</label>
-        <select class="input" data-f="role"><option value="member" selected>成员（可发布内容）</option><option value="admin">管理员（可管资料与成员）</option></select></div>
+        <select class="input" data-f="role"><option value="member" selected>成员（可发布内容）</option><option value="editor">编辑（可管理公告与内容）</option><option value="admin">管理员（可管资料与成员）</option></select></div>
       <div class="field grow"><label class="label">组织内头衔（可选）</label>
         <input class="input" data-f="title" maxlength="40" placeholder="例如：主程序"></div>
     </div>`;

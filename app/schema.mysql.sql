@@ -268,6 +268,19 @@ CREATE TABLE IF NOT EXISTS org_follows (
   KEY idx_org_follows_org (org_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS org_announcements (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id     INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  title      VARCHAR(120) NOT NULL,
+  content    TEXT NOT NULL,
+  pinned     TINYINT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_org_ann (org_id, pinned, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS announcements (
   id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   title      VARCHAR(200) NOT NULL,
