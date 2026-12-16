@@ -66,6 +66,13 @@
   --chrome-solid: rgb(var(--deep) / 0.97);
   --overlay: rgb(var(--deep-2) / 0.72);
   --code-bg: #0a0c12;
+
+  /* 手工感层的派生令牌兜底：handmade.css 未加载时也有可用取值 */
+  --ink-line: rgb(var(--white) / 0.14);
+  --ink-line-strong: rgb(var(--white) / 0.28);
+  --tile-fill: var(--surface);
+  --tile-edge: var(--border);
+  --ink-wash: var(--surface-2);
 }
 
 * { box-sizing: border-box; }

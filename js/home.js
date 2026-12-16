@@ -1,6 +1,6 @@
-import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=588a1139';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds } from './ui.js?v=588a1139';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=588a1139';
+import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=2e053d8a';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards } from './ui.js?v=2e053d8a';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=2e053d8a';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
@@ -25,6 +25,14 @@ function countUp(el, target, dur = 1100) {
 /* ---------- 加载 ---------- */
 setupDashboard(me);
 setupHero();
+
+// 首屏加载骨架，避免等待 overview 接口时大片空白
+const skRes = $('#latest-resources');
+if (skRes) skRes.innerHTML = skeletonCards(4, 240);
+const skFeat = $('#featured');
+if (skFeat) skFeat.innerHTML = skeletonCards(3, 220);
+const skTopics = $('#latest-topics');
+if (skTopics) skTopics.innerHTML = Array.from({ length: 5 }, () => '<div class="skeleton" style="height:54px;margin-bottom:10px"></div>').join('');
 
 try {
   const data = await get('/api/site/overview');

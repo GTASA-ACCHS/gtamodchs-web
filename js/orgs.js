@@ -1,8 +1,8 @@
 /**
  * 组织目录：搜索、按类型/规模筛选，登录用户还能看到自己所在的组织与待处理邀请
  */
-import { get, post, escapeHtml, fmtNum, toast } from './api.js?v=588a1139';
-import { initLayout, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, pagination, confirmDialog } from './ui.js?v=588a1139';
+import { get, post, escapeHtml, fmtNum, toast } from './api.js?v=2e053d8a';
+import { initLayout, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, pagination, confirmDialog, skeletonCards } from './ui.js?v=2e053d8a';
 
 const me = await initLayout('orgs');
 const $ = (s) => document.querySelector(s);
@@ -84,6 +84,7 @@ async function load() {
   const params = new URLSearchParams({ page, pageSize: 12, sort });
   if (q) params.set('q', q);
   if (kind) params.set('kind', kind);
+  $('#org-list').innerHTML = skeletonCards(6, 190);
   try {
     const d = await get('/api/orgs?' + params.toString());
     $('#org-total').textContent = `${d.total} 个组织`;

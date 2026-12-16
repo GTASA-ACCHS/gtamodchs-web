@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml } from './api.js?v=588a1139';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=588a1139';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml } from './api.js?v=2e053d8a';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=2e053d8a';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=588a1139')
+import('./mode-toggle.js?v=2e053d8a')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -3396,7 +3396,7 @@ async function renderThemes() {
           return `
           <div class="asset-slot">
             <div class="asset-prev ${a ? 'has' : ''}" data-slot-prev="${key}">
-              ${a ? `<img src="${a.url}" alt="${escapeHtml(label)}">` : '<span class="asset-empty">未上传</span>'}
+              ${a ? `<img src="${a.url}" alt="${escapeHtml(label)}" loading="lazy" decoding="async">` : '<span class="asset-empty">未上传</span>'}
             </div>
             <div class="asset-info">
               <b>${escapeHtml(label)}</b>

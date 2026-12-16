@@ -3,8 +3,8 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=588a1139';
-import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=588a1139';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=2e053d8a';
+import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=2e053d8a';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -64,7 +64,7 @@ function renderShell() {
 
   root.innerHTML = `
     <div class="org-cover" id="org-cover" style="--oc:${org.color};--oc-pos:${coverPos}">
-      ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(org.name)} 的封面" style="object-position:center ${coverPos}">` : ''}
+      ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(org.name)} 的封面" style="object-position:center ${coverPos}" loading="lazy" decoding="async">` : ''}
       <div class="org-cover-veil"></div>
       ${viewer.canManage ? `<button class="org-cover-edit" id="cover-btn">${icon('image', 14)} 更换头图</button>` : ''}
       <input type="file" id="cover-input" accept="image/*" class="hidden">

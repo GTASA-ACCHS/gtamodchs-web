@@ -25,6 +25,10 @@ export function apiUrl(path) {
   return 'api.php?' + params.toString();
 }
 
+const API_TIMEOUT_MS = 20000;
+const API_RETRY_DELAY_MS = 450;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 export async function api(path, options = {}) {
   const { method = 'GET', body, form, headers = {} } = options;
   const cfg = { method, credentials: 'same-origin', headers: { ...headers } };
@@ -36,26 +40,56 @@ export async function api(path, options = {}) {
     cfg.body = JSON.stringify(body);
   }
 
-  let res;
-  try {
-    res = await fetch(apiUrl(path), cfg);
-  } catch (e) {
-    throw new ApiError('网络连接失败，请检查服务是否运行', 0);
-  }
+  const url = apiUrl(path);
+  const canRetry = method === 'GET';
+  let attempt = 0;
 
-  const ct = res.headers.get('content-type') || '';
-  let data = null;
-  if (ct.includes('application/json')) {
-    data = await res.json().catch(() => null);
-  }
+  while (true) {
+    attempt++;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
+    let res;
+    try {
+      res = await fetch(url, { ...cfg, signal: ctrl.signal });
+    } catch (e) {
+      clearTimeout(timer);
+      const timedOut = e && e.name === 'AbortError';
+      // 查询类接口遇网络抖动/超时自动重试一次，避免整页白屏
+      if (canRetry && attempt === 1) {
+        await sleep(API_RETRY_DELAY_MS);
+        continue;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new ApiError('当前网络已断开，请检查网络后重试', 0);
+      }
+      throw new ApiError(timedOut ? '请求超时，请稍后重试' : '网络连接失败，请检查网络后重试', 0);
+    }
+    clearTimeout(timer);
 
-  if (!res.ok) {
-    const msg = data?.error || `请求失败 (${res.status})`;
-    const err = new ApiError(msg, res.status);
-    err.data = data;                     // 保留后端附带的 needInstall / maintenance
-    throw err;
+    const ct = res.headers.get('content-type') || '';
+    let data = null;
+    if (ct.includes('application/json')) {
+      data = await res.json().catch(() => null);
+    }
+
+    if (!res.ok) {
+      // 网关临时错误的 GET 自动重试一次；维护模式 503 不重试
+      if (canRetry && attempt === 1 && [502, 503, 504].includes(res.status) && !data?.maintenance) {
+        await sleep(API_RETRY_DELAY_MS);
+        continue;
+      }
+      let msg = data?.error;
+      if (!msg) {
+        if (res.status >= 500) msg = '服务器暂时不可用，请稍后重试';
+        else if (res.status === 429) msg = '操作太频繁，请稍后再试';
+        else msg = `请求失败 (${res.status})`;
+      }
+      const err = new ApiError(msg, res.status);
+      err.data = data;                     // 保留后端附带的 needInstall / maintenance
+      throw err;
+    }
+    return data;
   }
-  return data;
 }
 
 export const get = (p) => api(p);

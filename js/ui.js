@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=588a1139';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=2e053d8a';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=588a1139').catch((e) => {
+    themeModPromise = import('./theme.js?v=2e053d8a').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -915,7 +915,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=588a1139')
+    import('./mode-toggle.js?v=2e053d8a')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1145,6 +1145,89 @@ export function confirmDialog({ title = '确认操作', message = '', confirmTex
   });
 }
 
+/* ---------------- 弹窗无障碍：焦点陷阱 / Esc 关闭 / 焦点归还 ---------------- */
+export function initModalA11y() {
+  if (window.__modalA11yReady) return;
+  window.__modalA11yReady = true;
+
+  const MODAL_SEL = '.modal-mask, .slide-verify-mask';
+  const FOCUSABLE = 'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href], [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+  const state = new WeakMap();
+
+  const topMask = () => {
+    const all = document.querySelectorAll(MODAL_SEL);
+    return all.length ? all[all.length - 1] : null;
+  };
+  const focusables = (mask) => [...mask.querySelectorAll(FOCUSABLE)].filter((el) => {
+    if (el.closest('[hidden]')) return false;
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' && el.getClientRects().length > 0;
+  });
+
+  const enhance = (mask) => {
+    if (!mask || !mask.matches?.(MODAL_SEL) || state.has(mask)) return;
+    state.set(mask, { prev: document.activeElement });
+    const modal = mask.querySelector('.modal, .slide-verify-box') || mask;
+    if (!modal.hasAttribute('role')) modal.setAttribute('role', 'dialog');
+    if (!modal.hasAttribute('aria-modal')) modal.setAttribute('aria-modal', 'true');
+    if (!modal.hasAttribute('tabindex')) modal.setAttribute('tabindex', '-1');
+    setTimeout(() => {
+      if (!mask.isConnected) return;
+      if (mask.contains(document.activeElement) && document.activeElement !== mask) return;
+      const list = focusables(mask);
+      const pref = list.find((el) => /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) || list[0] || modal;
+      try { pref.focus({ preventScroll: true }); } catch (_) { pref.focus(); }
+    }, 0);
+  };
+
+  const mo = new MutationObserver((muts) => {
+    for (const m of muts) {
+      m.addedNodes.forEach((n) => {
+        if (n.nodeType !== 1) return;
+        if (n.matches?.(MODAL_SEL)) enhance(n);
+        else n.querySelectorAll?.(MODAL_SEL).forEach(enhance);
+      });
+      m.removedNodes.forEach((n) => {
+        if (n.nodeType !== 1) return;
+        const masks = n.matches?.(MODAL_SEL) ? [n] : [...(n.querySelectorAll?.(MODAL_SEL) || [])];
+        masks.forEach((mask) => {
+          const st = state.get(mask);
+          state.delete(mask);
+          if (!st?.prev?.isConnected) return;
+          if (document.querySelector(MODAL_SEL)) return;   // 还有下一层弹窗时不抢焦点
+          try { st.prev.focus({ preventScroll: true }); } catch (_) {}
+        });
+      });
+    }
+  });
+  document.querySelectorAll(MODAL_SEL).forEach(enhance);
+  mo.observe(document.body, { childList: true });
+
+  document.addEventListener('keydown', (e) => {
+    const mask = topMask();
+    if (!mask || e.isComposing) return;
+    if (e.key === 'Escape') {
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      const closer = mask.querySelector('[data-x], [data-close], .sv-cancel, .modal-close') || mask.querySelector('[data-ok]');
+      if (closer) closer.click();
+      else mask.remove();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const list = focusables(mask);
+      if (!list.length) { e.preventDefault(); return; }
+      const first = list[0];
+      const last = list[list.length - 1];
+      const active = document.activeElement;
+      if (!mask.contains(active)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return; }
+      if (e.shiftKey && (active === first || active === mask)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+}
+initModalA11y();
+
 export function timeAgoText(t) { return timeAgo(t); }
 
 export { toast };
@@ -1158,7 +1241,7 @@ export function defaultResCard(r) {
     <a class="res-card card card-hover reveal" href="resource.html?id=${r.id}" style="--c:${cat.color}">
       <div class="res-cover${r.coverImage ? ' has-img' : ''}">
         ${r.coverImage
-          ? `<img class="res-cover-img" src="${escapeHtml(r.coverImage)}" alt="" loading="lazy">`
+          ? `<img class="res-cover-img" src="${escapeHtml(r.coverImage)}" alt="" loading="lazy" decoding="async">`
           : `<span class="res-emoji">${catIcon(cat.icon, cat)}</span>`}
         <span class="res-badges">
           <span class="res-price ${free ? 'free' : ''}">${free ? '免费' : r.points + ' 积分'}</span>
