@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=8bc0d690';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=5da865b7';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=8bc0d690').catch((e) => {
+    themeModPromise = import('./theme.js?v=5da865b7').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -908,6 +908,7 @@ const LINKS = [
   ['resources', 'resources.html', '资源库'],
   ['orgs', 'orgs.html', '组织'],
   ['forum', 'forum.html', '论坛'],
+  ['creator', 'creator.html', '创作中心'],
   ['leaderboard', 'leaderboard.html', '排行榜'],
 ];
 
@@ -966,7 +967,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=8bc0d690')
+    import('./mode-toggle.js?v=5da865b7')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1013,6 +1014,7 @@ export async function initLayout(active = '') {
             <div>
               <div class="footer-title">社区</div>
               <a href="forum.html">全部板块</a>
+              <a href="creator.html">创作中心</a>
               <a href="leaderboard.html">贡献榜</a>
               <a href="forum.html?board=notice">站务公告</a>
             </div>
@@ -1074,6 +1076,7 @@ function renderActions(me) {
             <div class="text-3" style="font-size:12px">${levelBadge(me.points)}</div>
           </div>
           <a class="dropdown-item" href="user.html">${icon('user', 16)} 个人中心</a>
+          <a class="dropdown-item" href="creator.html">${icon('write', 16)} 创作中心</a>
           <a class="dropdown-item" href="user.html#resources">${icon('layers', 16)} 我的投稿</a>
           <a class="dropdown-item" href="messages.html">${icon('bell', 16)} 消息中心</a>
           <a class="dropdown-item" href="dm.html">${icon('chat', 16)} 私信</a>
@@ -1096,6 +1099,7 @@ function renderActions(me) {
   }
   if (mobile) {
     mobile.innerHTML = `<a class="btn btn-soft btn-block" href="user.html">${escapeHtml(me.username)} · 个人中心</a>
+      <a class="btn btn-soft btn-block" href="creator.html">创作中心</a>
       ${isStaff(me) ? '<a class="btn btn-soft btn-block" href="admin.html">管理后台</a>' : ''}
       <button class="btn btn-ghost btn-block" id="m-logout">退出</button>`;
     document.getElementById('m-logout')?.addEventListener('click', async () => {

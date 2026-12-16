@@ -655,8 +655,21 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; color: va
 }
 
 /* ---------------- 响应式 ---------------- */
+@media (max-width: 1180px) {
+  /* 导航新增「创作中心」后收紧间距，桌面窄屏不折行、搜索框可收缩 */
+  .nav-inner { gap: 14px; }
+  .brand { flex: none; white-space: nowrap; }
+  .nav-links { flex: none; gap: 0; }
+  .nav-link { padding: 7px 8px; font-size: 14px; white-space: nowrap; }
+  .nav-search { min-width: 0; }
+  .nav-search kbd { display: none; }
+  .nav-actions { flex: none; gap: 6px; }
+}
 @media (max-width: 1080px) {
   .nav-search { max-width: 200px; }
+}
+@media (max-width: 1040px) {
+  .nav-search { display: none; }
 }
 @media (max-width: 920px) {
   .nav-links, .nav-search, .points-chip { display: none; }

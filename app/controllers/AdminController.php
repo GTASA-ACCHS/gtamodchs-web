@@ -343,6 +343,14 @@ class AdminController
             ViewStats::purge('topic', (int) $t['id']);
         }
 
+        // 创作中心作品一并清理，避免留下无主作品与浏览统计
+        CreatorController::ensureSchema();
+        $workIds = DB::all('SELECT id FROM creator_works WHERE user_id = ?', [$id]);
+        foreach ($workIds as $w) {
+            ViewStats::purge('work', (int) $w['id']);
+        }
+        DB::exec('DELETE FROM creator_works WHERE user_id = ?', [$id]);
+
         DB::exec('DELETE FROM resources WHERE user_id = ?', [$id]);
         DB::exec('DELETE FROM topics WHERE user_id = ?', [$id]);
         DB::exec('DELETE FROM replies WHERE user_id = ?', [$id]);

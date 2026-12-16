@@ -1,6 +1,6 @@
 <?php
 /**
- * 帖子 / 资源浏览量统计（同一访客 / 同一 IP 每天最多计一次，作者本人浏览不计）
+ * 帖子 / 资源 / 创作中心作品浏览量统计（同一访客 / 同一 IP 每天最多计一次，作者本人浏览不计）
  *
  * 计数记录落在 view_stats 表，与 DownloadStats 同一套去重思路：
  * 唯一键 (target_type, target_id, visitor, day)，重复进入同一内容当天不再 +1。
@@ -60,13 +60,13 @@ class ViewStats
 
     /**
      * 尝试记录一次浏览：同一访客当天首次浏览同一内容时返回 true，其余情况返回 false
-     * @param string $type    topic | resource
+     * @param string $type    topic | resource | work
      * @param int    $id      内容 ID
      * @param int    $ownerId 内容作者用户 ID，作者本人浏览不计
      */
     public static function hit(string $type, int $id, int $ownerId = 0): bool
     {
-        if ($id <= 0 || !in_array($type, ['topic', 'resource'], true)) return false;
+        if ($id <= 0 || !in_array($type, ['topic', 'resource', 'work'], true)) return false;
         try {
             $u = current_user();
             $uid = (int) ($u['id'] ?? 0);
@@ -101,10 +101,10 @@ class ViewStats
         }
     }
 
-    /** 删除资源 / 帖子时清掉对应的浏览去重记录 */
+    /** 删除资源 / 帖子 / 作品时清掉对应的浏览去重记录 */
     public static function purge(string $type, int $id): void
     {
-        if ($id <= 0 || !in_array($type, ['topic', 'resource'], true)) return;
+        if ($id <= 0 || !in_array($type, ['topic', 'resource', 'work'], true)) return;
         try {
             self::ensureTable();
             DB::exec('DELETE FROM view_stats WHERE target_type = ? AND target_id = ?', [$type, $id]);

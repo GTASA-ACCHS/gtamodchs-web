@@ -16,7 +16,7 @@ $__controllers = [
     'SettingsController', 'UploadController', 'DeployController', 'FileController',
     'AppearanceController', 'PageController', 'IconController', 'OrgController',
     'BackgroundsController', 'VcsController', 'DmController', 'ReportController',
-    'StickerController',
+    'StickerController', 'CreatorController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -63,6 +63,7 @@ ensure_dm_schema();
 ensure_db_indexes();
 ensure_upload_ext_exe();
 ReportController::ensureSchema();
+CreatorController::ensureSchema();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，
@@ -129,6 +130,15 @@ Router::post('forum/topics/{id}/replies', 'ForumController::reply');
 Router::post('forum/topics/{id}/like', 'ForumController::likeTopic');
 Router::post('forum/replies/{id}/like', 'ForumController::likeReply');
 Router::delete('forum/replies/{id}', 'ForumController::destroyReply');
+
+/* ---------------- 创作中心 ---------------- */
+Router::get('creator/meta', 'CreatorController::meta');
+Router::get('creator/mine', 'CreatorController::mine');
+Router::get('creator/works', 'CreatorController::index');
+Router::post('creator/works', 'CreatorController::create');
+Router::get('creator/works/{id}', 'CreatorController::show');
+Router::patch('creator/works/{id}', 'CreatorController::update');
+Router::delete('creator/works/{id}', 'CreatorController::destroy');
 
 /* ---------------- 举报 ---------------- */
 Router::post('reports', 'ReportController::create');

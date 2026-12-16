@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>document.documentElement.setAttribute("data-pending","1")</script>
+<script>try{var m=localStorage.getItem("nebula.mode");if(m==="dark"||m==="light")document.documentElement.dataset.mode=m}catch(e){}</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>创作作品 — GTAmod中文组</title>
+<link rel="icon" href="favicon.php">
+<link rel="stylesheet" href="css/base.css?v=5da865b7">
+<link rel="stylesheet" href="css/pages.css?v=5da865b7">
+<link rel="stylesheet" href="css/refine.css?v=5da865b7">
+<link rel="stylesheet" href="css/handmade.css?v=5da865b7">
+<link rel="stylesheet" href="css/tone.css?v=5da865b7">
+<link rel="stylesheet" href="css/creator.css?v=5da865b7">
+<link rel="stylesheet" href="css/mobile.css?v=5da865b7">
+<link rel="stylesheet" href="theme-boot.php">
+</head>
+<body>
+<div id="site-nav"></div>
+
+<main class="page newtopic-page creator-edit-page">
+  <div class="container">
+    <div class="page-head">
+      <div class="crumbs"><a href="index.html">首页</a><span>/</span><a href="creator.html">创作中心</a><span>/</span><span id="edit-crumb">新建作品</span></div>
+      <h1 class="page-title" id="edit-title">新建作品</h1>
+      <p class="page-desc" id="edit-desc">支持 Markdown 排版与表情包；可以先保存草稿，想好了再发布。</p>
+    </div>
+
+    <div id="editor-root">
+      <div class="rf-form-grid">
+        <form class="card form-card" id="work-form" novalidate>
+          <div class="stack gap-16">
+            <div class="field">
+              <div class="rf-label-row">
+                <label class="label" for="work-title">标题 <span class="req">*</span></label>
+                <span class="rf-counter" id="title-count">0 / 100</span>
+              </div>
+              <input class="input input-lg" id="work-title" name="title" maxlength="100" placeholder="给作品起一个清晰、有辨识度的标题" autocomplete="off">
+              <span class="hint">发布时会出现在作品广场；草稿标题留空会暂存为「未命名草稿」</span>
+            </div>
+
+            <div class="cw-form-row">
+              <div class="field">
+                <label class="label" for="work-category">分类</label>
+                <select class="select input-lg" id="work-category" name="category"></select>
+              </div>
+              <div class="field">
+                <label class="label" for="work-tags">标签</label>
+                <input class="input input-lg" id="work-tags" name="tags" maxlength="120" placeholder="例如：Mod 制作, 教程（用逗号或空格分隔）" autocomplete="off">
+                <span class="hint">最多 8 个标签，单个不超过 20 字</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="rf-label-row">
+                <label class="label" for="work-summary">摘要</label>
+                <span class="rf-counter" id="summary-count">0 / 300</span>
+              </div>
+              <textarea class="textarea" id="work-summary" name="summary" rows="2" maxlength="300" placeholder="用一两句话概括作品内容（留空会自动从正文提取）"></textarea>
+            </div>
+
+            <div class="field">
+              <div class="rf-label-row">
+                <label class="label" for="work-content">正文 <span class="req">*</span></label>
+                <span class="rf-counter" id="content-count">0 字</span>
+              </div>
+              <div class="editor-shell">
+                <div class="editor-bar rf-editor-bar">
+                  <div class="rf-editor-tools">
+                    <button type="button" data-md="heading" title="小标题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6v12M13 6v12M5 12h8M17 18v-7l3-1v8"/></svg></button>
+                    <button type="button" data-md="bold" title="加粗"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5h5.8a3.4 3.4 0 0 1 0 6.8H7z"/><path d="M7 11.8h6.6a3.6 3.6 0 0 1 0 7.2H7z"/></svg></button>
+                    <button type="button" data-md="code" title="代码块"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5M15 7l5 5-5 5"/></svg></button>
+                    <button type="button" data-md="list" title="列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6.5H21M8.5 12H21M8.5 17.5H21M3.5 6.5h.01M3.5 12h.01M3.5 17.5h.01"/></svg></button>
+                    <button type="button" data-md="quote" title="引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 7H6.8A2.3 2.3 0 0 0 4.5 9.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/><path d="M19.5 7h-2.7a2.3 2.3 0 0 0-2.3 2.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/></svg></button>
+                    <span class="sep"></span>
+                    <button type="button" id="work-sticker-btn" title="表情包"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg></button>
+                    <span class="text-3" style="font-size:11.5px;padding-left:6px">支持 Markdown、@提及与表情包</span>
+                  </div>
+                  <div class="rf-editor-tabs">
+                    <button type="button" class="rf-tab is-active" id="tab-write">正文</button>
+                    <button type="button" class="rf-tab" id="tab-preview">预览</button>
+                  </div>
+                </div>
+                <textarea class="textarea" name="content" id="work-content" rows="16" placeholder="开始写作吧… 可以用 # 写小标题、**加粗**、- 列清单，或粘贴图片外链。"></textarea>
+                <div class="rf-preview hidden" id="work-preview"></div>
+              </div>
+            </div>
+
+            <div class="divider" style="margin:2px 0"></div>
+            <div class="cw-editor-actions">
+              <span class="cw-dirty hidden" id="dirty-hint">● 有未保存的修改</span>
+              <span class="spacer" style="flex:1"></span>
+              <div class="row gap-8 wrap">
+                <a class="btn btn-ghost" href="creator.html">返回创作中心</a>
+                <button class="btn btn-ghost btn-lg" type="submit" id="btn-save">保存草稿</button>
+                <button class="btn btn-primary btn-lg" type="button" id="btn-publish">发布作品</button>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <aside class="side-stack">
+          <div class="card card-pad" id="work-state-card">
+            <div class="side-title">作品状态</div>
+            <div class="cw-state-box">
+              <div class="cw-state-line" id="state-line"><span class="cw-status draft">草稿</span></div>
+              <div class="cw-state-list">
+                <div><span>字数</span><b id="meta-words">0 字</b></div>
+                <div><span>最近保存</span><b id="meta-updated">尚未保存</b></div>
+                <div><span>浏览</span><b id="meta-views">—</b></div>
+              </div>
+              <a class="btn btn-soft btn-sm btn-block hidden" id="work-view-link" href="#" target="_blank" rel="noopener">预览作品</a>
+              <p class="hint" id="state-hint" style="margin:0">草稿只有你自己和管理员可见；发布后会出现在作品广场。</p>
+            </div>
+          </div>
+
+          <div class="card card-pad">
+            <div class="side-title">写作提示</div>
+            <div class="rf-tips">
+              <div class="rf-tip"><span class="rf-tip-ico">1</span><span><b># 小标题</b> 分段，长文读起来更轻松</span></div>
+              <div class="rf-tip"><span class="rf-tip-ico">2</span><span><b>```</b> 包裹代码块，行内代码用反引号</span></div>
+              <div class="rf-tip"><span class="rf-tip-ico">3</span><span>输入 <b>@用户名</b> 可提及站内成员</span></div>
+              <div class="rf-tip"><span class="rf-tip-ico">4</span><span>新建作品时会自动在本地保留未保存的草稿</span></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script type="module" src="js/creator-edit.js?v=5da865b7"></script>
+</body>
+</html>
