@@ -1722,6 +1722,38 @@
 .icon-opt svg { width: 18px; height: 18px; }
 .icon-opt-none { padding: 4px 0 3px; font-size: 12px; }
 
+/* ---------------- 发布人选择器 ---------------- */
+.user-picker { position: relative; }
+.user-picker-cur {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 13px; border-radius: 11px;
+  background: rgb(var(--white) / 0.04); border: 1px solid var(--border);
+  color: var(--text); font-size: 13.5px; text-align: left; cursor: pointer;
+  transition: border-color .2s, background .2s;
+}
+.user-picker-cur:hover { background: rgb(var(--white) / 0.06); }
+.user-picker-cur:focus-visible { outline: none; border-color: rgb(var(--brand-rgb) / 0.65); }
+.user-picker-panel {
+  margin-top: 6px; padding: 8px; border-radius: 11px;
+  border: 1px solid var(--border); background: var(--surface);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.25);
+}
+.user-picker-panel .input { height: 34px; font-size: 13px; padding: 7px 11px; }
+.user-picker-list {
+  margin-top: 6px; max-height: 180px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.user-picker-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; padding: 7px 9px; border: none; border-radius: 8px;
+  background: transparent; color: var(--text-2); font-size: 12.5px;
+  cursor: pointer; text-align: left;
+}
+.user-picker-opt:hover { background: var(--surface-2); color: var(--text); }
+.user-picker-opt.is-active { background: rgb(var(--brand-rgb) / 0.16); color: var(--text); }
+.user-picker-opt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-picker-empty { padding: 10px; font-size: 12.5px; color: var(--text-3); text-align: center; }
+
 /* ---------------- 颜色选择器 ---------------- */
 .color-picker {
   display: flex; flex-direction: column; gap: 10px;

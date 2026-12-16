@@ -509,7 +509,7 @@ function openResourceEditor(item, afterSave, cats) {
       { name: 'summary', label: '简介', default: item?.summary || '', placeholder: '至少 10 个字' },
       { name: 'content', label: '详细说明', type: 'textarea', default: item?.content || '' },
       { name: 'categoryId', label: '分类', type: 'select', options: catOpts, default: String(item?.categoryId || '') },
-      { name: 'authorId', label: '作者 ID', type: 'number', default: String(item?.userId || '') },
+      { name: 'authorId', label: '发布人', type: 'user', selected: { id: item?.userId || me.id, username: item?.author?.username || me.username }, hint: '搜索用户名选择发布人；更换后将同步双方资源计数' },
       { name: 'externalUrl', label: '外链地址', default: item?.externalUrl || '', placeholder: 'https://…（无文件时使用）' },
       { name: 'points', label: '下载积分', type: 'number', default: String(item?.points || 0) },
       { name: 'status', label: '状态', type: 'select', options: ['approved', 'pending', 'hidden'].map((s) => `<option value="${s}" ${item?.status === s ? 'selected' : ''}>${statusTag(s).replace(/<[^>]+>/g, '')}</option>`).join(''), default: item?.status || 'approved' },
@@ -521,7 +521,7 @@ function openResourceEditor(item, afterSave, cats) {
         categoryId: Number(v.categoryId), points: Number(v.points) || 0,
         externalUrl: v.externalUrl, status: v.status, featured: v.featured === '1',
       };
-      if (v.authorId) body.authorId = Number(v.authorId);
+      if (Number(v.authorId) > 0) body.authorId = Number(v.authorId);
       if (item) await patch(`/api/admin/resources/${item.id}`, body);
       else await post('/api/admin/resources', body);
       toast(item ? '资源已更新' : '资源已创建', 'success');
@@ -1261,7 +1261,7 @@ function openTopicCreator(afterSave, boards) {
       { name: 'title', label: '标题', placeholder: '至少 6 个字' },
       { name: 'content', label: '正文', type: 'textarea', placeholder: '至少 10 个字' },
       { name: 'boardId', label: '板块', type: 'select', options: boardOpts },
-      { name: 'authorId', label: '作者 ID', type: 'number', default: String(me.id), hint: '留空则归到当前管理员' },
+      { name: 'authorId', label: '发布人', type: 'user', selected: { id: me.id, username: me.username }, hint: '默认当前管理员' },
       { name: 'tags', label: '标签', placeholder: '多个标签用逗号分隔' },
       { name: 'status', label: '状态', type: 'select', options: '<option value="published">发布</option><option value="hidden">隐藏</option>' },
       { name: 'pinned', label: '置顶', type: 'checkbox', hint: '设为置顶' },
@@ -1288,14 +1288,12 @@ function localDateTime(v) {
 /** 管理员：打开帖子完整编辑弹窗 */
 async function openTopicEditor(id, afterSave) {
   try {
-    const [t, boards, users] = await Promise.all([
+    const [t, boards] = await Promise.all([
       get(`/api/admin/topics/${id}`),
       get('/api/forum/boards').catch(() => ({ items: [] })),
-      get('/api/admin/users?pageSize=100').catch(() => ({ items: [] })),
     ]);
 
     const boardOpts = (boards.items || []).map((b) => `<option value="${b.id}" ${b.id === t.boardId ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('');
-    const userOpts = (users.items || []).map((u) => `<option value="${u.id}" ${u.id === t.authorId ? 'selected' : ''}>${escapeHtml(u.username)}（#${u.id}${u.status === 'banned' ? ' · 已封禁' : ''}）</option>`).join('');
 
     const mask = document.createElement('div');
     mask.className = 'modal-mask';
@@ -1333,8 +1331,8 @@ async function openTopicEditor(id, afterSave) {
               <select class="select" data-edit="boardId">${boardOpts || `<option value="${t.boardId}">${escapeHtml(t.boardName)}</option>`}</select>
             </div>
             <div class="field">
-              <label class="label">作者</label>
-              <select class="select" data-edit="authorId">${userOpts || `<option value="${t.authorId}">${escapeHtml(t.authorName)}</option>`}</select>
+              <label class="label">发布人</label>
+              ${userPickerField('authorId', { id: t.authorId, username: t.authorName }, 'data-edit')}
               <span class="hint">更换作者会同步更新双方的主题计数；原回复仍归原作者</span>
             </div>
             <div class="field">
@@ -1376,6 +1374,7 @@ async function openTopicEditor(id, afterSave) {
         </div>
       </div>`;
     document.body.appendChild(mask);
+    mountUserPicker(mask);
 
     const getVal = (name) => mask.querySelector(`[data-edit="${name}"]`).value.trim();
     const titleInput = mask.querySelector('[data-edit="title"]');
@@ -2938,6 +2937,93 @@ function promptModal({ title, label, placeholder = '', value = '', type = 'text'
 
 /* ---------------- 通用表单弹窗 ---------------- */
 
+/** 发布人选择器：按用户名 / 邮箱 / ID 远程搜索选择用户，隐藏域保存用户 ID */
+function userPickerField(name, selected = {}, attr = 'data-f') {
+  const id = Number(selected?.id) || 0;
+  const username = selected?.username || '';
+  return `
+    <div class="user-picker" data-user-picker>
+      <input type="hidden" ${attr}="${escapeHtml(name)}" value="${id}">
+      <button type="button" class="user-picker-cur" data-user-picker-cur>
+        <span class="user-picker-name">${username ? `${escapeHtml(username)}（#${id}）` : '未选择发布人'}</span>
+        <span class="text-3" style="font-size:11.5px">点击搜索更换</span>
+      </button>
+      <div class="user-picker-panel" data-user-picker-panel hidden>
+        <input class="input" type="search" data-user-picker-q placeholder="搜索用户名 / 邮箱 / ID" autocomplete="off">
+        <div class="user-picker-list" data-user-picker-list></div>
+      </div>
+    </div>`;
+}
+
+/** 绑定发布人选择器：点击展开、输入防抖搜索、点选写回隐藏域 */
+function mountUserPicker(root) {
+  root.querySelectorAll('[data-user-picker]').forEach((box) => {
+    const hidden = box.querySelector('input[type="hidden"]');
+    const cur = box.querySelector('[data-user-picker-cur]');
+    const nameEl = box.querySelector('.user-picker-name');
+    const panel = box.querySelector('[data-user-picker-panel]');
+    const q = box.querySelector('[data-user-picker-q]');
+    const list = box.querySelector('[data-user-picker-list]');
+    if (!hidden || !cur || !panel || !q || !list) return;
+    let seq = 0;
+    let timer = null;
+
+    const close = () => { panel.hidden = true; };
+    const render = (items) => {
+      if (!items.length) {
+        list.innerHTML = '<div class="user-picker-empty">没有匹配的用户</div>';
+        return;
+      }
+      list.innerHTML = items.map((u) => `
+        <button type="button" class="user-picker-opt${Number(u.id) === Number(hidden.value) ? ' is-active' : ''}" data-uid="${u.id}" data-uname="${escapeHtml(u.username)}">
+          <span class="user-picker-opt-name">${escapeHtml(u.username)}</span>
+          <span class="text-3">#${u.id}${u.status === 'banned' ? ' · 已封禁' : ''}</span>
+        </button>`).join('');
+      list.querySelectorAll('.user-picker-opt').forEach((b) => b.addEventListener('click', () => {
+        hidden.value = b.dataset.uid;
+        nameEl.textContent = `${b.dataset.uname}（#${b.dataset.uid}）`;
+        close();
+      }));
+    };
+    const load = async () => {
+      const my = ++seq;
+      const kw = q.value.trim();
+      try {
+        const d = await get('/api/admin/users?pageSize=20' + (kw ? '&q=' + encodeURIComponent(kw) : ''));
+        if (my !== seq) return;
+        render(d.items || []);
+      } catch (e) {
+        if (my !== seq) return;
+        list.innerHTML = `<div class="user-picker-empty">${escapeHtml(e.message || '搜索失败')}</div>`;
+      }
+    };
+
+    cur.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (panel.hidden) {
+        panel.hidden = false;
+        q.focus();
+        load();
+      } else {
+        close();
+      }
+    });
+    q.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(load, 250);
+    });
+    q.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') close();
+    });
+    box.addEventListener('click', (e) => e.stopPropagation());
+    const onDocClick = (e) => {
+      if (!box.isConnected) { document.removeEventListener('click', onDocClick); return; }
+      if (!box.contains(e.target)) close();
+    };
+    document.addEventListener('click', onDocClick);
+  });
+}
+
 /** 单个字段：label + 控件 + 提示 */
 function fieldBox(f) {
   return `
@@ -2951,6 +3037,8 @@ function fieldBox(f) {
             ? bgPickerField(f.name, f.default || '')
             : f.type === 'color'
             ? colorPickerField(f.name, f.default || '')
+            : f.type === 'user'
+              ? userPickerField(f.name, f.selected || {})
             : f.type === 'select'
               ? `<select class="input" data-f="${f.name}">${f.options || ''}</select>`
               : f.type === 'checkbox'
@@ -2995,6 +3083,7 @@ function openFormModal({ title, fields, onSubmit, wide = false }) {
   mountIconPicker(mask);
   mountColorPicker(mask);
   mountBgPicker(mask);
+  mountUserPicker(mask);
   const close = () => mask.remove();
   mask.querySelector('[data-x]').onclick = close;
   mask.addEventListener('click', (e) => { if (e.target === mask) close(); });

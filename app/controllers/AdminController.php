@@ -726,7 +726,29 @@ class AdminController
         if (!$data) fail('没有需要更新的内容');
         $data['updated_at'] = now_str();
 
-        DB::update('resources', $data, 'id = ?', [$id]);
+        $oldAuthor = (int) $r['user_id'];
+        $newAuthor = (int) ($data['user_id'] ?? $oldAuthor);
+        $oldStatus = (string) $r['status'];
+        $newStatus = (string) ($data['status'] ?? $oldStatus);
+
+        DB::begin();
+        try {
+            DB::update('resources', $data, 'id = ?', [$id]);
+            // 发布人变更时同步双方资源计数（与帖子换作者一致；仅已上架资源计入 resource_count）
+            if ($newAuthor !== $oldAuthor) {
+                if ($oldStatus === 'approved') {
+                    DB::exec('UPDATE users SET resource_count = CASE WHEN resource_count > 0 THEN resource_count - 1 ELSE 0 END WHERE id = ?', [$oldAuthor]);
+                }
+                if ($newStatus === 'approved') {
+                    DB::exec('UPDATE users SET resource_count = resource_count + 1 WHERE id = ?', [$newAuthor]);
+                }
+            }
+            DB::commit();
+        } catch (Throwable $e) {
+            DB::rollback();
+            throw $e;
+        }
+
         audit_log('resource.update', 'resource:' . $id, json_encode(array_keys($data)));
         json_out(['ok' => true]);
     }
