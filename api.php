@@ -308,6 +308,7 @@ Router::get('admin/settings', 'SettingsController::index');
 Router::post('admin/settings', 'SettingsController::save');
 Router::post('admin/settings/reset', 'SettingsController::reset');
 Router::post('admin/settings/test-mail', 'SettingsController::testMail');
+Router::post('admin/seo/push', 'SettingsController::seoPush');
 Router::post('admin/storage/test', 'SettingsController::testStorage');
 Router::get('admin/backup/info', 'SettingsController::backupInfo');
 Router::get('admin/backup', 'SettingsController::backupDownload');

@@ -5,7 +5,7 @@
 class SettingsController
 {
     /** 需要掩码返回的敏感字段 */
-    private const SECRET_KEYS = ['smtp.pass', 'storage.secret', 'repo.token'];
+    private const SECRET_KEYS = ['smtp.pass', 'storage.secret', 'repo.token', 'seo.baidu_token'];
     private const MASK = '__UNCHANGED__';
 
     /** 读取全部设置（敏感字段掩码） */
@@ -152,6 +152,31 @@ class SettingsController
         $token = s_inp('token', 64);
         if ($token === '') fail('缺少导入令牌，请重新上传备份', 400);
         json_out(Restore::run($token));
+    }
+
+    /* ---------------- SEO 主动推送 ---------------- */
+
+    /** 把站点公开 URL 推送到已配置的搜索引擎（IndexNow / 百度普通收录） */
+    public static function seoPush(array $p): void
+    {
+        require_admin();
+        $hasIndexNow = trim((string) Settings::get('seo.indexnow_key', '')) !== '';
+        $hasBaidu = trim((string) Settings::get('seo.baidu_token', '')) !== '';
+        if (!$hasIndexNow && !$hasBaidu) {
+            fail('请先在 SEO 设置中填写 IndexNow Key 或百度推送 Token 并保存');
+        }
+        $urls = Seo::publicUrls(2000);
+        if (!$urls) fail('当前没有可推送的公开 URL');
+
+        $results = [];
+        if ($hasIndexNow) $results[] = Seo::pushIndexNow($urls);
+        if ($hasBaidu) $results[] = Seo::pushBaidu($urls);
+
+        $summary = implode(' | ', array_map(static function ($r) {
+            return ($r['engine'] ?? '') . ':' . (!empty($r['ok']) ? 'ok' : 'fail') . ' ' . ($r['message'] ?? '');
+        }, $results));
+        audit_log('seo.push', '', mb_substr($summary, 0, 500, 'UTF-8'));
+        json_out(['ok' => true, 'results' => $results]);
     }
 
     /* ---------------- 对象存储 ---------------- */

@@ -1,6 +1,6 @@
 <?php
 /**
- * SEO 入口：sitemap.xml / robots.txt / 详情页 meta 注入
+ * SEO 入口：sitemap.xml / robots.txt / 详情页与列表页 meta 注入 / IndexNow 验证文件
  *
  * 为什么要单独这一层：
  * 本站前台是"静态 HTML + JS 渲染"的，百度、必应这类爬虫不执行 JS，
@@ -8,6 +8,7 @@
  * 让爬虫不跑 JS 也能读到真实内容；页面视觉与交互仍由原来的 JS 负责，两者不冲突。
  */
 require __DIR__ . '/app/bootstrap.php';
+require_once __DIR__ . '/app/controllers/UploadController.php';
 
 if (!empty($GLOBALS['__need_install'])) {
     http_response_code(503);
@@ -36,6 +37,9 @@ switch ($type) {
     case 'robots':
         seo_robots();
         break;
+    case 'indexnow-key':
+        seo_indexnow_key((string) ($_GET['k'] ?? ''));
+        break;
     case 'render':
         seo_render((string) ($_GET['file'] ?? ''), (int) ($_GET['id'] ?? 0), (string) ($_GET['slug'] ?? ''));
         break;
@@ -49,70 +53,8 @@ switch ($type) {
    ============================================================ */
 function seo_sitemap(): void
 {
-    $base = site_base_url();
-    $urls = [];
-
-    // 固定页面
-    $static = [
-        ''                 => '1.0',
-        '/resources.html'  => '0.9',
-        '/forum.html'      => '0.8',
-        '/leaderboard.html'=> '0.5',
-        '/help.html'       => '0.4',
-    ];
-    foreach ($static as $path => $prio) {
-        $urls[] = [$base . $path, date('Y-m-d'), 'daily', $prio];
-    }
-
-    // 分类
-    try {
-        foreach (DB::all("SELECT id FROM resource_categories ORDER BY id") as $c) {
-            $urls[] = [$base . '/resources.html?c=' . (int) $c['id'], date('Y-m-d'), 'weekly', '0.6'];
-        }
-    } catch (Throwable $e) {}
-
-    // 板块
-    try {
-        foreach (DB::all("SELECT id FROM boards ORDER BY id") as $b) {
-            $urls[] = [$base . '/forum.html?b=' . (int) $b['id'], date('Y-m-d'), 'weekly', '0.6'];
-        }
-    } catch (Throwable $e) {}
-
-    // 资源（只收录已通过审核的）
-    try {
-        $rows = DB::all(
-            "SELECT id, updated_at, created_at FROM resources
-             WHERE status = 'approved' ORDER BY id DESC LIMIT 5000"
-        );
-        foreach ($rows as $r) {
-            $lm = substr((string) ($r['updated_at'] ?: $r['created_at']), 0, 10) ?: date('Y-m-d');
-            $urls[] = [$base . '/resource.html?id=' . (int) $r['id'], $lm, 'monthly', '0.8'];
-        }
-    } catch (Throwable $e) {}
-
-    // 帖子（已发布的）
-    try {
-        $rows = DB::all(
-            "SELECT id, created_at FROM topics
-             WHERE status = 'published' ORDER BY id DESC LIMIT 3000"
-        );
-        foreach ($rows as $r) {
-            $lm = substr((string) $r['created_at'], 0, 10) ?: date('Y-m-d');
-            $urls[] = [$base . '/post.html?id=' . (int) $r['id'], $lm, 'weekly', '0.7'];
-        }
-    } catch (Throwable $e) {}
-
-    // 组织主页（已认证）
-    try {
-        $rows = DB::all(
-            "SELECT slug, updated_at, approved_at FROM orgs
-             WHERE status = 'active' ORDER BY id DESC LIMIT 1000"
-        );
-        foreach ($rows as $r) {
-            $lm = substr((string) ($r['updated_at'] ?: $r['approved_at']), 0, 10) ?: date('Y-m-d');
-            $urls[] = [$base . '/org.html?o=' . rawurlencode((string) $r['slug']), $lm, 'weekly', '0.7'];
-        }
-    } catch (Throwable $e) {}
+    // 统一由 Seo::sitemapEntries() 汇总，与后台主动推送使用同一份 URL 口径
+    $urls = Seo::sitemapEntries();
 
     header('Content-Type: application/xml; charset=utf-8');
     header('Cache-Control: public, max-age=3600');
@@ -170,6 +112,22 @@ function seo_robots(): void
 }
 
 /* ============================================================
+   IndexNow 验证文件：/<key>.txt（由 .htaccess 重写到这里）
+   ============================================================ */
+function seo_indexnow_key(string $k): void
+{
+    $key = trim((string) Settings::get('seo.indexnow_key', ''));
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: public, max-age=300');
+    if ($key === '' || !preg_match('/^[A-Za-z0-9-]{8,128}$/', $key) || !hash_equals($key, $k)) {
+        http_response_code(404);
+        exit('not found');
+    }
+    echo $key;
+    exit;
+}
+
+/* ============================================================
    详情页 / 列表页 的服务端 meta 注入
    ============================================================ */
 function seo_render(string $file, int $id, string $slug = ''): void
@@ -191,11 +149,12 @@ function seo_render(string $file, int $id, string $slug = ''): void
     $meta = seo_meta_for($file, $id, $slug);
     $head = seo_head_html($meta);
 
-    // 先摘掉静态页里已有的 title / description / keywords / og:，
+    // 先摘掉静态页里已有的 title / description / keywords / og: / twitter: / canonical，
     // 再把新生成的一组插进去，否则会出现两个 title、两组 meta
     $html = preg_replace('#<title>.*?</title>\s*#is', '', $html, 1);
     $html = preg_replace('#<meta\s+name="(description|keywords|robots)"[^>]*>\s*#is', '', $html);
     $html = preg_replace('#<meta\s+property="og:[^"]*"[^>]*>\s*#is', '', $html);
+    $html = preg_replace('#<meta\s+name="twitter:[^"]*"[^>]*>\s*#is', '', $html);
     $html = preg_replace('#<link\s+rel="canonical"[^>]*>\s*#is', '', $html);
 
     $html = str_replace('</head>', $head . "\n</head>", $html);
@@ -210,24 +169,150 @@ function seo_render(string $file, int $id, string $slug = ''): void
 function seo_meta_for(string $file, int $id, string $slug = ''): array
 {
     $site = site_meta();
-    $base = site_base_url();
+    $base = rtrim(site_base_url(), '/');
     $name = $site['name'];
 
     $out = [
-        'title'       => $site['seo']['title'] ?: $name,
+        'title'       => $file === 'index.html' ? ($site['seo']['title'] ?: $name) : $name,
         'description' => $site['seo']['description'] ?: $site['description'],
         'keywords'    => $site['seo']['keywords'] ?? '',
-        'canonical'   => $base . '/' . $file,
+        'canonical'   => $base . ($file === 'index.html' ? '/' : '/' . $file),
         'type'        => 'website',
-        'image'       => '',
-        'jsonld'      => null,
+        'image'       => seo_default_image($base),
+        'jsonld'      => [],
         'robots'      => '',
+        'prev'        => '',
+        'next'        => '',
     ];
 
+    /* ---------------- 首页 ---------------- */
+    if ($file === 'index.html') {
+        $out['canonical'] = $base . '/';
+        $out['jsonld'][] = [
+            '@context' => 'https://schema.org',
+            '@type'    => 'WebSite',
+            'name'     => $name,
+            'url'      => $base . '/',
+            'description' => $out['description'],
+            'potentialAction' => [
+                '@type'       => 'SearchAction',
+                'target'      => [
+                    '@type'       => 'EntryPoint',
+                    'urlTemplate' => $base . '/search.html?q={search_term_string}',
+                ],
+                'query-input' => 'required name=search_term_string',
+            ],
+        ];
+        return $out;
+    }
+
+    /* ---------------- 资源列表页（分类 / 标签 / 搜索 / 分页） ---------------- */
+    if ($file === 'resources.html') {
+        $q = trim((string) ($_GET['q'] ?? ''));
+        $catSlug = trim((string) ($_GET['category'] ?? ''));
+        $tag = trim((string) ($_GET['tag'] ?? ''));
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        $catRow = null;
+        if ($catSlug !== '') {
+            try {
+                $catRow = DB::one(
+                    'SELECT name, slug, description FROM resource_categories WHERE slug = ? LIMIT 1',
+                    [$catSlug]
+                );
+            } catch (Throwable $e) {}
+        }
+
+        $out['title'] = '资源库 — ' . $name;
+        $out['description'] = '浏览 ' . $name . ' 全部资源：GTA MOD、插件、地图、载具、脚本与开发工具，支持按分类和标签筛选。';
+        $out['canonical'] = $base . '/resources.html';
+        $crumbs = [seo_crumb('首页', $base . '/'), seo_crumb('资源库', $base . '/resources.html')];
+
+        if ($catRow) {
+            $catName = (string) $catRow['name'];
+            $desc = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($catRow['description'] ?? ''))));
+            if ($desc === '') $desc = '浏览 ' . $name . '「' . $catName . '」分类资源，查看详情与下载。';
+            $out['title'] = $catName . ' — 资源库 — ' . $name;
+            $out['description'] = mb_substr($desc, 0, 150, 'UTF-8');
+            $out['keywords'] = trim($catName . ',' . ($site['seo']['keywords'] ?? ''), ',');
+            $out['canonical'] = $base . '/resources.html?category=' . rawurlencode((string) $catRow['slug']);
+            $crumbs[] = seo_crumb($catName, $out['canonical']);
+        } elseif ($tag !== '') {
+            $tagSafe = mb_substr($tag, 0, 40, 'UTF-8');
+            $out['title'] = '#' . $tagSafe . ' — 资源库 — ' . $name;
+            $out['description'] = '与标签「' . $tagSafe . '」相关的资源列表，来自 ' . $name . '。';
+            $out['canonical'] = $base . '/resources.html?tag=' . rawurlencode($tagSafe);
+            $crumbs[] = seo_crumb('#' . $tagSafe, $out['canonical']);
+        }
+
+        if ($q !== '') {
+            // 站内搜索结果页不收录
+            $out['robots'] = 'noindex,follow';
+            $out['title'] = '搜索：' . mb_substr($q, 0, 30, 'UTF-8') . ' — 资源库 — ' . $name;
+        } elseif ($page > 1) {
+            $baseCanonical = $out['canonical'];
+            $join = str_contains($baseCanonical, '?') ? '&' : '?';
+            $out['prev'] = $page === 2 ? $baseCanonical : $baseCanonical . $join . 'page=' . ($page - 1);
+            $out['next'] = $baseCanonical . $join . 'page=' . ($page + 1);
+            $out['canonical'] = $baseCanonical . $join . 'page=' . $page;
+            $out['title'] .= '（第 ' . $page . ' 页）';
+        }
+        $out['jsonld'][] = seo_collection_page($out);
+        $out['jsonld'][] = seo_breadcrumb_list($crumbs);
+        return $out;
+    }
+
+    /* ---------------- 论坛列表页（板块 / 搜索 / 分页） ---------------- */
+    if ($file === 'forum.html') {
+        $q = trim((string) ($_GET['q'] ?? ''));
+        $boardSlug = trim((string) ($_GET['board'] ?? ''));
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        $board = null;
+        if ($boardSlug !== '') {
+            try {
+                $board = DB::one(
+                    'SELECT name, slug, description FROM boards WHERE slug = ? LIMIT 1',
+                    [$boardSlug]
+                );
+            } catch (Throwable $e) {}
+        }
+
+        $out['title'] = '社区论坛 — ' . $name;
+        $out['description'] = $name . ' 社区论坛：GTA MOD 安装求助、脚本开发、资源分享与玩家交流。';
+        $out['canonical'] = $base . '/forum.html';
+        $crumbs = [seo_crumb('首页', $base . '/'), seo_crumb('社区论坛', $base . '/forum.html')];
+
+        if ($board) {
+            $boardName = (string) $board['name'];
+            $desc = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($board['description'] ?? ''))));
+            if ($desc === '') $desc = $name . ' 论坛「' . $boardName . '」板块的主题列表。';
+            $out['title'] = $boardName . ' — 社区论坛 — ' . $name;
+            $out['description'] = mb_substr($desc, 0, 150, 'UTF-8');
+            $out['keywords'] = trim($boardName . ',' . ($site['seo']['keywords'] ?? ''), ',');
+            $out['canonical'] = $base . '/forum.html?board=' . rawurlencode((string) $board['slug']);
+            $crumbs[] = seo_crumb($boardName, $out['canonical']);
+        }
+
+        if ($q !== '') {
+            $out['robots'] = 'noindex,follow';
+            $out['title'] = '搜索：' . mb_substr($q, 0, 30, 'UTF-8') . ' — 社区论坛 — ' . $name;
+        } elseif ($page > 1) {
+            $baseCanonical = $out['canonical'];
+            $join = str_contains($baseCanonical, '?') ? '&' : '?';
+            $out['prev'] = $page === 2 ? $baseCanonical : $baseCanonical . $join . 'page=' . ($page - 1);
+            $out['next'] = $baseCanonical . $join . 'page=' . ($page + 1);
+            $out['canonical'] = $baseCanonical . $join . 'page=' . $page;
+            $out['title'] .= '（第 ' . $page . ' 页）';
+        }
+        $out['jsonld'][] = seo_collection_page($out);
+        $out['jsonld'][] = seo_breadcrumb_list($crumbs);
+        return $out;
+    }
+
+    /* ---------------- 资源详情页 ---------------- */
     if ($file === 'resource.html' && $id > 0) {
         try {
             $r = DB::one(
-                "SELECT r.*, c.name AS cat_name, u.username
+                "SELECT r.*, c.name AS cat_name, c.slug AS cat_slug, u.username
                  FROM resources r
                  LEFT JOIN resource_categories c ON c.id = r.category_id
                  LEFT JOIN users u ON u.id = r.user_id
@@ -245,6 +330,13 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
                 $out['canonical']   = $base . '/resource.html?id=' . $id;
                 $out['type']        = 'article';
 
+                // 分享图：优先封面，其次横幅
+                $imgKey = (string) (($r['cover_image'] ?? '') ?: ($r['banner_image'] ?? ''));
+                if ($imgKey !== '') {
+                    $img = seo_image_abs($imgKey, $base);
+                    if ($img !== '') $out['image'] = $img;
+                }
+
                 $rating = (float) ($r['rating'] ?? 0);
                 $jsonld = [
                     '@context'    => 'https://schema.org',
@@ -253,7 +345,7 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
                     'description' => $desc,
                     'url'         => $out['canonical'],
                     'datePublished' => substr((string) $r['created_at'], 0, 10),
-                    'dateModified'  => substr((string) ($r['updated_at'] ?: $r['created_at']), 0, 10),
+                    'dateModified'  => substr((string) (($r['updated_at'] ?? '') ?: $r['created_at']), 0, 10),
                     'author'      => ['@type' => 'Person', 'name' => $r['username'] ?: '匿名'],
                     'publisher'   => ['@type' => 'Organization', 'name' => $name],
                     'interactionStatistic' => [
@@ -262,6 +354,10 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
                         'userInteractionCount' => (int) $r['download_count'],
                     ],
                 ];
+                if ($out['image'] !== '') $jsonld['image'] = $out['image'];
+                if (!empty($r['version'])) $jsonld['version'] = (string) $r['version'];
+                if (!empty($r['license'])) $jsonld['license'] = (string) $r['license'];
+                if (!empty($r['tags'])) $jsonld['keywords'] = (string) $r['tags'];
                 if ($rating > 0) {
                     $jsonld['aggregateRating'] = [
                         '@type'       => 'AggregateRating',
@@ -269,7 +365,15 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
                         'ratingCount' => max(1, (int) ($r['rating_count'] ?? 1)),
                     ];
                 }
-                $out['jsonld'] = $jsonld;
+                $crumbs = [seo_crumb('首页', $base . '/'), seo_crumb('资源库', $base . '/resources.html')];
+                if (!empty($r['cat_name'])) {
+                    $catUrl = !empty($r['cat_slug'])
+                        ? $base . '/resources.html?category=' . rawurlencode((string) $r['cat_slug'])
+                        : $base . '/resources.html';
+                    $crumbs[] = seo_crumb((string) $r['cat_name'], $catUrl);
+                }
+                $crumbs[] = seo_crumb((string) $r['title'], $out['canonical']);
+                $out['jsonld'] = [$jsonld, seo_breadcrumb_list($crumbs)];
             } else {
                 $out['robots'] = 'noindex,follow';
             }
@@ -278,10 +382,11 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
         }
     }
 
+    /* ---------------- 帖子详情页 ---------------- */
     if ($file === 'post.html' && $id > 0) {
         try {
             $t = DB::one(
-                "SELECT t.*, u.username, b.name AS board_name
+                "SELECT t.*, u.username, b.name AS board_name, b.slug AS board_slug
                  FROM topics t
                  LEFT JOIN users u ON u.id = t.user_id
                  LEFT JOIN boards b ON b.id = t.board_id
@@ -294,15 +399,40 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
                 $out['description'] = $desc;
                 $out['canonical']   = $base . '/post.html?id=' . $id;
                 $out['type']        = 'article';
-                $out['jsonld'] = [
+
+                $jsonld = [
                     '@context' => 'https://schema.org',
                     '@type'    => 'DiscussionForumPosting',
                     'headline' => $t['title'],
                     'text'     => $desc,
                     'url'      => $out['canonical'],
+                    'mainEntityOfPage' => $out['canonical'],
                     'datePublished' => substr((string) $t['created_at'], 0, 10),
+                    'dateModified'  => substr((string) (($t['last_reply_at'] ?? '') ?: $t['created_at']), 0, 10),
                     'author'   => ['@type' => 'Person', 'name' => $t['username'] ?: '匿名'],
+                    'publisher' => ['@type' => 'Organization', 'name' => $name],
+                    'articleSection' => $t['board_name'] ?: '社区论坛',
+                    'commentCount' => (int) ($t['reply_count'] ?? 0),
+                    'interactionStatistic' => [
+                        '@type' => 'InteractionCounter',
+                        'interactionType' => 'https://schema.org/ViewAction',
+                        'userInteractionCount' => (int) ($t['views'] ?? 0),
+                    ],
                 ];
+                if (!empty($t['tags'])) {
+                    $tags = function_exists('topic_tags_parse') ? topic_tags_parse((string) $t['tags']) : [];
+                    if ($tags) $jsonld['keywords'] = implode(',', $tags);
+                }
+                $boardUrl = !empty($t['board_slug'])
+                    ? $base . '/forum.html?board=' . rawurlencode((string) $t['board_slug'])
+                    : $base . '/forum.html';
+                $crumbs = [
+                    seo_crumb('首页', $base . '/'),
+                    seo_crumb('社区论坛', $base . '/forum.html'),
+                ];
+                if (!empty($t['board_name'])) $crumbs[] = seo_crumb((string) $t['board_name'], $boardUrl);
+                $crumbs[] = seo_crumb((string) $t['title'], $out['canonical']);
+                $out['jsonld'] = [$jsonld, seo_breadcrumb_list($crumbs)];
             } else {
                 $out['robots'] = 'noindex,follow';
             }
@@ -311,6 +441,7 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
         }
     }
 
+    /* ---------------- 组织主页 ---------------- */
     if ($file === 'org.html') {
         $slug = trim($slug);
         if ($slug === '') {
@@ -333,15 +464,30 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
                         ? $cover
                         : $base . '/uploads/' . implode('/', array_map('rawurlencode', explode('/', $cover)));
                 }
-                $out['jsonld'] = [
+                $jsonld = [
                     '@context'    => 'https://schema.org',
                     '@type'       => 'Organization',
                     'name'        => $org['name'],
                     'description' => $desc,
                     'url'         => $out['canonical'],
                 ];
-                if ($out['image'] !== '') $out['jsonld']['image'] = $out['image'];
-                if (!empty($org['website'])) $out['jsonld']['sameAs'] = $org['website'];
+                if ($out['image'] !== '') $jsonld['image'] = $out['image'];
+                if (!empty($org['avatar'])) {
+                    $avatar = (string) $org['avatar'];
+                    $jsonld['logo'] = preg_match('~^https?://~i', $avatar)
+                        ? $avatar
+                        : $base . '/uploads/' . implode('/', array_map('rawurlencode', explode('/', $avatar)));
+                }
+                if (!empty($org['founded'])) $jsonld['foundingDate'] = (string) $org['founded'];
+                if (!empty($org['website'])) $jsonld['sameAs'] = (string) $org['website'];
+                $out['jsonld'] = [
+                    $jsonld,
+                    seo_breadcrumb_list([
+                        seo_crumb('首页', $base . '/'),
+                        seo_crumb('组织列表', $base . '/orgs.html'),
+                        seo_crumb((string) $org['name'], $out['canonical']),
+                    ]),
+                ];
             } else {
                 $out['robots'] = 'noindex,follow';
             }
@@ -357,30 +503,40 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
 function seo_head_html(array $m): string
 {
     $e = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    $site = site_meta();
     $lines = [];
 
     $lines[] = '<meta name="description" content="' . $e($m['description']) . '">';
-    if ($m['keywords'] !== '') {
+    if (!empty($m['keywords'])) {
         $lines[] = '<meta name="keywords" content="' . $e($m['keywords']) . '">';
     }
-    if ($m['robots'] !== '') {
+    if (!empty($m['robots'])) {
         $lines[] = '<meta name="robots" content="' . $e($m['robots']) . '">';
     }
     $lines[] = '<link rel="canonical" href="' . $e($m['canonical']) . '">';
+    if (!empty($m['prev'])) $lines[] = '<link rel="prev" href="' . $e($m['prev']) . '">';
+    if (!empty($m['next'])) $lines[] = '<link rel="next" href="' . $e($m['next']) . '">';
 
     // Open Graph / 社交分享
     $lines[] = '<meta property="og:type" content="' . $e($m['type']) . '">';
+    $lines[] = '<meta property="og:site_name" content="' . $e($site['name']) . '">';
     $lines[] = '<meta property="og:title" content="' . $e($m['title']) . '">';
     $lines[] = '<meta property="og:description" content="' . $e($m['description']) . '">';
     $lines[] = '<meta property="og:url" content="' . $e($m['canonical']) . '">';
-    if ($m['image'] !== '') {
+    if (!empty($m['image'])) {
         $lines[] = '<meta property="og:image" content="' . $e($m['image']) . '">';
     }
-    $lines[] = '<meta name="twitter:card" content="summary_large_image">';
+    $lines[] = '<meta name="twitter:card" content="' . (!empty($m['image']) ? 'summary_large_image' : 'summary') . '">';
+    $lines[] = '<meta name="twitter:title" content="' . $e($m['title']) . '">';
+    $lines[] = '<meta name="twitter:description" content="' . $e($m['description']) . '">';
+    if (!empty($m['image'])) {
+        $lines[] = '<meta name="twitter:image" content="' . $e($m['image']) . '">';
+    }
 
-    if (!empty($m['jsonld'])) {
+    foreach ((array) ($m['jsonld'] ?? []) as $schema) {
+        if (empty($schema)) continue;
         $lines[] = '<script type="application/ld+json">'
-            . json_encode($m['jsonld'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)
+            . json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)
             . '</script>';
     }
 
@@ -388,4 +544,67 @@ function seo_head_html(array $m): string
     $titleTag = '<title>' . $e($m['title']) . '</title>';
 
     return "\n" . $titleTag . "\n" . implode("\n", $lines) . "\n";
+}
+
+/* ============================================================
+   辅助
+   ============================================================ */
+function seo_abs_url(string $url, string $base): string
+{
+    $url = trim($url);
+    if ($url === '') return '';
+    if (preg_match('~^https?://~i', $url)) return $url;
+    if (str_starts_with($url, '//')) return 'https:' . $url;
+    return rtrim($base, '/') . '/' . ltrim($url, '/');
+}
+
+function seo_image_abs(string $key, string $base): string
+{
+    $key = trim($key);
+    if ($key === '') return '';
+    if (preg_match('~^https?://~i', $key)) return $key;
+    try {
+        $u = UploadController::imageUrl($key);
+        if ($u !== '') return seo_abs_url($u, $base);
+    } catch (Throwable $e) {}
+    return seo_abs_url('uploads/' . ltrim($key, '/'), $base);
+}
+
+function seo_default_image(string $base): string
+{
+    return is_file(ROOT . '/gta-logo.png') ? $base . '/gta-logo.png' : '';
+}
+
+function seo_crumb(string $name, string $url): array
+{
+    return ['name' => $name, 'url' => $url];
+}
+
+function seo_breadcrumb_list(array $items): array
+{
+    $list = [];
+    foreach (array_values($items) as $i => $it) {
+        $list[] = [
+            '@type'    => 'ListItem',
+            'position' => $i + 1,
+            'name'     => (string) ($it['name'] ?? ''),
+            'item'     => (string) ($it['url'] ?? ''),
+        ];
+    }
+    return [
+        '@context'        => 'https://schema.org',
+        '@type'           => 'BreadcrumbList',
+        'itemListElement' => $list,
+    ];
+}
+
+function seo_collection_page(array $out): array
+{
+    return [
+        '@context'    => 'https://schema.org',
+        '@type'       => 'CollectionPage',
+        'name'        => (string) ($out['title'] ?? ''),
+        'description' => (string) ($out['description'] ?? ''),
+        'url'         => (string) ($out['canonical'] ?? ''),
+    ];
 }

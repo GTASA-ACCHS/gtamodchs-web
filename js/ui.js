@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=6d46746b';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=16f3ecfc';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=6d46746b').catch((e) => {
+    themeModPromise = import('./theme.js?v=16f3ecfc').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -712,6 +712,57 @@ export function siteName() {
   return (siteMetaCache && siteMetaCache.name) || 'GTAmod中文组';
 }
 
+/**
+ * 运行时同步页面 SEO / 分享卡片 meta（与服务端 seo.php 注入保持一致）。
+ * 用于详情页动态内容：JS 渲染后标题、描述、og:image、canonical 不再停留在静态兜底值。
+ */
+export function applyPageMeta({ title, description, image, type = 'article', url, noindex = false } = {}) {
+  const setMeta = (attr, key, val) => {
+    const v = String(val ?? '').trim();
+    let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+    if (!v) {
+      if (el) el.remove();
+      return;
+    }
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute(attr, key);
+      document.head.appendChild(el);
+    }
+    el.setAttribute('content', v);
+  };
+  const shortDesc = description !== undefined ? String(description || '').replace(/\s+/g, ' ').trim().slice(0, 160) : undefined;
+
+  if (title) document.title = title;
+  if (title) {
+    setMeta('property', 'og:title', title);
+    setMeta('name', 'twitter:title', title);
+  }
+  if (shortDesc !== undefined) {
+    setMeta('name', 'description', shortDesc);
+    setMeta('property', 'og:description', shortDesc);
+    setMeta('name', 'twitter:description', shortDesc);
+  }
+  setMeta('property', 'og:type', type);
+  setMeta('property', 'og:site_name', siteName());
+  if (url) {
+    setMeta('property', 'og:url', url);
+    let link = document.head.querySelector('link[rel="canonical"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'canonical');
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', url);
+  }
+  if (image !== undefined) {
+    setMeta('property', 'og:image', image || '');
+    setMeta('name', 'twitter:image', image || '');
+  }
+  setMeta('name', 'twitter:card', image ? 'summary_large_image' : 'summary');
+  setMeta('name', 'robots', noindex ? 'noindex,follow' : '');
+}
+
 /* ---------------- 主题引导 ---------------- */
 /**
  * 不分导航布局的页面（后台、登录/注册）也调一次，
@@ -915,7 +966,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=6d46746b')
+    import('./mode-toggle.js?v=16f3ecfc')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 

@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=6d46746b';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=6d46746b';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=16f3ecfc';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=16f3ecfc';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=6d46746b')
+import('./mode-toggle.js?v=16f3ecfc')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -3982,6 +3982,8 @@ const SETTING_TABS = [
       ['text', 'seo.keywords', '关键词', '逗号分隔，如：资源下载,设计素材,技术社区'],
       ['textarea', 'seo.description', '描述', '搜索结果里显示的摘要，建议 80 字以内', 3],
       ['text', 'seo.verify', '站长验证', '搜索引擎给的验证 meta 内容，可留空'],
+      ['text', 'seo.indexnow_key', 'IndexNow Key', '8-128 位字母/数字/短横线，建议随机 32 位；保存后自动提供验证文件'],
+      ['password', 'seo.baidu_token', '百度普通收录 Token', '百度搜索资源平台 → 普通收录 → API 提交里的 token；填过会显示为掩码'],
     ],
   },
   {
@@ -4166,6 +4168,13 @@ async function renderSettings() {
         <div class="set-panel ${i === 0 ? 'show' : ''}" data-panel="${t.id}">
           <div class="admin-section">
             ${t.fields.map((f) => settingRow(f, values)).join('')}
+            ${t.id === 'seo' ? `
+            <div class="set-divider"><span>搜索引擎主动推送</span><em>保存上方配置后点击，把站点公开 URL 推送给 IndexNow（Bing 等）与百度</em></div>
+            <div class="row gap-8 wrap" style="align-items:center">
+              <button type="button" class="btn btn-soft btn-sm" id="seo-push-btn">提交 URL 到搜索引擎</button>
+              <span class="text-3" style="font-size:12px">百度普通收录受每日配额限制；未填写的渠道会自动跳过</span>
+            </div>
+            <div class="text-3" id="seo-push-result" style="font-size:12px;margin-top:8px;white-space:pre-wrap"></div>` : ''}
           </div>
         </div>
       `).join('')}
@@ -4301,6 +4310,29 @@ async function renderSettings() {
       setTimeout(() => location.reload(), 500);
     } catch (e) {
       toast(e.message, 'error');
+    }
+  });
+
+  /* SEO 主动推送 */
+  $('#seo-push-btn')?.addEventListener('click', async () => {
+    const btn = $('#seo-push-btn');
+    const out = $('#seo-push-result');
+    btn.disabled = true;
+    out.textContent = '正在提交，请稍候…';
+    try {
+      const r = await post('/api/admin/seo/push', {});
+      const lines = (r.results || []).map((x) => {
+        const name = x.engine === 'indexnow' ? 'IndexNow' : '百度';
+        return `${x.ok ? '✓' : '✗'} ${name}：${x.message || ''}`;
+      });
+      out.textContent = lines.join('\n') || '已完成';
+      const allOk = (r.results || []).length > 0 && (r.results || []).every((x) => x.ok);
+      toast(allOk ? '推送请求已完成' : '部分渠道推送失败，请查看结果', allOk ? 'success' : 'info');
+    } catch (e) {
+      out.textContent = e.message || '推送失败';
+      toast(e.message || '推送失败', 'error');
+    } finally {
+      btn.disabled = false;
     }
   });
 

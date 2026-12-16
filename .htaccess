@@ -83,6 +83,9 @@ ErrorDocument 404 /404.html
   RewriteRule ^sitemap\.xml$ seo.php?type=sitemap [L,QSA]
   RewriteRule ^robots\.txt$ seo.php?type=robots [L,QSA]
 
+  # IndexNow 验证文件：/<key>.txt（仅当与后台设置的 Key 一致时输出）
+  RewriteRule ^([A-Za-z0-9-]{8,128})\.txt$ seo.php?type=indexnow-key&k=$1 [L,QSA]
+
   RewriteCond %{QUERY_STRING} (^|&)id=([0-9]+)
   RewriteRule ^resource\.html$ seo.php?type=render&file=resource.html&id=%2 [L,QSA]
 
@@ -91,4 +94,8 @@ ErrorDocument 404 /404.html
 
   RewriteCond %{QUERY_STRING} (^|&)o=([a-zA-Z0-9-]+)
   RewriteRule ^org\.html$ seo.php?type=render&file=org.html&slug=%2 [L,QSA]
+
+  # 列表页：分类/板块/分页/搜索的服务端标题、描述、canonical 与 prev/next
+  RewriteRule ^resources\.html$ seo.php?type=render&file=resources.html [L,QSA]
+  RewriteRule ^forum\.html$ seo.php?type=render&file=forum.html [L,QSA]
 </IfModule>

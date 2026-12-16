@@ -1,8 +1,8 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml } from './api.js?v=6d46746b';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=6d46746b';
-import { slideVerify } from './slide-verify.js?v=6d46746b';
-import { attachMention } from './mention.js?v=6d46746b';
-import { openReportDialog } from './report.js?v=6d46746b';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=16f3ecfc';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=16f3ecfc';
+import { slideVerify } from './slide-verify.js?v=16f3ecfc';
+import { attachMention } from './mention.js?v=16f3ecfc';
+import { openReportDialog } from './report.js?v=16f3ecfc';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -31,6 +31,15 @@ function render(d) {
   const canDownload = !!(r.hasFile || r.externalUrl);
   const pending = r.status !== 'approved';
   document.title = r.title + ' — ' + siteName();
+  const coverAbs = r.coverImage ? new URL(r.coverImage, location.href).href : (r.bannerImage ? new URL(r.bannerImage, location.href).href : '');
+  applyPageMeta({
+    title: r.title + ' — ' + siteName(),
+    description: plainText(r.summary || r.content || '').slice(0, 150),
+    image: coverAbs,
+    type: 'article',
+    url: new URL('resource.html?id=' + id, location.href).href,
+    noindex: r.status !== 'approved',
+  });
   $('#crumb-title').textContent = r.title;
 
   $('#detail-root').innerHTML = `

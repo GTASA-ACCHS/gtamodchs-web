@@ -32,6 +32,8 @@ class Settings
             'seo.keywords'    => '',
             'seo.description' => '',
             'seo.verify'      => '',             // 站长平台验证 meta
+            'seo.indexnow_key' => '',            // IndexNow Key（8-128 位字母/数字/短横线）
+            'seo.baidu_token' => '',             // 百度普通收录推送 token
             'search.fulltext' => '1',            // 1 = MySQL 自动启用 ngram 全文索引；0 = 索引建立失败后回退 LIKE
             'db.indexes_v1'   => '',             // 1 = 老库复合索引已补齐（一次性迁移标记）
 

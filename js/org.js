@@ -3,8 +3,8 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=6d46746b';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=6d46746b';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=16f3ecfc';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=16f3ecfc';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -216,21 +216,14 @@ async function uploadImage(kind, input) {
 
 /** 分享卡片兜底：让客户端/执行 JS 的爬虫也能拿到组织名、简介与头图 */
 function applySocialMeta() {
-  const setMeta = (attr, key, val) => {
-    let el = document.head.querySelector(`meta[${attr}="${key}"]`);
-    if (!val) { if (el) el.remove(); return; }
-    if (!el) {
-      el = document.createElement('meta');
-      el.setAttribute(attr, key);
-      document.head.appendChild(el);
-    }
-    el.setAttribute('content', val);
-  };
-  setMeta('name', 'description', org.intro || '');
-  setMeta('property', 'og:title', `${org.name} — ${siteName()}`);
-  setMeta('property', 'og:description', org.intro || '');
   const img = orgCoverUrl(org.cover);
-  setMeta('property', 'og:image', img ? new URL(img, location.href).href : '');
+  applyPageMeta({
+    title: `${org.name} — ${siteName()}`,
+    description: org.intro || '',
+    image: img ? new URL(img, location.href).href : '',
+    type: 'website',
+    url: new URL('org.html?o=' + encodeURIComponent(org.slug), location.href).href,
+  });
 }
 
 /* ---------------- Tab 切换 ---------------- */

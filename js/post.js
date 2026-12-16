@@ -1,7 +1,7 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml } from './api.js?v=6d46746b';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName } from './ui.js?v=6d46746b';
-import { attachMention } from './mention.js?v=6d46746b';
-import { openReportDialog } from './report.js?v=6d46746b';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=16f3ecfc';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=16f3ecfc';
+import { attachMention } from './mention.js?v=16f3ecfc';
+import { openReportDialog } from './report.js?v=16f3ecfc';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -33,6 +33,12 @@ function render(d) {
   const b = t.board;
   const floorCount = d.replies.length;
   document.title = t.title + ' — ' + siteName();
+  applyPageMeta({
+    title: t.title + ' — ' + siteName(),
+    description: plainText(t.content || '').slice(0, 150),
+    type: 'article',
+    url: new URL('post.html?id=' + id, location.href).href,
+  });
   $('#crumb').textContent = t.title;
 
   $('#post-root').innerHTML = `
