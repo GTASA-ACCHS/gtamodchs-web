@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-16 20:23（北京时间）
+> 最后更新：2026-12-16 21:45（北京时间）
 
 ## 1. 项目速览
 
@@ -21,7 +21,7 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）、组织账号关注/私信统一（`266aae2`）、发帖草稿与 @ 提及补全（`36ae7e8`）、@ 提及修复（`b10e190`）、后台资源编辑预览（`f8fdadb`）、前端统一优化 B 批（`b200ef0`）、评论区与正文 @ 修复（`ae90961`）、后台资源文件嗅探（`20cf163`）、上传扩展名白名单同步（`6ea0272`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `6411ef9b`
+- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）、组织账号关注/私信统一（`266aae2`）、发帖草稿与 @ 提及补全（`36ae7e8`）、@ 提及修复（`b10e190`）、后台资源编辑预览（`f8fdadb`）、前端统一优化 B 批（`b200ef0`）、评论区与正文 @ 修复（`ae90961`）、后台资源文件嗅探（`20cf163`）、上传扩展名白名单同步（`6ea0272`）、资源详情侧栏遮挡修复（`d8133f7`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `6c3752c1`
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为，部署后请查 `org_follows` 是否存在及 PHP 错误日志）
 - 线上静态资源版本：11:03 核验时为旧版 `29f9015b`；**部署 `75e7be1` 后应为 `3343cbfe`**，部署后请打开首页查看 `?v=` 确认
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
@@ -31,6 +31,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `d8133f7` | 资源详情页右侧栏修复：原 `.download-box` 单独 `position:sticky`，滚动时吸顶的下载框会盖住下方发布者卡片导致作者名/按钮不可见不可点；改为 `aside.detail-aside` 整栏吸顶（仅 `min-width:1021px` 且 `min-height:760px` 生效，矮屏/移动端退回普通文档流），`.download-box` 取消 sticky；发布者卡片拆 `.detail-author-row/info/name/sub/actions`，长组织名/用户名 `overflow-wrap:anywhere` 换行、按钮允许换行不裁切；`js/resource.js` 渲染结构同步，其余为资源指纹刷新（`6c3752c1`） | 已推送，**待线上部署** |
 | `6ea0272` | 上传白名单同步为 `zip,rar,7z,exe`：`Settings.php` 默认 `upload.ext`、`helpers.php` `allowed_upload_ext()` 兜底、`ResourceController::EXT_WHITELIST` 同步；`publish.js` 按 `/api/upload/storage` 返回的 `ext` 动态设置 `file-input` accept、更新拖拽区提示并做扩展名校验；`ResourceController::stream_file` 与 `AdminController::resourceFile` MIME 表补 `7z`/`exe`；`publish.html`/`help.html` 文案更新；资源版本 `6411ef9b` | 已推送，**待线上部署** |
 | `20cf163` | 后台资源文件嗅探：新增 `app/FileSniffer.php`（魔数识别真实类型、扩展名一致性、PNG/JPEG/GIF/WebP/BMP 结构与尾部附加数据、PDF 脚本/内嵌/Launch、SVG 脚本；全文件特征扫描内嵌 PE/ELF/ZIP/RAR/7Z/PHP；大文件扫前 8MB+后 1MB 并标注未全量；R2 文件用预签名 URL + HTTP Range 读取，结果缓存 `storage/cache/probe_*.json` 1 天）；新增 `GET admin/resources/{id}/probe`（`AdminController::resourceProbe`，require_staff）；`admin.js` 资源编辑弹窗新增嗅探结果卡片（风险徽章/声明 vs 真实类型/证据列表）；`bootstrap.php` 引入 FileSniffer；`pages.css` 新增 `.res-probe*` 样式；资源版本 `93367703` | 已推送，**待线上部署** |
 | `ae90961` | @ 提及修复：`resource.js` 评论框接入 `attachMention(#comment-text)`（提交后重建并销毁旧实例）；`api.js` 新增 `linkifyMentions()` / `linkifyMentionsHtml()`，把 `@用户名` 渲染为 `<a class="mention-link" href="user.html?u=...">`，应用于帖子正文、帖子回复、引用内容、资源详细说明、资源评论、发帖/发布预览与后台资源正文预览；`Auth.php` `notify_mentions` 改为 `LOWER(username)` 大小写不敏感匹配；`ForumController::reply` 与 `ResourceController::commentCreate` 不再跳过楼主/被回复者/资源作者，显式 @ 一定进「@我的」通知；`mention.js` 支持全角 ＠、接口失败显示具体错误；`pages.css` 新增 `.mention-link` 样式并将 `.mention-menu` 提到 z-index 3000；资源版本 `92384549` | 已推送，**待线上部署** |
@@ -154,6 +155,7 @@
 - `app/controllers/VcsController.php`：VCS 页面/下载/滑块验证
 - `app/RateLimit.php`、`app/schema.sqlite.sql`、`app/schema.mysql.sql`
 - `js/publish.js`（资源发布直传）、`js/admin.js`（后台设置字段与布局，约 3250 行起是 SETTING_TABS）、`js/ui.js`（布局 + 维护跳转）
+- `js/resource.js` / `resource.html` / `css/pages.css`：资源详情页；右侧栏 `.detail-aside` 整体吸顶（宽 ≥1021 且高 ≥760 才启用），发布者卡片 `.detail-author` 长名称自动换行
 - `dm.html` / `css/dm.css` / `js/dm.js`：站内私信页（会话列表 + 聊天气泡 + 搜索框，接口 `dm/*`、`dm/users` 与 `dm/search`、`dm/accounts` 在 `app/controllers/DmController.php`）
 - `app/Accounts.php`：个人/组织双账号抽象（类型、引用解析、公开字段、可用状态、管理权限），`app/Messages.php` 的关注/粉丝计数与列表也合并 active 组织（`org_follows` 表由 `app/Orgs.php` 建表与维护）
 - `私信与关注双账号验证说明.md`：组织/个人账号在关注、私信、权限与异常边界上的口径与验证清单
