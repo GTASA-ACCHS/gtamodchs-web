@@ -21,7 +21,7 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）、组织账号关注/私信统一（`266aae2`）、发帖草稿与 @ 提及补全（`36ae7e8`）、@ 提及修复（`b10e190`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `09be0284`
+- 最新待部署：私信页改版（`ca7d2d7`）、私信搜索优化（`dc3f5ad`）、组织账号关注/私信统一（`266aae2`）、发帖草稿与 @ 提及补全（`36ae7e8`）、@ 提及修复（`b10e190`）、后台资源编辑预览（`f8fdadb`）已推送、**尚未部署**；部署后首页 `?v=` 应为 `588a1139`
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为，部署后请查 `org_follows` 是否存在及 PHP 错误日志）
 - 线上静态资源版本：11:03 核验时为旧版 `29f9015b`；**部署 `75e7be1` 后应为 `3343cbfe`**，部署后请打开首页查看 `?v=` 确认
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
@@ -31,6 +31,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `f8fdadb` | 后台内容管理资源编辑弹窗增强：`AdminController::resources()` 返回 `fileType`/`coverImage`/`bannerImage`；新增 `GET admin/resources/{id}/file`（`AdminController::resourceFile`，`require_staff`，跳过积分/人机验证、不计下载数，`?inline=1` 仅安全类型内联预览，SVG/HTML 等强制附件）；`admin.js` 弹窗展示用户上传文件（图片/视频/音频预览 + 查看/下载按钮）、外链可点击、封面/横幅缩略图、详细说明 Markdown 渲染预览；`fieldBox` 新增 `html` 字段类型；`pages.css` 新增 `.res-*` 样式；资源版本 `588a1139` | 已推送，**待线上部署** |
 | `b10e190` | @ 提及修复：`mention.js` 允许只输入 `@` 就弹出候选（后端 `users/search` q 为空返回最近登录活跃用户，最多 8 条）；发布资源页 `publish.js` 接入 `attachMention(#md-input)`，`ResourceController::create` 写入 `notify_mentions`；放宽 `@` 前边界（中文紧邻 `@` 也可触发/通知，`Auth.php` notify_mentions 同步）；资源版本 `09be0284` | 已推送，**待线上部署** |
 | `3364821` | 修复发布页封面/横幅/Markdown 配图上传失败与预览裂图（含后续提交修复 `/api/image` 的 `key` 参数读取：`$p['key']` 恒为空，改为 `s_inp('key')`）：`Storage::makeKey($ext,'images')` 会带 `files/` 前缀导致 key 为 `files/images/...`，被 `/api/image` 与封面格式校验拒绝；新增 `Storage::makeImageKey()` 固定生成 `images/年-月/随机名.ext`，`Storage::isImageKey()` 兼容历史 `{prefix}/images/` 键；`UploadController::imageUrl()` 去掉 rawurlencode（`apiUrl()` 会再编码一次导致双重编码裂图）；`Storage::isRemoteKey()` 识别图片键便于远程删除 | 已推送，**待线上部署** |
 | `36ae7e8` | 批次 A：发帖/回复草稿自动保存（`new-topic.js`/`post.js`，按账号/主题分键存 `localStorage`，7 天过期，恢复提示与清空、发布/回复成功清除）；`@` 提及自动补全（新增 `js/mention.js`，光标镜像定位 + 防抖 + 缓存 + 键盘↑↓/Enter/Tab/Esc + IME 处理；新增 `GET users/search` 登录接口，限频 60/分、最多 8 条、排除自己，复用 LIKE 转义）；`css/pages.css` 增加 `.mention-menu`/`.draft-note`；资源版本 `88f4d166` | 已推送，**待线上部署** |
