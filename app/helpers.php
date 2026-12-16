@@ -366,9 +366,7 @@ function assert_daily_quota(string $table, int $userId, int $limit, string $labe
 /** 允许上传的扩展名（后台可配；配置为空或非法时用稳妥默认值） */
 function allowed_upload_ext(): array
 {
-    $defaults = ['zip','exe','rar','7z','pdf','psd','ai','sketch','fig','epub','mobi',
-                 'doc','docx','xls','xlsx','ppt','pptx','mp4','mp3','wav',
-                 'png','jpg','jpeg','webp','gif','svg','txt','md'];
+    $defaults = ['zip','rar','7z','exe'];
 
     $raw = (string) Settings::get('upload.ext', '');
     if ($raw === '') return $defaults;

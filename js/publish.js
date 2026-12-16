@@ -1,6 +1,6 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml } from './api.js?v=93367703';
-import { initLayout, isStaff, icon } from './ui.js?v=93367703';
-import { attachMention } from './mention.js?v=93367703';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml } from './api.js?v=6411ef9b';
+import { initLayout, isStaff, icon } from './ui.js?v=6411ef9b';
+import { attachMention } from './mention.js?v=6411ef9b';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');
@@ -134,6 +134,12 @@ let selectedFile = null;
 let storageMode = { remote: false, ready: false, driver: 'local' };
 get('/api/upload/storage').then((d) => {
   storageMode = d || storageMode;
+  if (Array.isArray(storageMode.ext) && storageMode.ext.length) {
+    const fi = document.getElementById('file-input');
+    if (fi) fi.accept = storageMode.ext.map((e) => '.' + e).join(',');
+    const sub = document.getElementById('dz-sub');
+    if (sub && !selectedFile) sub.textContent = `支持 ${storageMode.ext.join(' / ')}，点击选择或拖入`;
+  }
   if (storageMode.remote && storageMode.ready) {
     const tip = document.getElementById('storage-tip');
     if (tip) {
@@ -192,6 +198,23 @@ function setFile(f) {
     }
     toast(`文件 ${fmtSize(f.size)} 超过上限 ${limitMb}MB`, 'error', 6000);
     return;
+  }
+
+  const allowedExt = Array.isArray(storageMode.ext) && storageMode.ext.length ? storageMode.ext : null;
+  if (allowedExt) {
+    const ext = (String(f.name).split('.').pop() || '').toLowerCase();
+    if (!allowedExt.includes(ext)) {
+      selectedFile = null;
+      dropzone.classList.remove('has-file');
+      $('#dz-title').textContent = '点击选择文件，或拖拽到此处';
+      $('#dz-sub').textContent = `支持 ${allowedExt.join(' / ')}，点击选择或拖入`;
+      if (status) {
+        status.className = 'file-status error';
+        status.innerHTML = `${icon('close', 13)} 不支持的文件类型：${escapeHtml(f.name)}（仅支持 ${escapeHtml(allowedExt.join(' / '))}）`;
+      }
+      toast(`仅支持 ${allowedExt.join(' / ')} 格式的文件`, 'error');
+      return;
+    }
   }
 
   selectedFile = f;

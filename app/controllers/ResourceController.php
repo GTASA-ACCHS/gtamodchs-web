@@ -4,17 +4,7 @@
  */
 class ResourceController
 {
-    private const EXT_WHITELIST = [
-        'zip', 'exe', 'rar', '7z', 'tar', 'gz', 'tgz',
-        'pdf', 'epub', 'mobi', 'txt', 'md', 'json', 'csv',
-        'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'key',
-        'psd', 'ai', 'sketch', 'fig', 'xd', 'indd',
-        'blend', 'fbx', 'obj', 'glb', 'gltf', 'stl', 'max',
-        'mp4', 'mov', 'mp3', 'wav', 'aac', 'flac', 'srt',
-        'ttf', 'otf', 'woff', 'woff2', 'svg',
-        'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif',
-        'aep', 'prproj', 'prfpset', 'mogrt', 'lottie',
-    ];
+    private const EXT_WHITELIST = ['zip', 'rar', '7z', 'exe'];
 
     public const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'];
 
@@ -472,6 +462,7 @@ class ResourceController
         if ($type) {
             $map = [
                 'pdf' => 'application/pdf', 'zip' => 'application/zip', 'rar' => 'application/vnd.rar',
+                '7z' => 'application/x-7z-compressed', 'exe' => 'application/vnd.microsoft.portable-executable',
                 'txt' => 'text/plain; charset=utf-8', 'md' => 'text/markdown; charset=utf-8',
                 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
                 'gif' => 'image/gif', 'webp' => 'image/webp', 'svg' => 'image/svg+xml',

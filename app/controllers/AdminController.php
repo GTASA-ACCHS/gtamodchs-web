@@ -630,6 +630,7 @@ class AdminController
 
         $mimeMap = [
             'pdf' => 'application/pdf', 'zip' => 'application/zip', 'rar' => 'application/vnd.rar',
+            '7z' => 'application/x-7z-compressed', 'exe' => 'application/vnd.microsoft.portable-executable',
             'txt' => 'text/plain; charset=utf-8', 'md' => 'text/markdown; charset=utf-8',
             'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
             'gif' => 'image/gif', 'webp' => 'image/webp', 'bmp' => 'image/bmp',
