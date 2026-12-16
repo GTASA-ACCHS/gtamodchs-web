@@ -2,11 +2,14 @@
    背景包卡片（资源分类 / 论坛板块共用）
    ------------------------------------------------------------
    结构（全部在卡片内部绝对定位，不参与布局）：
-     .pb-stage  舞台：按整图比例铺满卡片宽度，超出卡片的部分裁掉
-       .pb-bg   整图（人物仍画在里面）
-       .pb-cut  人物抠像：与整图里的人物像素级重合，盖住整图人物
-     .pb-scrim  底部与左侧的常驻暗角：负责白字的可读性
-     .pb-inner  文字层
+     .pb-bg-clip   背景裁切层：整图舞台按整图比例铺满卡片宽度，超出卡片的部分裁掉
+       .pb-stage   舞台坐标
+         .pb-bg    整图（人物仍画在里面；hover 虚化退到后景）
+     .pb-scrim     底部与左侧的常驻暗角：完整覆盖卡片、不随人物缩放或裁切
+     .pb-cut-wrap  人物层：静止裁在卡片边界内；hover 放开上/左/右并置于暗角之上
+       .pb-stage   与背景同一个舞台坐标
+         .pb-cut   人物抠像（与整图里的人物像素级重合，盖住整图人物）
+     .pb-inner     文字层
 
    人物层始终盖住整图里的人物，hover 只做「原点放大 + 几像素磁吸」，
    放大后的形状一定包含原形状，所以整图里的人物永远不会从抠像边上露出来 ——
@@ -16,17 +19,21 @@
 /* ---------------- 卡片容器 ---------------- */
 .pb-card {
   position: relative;
-  overflow: hidden;
+  z-index: 0;
+  overflow: visible;              /* 边界裁切交给背景层与人物层各自处理 */
   isolation: isolate;
   /* 底色取自整图底部的平均色：万一卡片被内容撑高，露出的也是同色，看不出来 */
   background-color: var(--pb-tone, #0d0f14) !important;
   background-image: none !important;
 }
+/* hover / 键盘聚焦时抬到同级卡片之上：人物从上/左/右越界后不会被相邻卡片/内容盖住 */
+.pb-card:hover,
+.pb-card:focus-visible { z-index: 5; }
 .pb-card::after { content: none !important; }        /* 屏蔽旧卡片的径向光斑 */
 
 /* ---------------- 多背景包轮播场景 ---------------- */
 /* 每个场景自带一套 packVars，叠放后靠 .is-active 淡入淡出；
-   舞台 / 暗角都收在场景内，hover 与磁吸规则依旧按 .pb-card 命中。 */
+   背景裁切 / 暗角 / 人物越界都按场景坐标处理，hover 与磁吸规则依旧按 .pb-card 命中。 */
 .pb-scene {
   position: absolute;
   inset: 0;
@@ -41,9 +48,26 @@
   visibility: visible;
   transition: opacity .85s ease, visibility 0s;
 }
-/* 场景内的舞台与覆盖层沿用原有定位，z-index 相对场景自身 */
-.pb-scene > .pb-stage { z-index: 0; }
-.pb-scene > .pb-scrim { z-index: 1; }
+
+/* ---------------- 背景裁切层 / 人物层 ---------------- */
+.pb-bg-clip,
+.pb-cut-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pb-bg-clip {
+  z-index: 0;
+  overflow: hidden;               /* 整图背景与 hover 虚化永远不出卡片 */
+}
+.pb-cut-wrap {
+  z-index: 2;                     /* 在暗角（z1）之上：越界处连续，不被暗角切出明暗断层 */
+  clip-path: inset(0);
+  transition: clip-path .28s cubic-bezier(.22, .68, .28, 1);
+}
+/* 人物层 hover 时可从顶部与左右越界延展，但底边始终收在卡片内，不能向下溢出压到下一行 */
+.pb-card:hover .pb-cut-wrap,
+.pb-card:focus-visible .pb-cut-wrap { clip-path: inset(-320px -320px 0 -320px); }
 
 /* ---------------- 舞台 ---------------- */
 .pb-stage {
@@ -55,7 +79,6 @@
   /* 百分比 translate 相对自身高度，正好等于「舞台下移百分之几」 */
   transform: translateY(var(--pb-top, 0%));
   pointer-events: none;
-  z-index: 0;
 }
 .pb-bg,
 .pb-cut {
@@ -73,7 +96,7 @@
   /* hover 虚化时把图放大一点：模糊会让四周边缘变透明，放大后透明边落在卡片外，不露底色 */
   transform: scale(1.001);
   transform-origin: 50% 45%;
-  transition: filter .4s ease, transform .55s cubic-bezier(.22, .68, .28, 1);
+  transition: filter .28s ease, transform .28s cubic-bezier(.22, .68, .28, 1);
 }
 .pb-cut {
   position: absolute;
@@ -83,7 +106,7 @@
   width: auto;
   transform-origin: var(--pb-origin, 50% 60%);
   transform: translate3d(0, 0, 0) scale(var(--pb-rest, 1.008));
-  transition: transform .42s cubic-bezier(.22, .68, .28, 1), filter .3s ease;
+  transition: transform .28s cubic-bezier(.22, .68, .28, 1), filter .28s ease;
   will-change: transform;
 }
 
@@ -231,15 +254,19 @@
   .rf-board.pb-card .rf-board-nums b { font-size: 13px; }
 }
 
-/* 减少动效：不做放大与磁吸，只保留淡雾淡出 */
+/* 减少动效：不做放大与磁吸，人物层状态变化不做过渡 */
 @media (prefers-reduced-motion: reduce) {
   .pb-cut { transition: none; transform: none !important; }
   .pb-bg { transition: none; }
+  .pb-cut-wrap { transition: none; }
   .pb-scrim { transition: none; }
 }
 
-/* 触摸设备：没有 hover，人物保持静止原位，避免"卡在放大态" */
+/* 触摸设备：没有 hover，人物保持静止原位且不放开裁切，避免"卡在越界/放大态" */
 @media (hover: none) {
   .pb-card:hover .pb-bg { filter: none; transform: none; }
   .pb-card:hover .pb-cut { transform: scale(var(--pb-rest, 1.008)); filter: none; }
+  .pb-cut-wrap { transition: none; }
+  .pb-card:hover .pb-cut-wrap,
+  .pb-card:focus-visible .pb-cut-wrap { clip-path: inset(0); }
 }

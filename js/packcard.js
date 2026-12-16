@@ -80,24 +80,40 @@ export function packVars(pack) {
   ].join(';');
 }
 
-/** 图层 HTML：舞台（整图 + 抠像）、常驻暗角 */
-export function packCardLayers(pack) {
-  if (!pack || !pack.bg) return '';
-  const bgSet = pack.bg640 && pack.bg640 !== pack.bg
+function bgSrcset(pack) {
+  return pack.bg640 && pack.bg640 !== pack.bg
     ? ` srcset="${esc(pack.bg640)} 640w, ${esc(pack.bg)} 1280w" sizes="(max-width: 640px) 92vw, (max-width: 980px) 46vw, 33vw"`
     : '';
-  const cut = cutSrc(pack);
-  // 没传人物图（纯背景卡片）就别输出空 src 的 img，否则浏览器会去请求当前页面
-  const cutSet = cut && pack.cut560 && pack.cut560 !== cut
+}
+
+function cutSrcset(pack, cut) {
+  return cut && pack.cut560 && pack.cut560 !== cut
     ? ` srcset="${esc(pack.cut560)} 560w, ${esc(cut)} 900w" sizes="(max-width: 640px) 54vw, 26vw"`
     : '';
+}
+
+/**
+ * 单个背景包的图层 HTML（不占布局，全部绝对定位）：
+ *   .pb-bg-clip   只包整图并在卡片边界内裁切（背景虚化/放大不会溢出）
+ *   .pb-scrim     常驻暗角：完整覆盖卡片，不跟随人物缩放
+ *   .pb-cut-wrap  人物层：静止裁在卡片内；hover 放开裁切并置于暗角之上，可越界延展
+ */
+function layerHtml(pack, cut) {
+  const bgSet = bgSrcset(pack);
+  const cutSet = cutSrcset(pack, cut);
   // 缩放原点决定「头不动、身体撑开」还是「全身一起长」：磁吸的纵向余量也要按它算
   const oy = parseFloat(cutBox(pack).origin.split(/\s+/)[1] || '60') || 60;
-  return `<span class="pb-stage" aria-hidden="true">
-      <img class="pb-bg" src="${esc(pack.bg)}"${bgSet} alt="" loading="lazy" decoding="async">
-      ${cut ? `<img class="pb-cut" src="${esc(cut)}"${cutSet} data-oy="${oy}" alt="" loading="lazy" decoding="async">` : ''}
+  return `<span class="pb-bg-clip" aria-hidden="true">
+      <span class="pb-stage"><img class="pb-bg" src="${esc(pack.bg)}"${bgSet} alt="" loading="lazy" decoding="async"></span>
     </span>
-    <span class="pb-scrim" aria-hidden="true"></span>`;
+    <span class="pb-scrim" aria-hidden="true"></span>
+    ${cut ? `<span class="pb-cut-wrap" aria-hidden="true"><span class="pb-stage"><img class="pb-cut" src="${esc(cut)}"${cutSet} data-oy="${oy}" alt="" loading="lazy" decoding="async"></span></span>` : ''}`;
+}
+
+/** 图层 HTML：整图背景（裁切）、常驻暗角、人物层（可越界） */
+export function packCardLayers(pack) {
+  if (!pack || !pack.bg) return '';
+  return layerHtml(pack, cutSrc(pack));
 }
 
 /* ---------------- 多背景包轮播 ----------------
@@ -107,23 +123,9 @@ export function packCarouselLayers(packs) {
   const list = (Array.isArray(packs) ? packs : []).filter((p) => p && p.bg);
   if (list.length === 1) return packCardLayers(list[0]);
   if (list.length === 0) return '';
-  return list.map((pack, i) => {
-    const bgSet = pack.bg640 && pack.bg640 !== pack.bg
-      ? ` srcset="${esc(pack.bg640)} 640w, ${esc(pack.bg)} 1280w" sizes="(max-width: 640px) 92vw, (max-width: 980px) 46vw, 33vw"`
-      : '';
-    const cutSet = pack.cut560 && pack.cut560 !== pack.cut
-      ? ` srcset="${esc(pack.cut560)} 560w, ${esc(pack.cut)} 900w" sizes="(max-width: 640px) 54vw, 26vw"`
-      : '';
-    const origin = (pack.cut && pack.cut.origin) || '50% 60%';
-    const oy = parseFloat(String(origin).trim().split(/\s+/)[1] || '60') || 60;
-    return `<span class="pb-scene${i === 0 ? ' is-active' : ''}" style="${packVars(pack)}" aria-hidden="true">
-      <span class="pb-stage">
-        <img class="pb-bg" src="${esc(pack.bg)}"${bgSet} alt="" loading="lazy" decoding="async">
-        <img class="pb-cut" src="${esc(pack.cut)}"${cutSet} data-oy="${oy}" alt="" loading="lazy" decoding="async">
-      </span>
-      <span class="pb-scrim"></span>
-    </span>`;
-  }).join('');
+  return list.map((pack, i) =>
+    `<span class="pb-scene${i === 0 ? ' is-active' : ''}" style="${packVars(pack)}" aria-hidden="true">${layerHtml(pack, cutSrc(pack))}</span>`
+  ).join('');
 }
 
 const CAROUSEL_MS = 2600;   // 2~3 秒切换
