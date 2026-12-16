@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-16 23:35（北京时间）
+> 最后更新：2026-12-16 23:43（北京时间）
 
 ## 1. 项目速览
 
@@ -21,7 +21,7 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）；**之后新增 `7b97e7d` 表情包功能，待线上部署（本地资源版本 `e4ffe405`）**
+- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）；**之后新增 `7b97e7d` 表情包功能、`6fe680a` 引用/举报修复与 `00f855e` 通知/私信红点分离，待线上部署（本地资源版本 `adea21b3`）**
   - `7b97e7d` 带数据库迁移：`stickers` 新表（`Stickers::ensureTable()` 幂等建表 + schema 文件已同步）；表情图片存本地 `uploads/stickers/`（需目录可写、静态可访问，`.htaccess` 只拦 `uploads/files` 不拦此处）；上线后到后台「素材库 → 表情包」批量导入图片或 ZIP；SVG 上传会经过白名单清洗（允许基础图形/渐变/裁剪，去掉脚本与外链）
   - 线上首页资源版本（12-16 22:56 核验）：**`fbc43f08`**（这是服务器部署时 `app/AssetStamp.php` 重新计算的结果，与本地 Python stamp 的 `16f3ecfc` 不同，属正常；判断是否已部署以线上脚本内容为准）
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为）
@@ -37,6 +37,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `00f855e` | 通知与私信红点分离：**通知和私信各自独立红点，私信未读不再显示在通知铃铛**；`AuthController::me` 拆分 `unread`（仅系统通知未读，供铃铛）与新增 `dmUnread`（个人私信 + 自己任负责人/管理员且 active 的组织私信未读，复用 `DmController::unreadForUser`）；导航铃铛与新增私信图标 `#nav-dm`（chat 图标，链接 `dm.html`）均由 `.icon-btn-ico` 包裹、红点锚定图标容器（`top:-1px;right:-1px;pointer-events:none`），320–1440 宽下不偏移不溢出；`js/ui.js` 拆 `setNavUnread` / `setNavDmUnread`（共用 `setNavDot`，归零隐藏并同步 `title/aria-label`），`refreshNavUnread` 用序号防过期、登录态每 15s / 回前台 / focus 同步；`dm.js` 标已读完成后再刷新，消息中心/通知/首页工作台标已读后刷新各自红点；同步更新 `私信与关注双账号验证说明.md` 的未读口径；资源版本 `adea21b3` | 已推送，**待线上部署** |
 | `6fe680a` | 修复三个问题：①帖子回复引用框 `@用户名` 无法跳转（去掉 `-webkit-box` 行数截断改为普通块高度裁剪、去掉 `<b>` 覆盖、引用内 `.mention-link` 恢复品牌色可点）；②后台举报“被举报内容”/私信摘要显示 `[表情]`（`plain_text()` 新增第三参 `$keepStickers` 保留 `[sticker:xxx]` 原标记并用占位符避开标点清洗；`ReportController::loadTargetsMap()` 5 处传 `true`；`admin.js` 引入 `loadStickers()`/`renderStickersInHtml()` 渲染为表情图并加 `.report-excerpt .sticker-inline` 尺寸限制）；③后台举报类型筛选下拉框文字被裁剪（`.report-toolbar #report-type` 覆盖全局 `.select` 的上下 padding 并设 `line-height:32px`/`font-size:13px`）；资源版本 `e0b544cc` | 已推送，**待线上部署** |
 | `7b97e7d` | **表情包功能**：新增 `app/Stickers.php`（`stickers` 表幂等建表 + schema 同步；PNG/JPG/WEBP/GIF/SVG ≤5MB 上传校验；SVG 白名单清洗；文件名生成唯一标识；ZIP 压缩包批量导入 ≤38MB/300 项/自动按压缩包或目录分组；编辑/启停/删除/删文件）与 `app/controllers/StickerController.php`（前台 `GET site/stickers`；后台 `admin/stickers` 列表、`upload`、`import-zip`、`toggle`、`PATCH`、`DELETE`，写操作记审计日志），`api.php` 注册路由并把 `site/stickers` 加入维护模式白名单；后台 `js/admin.js` 素材库新增「表情包」tab（统计/搜索/分组筛选/卡片网格/编辑弹窗/批量导入弹窗支持多选图片或 ZIP 并展示跳过原因），`css/pages.css` 新增 `.stk-*` 与 `.sticker-*` 样式；新增 `js/stickers.js`（加载 `/api/site/stickers` 缓存、`renderStickersInHtml()`/`renderStickerText()` 把 `[sticker:标识]` 替换为站内图片且跳过链接/代码块、通用表情选择面板支持分组/搜索/光标插入）；前台接入：`post.js`（正文/引用/回复渲染 + 回复框按钮）、`resource.js`（说明/更新日志/评论渲染 + 评论框按钮）、`new-topic.js`（编辑器工具栏按钮 + 预览渲染）、`dm.js`（消息气泡渲染 + 输入栏按钮 + 会话预览 `[表情]`）；`helpers.php` 纯文本摘要与 `Auth.php` 通知正文把表情标记替换为 `[表情]`；资源版本 `e4ffe405` | 已推送，**待线上部署** |
 | `c82e0f5` | E 批：**18 SEO 补强**（已部署，线上资源版本 `fbc43f08`；**服务端重写未生效，待补 Nginx 规则**）：新增 `app/Seo.php` 统一汇总公开 URL（修正 sitemap 分类 `?category=slug` 与板块 `?board=slug`、补充 `/orgs.html`、帖子 lastmod 用 `last_reply_at`），并提供 IndexNow（Key 校验 + `/<key>.txt` 验证文件路由）与百度普通收录推送；`seo.php` 列表页服务端 meta：资源库/论坛及分类/板块/标签页独立标题描述与 canonical，搜索 `?q=` 输出 `noindex,follow`，分页第 1 页 canonical 去 page 参数、第 2+ 页自指并输出 `rel=prev/next`，首页 canonical 指向根路径；详情页 JSON-LD 补全：帖子（DiscussionForumPosting + 评论数/浏览数/板块 + BreadcrumbList）、资源（DigitalDocument + 封面/版本/许可/关键词 + BreadcrumbList）、组织（Organization + logo/成立时间 + BreadcrumbList）、首页 WebSite+SearchAction；head 补 `og:site_name` 与 twitter 标签、默认分享图 `gta-logo.png`；`.htaccess` 增加列表页重写与 IndexNow 验证文件重写；`SettingsController::seoPush` + `POST admin/seo/push`，后台 SEO 设置新增 `seo.indexnow_key`/`seo.baidu_token` 与推送按钮；`js/ui.js` 新增 `applyPageMeta`，帖子/资源/组织页渲染后同步 description/og/twitter/canonical；资源版本 `16f3ecfc` | 已推送，**待线上部署** |
@@ -182,7 +183,7 @@
 - `app/controllers/ResourceController.php`：资源 CRUD、下载、本地上传兜底
 - `app/controllers/VcsController.php`：VCS 页面/下载/滑块验证
 - `app/RateLimit.php`、`app/schema.sqlite.sql`、`app/schema.mysql.sql`
-- `js/publish.js`（资源发布直传）、`js/admin.js`（后台设置字段与布局，约 3250 行起是 SETTING_TABS）、`js/ui.js`（布局 + 维护跳转）
+- `js/publish.js`（资源发布直传）、`js/admin.js`（后台设置字段与布局，约 3250 行起是 SETTING_TABS）、`js/ui.js`（布局 + 维护跳转；通知铃铛 `#nav-bell` 与私信图标 `#nav-dm` 各自红点，由 `setNavUnread` / `setNavDmUnread` / `refreshNavUnread` 维护，红点锚定 `.icon-btn-ico`；`auth/me.unread` 仅通知、`dmUnread` 仅私信）
 - `js/resource.js` / `resource.html` / `css/pages.css`：资源详情页；右侧栏 `.detail-aside` 整体吸顶（宽 ≥1021 且高 ≥760 才启用），发布者卡片 `.detail-author` 长名称自动换行
 - `dm.html` / `css/dm.css` / `js/dm.js`：站内私信页（会话列表 + 聊天气泡 + 搜索框，接口 `dm/*`、`dm/users` 与 `dm/search`、`dm/accounts` 在 `app/controllers/DmController.php`）
 - `app/Accounts.php`：个人/组织双账号抽象（类型、引用解析、公开字段、可用状态、管理权限），`app/Messages.php` 的关注/粉丝计数与列表也合并 active 组织（`org_follows` 表由 `app/Orgs.php` 建表与维护）
