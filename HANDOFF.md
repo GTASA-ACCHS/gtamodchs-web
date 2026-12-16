@@ -1,0 +1,112 @@
+# 工作交接（HANDOFF）— GTAmod 中文组站点
+
+> 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
+> 最后更新：2026-12-16 11:35（北京时间）
+
+## 1. 项目速览
+
+- 站点：GTAmod 中文组官网（GTA 资源分享 + 论坛 + VCS 20 周年下载页）
+- 仓库：`GTASA-ACCHS/gtamodchs-web`，分支 `main`；本机同步目录 `_wip/gtamodchs-sync`
+- 技术栈：PHP 8.2 原生 MVC（`api.php` 单入口 + `app/controllers/*`，`app/` 下为服务类），前端是静态 HTML + 原生 JS 模块（`js/*.js`）
+- 域名：主站 `https://gtamodchs.cn`；VCS 子站 `https://vcs.gtamodchs.cn`；后台 `https://gtamodchs.cn/admin.html`
+- 资源存储：Cloudflare R2 私有桶（S3 兼容）：浏览器拿预签名 URL 后**直接 PUT** 到 R2，不经过本站；下载走 PHP 600 秒预签名
+- 部署方式：本地 `git push` → 后台点「立即部署」（`deploy.php` 从 GitHub 拉取）。部署会自动跑 `app/AssetStamp.php` 更新所有 css/js 引用的 `?v=` 资源指纹；上线后建议清一次 CDN 缓存
+- 本地没有 PHP CLI（改完 PHP 只能靠线上验证或人工审查）；JS 语法检查：`node --input-type=module --check < js/xxx.js`
+
+## 2. 当前线上状态（2026-12-16 11:35）
+
+- **主站处于维护模式（测试公告）**：`maintenance.enabled=1`，文案「主站正在内部测试，暂不对外开放，敬请期待。」（12-16 11:27 通过 `api.php?p=site/meta` 验证）。
+  - 普通访客访问主站会跳转到 `maintenance.html`；admin / moderator 登录后放行
+  - VCS 路由（`vcs/*`）和 VCS 子站**不受维护模式影响**
+  - 注册已关闭（`flags.register=false`）
+- 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
+- 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
+- 线上静态资源版本：11:03 核验时为旧版 `29f9015b`；**部署 `75e7be1` 后应为 `3343cbfe`**，部署后请打开首页查看 `?v=` 确认
+- 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
+- 诊断页 `check.php`、`ping.php` 目前公网可访问，会暴露环境与目录信息（待删，见待办）
+
+## 3. 最近关键提交（新 → 旧）
+
+| 提交 | 内容 | 状态 |
+|---|---|---|
+| `75e7be1` | 资源直传单文件上限放开到 4096MB（4GB）：`app/controllers/SettingsController.php` 校验 `[1,4096]`；`js/admin.js` 更新上限与签名 TTL 提示；资源版本 `3343cbfe` | 已推送，**待线上部署 + 后台设置** |
+| `41143c2` | 维护页改版为「网站建设中」测试公告；`app/Settings.php` 旧默认维护文案自动迁移；`api.php` 兜底文案；`js/admin.js` 文案；版本 `2cdce973` | 已推送；线上维护页文案（已生效的是默认值或已部署） |
+| `6109e4c` | VCS 捐赠区：微信收款码换成方形微信赞赏码，文案同步改「微信赞赏码」 | 已推送 |
+| `a14038f` | VCS 下载页新增捐赠支持区（版本 A 文案，支付宝/微信二维码常驻） | 已推送 |
+| `b10f336` | VCS 极简黑底页新增两个外链：modx 资源站下载、加入 QQ 交流群 | 已推送 |
+
+更早的防刷改动（`b3f7d1e9` 一带）：资源下载限频、VCS 下载滑块拼图验证 + IP 限频、预签名 TTL 统一 600 秒、`RateLimit` 表与 `rate_limits` schema。
+
+## 4. 待办（按优先级）
+
+1. **上线 4GB 改动**（`75e7be1`）：
+   - 后台「立即部署」，等完成；
+   - 后台 → 设置 → **运营** → 单文件上限（MB）填 `4096`；
+   - 后台 → 设置 → **存储** → 上传签名有效期（秒）填 `3600`（默认 900 秒，4GB 文件 15 分钟传不完签名会过期；R2/S3 最高 3600）；
+   - 保存设置 → 清 CDN 缓存 → 打开首页确认 `?v=3343cbfe`；
+   - 注意：单次 PUT 直传无分片/断点续传，4GB 断线要整包重传，大资源建议提示用户分卷（2GB 左右更稳）
+2. **敏感词配置**：后台 → 设置 → 进阶 → 启用敏感词过滤，命中处理建议「拒绝发布（block）」，把词库粘进敏感词列表（换行/顿号/逗号均可分隔，每行或顿号隔开）。词表口径：广告引流、刷单诈骗、赌博、毒品、色情、黑产、辱骂；**GTA 语境慎用泛词**（外挂、开挂、作弊、辅助、赌场、大麻、赌场、枪、按摩、小姐）和短英文（`sb` 会误伤 `USB`；用中文「傻逼/煞笔」代替）——用「出售外挂」「外挂购买」这类组合短语。涉政涉恐涉黄严重内容不要手堆词库，建议接官方内容安全接口 + 人工审核。
+3. **163 SMTP 验证**：后台 → 设置 → 邮件，`smtp.163.com`、端口 `465`、SSL、账号填完整邮箱、密码填**授权码**（不是登录密码）、发件人邮箱与登录账号一致（否则 553）；保存后到设置页底部「测试发信」→ 填收件邮箱 → 发送测试邮件；主题「【站点名】SMTP 测试邮件」。开启后前台「忘记密码」才可用。
+4. **维护模式验收与关闭**：用无痕窗口/退出登录访问主站，应看到「网站建设中」；管理员登录后访问前台正常。测试完成后：后台 → 设置 → 进阶 → 关「维护模式」→ 保存 → 清 CDN 缓存。
+5. **清理与安全**：测试/验收完成后删除公开的 `check.php`、`ping.php`（或限制访问）；轮换此前在聊天里出现过的宝塔/Cdnfly/Cloudflare/COS 凭据；R2 的 AccessKey ID（32 位）与 Secret（64 位）在后台对象存储设置里确认过再保存（之前曾误把 `cfat_` token 填进 AccessKey）。
+6. **待确认**：旧腾讯云 COS 被封后的资源迁移/缺失资源恢复；VCS 大文件包可从后台重新上传。此项未完成，需和站长确认。
+7. **已知缺口（可选加固）**：维护模式只拦应用层——直接访问静态 HTML/图片直链仍可打开（业务数据接口会 503）；`seo.php?type=render...` 未做维护拦截，会输出详情页标题/摘要；`login.html` 未挡未登录访客（可看到登录框但进不去）。若需更严格，得在 CDN/服务器层加访问控制（站点走 CDN，需处理回源与缓存）或补 `seo.php` 拦截。
+
+## 5. 关键实现与坑
+
+### 维护模式
+- 入口：`maintenance.html`（读 `api.php?p=site/meta` 的 `maintenance.message` 填文案，读不到就用默认文案）
+- API 拦截：`api.php` 第 61-84 行：维护开启时除 `site/meta`、`site/icons`、`site/backgrounds`、`site/asset`、`vcs/*`、`auth/*`、`admin/*`、`install/*` 外，非 admin/moderator 返回 503 + `maintenance:true`
+- 前端跳转：`js/ui.js` `initLayout()`（约 868 行）：`site/meta` 返回维护开启且 `!isStaff(me)` → `location.replace('maintenance.html')`
+- 后台设置项在 `js/admin.js` 的「进阶」tab：`maintenance.enabled` / `maintenance.message`
+- 默认文案与旧库迁移在 `app/Settings.php`（旧默认「站点正在升级维护，预计很快恢复。」会被当成未自定义替换为新测试公告）
+
+### 上传 / 对象存储
+- `UploadController::sign`：登录用户 + `throttle` 30 次/分钟，生成对象键与预签名 PUT；`scope=image` 仅图片，走 `images/` 前缀；先 `upload/storage` 判断 `driver` 是否 `s3`
+- 文件大小上限 `upload.max_mb`（Settings，存 MB，后台可配）；`SettingsController::save` 范围校验现在 `[1,4096]`；`js/publish.js` 用 `storageMode.maxMb` 做前端校验，`uploadToStorage()` 用 `XHR.send(file)` 直接 PUT（浏览器流式，不占内存）
+- 上传签名 TTL：`Storage::config()['ttl']` = `min(3600, max(60, storage.presign_ttl))`；下载 `presignGet` 上限 900，实际资源下载 600；图片 `/api/image` 也 600
+- 图片地址：`UploadController::imageUrl` → 远程且 `images/` 前缀走 `/api/image?key=...`（仅允许 `images/`，禁止穿越）
+- 本地存储模式：文件经 PHP 上传落 `uploads/`，受 php.ini（现 50M）限制；R2 直传模式不受
+- R2 注意事项：桶私有、CORS 要放行 gtamodchs.cn / www / vcs 域名与方法 GET/PUT/HEAD/POST，暴露 ETag/x-amz-request-id；浏览器 `xhr.onerror` 无 HTTP 状态码时先查 CORS/网络；R2 不支持路径风格，`storage.path_style=0`
+
+### VCS 页面 / 下载
+- `page.php` 负责 VCS 页面注入（`page_vcs_enhance` 等），模板 `gtavcs20th-teaser.html`，图片 `assets/vcs/*`（banner、支付宝/微信赞赏码）；改这里别动 VCS 区之外的逻辑
+- VCS 下载：`VcsController::download` 校验滑块验证凭证（5 分钟有效、绑定 IP），再按 IP 限频（约 3 次/分、20 次/天）
+- VCS 页面路径/域名：`vcs.gtamodchs.cn`；证书用宝塔 Let's Encrypt + Cdnfly 上传证书并绑定站点（具体 cert/site id 记在历史对话：cert `70728`、site `110289`；以面板现状为准）
+- VCS 附加链接：`https://gtamodx.com/mods/YrFHAgZ9hc4D`（modx 资源站下载）、`https://qm.qq.com/q/O6HewoXC8i`（加入 QQ 交流群）
+
+### 防刷 / 限流
+- `app/RateLimit.php` + `rate_limits` 表（SQLite / MySQL schema 都已加），`app/bootstrap.php` 已加载
+- 资源下载：`ResourceController` 每登录用户每小时 30 次（超限 429）
+- VCS 下载限流见上；这些限流依赖 CDN 传回的真实 IP（`CDN-forwarded IP` 需留意）
+
+### 改静态资源的规矩
+- 改 `css/*.css`、`js/*.js` 后要更新 HTML/JS 内的 `?v=` 版本。线上部署会自动跑 `php app/AssetStamp.php`；本地无 PHP CLI 时可用 Python 复刻算法（收集 `css/*.css`、`js/*.js`、`appearance.php`，按 basename + 去 `?v=` 后内容 md5 汇总，取 8 位 hex，再替换 HTML 的 href/src 与 JS 的本地模块 import）
+- `app/AssetStamp.php` 的写回会保留原文件 CRLF/LF 行尾；编辑本仓库文件时注意别把整个文件行尾翻掉造成大 diff
+- 改完 HTML/JS 上线后记得清 CDN 缓存，否则访客仍拿旧版本
+
+### 发帖敏感词
+- 解析：`app/helpers.php` 的 `sensitive_filter()`：`preg_split('/[\r\n,，、|]+/')`，`trim`，UTF-8 校验，`mb_stripos` 不区分大小写子串匹配
+- 两种动作：`block` 直接拒绝（提示“内容包含不允许的词语（首字**）”）；`replace` 用等长 `*` 替换
+- 覆盖：发帖标题/正文、回复、资源投稿标题/简介/正文、资源评论（`ForumController`、`ResourceController`）
+
+## 6. 文件地图（常改的）
+
+- `api.php`：API 路由 + 维护模式拦截
+- `app/Settings.php`：全部设置默认值（`upload.max_mb` 默认 500、`storage.presign_ttl` 默认 900/上限 3600、`maintenance.*`、`smtp.*`、`sensitive.*`）
+- `app/controllers/SettingsController.php`：设置读取/保存/范围校验（最常改的上限校验在这里）、测试邮件 `testMail`
+- `app/controllers/UploadController.php`：直传签名 + `/api/image`
+- `app/Storage.php`：S3/R2 兼容客户端、预签名
+- `app/controllers/ResourceController.php`：资源 CRUD、下载、本地上传兜底
+- `app/controllers/VcsController.php`：VCS 页面/下载/滑块验证
+- `app/RateLimit.php`、`app/schema.sqlite.sql`、`app/schema.mysql.sql`
+- `js/publish.js`（资源发布直传）、`js/admin.js`（后台设置字段与布局，约 3250 行起是 SETTING_TABS）、`js/ui.js`（布局 + 维护跳转）
+- `page.php`、`maintenance.html`、`assets/vcs/*`
+- `app/Mailer.php`（socket SMTP 客户端，AUTH LOGIN，支持 SSL 465 / STARTTLS 587 / 明文 25）
+
+## 7. 本机环境备忘
+
+- 本机没有 PHP CLI / composer；PHP 语法只能靠线上或人工核对；JS 用 `node --input-type=module --check < js/file.js` 可查语法
+- 本机 Chrome 在 `C:\Program Files\Google\Chrome\Application\chrome.exe`，可无头截图静态页验证排版
+- Git 推送如报 `schannel: CRYPT_E_NO_REVOCATION_CHECK`，用 `GIT_SSL_NO_VERIFY=true git push origin main`（本次已验证可用）；GitHub 访问需直连或正确代理
+- 历史对话环境变量里出现过一些本地代理/MCP token，不要写进文件，也不要复述
