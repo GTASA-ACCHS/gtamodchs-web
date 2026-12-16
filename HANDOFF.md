@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-16 23:43（北京时间）
+> 最后更新：2026-12-17 00:30（北京时间）
 
 ## 1. 项目速览
 
@@ -21,7 +21,7 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）；**之后新增 `7b97e7d` 表情包功能、`6fe680a` 引用/举报修复与 `00f855e` 通知/私信红点分离，待线上部署（本地资源版本 `adea21b3`）**
+- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）；**之后新增 `7b97e7d` 表情包功能、`6fe680a` 引用/举报修复、`00f855e` 通知/私信红点分离、`7742b09` 表情包分组改名、`dc68f64` 创作中心模块（含 `creator_works` 新表，自动建表迁移），待线上部署（本地资源版本 `63ade74d`）**
   - `7b97e7d` 带数据库迁移：`stickers` 新表（`Stickers::ensureTable()` 幂等建表 + schema 文件已同步）；表情图片存本地 `uploads/stickers/`（需目录可写、静态可访问，`.htaccess` 只拦 `uploads/files` 不拦此处）；上线后到后台「素材库 → 表情包」批量导入图片或 ZIP；SVG 上传会经过白名单清洗（允许基础图形/渐变/裁剪，去掉脚本与外链）
   - 线上首页资源版本（12-16 22:56 核验）：**`fbc43f08`**（这是服务器部署时 `app/AssetStamp.php` 重新计算的结果，与本地 Python stamp 的 `16f3ecfc` 不同，属正常；判断是否已部署以线上脚本内容为准）
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为）
@@ -37,6 +37,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `dc68f64` | **创作中心模块**：后端新增 `app/controllers/CreatorController.php`（`creator/meta`、`creator/works` 列表/详情/新增/编辑（PATCH）/删除、`creator/mine`；新表 `creator_works` 由 `CreatorController::ensureSchema()` 幂等建表并同步 sqlite/mysql schema；本人或管理员/版主可管理，草稿仅作者与管理员可见；标题/摘要/标签/正文校验 + 敏感词过滤；浏览量接入 `ViewStats`（新增 `work` 类型，按访客每日去重）；`Seo.php` sitemap 收录已发布作品；`AdminController` 删除用户时清理其作品）；前端新增 `creator.html`（我的创作：统计/状态筛选/搜索/发布/撤回/删除；作品广场：分类筛选/关键词搜索/最新最热排序/分页）、`creator-edit.html`（标题/分类/标签/摘要/Markdown 正文，工具栏、实时预览、表情包、@ 提及、本地草稿 7 天恢复）、`work.html`（作品展示页 + 作者卡片 + SEO meta）；`js/creator.js`、`js/creator-edit.js`、`js/work.js`、`css/creator.css`；`js/ui.js` 顶栏/用户菜单/移动端/页脚新增创作中心入口；`css/base.css` 窄屏导航收紧与收起搜索框；本地测试数据已清理；`f8d54cd` 刷新资源指纹至 `63ade74d`；**上线后首次请求自动建表，无需手动 SQL** | 已推送，**待线上部署** |
 | `7742b09` | 表情包分组改名：`Stickers::ensureTable()` 首次运行一次性将 `stickers.group_name` 为 `gta_trilogy_stickers` 的记录迁移为 `GTA三巨头`（写标记 `stickers.rename_gta_trilogy`）；`Stickers::normalizeGroup()` 同时映射该历史分组名，后续重新导入同一素材包也会归入 `GTA三巨头`；纯 PHP 改动，资源版本不变（`8bc0d690`） | 已推送，**待线上部署** |
 | `00f855e` | 通知与私信红点分离：**通知和私信各自独立红点，私信未读不再显示在通知铃铛**；`AuthController::me` 拆分 `unread`（仅系统通知未读，供铃铛）与新增 `dmUnread`（个人私信 + 自己任负责人/管理员且 active 的组织私信未读，复用 `DmController::unreadForUser`）；导航铃铛与新增私信图标 `#nav-dm`（chat 图标，链接 `dm.html`）均由 `.icon-btn-ico` 包裹、红点锚定图标容器（`top:-1px;right:-1px;pointer-events:none`），320–1440 宽下不偏移不溢出；`js/ui.js` 拆 `setNavUnread` / `setNavDmUnread`（共用 `setNavDot`，归零隐藏并同步 `title/aria-label`），`refreshNavUnread` 用序号防过期、登录态每 15s / 回前台 / focus 同步；`dm.js` 标已读完成后再刷新，消息中心/通知/首页工作台标已读后刷新各自红点；同步更新 `私信与关注双账号验证说明.md` 的未读口径；资源版本 `adea21b3` | 已推送，**待线上部署** |
 | `aa2c88e` | **论坛回复 + 资源评论支持图片附件**：`replies.images` / `resource_comments.images` 新增 TEXT 列（`bootstrap.php` 的 `ensure_comment_images_columns()` 幂等迁移并同步两份 schema，标记 `db.comment_images_v1`）；`helpers.php` 新增 `comment_image_key_valid/comment_images_parse/comment_images_view/comment_images_from_input/comment_images_encode`（只允许 `images/YYYY-MM/24位随机名.(png\|jpg\|jpeg\|webp\|gif\|avif)`，单条最多 9 张）；`UploadController` 新增 `POST upload/image`（本地存储落 `uploads/images/`，对象存储兜底，≤10MB，按真实图片内容识别类型）；论坛回复与资源评论创建/展示读写 `images`，允许纯图片评论（通知摘要显示 `[图片]`）；举报后台 reply / resource_comment 快照返回并展示被举报图片；前端新增 `js/comment-images.js` 通用组件（按钮多选、Ctrl+V 粘贴、拖拽、最多 9 张/单张 ≤10MB、传 R2 预签名直传/本地回退、预览移除），`post.js` 回复框接入并写入草稿，`resource.js` 评论框接入，`pages.css` 增加 `.comment-images/.rf-reply-images/.comment-img-preview/.ci-*/.report-images` 样式；资源版本 `8bc0d690` | 已推送，**待线上部署**（含自动加列迁移） |
