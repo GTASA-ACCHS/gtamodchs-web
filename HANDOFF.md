@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-16 23:00（北京时间）
+> 最后更新：2026-12-16 23:10（北京时间）
 
 ## 1. 项目速览
 
@@ -15,7 +15,7 @@
 
 ## 2. 当前线上状态（2026-12-16 23:00）
 
-- **主站仍处于维护模式（测试公告）**：`maintenance.enabled=1`，文案「主站正在内部测试，暂不对外开放，敬请期待。」（12-16 22:56 通过 `api.php?p=site/meta` 复核仍为开启）。
+- **主站仍处于维护模式（测试公告）**：`maintenance.enabled=1`，文案「主站正在内部测试，暂不对外开放，敬请期待。」（12-16 23:0x 通过 `api.php?p=site/meta` 复核仍为开启）。
   - 普通访客访问主站会跳转到 `maintenance.html`；admin / moderator 登录后放行
   - VCS 路由（`vcs/*`）和 VCS 子站**不受维护模式影响**
   - 注册已关闭（`flags.register=false`）
@@ -76,9 +76,9 @@
 
 ## 4. 待办（按优先级）
 
-0. **立即核对（12-16 23:00 线上复核发现）**：
-   - **维护模式仍开启**（`api.php?p=site/meta` 返回 `maintenance.enabled=true`，`seo.php?type=...` 返回 503，`resources.html` 等静态页可直开但业务接口 503）。若测试已结束：后台 → 设置 → 进阶 → 关闭维护模式 → 保存 → 清 CDN 缓存；如仍在测试则忽略，但需知 sitemap/robots 在维护期不可用。
-   - **`.htaccess` 重写未生效**：线上 `robots.txt` / `sitemap.xml` 404，`post.html?id=1` 拿不到服务端 meta。需要在宝塔站点 → 配置/伪静态补 Nginx 规则（等价 `.htaccess`）或确认源站为 Apache 且 `.htaccess` 已被部署覆盖，然后清 CDN：
+0. **线上复核（12-16 23:00 发现，随后已处理）**：
+   - **维护模式仍开启**（12-16 23:0x 复核 `api.php?p=site/meta` 仍返回 `maintenance.enabled=true`，`seo.php` / 重写后的 `sitemap.xml` / `robots.txt` / `post.html?id=1` 均返回 503，静态页可直开但业务接口 503）。若测试已结束：后台 → 设置 → 进阶 → 关闭维护模式 → 保存 → 清 CDN 缓存；如仍在测试则忽略，但需知 sitemap/robots 在维护期对外不可用。
+   - **Nginx 伪静态已配置并验证成功（12-16 站长在宝塔 `gtamodchs.cn` 站点伪静态粘贴规则；23:0x 复核 `sitemap.xml` / `robots.txt` / `post.html?id=1` 均返回 503，确认已重写到 `seo.php` 并被维护模式拦截）**。注意：Nginx 下正则含 `{}` 必须加双引号（如 `rewrite "^/([A-Za-z0-9-]{8,128})\.txt$" ...`），否则 nginx -t 会报 `directive "rewrite" is not terminated by ";"` / `} unexpected`。规则映射如下（保留备查，源站为 Nginx 时 `.htaccess` 不生效）：
      - `/sitemap.xml` → `/seo.php?type=sitemap`
      - `/robots.txt` → `/seo.php?type=robots`
      - `/resource.html?id=N` → `/seo.php?type=render&file=resource.html&id=N`
@@ -101,7 +101,7 @@
 4. **维护模式验收与关闭**：用无痕窗口/退出登录访问主站，应看到「网站建设中」；管理员登录后访问前台正常。测试完成后：后台 → 设置 → 进阶 → 关「维护模式」→ 保存 → 清 CDN 缓存。`seo.php` 维护拦截已在 `a5d2074` 补上（部署后生效）；静态 HTML 直链仍需 CDN/服务器层控制。
 5. **清理与安全**：`check.php`、`ping.php`、`storage-test.html`、`reset-demo.php` 已从仓库删除，部署后到宝塔/文件管理确认线上站点根目录已无残留（部署不会自动删旧文件）；轮换此前在聊天里出现过的宝塔/Cdnfly/Cloudflare/COS 凭据；R2 的 AccessKey ID（32 位）与 Secret（64 位）在后台对象存储设置里确认过再保存（之前曾误把 `cfat_` token 填进 AccessKey）。
 6. **待确认**：旧腾讯云 COS 被封后的资源迁移/缺失资源恢复；VCS 大文件包可从后台重新上传。此项未完成，需和站长确认。
-7. **已知缺口（可选加固）**：维护模式只拦应用层——直接访问静态 HTML/图片直链仍可打开（业务数据接口会 503）；`seo.php?type=render...` 未做维护拦截，会输出详情页标题/摘要；`login.html` 未挡未登录访客（可看到登录框但进不去）。若需更严格，得在 CDN/服务器层加访问控制（站点走 CDN，需处理回源与缓存）或补 `seo.php` 拦截。
+7. **已知缺口（可选加固）**：维护模式只拦应用层——直接访问静态 HTML/图片直链仍可打开（业务数据接口与已重写的 `seo.php` 入口会 503）；`login.html` 未挡未登录访客（可看到登录框但进不去）。若需更严格，得在 CDN/服务器层加访问控制（站点走 CDN，需处理回源与缓存）。
 
 ## 5. 关键实现与坑
 
