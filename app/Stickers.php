@@ -64,6 +64,11 @@ class Stickers
   UNIQUE KEY uk_sticker_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
             }
+            // 旧分组名迁移：gta_trilogy_stickers → GTA三巨头（一次性，成功后写设置标记）
+            if (Settings::get('stickers.rename_gta_trilogy', '') !== '1') {
+                DB::exec("UPDATE stickers SET group_name = ? WHERE LOWER(group_name) = 'gta_trilogy_stickers'", ['GTA三巨头']);
+                Settings::put('stickers.rename_gta_trilogy', '1');
+            }
             $done = true;
         } catch (Throwable $t) {
             app_log('stickers ensure failed: ' . $t->getMessage());
@@ -361,6 +366,8 @@ class Stickers
     {
         $group = trim(preg_replace('/\s+/', ' ', $group));
         if ($group === '') return '默认';
+        // 兼容历史素材包目录名，后续重新导入也统一显示中文分组名
+        if (strtolower($group) === 'gta_trilogy_stickers') return 'GTA三巨头';
         return mb_substr($group, 0, 20, 'UTF-8');
     }
 
