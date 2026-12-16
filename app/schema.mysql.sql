@@ -138,7 +138,8 @@ CREATE TABLE IF NOT EXISTS resources (
   KEY idx_status (status),
   KEY idx_category (category_id),
   KEY idx_user (user_id),
-  KEY idx_created (created_at)
+  KEY idx_created (created_at),
+  FULLTEXT KEY ft_resources (title, summary, tags) WITH PARSER ngram
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS resource_comments (
@@ -194,7 +195,8 @@ CREATE TABLE IF NOT EXISTS topics (
   PRIMARY KEY (id),
   KEY idx_board (board_id),
   KEY idx_created (created_at),
-  KEY idx_last (last_reply_at)
+  KEY idx_last (last_reply_at),
+  FULLTEXT KEY ft_topics (title, content) WITH PARSER ngram
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS replies (

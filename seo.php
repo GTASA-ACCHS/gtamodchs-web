@@ -14,6 +14,19 @@ if (!empty($GLOBALS['__need_install'])) {
     exit('station not installed');
 }
 
+// 维护模式：非管理员访问 SEO 入口统一 503，避免维护期间爬虫/访客拿到页面标题与摘要
+if (Settings::bool('maintenance.enabled')) {
+    $viewer = current_user();
+    $isStaff = $viewer && in_array($viewer['role'] ?? '', ['admin', 'moderator'], true);
+    if (!$isStaff) {
+        http_response_code(503);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Retry-After: 3600');
+        header('Cache-Control: no-store');
+        exit(Settings::get('maintenance.message', '主站正在内部测试，暂不对外开放，敬请期待。'));
+    }
+}
+
 $type = $_GET['type'] ?? '';
 
 switch ($type) {
@@ -133,11 +146,7 @@ function seo_robots(): void
         '/admin.html',
         '/api.php',
         '/install.php',
-        '/check.php',
-        '/storage-test.html',
-        '/reset-demo.php',
         '/salvage.php',
-        '/ping.php',
         '/login.html',
         '/register.html',
         '/forgot.html',

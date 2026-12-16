@@ -144,9 +144,14 @@ class ResourceController
         $where = ["r.status = 'approved'"];
         $params = [];
         if ($q !== '') {
-            $where[] = '(r.title LIKE ? OR r.summary LIKE ? OR r.tags LIKE ?)';
-            $like = '%' . $q . '%';
-            array_push($params, $like, $like, $like);
+            $matchSql = Search::match('resources', $q);
+            if ($matchSql !== null) {
+                $where[] = $matchSql;
+            } else {
+                $where[] = '(r.title LIKE ? OR r.summary LIKE ? OR r.tags LIKE ?)';
+                $like = '%' . $q . '%';
+                array_push($params, $like, $like, $like);
+            }
         }
         if ($category !== '') {
             if (ctype_digit($category)) {

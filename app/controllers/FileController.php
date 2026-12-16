@@ -13,8 +13,8 @@ class FileController
     /** 禁止访问的目录前缀 */
     private const DENY_DIRS = ['config/', 'storage/', 'uploads/', '.git/', 'tools/', 'node_modules/'];
 
-    /** 禁止单独编辑的敏感文件 */
-    private const DENY_FILES = ['deploy.php', 'reset-demo.php', 'check.php', '.htaccess', '.gitignore'];
+    /** 禁止单独编辑的敏感文件（含已从仓库移除、线上可能残留的旧诊断文件） */
+    private const DENY_FILES = ['deploy.php', 'reset-demo.php', 'check.php', 'ping.php', 'storage-test.html', '.htaccess', '.gitignore'];
 
     /** 允许编辑的扩展名 */
     private const ALLOW_EXT = ['php', 'html', 'htm', 'js', 'css', 'json', 'md', 'txt', 'svg'];

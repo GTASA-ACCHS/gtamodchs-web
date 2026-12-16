@@ -78,10 +78,26 @@ class ViewStats
                 : 'INSERT IGNORE INTO view_stats (target_type, target_id, visitor, day, created_at) VALUES (?, ?, ?, ?, ?)';
             $st = DB::conn()->prepare($sql);
             $st->execute([$type, $id, self::visitorKey(), date('Y-m-d'), date('Y-m-d H:i:s')]);
+
+            // 低频清理 90 天前的去重记录，避免表无限变大
+            if (random_int(1, 200) === 1) {
+                self::prune(90);
+            }
             return $st->rowCount() > 0;
         } catch (Throwable $t) {
             app_log('view_stats hit failed: ' . $t->getMessage());
             return false;
+        }
+    }
+
+    /** 清理 N 天前的去重记录 */
+    public static function prune(int $days = 90): void
+    {
+        try {
+            self::ensureTable();
+            DB::exec('DELETE FROM view_stats WHERE day < ?', [date('Y-m-d', time() - $days * 86400)]);
+        } catch (Throwable $t) {
+            app_log('view_stats prune failed: ' . $t->getMessage());
         }
     }
 

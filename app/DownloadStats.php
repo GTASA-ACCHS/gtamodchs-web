@@ -69,6 +69,11 @@ class DownloadStats
                 : 'INSERT IGNORE INTO download_stats (target_type, target_id, visitor, day, created_at) VALUES (?, ?, ?, ?, ?)';
             $st = DB::conn()->prepare($sql);
             $st->execute([$type, $id, self::visitorKey(), date('Y-m-d'), date('Y-m-d H:i:s')]);
+
+            // 低频清理 90 天前的去重记录，避免表无限变大
+            if (random_int(1, 200) === 1) {
+                self::prune(90);
+            }
         } catch (Throwable $t) {
             app_log('download_stats track failed: ' . $t->getMessage());
         }
@@ -93,6 +98,17 @@ class DownloadStats
             app_log('download_stats counts failed: ' . $t->getMessage());
         }
         return $out;
+    }
+
+    /** 清理 N 天前的去重记录 */
+    public static function prune(int $days = 90): void
+    {
+        try {
+            self::ensureTable();
+            DB::exec('DELETE FROM download_stats WHERE day < ?', [date('Y-m-d', time() - $days * 86400)]);
+        } catch (Throwable $t) {
+            app_log('download_stats prune failed: ' . $t->getMessage());
+        }
     }
 
     /** 删除资源 / 庆典包时清掉对应的统计记录 */

@@ -195,17 +195,24 @@ class SiteController
         require_installed();
         $q = s_inp('q', 60);
         if ($q === '') json_out(['q' => '', 'resources' => [], 'topics' => [], 'total' => 0]);
-        $like = '%' . $q . '%';
 
+        // 优先走 ngram 全文索引；不可用时回退 LIKE
+        $rParams = [];
+        $rCond = Search::match('resources', $q);
+        if ($rCond === null) {
+            $like = '%' . $q . '%';
+            $rCond = '(r.title LIKE ? OR r.summary LIKE ? OR r.tags LIKE ?)';
+            array_push($rParams, $like, $like, $like);
+        }
         $rRows = DB::all(
             "SELECT r.id, r.title, r.summary, r.points, r.download_count, r.created_at,
                     c.name AS cat_name, c.icon AS cat_icon, u.username
              FROM resources r
              JOIN resource_categories c ON c.id = r.category_id
              LEFT JOIN users u ON u.id = r.user_id
-             WHERE r.status = 'approved' AND (r.title LIKE ? OR r.summary LIKE ? OR r.tags LIKE ?)
+             WHERE r.status = 'approved' AND {$rCond}
              ORDER BY r.download_count DESC LIMIT 20",
-            [$like, $like, $like]
+            $rParams
         );
         $resources = [];
         foreach ($rRows as $r) {
@@ -217,15 +224,22 @@ class SiteController
             ];
         }
 
+        $tParams = [];
+        $tCond = Search::match('topics', $q);
+        if ($tCond === null) {
+            $like = '%' . $q . '%';
+            $tCond = '(t.title LIKE ? OR t.content LIKE ?)';
+            array_push($tParams, $like, $like);
+        }
         $tRows = DB::all(
             "SELECT t.id, t.title, t.reply_count, t.views, t.created_at,
                     b.name AS board_name, b.icon AS board_icon, u.username
              FROM topics t
              JOIN boards b ON b.id = t.board_id
              LEFT JOIN users u ON u.id = t.user_id
-             WHERE t.status = 'published' AND (t.title LIKE ? OR t.content LIKE ?)
+             WHERE t.status = 'published' AND {$tCond}
              ORDER BY COALESCE(t.last_reply_at, t.created_at) DESC LIMIT 20",
-            [$like, $like]
+            $tParams
         );
         $topics = [];
         foreach ($tRows as $t) {

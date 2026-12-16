@@ -72,14 +72,20 @@ class ForumController
     {
         require_installed();
         $rows = DB::all("SELECT * FROM boards ORDER BY sort ASC, id ASC");
+        // 板块计数一次分组查完，避免每个板块各查两次
+        $topicCounts = [];
+        foreach (DB::all("SELECT board_id, COUNT(*) AS cnt FROM topics WHERE status = 'published' GROUP BY board_id") as $r) {
+            $topicCounts[(int) $r['board_id']] = (int) $r['cnt'];
+        }
+        $replyCounts = [];
+        foreach (DB::all("SELECT t.board_id AS board_id, COUNT(*) AS cnt FROM replies r JOIN topics t ON t.id = r.topic_id WHERE r.status = 'visible' GROUP BY t.board_id") as $r) {
+            $replyCounts[(int) $r['board_id']] = (int) $r['cnt'];
+        }
         $items = [];
         foreach ($rows as $b) {
             $bid = (int) $b['id'];
-            $topics = (int) DB::val("SELECT COUNT(*) FROM topics WHERE board_id = ? AND status = 'published'", [$bid]);
-            $posts = (int) DB::val(
-                "SELECT COUNT(*) FROM replies r JOIN topics t ON t.id = r.topic_id WHERE t.board_id = ? AND r.status = 'visible'",
-                [$bid]
-            );
+            $topics = $topicCounts[$bid] ?? 0;
+            $posts = $replyCounts[$bid] ?? 0;
             $last = DB::one(
                 "SELECT t.id, t.title, t.created_at, u.username
                  FROM topics t LEFT JOIN users u ON u.id = t.user_id
@@ -125,9 +131,14 @@ class ForumController
         $params = [];
         if ($board !== '') { $where[] = 'b.slug = ?'; $params[] = $board; }
         if ($q !== '') {
-            $where[] = '(t.title LIKE ? OR t.content LIKE ?)';
-            $like = '%' . $q . '%';
-            array_push($params, $like, $like);
+            $matchSql = Search::match('topics', $q);
+            if ($matchSql !== null) {
+                $where[] = $matchSql;
+            } else {
+                $where[] = '(t.title LIKE ? OR t.content LIKE ?)';
+                $like = '%' . $q . '%';
+                array_push($params, $like, $like);
+            }
         }
         if ($user !== '') { $where[] = 'u.username = ?'; $params[] = $user; }
 
@@ -150,10 +161,21 @@ class ForumController
             $params
         );
 
+        // 当前用户是否点过赞：一次批量查完，避免每行单独查一次
+        $likedIds = [];
+        if ($uid && $rows) {
+            $ids = array_map(static fn($t) => (int) $t['id'], $rows);
+            $ph = implode(',', array_fill(0, count($ids), '?'));
+            $likedRows = DB::all(
+                "SELECT target_id FROM likes WHERE user_id = ? AND target_type = 'topic' AND target_id IN ($ph)",
+                array_merge([$uid], $ids)
+            );
+            foreach ($likedRows as $lr) $likedIds[(int) $lr['target_id']] = true;
+        }
         $items = [];
         foreach ($rows as $t) {
             if ($uid) {
-                $t['liked'] = (bool) DB::val("SELECT 1 FROM likes WHERE user_id = ? AND target_type = 'topic' AND target_id = ?", [$uid, (int) $t['id']]);
+                $t['liked'] = isset($likedIds[(int) $t['id']]);
             }
             $items[] = self::mapTopic($t, $viewer);
         }
@@ -198,6 +220,17 @@ class ForumController
              ORDER BY r.floor ASC, r.id ASC",
             [$id]
         );
+        // 回复点赞状态一次批量查完，避免每条回复单独查一次
+        $likedReplyIds = [];
+        if ($uid && $rows) {
+            $rIds = array_map(static fn($r) => (int) $r['id'], $rows);
+            $ph = implode(',', array_fill(0, count($rIds), '?'));
+            $likedRows = DB::all(
+                "SELECT target_id FROM likes WHERE user_id = ? AND target_type = 'reply' AND target_id IN ($ph)",
+                array_merge([$uid], $rIds)
+            );
+            foreach ($likedRows as $lr) $likedReplyIds[(int) $lr['target_id']] = true;
+        }
         $replies = [];
         foreach ($rows as $r) {
             $rid = (int) $r['id'];
@@ -208,7 +241,7 @@ class ForumController
                 'likes'     => (int) $r['like_count'],
                 'createdAt' => $r['created_at'],
                 'replyTo'   => $r['reply_to'] ? (int) $r['reply_to'] : null,
-                'liked'     => $uid ? (bool) DB::val("SELECT 1 FROM likes WHERE user_id = ? AND target_type = 'reply' AND target_id = ?", [$uid, $rid]) : false,
+                'liked'     => $uid ? isset($likedReplyIds[$rid]) : false,
                 'mine'      => $uid === (int) $r['user_id'],
                 'user'      => [
                     'id' => (int) $r['user_id'], 'username' => $r['username'] ?? '已注销',
