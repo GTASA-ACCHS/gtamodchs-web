@@ -439,7 +439,7 @@ async function renderResources(host = main) {
             <a href="resource.html?id=${r.id}" target="_blank" style="font-weight:560;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(r.title)}</a>
             <div class="text-3" style="font-size:11px">${r.hasFile ? escapeHtml(r.fileName || '文件') : r.externalUrl ? '外链' : '无文件'} · ${fmtNum(r.downloads)} 下载${r.featured ? ' · 精选' : ''}</div>
           </td>
-          <td class="text-2">${escapeHtml(r.author.username)}</td>
+          <td class="text-2">${escapeHtml(r.author.username)}${r.org ? `<div class="text-3" style="font-size:10.5px">组织：${escapeHtml(r.org.name)}</div>` : ''}</td>
           <td class="text-3">${catIcon(r.category.icon, r.category)} ${escapeHtml(r.category.name)}</td>
           <td>${r.points ? `<span class="tag tag-amber">${r.points}</span>` : '<span class="tag tag-green">免费</span>'}</td>
           <td>${statusTag(r.status)}</td>
@@ -509,7 +509,7 @@ function openResourceEditor(item, afterSave, cats) {
       { name: 'summary', label: '简介', default: item?.summary || '', placeholder: '至少 10 个字' },
       { name: 'content', label: '详细说明', type: 'textarea', default: item?.content || '' },
       { name: 'categoryId', label: '分类', type: 'select', options: catOpts, default: String(item?.categoryId || '') },
-      { name: 'authorId', label: '发布人', type: 'user', selected: { id: item?.userId || me.id, username: item?.author?.username || me.username }, hint: '搜索用户名选择发布人；更换后将同步双方资源计数' },
+      { name: 'authorId', label: '发布人', type: 'user', selected: { id: item?.userId || me.id, username: item?.author?.username || me.username, orgId: item?.orgId || 0, orgName: item?.org?.name || '' }, hint: '可搜索用户名或已认证组织；选组织后再选该组织成员作为实际发布人' },
       { name: 'externalUrl', label: '外链地址', default: item?.externalUrl || '', placeholder: 'https://…（无文件时使用）' },
       { name: 'points', label: '下载积分', type: 'number', default: String(item?.points || 0) },
       { name: 'status', label: '状态', type: 'select', options: ['approved', 'pending', 'hidden'].map((s) => `<option value="${s}" ${item?.status === s ? 'selected' : ''}>${statusTag(s).replace(/<[^>]+>/g, '')}</option>`).join(''), default: item?.status || 'approved' },
@@ -520,6 +520,7 @@ function openResourceEditor(item, afterSave, cats) {
         title: v.title, summary: v.summary, content: v.content,
         categoryId: Number(v.categoryId), points: Number(v.points) || 0,
         externalUrl: v.externalUrl, status: v.status, featured: v.featured === '1',
+        orgId: Number(v.orgId) || 0,
       };
       if (Number(v.authorId) > 0) body.authorId = Number(v.authorId);
       if (item) await patch(`/api/admin/resources/${item.id}`, body);
@@ -1212,7 +1213,7 @@ async function renderTopics(host = main) {
             <div class="text-3" style="font-size:10.5px">#${t.id} · ${timeAgo(t.createdAt)}</div>
             ${(t.tags && t.tags.length) ? `<div class="row gap-4 wrap mt-8">${t.tags.slice(0, 3).map((tag) => `<span class="tag" style="font-size:10px;padding:1px 6px">${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
           </td>
-          <td class="text-2">${escapeHtml(t.author)}</td>
+          <td class="text-2">${escapeHtml(t.author)}${t.org ? `<div class="text-3" style="font-size:10.5px">组织：${escapeHtml(t.org.name)}</div>` : ''}</td>
           <td class="text-3">${boardIcon(t.board)} ${escapeHtml(t.board.name)}</td>
           <td class="text-3" style="font-size:11.5px">${fmtNum(t.views)} 浏览 · ${t.replies} 回复</td>
           <td>
@@ -1261,7 +1262,7 @@ function openTopicCreator(afterSave, boards) {
       { name: 'title', label: '标题', placeholder: '至少 6 个字' },
       { name: 'content', label: '正文', type: 'textarea', placeholder: '至少 10 个字' },
       { name: 'boardId', label: '板块', type: 'select', options: boardOpts },
-      { name: 'authorId', label: '发布人', type: 'user', selected: { id: me.id, username: me.username }, hint: '默认当前管理员' },
+      { name: 'authorId', label: '发布人', type: 'user', selected: { id: me.id, username: me.username, orgId: 0, orgName: '' }, hint: '可搜索用户名或已认证组织；选组织后再选该组织成员作为实际发布人' },
       { name: 'tags', label: '标签', placeholder: '多个标签用逗号分隔' },
       { name: 'status', label: '状态', type: 'select', options: '<option value="published">发布</option><option value="hidden">隐藏</option>' },
       { name: 'pinned', label: '置顶', type: 'checkbox', hint: '设为置顶' },
@@ -1270,7 +1271,7 @@ function openTopicCreator(afterSave, boards) {
     onSubmit: async (v) => {
       await post('/api/admin/topics', {
         title: v.title, content: v.content, boardId: Number(v.boardId),
-        authorId: Number(v.authorId) || me.id, tags: v.tags,
+        authorId: Number(v.authorId) || me.id, orgId: Number(v.orgId) || 0, tags: v.tags,
         status: v.status || 'published', pinned: v.pinned === '1', digest: v.digest === '1',
       });
       toast('帖子已创建', 'success');
@@ -1332,8 +1333,8 @@ async function openTopicEditor(id, afterSave) {
             </div>
             <div class="field">
               <label class="label">发布人</label>
-              ${userPickerField('authorId', { id: t.authorId, username: t.authorName }, 'data-edit')}
-              <span class="hint">更换作者会同步更新双方的主题计数；原回复仍归原作者</span>
+              ${userPickerField('authorId', { id: t.authorId, username: t.authorName, orgId: t.orgId || 0, orgName: t.orgName || '' }, 'data-edit')}
+              <span class="hint">可搜索用户名或已认证组织；选组织后再选该组织成员作为实际发布人；更换作者会同步更新双方的主题计数</span>
             </div>
             <div class="field">
               <label class="label">状态</label>
@@ -1399,6 +1400,7 @@ async function openTopicEditor(id, afterSave) {
         title, content, tags,
         boardId: Number(getVal('boardId')),
         authorId: Number(getVal('authorId')),
+        orgId: Number(getVal('orgId')) || 0,
         status: getVal('status'),
         pinned: mask.querySelector('[data-edit="pinned"]').checked,
         digest: mask.querySelector('[data-edit="digest"]').checked,
@@ -2937,80 +2939,162 @@ function promptModal({ title, label, placeholder = '', value = '', type = 'text'
 
 /* ---------------- 通用表单弹窗 ---------------- */
 
-/** 发布人选择器：按用户名 / 邮箱 / ID 远程搜索选择用户，隐藏域保存用户 ID */
+/** 发布人选择器：可搜索用户或已认证组织；选组织后进入二级界面选择该组织成员 */
 function userPickerField(name, selected = {}, attr = 'data-f') {
-  const id = Number(selected?.id) || 0;
+  const uid = Number(selected?.id) || 0;
   const username = selected?.username || '';
+  const oid = Number(selected?.orgId) || 0;
+  const orgName = selected?.orgName || '';
+  const label = oid > 0 && orgName
+    ? `${orgName} · @${username || '未知'}（#${uid}）`
+    : (uid > 0 ? `${username || '未知'}（#${uid}）· 个人` : '未选择发布人');
   return `
     <div class="user-picker" data-user-picker>
-      <input type="hidden" ${attr}="${escapeHtml(name)}" value="${id}">
+      <input type="hidden" ${attr}="${escapeHtml(name)}" data-user-id value="${uid}">
+      <input type="hidden" ${attr}="orgId" data-org-id value="${oid}">
       <button type="button" class="user-picker-cur" data-user-picker-cur>
-        <span class="user-picker-name">${username ? `${escapeHtml(username)}（#${id}）` : '未选择发布人'}</span>
+        <span class="user-picker-name">${escapeHtml(label)}</span>
         <span class="text-3" style="font-size:11.5px">点击搜索更换</span>
       </button>
       <div class="user-picker-panel" data-user-picker-panel hidden>
-        <input class="input" type="search" data-user-picker-q placeholder="搜索用户名 / 邮箱 / ID" autocomplete="off">
-        <div class="user-picker-list" data-user-picker-list></div>
+        <div data-user-picker-search-view>
+          <input class="input" type="search" data-user-picker-q placeholder="搜索用户名 / 邮箱 / ID / 组织名" autocomplete="off">
+          <div class="user-picker-list" data-user-picker-list></div>
+        </div>
+        <div data-user-picker-member-view hidden>
+          <div class="user-picker-member-head">
+            <button type="button" class="user-picker-back" data-user-picker-back>← 返回搜索</button>
+            <span class="text-3" data-user-picker-org-label></span>
+          </div>
+          <div class="user-picker-list" data-user-picker-member-list></div>
+        </div>
       </div>
     </div>`;
 }
 
-/** 绑定发布人选择器：点击展开、输入防抖搜索、点选写回隐藏域 */
+/** 绑定发布人选择器：搜索用户/组织，选组织后二级选择成员 */
 function mountUserPicker(root) {
   root.querySelectorAll('[data-user-picker]').forEach((box) => {
-    const hidden = box.querySelector('input[type="hidden"]');
+    const hiddenUser = box.querySelector('[data-user-id]');
+    const hiddenOrg = box.querySelector('[data-org-id]');
     const cur = box.querySelector('[data-user-picker-cur]');
     const nameEl = box.querySelector('.user-picker-name');
     const panel = box.querySelector('[data-user-picker-panel]');
+    const searchView = box.querySelector('[data-user-picker-search-view]');
+    const memberView = box.querySelector('[data-user-picker-member-view]');
     const q = box.querySelector('[data-user-picker-q]');
     const list = box.querySelector('[data-user-picker-list]');
-    if (!hidden || !cur || !panel || !q || !list) return;
+    const memberList = box.querySelector('[data-user-picker-member-list]');
+    const orgLabel = box.querySelector('[data-user-picker-org-label]');
+    const backBtn = box.querySelector('[data-user-picker-back]');
+    if (!hiddenUser || !hiddenOrg || !cur || !panel || !q || !list || !memberList) return;
     let seq = 0;
     let timer = null;
+    let currentOrg = null;
 
-    const close = () => { panel.hidden = true; };
-    const render = (items) => {
-      if (!items.length) {
-        list.innerHTML = '<div class="user-picker-empty">没有匹配的用户</div>';
-        return;
-      }
-      list.innerHTML = items.map((u) => `
-        <button type="button" class="user-picker-opt${Number(u.id) === Number(hidden.value) ? ' is-active' : ''}" data-uid="${u.id}" data-uname="${escapeHtml(u.username)}">
+    const showSearch = () => {
+      currentOrg = null;
+      if (memberView) memberView.hidden = true;
+      if (searchView) searchView.hidden = false;
+    };
+    const close = () => { panel.hidden = true; showSearch(); };
+    const setPersonal = (uid, username) => {
+      hiddenUser.value = String(uid);
+      hiddenOrg.value = '0';
+      nameEl.textContent = `${username}（#${uid}）· 个人`;
+      close();
+    };
+    const setOrgMember = (org, member) => {
+      hiddenUser.value = String(member.userId);
+      hiddenOrg.value = String(org.id);
+      nameEl.textContent = `${org.name} · @${member.username}（#${member.userId}）`;
+      close();
+    };
+
+    const renderSearch = (orgs, users) => {
+      const rows = [];
+      (orgs || []).forEach((o) => {
+        const active = Number(hiddenOrg.value) === Number(o.id);
+        rows.push(`<button type="button" class="user-picker-opt${active ? ' is-active' : ''}" data-pick-org="${o.id}" data-org-name="${escapeHtml(o.name)}" data-org-slug="${escapeHtml(o.slug)}">
+          <span class="user-picker-opt-name"><span class="tag" style="font-size:10px;padding:1px 5px;margin-right:6px">组织</span>${escapeHtml(o.name)}</span>
+          <span class="text-3">${escapeHtml(o.kindLabel || '')}${o.slug ? ' · ' + escapeHtml(o.slug) : ''}</span>
+        </button>`);
+      });
+      (users || []).forEach((u) => {
+        const active = Number(hiddenOrg.value) === 0 && Number(hiddenUser.value) === Number(u.id);
+        rows.push(`<button type="button" class="user-picker-opt${active ? ' is-active' : ''}" data-pick-user="${u.id}" data-username="${escapeHtml(u.username)}">
           <span class="user-picker-opt-name">${escapeHtml(u.username)}</span>
           <span class="text-3">#${u.id}${u.status === 'banned' ? ' · 已封禁' : ''}</span>
-        </button>`).join('');
-      list.querySelectorAll('.user-picker-opt').forEach((b) => b.addEventListener('click', () => {
-        hidden.value = b.dataset.uid;
-        nameEl.textContent = `${b.dataset.uname}（#${b.dataset.uid}）`;
-        close();
+        </button>`);
+      });
+      list.innerHTML = rows.length ? rows.join('') : '<div class="user-picker-empty">没有匹配的用户或组织</div>';
+      list.querySelectorAll('[data-pick-user]').forEach((b) => b.addEventListener('click', () => {
+        setPersonal(Number(b.dataset.pickUser), b.dataset.username);
+      }));
+      list.querySelectorAll('[data-pick-org]').forEach((b) => b.addEventListener('click', () => {
+        openOrgMembers({ id: Number(b.dataset.pickOrg), name: b.dataset.orgName, slug: b.dataset.orgSlug });
       }));
     };
-    const load = async () => {
+
+    const loadSearch = async () => {
       const my = ++seq;
       const kw = q.value.trim();
+      const qs = kw ? '&q=' + encodeURIComponent(kw) : '';
       try {
-        const d = await get('/api/admin/users?pageSize=20' + (kw ? '&q=' + encodeURIComponent(kw) : ''));
+        const [ud, od] = await Promise.all([
+          get('/api/admin/users?pageSize=15' + qs).catch(() => ({ items: [] })),
+          get('/api/admin/orgs?status=active&pageSize=15' + qs).catch(() => ({ items: [] })),
+        ]);
         if (my !== seq) return;
-        render(d.items || []);
+        renderSearch(od.items || [], ud.items || []);
       } catch (e) {
         if (my !== seq) return;
         list.innerHTML = `<div class="user-picker-empty">${escapeHtml(e.message || '搜索失败')}</div>`;
       }
     };
 
+    const openOrgMembers = async (org) => {
+      currentOrg = org;
+      if (searchView) searchView.hidden = true;
+      if (memberView) memberView.hidden = false;
+      if (orgLabel) orgLabel.textContent = `选择「${org.name}」下的发布成员`;
+      memberList.innerHTML = '<div class="user-picker-empty">加载成员中…</div>';
+      try {
+        const d = await get('/api/orgs/' + encodeURIComponent(org.slug) + '/members');
+        const items = (d.items || []).filter((m) => Number(m.userId) > 0);
+        if (!items.length) {
+          memberList.innerHTML = '<div class="user-picker-empty">该组织暂无有效成员</div>';
+          return;
+        }
+        memberList.innerHTML = items.map((m) => `
+          <button type="button" class="user-picker-opt" data-pick-member="${m.userId}" data-member-name="${escapeHtml(m.username)}">
+            <span class="user-picker-opt-name">${escapeHtml(m.username)} <span class="text-3">#${m.userId}</span></span>
+            <span class="text-3">${escapeHtml(m.roleLabel || '')}${m.title ? ' · ' + escapeHtml(m.title) : ''}</span>
+          </button>`).join('');
+        memberList.querySelectorAll('[data-pick-member]').forEach((b) => b.addEventListener('click', () => {
+          setOrgMember(currentOrg, { userId: Number(b.dataset.pickMember), username: b.dataset.memberName });
+        }));
+      } catch (e) {
+        memberList.innerHTML = `<div class="user-picker-empty">${escapeHtml(e.message || '成员加载失败')}</div>`;
+      }
+    };
+
+    backBtn?.addEventListener('click', () => showSearch());
+
     cur.addEventListener('click', (e) => {
       e.stopPropagation();
       if (panel.hidden) {
         panel.hidden = false;
+        showSearch();
         q.focus();
-        load();
+        loadSearch();
       } else {
         close();
       }
     });
     q.addEventListener('input', () => {
       clearTimeout(timer);
-      timer = setTimeout(load, 250);
+      timer = setTimeout(loadSearch, 250);
     });
     q.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') close();

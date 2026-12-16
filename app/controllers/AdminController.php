@@ -553,9 +553,11 @@ class AdminController
 
         $total = (int) DB::val("SELECT COUNT(*) FROM resources r LEFT JOIN users u ON u.id = r.user_id WHERE $whereSql", $params);
         $rows = DB::all(
-            "SELECT r.*, u.username, u.avatar, c.name AS cat_name, c.icon AS cat_icon
+            "SELECT r.*, u.username, u.avatar, c.name AS cat_name, c.icon AS cat_icon,
+                    o.name AS org_name, o.slug AS org_slug
              FROM resources r
              LEFT JOIN users u ON u.id = r.user_id
+             LEFT JOIN orgs o ON o.id = r.org_id
              JOIN resource_categories c ON c.id = r.category_id
              WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
             $params
@@ -568,6 +570,8 @@ class AdminController
                 'categoryId' => (int) $r['category_id'], 'content' => $r['content'],
                 'version' => $r['version'], 'license' => $r['license'],
                 'tags' => $r['tags'], 'userId' => (int) $r['user_id'],
+                'orgId' => (int) ($r['org_id'] ?? 0),
+                'org' => empty($r['org_name']) ? null : ['name' => $r['org_name'], 'slug' => $r['org_slug']],
                 'status' => $r['status'], 'points' => (int) $r['points'],
                 'fileName' => $r['file_name'], 'fileSize' => (int) $r['file_size'],
                 'hasFile' => !empty($r['file_path']), 'externalUrl' => $r['external_url'],
@@ -592,6 +596,7 @@ class AdminController
         $content = s_inp('content', 30000);
         $categoryId = i_inp('categoryId');
         $authorId = i_inp('authorId', (int) $me['id']);
+        $orgId = max(0, i_inp('orgId', 0));
         $points = max(0, min(999, i_inp('points', 0)));
         $externalUrl = s_inp('externalUrl', 500);
         $objectKey = s_inp('objectKey', 300);
@@ -602,6 +607,7 @@ class AdminController
         if (mb_strlen($summary, 'UTF-8') < 10) fail('简介至少 10 个字');
         if (!DB::val('SELECT 1 FROM resource_categories WHERE id = ?', [$categoryId])) fail('请选择正确的分类');
         if (!DB::val('SELECT 1 FROM users WHERE id = ?', [$authorId])) fail('作者不存在');
+        self::assertOrgPublisher($orgId, $authorId);
         if (!in_array($status, ['approved', 'pending', 'hidden'], true)) fail('状态不合法');
         if ($externalUrl !== '' && !preg_match('#^https?://#i', $externalUrl)) fail('外链地址需以 http(s):// 开头');
 
@@ -617,6 +623,7 @@ class AdminController
         $rid = DB::insert('resources', [
             'title' => $title, 'summary' => $summary, 'content' => $content,
             'category_id' => $categoryId, 'user_id' => $authorId,
+            'org_id' => $orgId > 0 ? $orgId : null,
             'file_path' => $filePath, 'file_name' => $fileName,
             'external_url' => $externalUrl ?: null,
             'version' => s_inp('version', 40), 'license' => s_inp('license', 60),
@@ -630,6 +637,15 @@ class AdminController
         }
         audit_log('resource.create', 'resource:' . $rid, $title);
         json_out(['ok' => true, 'id' => (int) $rid], 201);
+    }
+
+    /** 校验后台表单提交的组织署名：组织须已认证，发布人须为该组织有效成员 */
+    private static function assertOrgPublisher(int $orgId, int $authorId): void
+    {
+        if ($orgId <= 0) return;
+        $org = Orgs::find($orgId);
+        if (!$org || ($org['status'] ?? '') !== 'active') fail('所选组织不可用，请刷新后重试');
+        if (!Orgs::roleOf($orgId, $authorId)) fail('所选发布人不是该组织成员');
     }
 
     /** 后台对象键合法性校验（与前台上传保持一致） */
@@ -708,6 +724,14 @@ class AdminController
                 if (!DB::val('SELECT 1 FROM users WHERE id = ?', [$uid])) fail('作者不存在');
                 $data['user_id'] = $uid;
             }
+            if (inp('orgId') !== null) {
+                $oid = max(0, i_inp('orgId', 0));
+                if ($oid > 0) {
+                    $org = Orgs::find($oid);
+                    if (!$org || ($org['status'] ?? '') !== 'active') fail('所选组织不可用，请刷新后重试');
+                }
+                $data['org_id'] = $oid > 0 ? $oid : null;
+            }
             if (inp('externalUrl') !== null) {
                 $v = s_inp('externalUrl', 500);
                 if ($v !== '' && !preg_match('#^https?://#i', $v)) fail('外链地址需以 http(s):// 开头');
@@ -730,6 +754,11 @@ class AdminController
         $newAuthor = (int) ($data['user_id'] ?? $oldAuthor);
         $oldStatus = (string) $r['status'];
         $newStatus = (string) ($data['status'] ?? $oldStatus);
+        $oldOrg = (int) ($r['org_id'] ?? 0);
+        $newOrg = array_key_exists('org_id', $data) ? (int) ($data['org_id'] ?? 0) : $oldOrg;
+        if ($newOrg > 0 && ($newOrg !== $oldOrg || $newAuthor !== $oldAuthor) && !Orgs::roleOf($newOrg, $newAuthor)) {
+            fail('所选发布人不是该组织成员');
+        }
 
         DB::begin();
         try {
@@ -773,6 +802,7 @@ class AdminController
 
         $boardId = i_inp('boardId');
         $authorId = i_inp('authorId', (int) $me['id']);
+        $orgId = max(0, i_inp('orgId', 0));
         $title = s_inp('title', 100);
         $content = s_inp('content', 50000);
         $status = s_inp('status', 20) ?: 'published';
@@ -784,11 +814,13 @@ class AdminController
         if (mb_strlen($content, 'UTF-8') < 10) fail('正文至少 10 个字');
         if (!DB::val('SELECT 1 FROM boards WHERE id = ?', [$boardId])) fail('板块不存在');
         if (!DB::val('SELECT 1 FROM users WHERE id = ?', [$authorId])) fail('作者不存在');
+        self::assertOrgPublisher($orgId, $authorId);
         if (!in_array($status, ['published', 'hidden'], true)) fail('状态不合法');
         $tags = topic_tags_column() ? topic_tags_format(inp('tags')) : '';
 
         $tid = DB::insert('topics', [
             'board_id' => $boardId, 'user_id' => $authorId,
+            'org_id' => $orgId > 0 ? $orgId : null,
             'title' => $title, 'content' => $content, 'tags' => $tags,
             'status' => $status, 'pinned' => $pinned, 'digest' => $digest, 'locked' => $locked,
             'views' => 0, 'like_count' => 0, 'reply_count' => 0,
@@ -835,9 +867,11 @@ class AdminController
 
         $total = (int) DB::val("SELECT COUNT(*) FROM topics t LEFT JOIN users u ON u.id = t.user_id WHERE $whereSql", $params);
         $rows = DB::all(
-            "SELECT t.*, u.username, u.id AS author_id, b.id AS board_id_value, b.name AS board_name, b.icon AS board_icon
+            "SELECT t.*, u.username, u.id AS author_id, b.id AS board_id_value, b.name AS board_name, b.icon AS board_icon,
+                    o.name AS org_name, o.slug AS org_slug
              FROM topics t
              LEFT JOIN users u ON u.id = t.user_id
+             LEFT JOIN orgs o ON o.id = t.org_id
              JOIN boards b ON b.id = t.board_id
              WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
             $params
@@ -851,6 +885,8 @@ class AdminController
                 'pinned' => (bool) $t['pinned'], 'digest' => (bool) $t['digest'], 'locked' => (bool) $t['locked'],
                 'status' => $t['status'], 'author' => $t['username'] ?? '已注销',
                 'authorId' => (int) ($t['author_id'] ?? 0),
+                'orgId' => (int) ($t['org_id'] ?? 0),
+                'org' => empty($t['org_name']) ? null : ['name' => $t['org_name'], 'slug' => $t['org_slug']],
                 'boardId' => (int) ($t['board_id_value'] ?? 0),
                 'board' => ['name' => $t['board_name'], 'icon' => $t['board_icon']],
                 'tags' => topic_tags_parse($t['tags'] ?? ''),
@@ -874,9 +910,11 @@ class AdminController
     private static function topicForAdmin(int $id): ?array
     {
         return DB::one(
-            "SELECT t.*, u.username AS author_name, b.name AS board_name, b.slug AS board_slug
+            "SELECT t.*, u.username AS author_name, b.name AS board_name, b.slug AS board_slug,
+                    o.name AS org_name, o.slug AS org_slug
              FROM topics t
              LEFT JOIN users u ON u.id = t.user_id
+             LEFT JOIN orgs o ON o.id = t.org_id
              JOIN boards b ON b.id = t.board_id
              WHERE t.id = ?",
             [$id]
@@ -895,6 +933,9 @@ class AdminController
             'boardSlug'   => $t['board_slug'] ?? '',
             'authorId'    => (int) $t['user_id'],
             'authorName'  => $t['author_name'] ?? '已注销',
+            'orgId'       => (int) ($t['org_id'] ?? 0),
+            'orgName'     => $t['org_name'] ?? '',
+            'orgSlug'     => $t['org_slug'] ?? '',
             'status'      => $t['status'],
             'pinned'      => (bool) $t['pinned'],
             'digest'      => (bool) $t['digest'],
@@ -919,7 +960,7 @@ class AdminController
         if (!$old) fail('帖子不存在', 404);
 
         // 这些字段属于完整编辑，只有管理员可以提交
-        $adminOnly = ['title', 'content', 'boardId', 'authorId', 'tags', 'createdAt', 'views', 'likes', 'replies', 'lastReplyAt'];
+        $adminOnly = ['title', 'content', 'boardId', 'authorId', 'orgId', 'tags', 'createdAt', 'views', 'likes', 'replies', 'lastReplyAt'];
         if (!$isAdmin) {
             foreach ($adminOnly as $f) {
                 if (inp($f) !== null) fail('只有管理员可以修改该字段', 403);
@@ -947,6 +988,14 @@ class AdminController
             $uid = i_inp('authorId');
             if ($uid <= 0 || !DB::val('SELECT 1 FROM users WHERE id = ?', [$uid])) fail('作者不存在');
             $data['user_id'] = $uid;
+        }
+        if (inp('orgId') !== null) {
+            $oid = max(0, i_inp('orgId', 0));
+            if ($oid > 0) {
+                $org = Orgs::find($oid);
+                if (!$org || ($org['status'] ?? '') !== 'active') fail('所选组织不可用，请刷新后重试');
+            }
+            $data['org_id'] = $oid > 0 ? $oid : null;
         }
         if (inp('status') !== null) {
             $s = s_inp('status', 20);
@@ -978,6 +1027,15 @@ class AdminController
         }
 
         if (!$data) fail('没有需要更新的内容');
+
+        // 组织署名或实际发布人变更时校验：发布人须为该组织有效成员
+        $oldOrg = (int) ($old['org_id'] ?? 0);
+        $newOrg = array_key_exists('org_id', $data) ? (int) ($data['org_id'] ?? 0) : $oldOrg;
+        $newAuthorForOrg = (int) ($data['user_id'] ?? $old['user_id']);
+        if ($newOrg > 0 && ($newOrg !== $oldOrg || $newAuthorForOrg !== (int) $old['user_id']) && !Orgs::roleOf($newOrg, $newAuthorForOrg)) {
+            fail('所选发布人不是该组织成员');
+        }
+
         $data['updated_at'] = now_str();
 
         DB::begin();
