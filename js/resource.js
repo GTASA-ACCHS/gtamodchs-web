@@ -1,6 +1,6 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl } from './api.js?v=0eda6af0';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=0eda6af0';
-import { slideVerify } from './slide-verify.js?v=0eda6af0';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl } from './api.js?v=cd16e32a';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=cd16e32a';
+import { slideVerify } from './slide-verify.js?v=cd16e32a';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;

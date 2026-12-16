@@ -76,11 +76,10 @@ class AuthController
 
         $uid = (int) $u['id'];
         $unread = (int) DB::val('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0', [$uid]);
-        // 私信未读合并到总未读红点
+        // 私信未读合并到总未读红点（个人收件 + 自己管理的组织收件）
         try {
             if (class_exists('DmController')) {
-                DmController::ensureSchema();
-                $unread += (int) DB::val('SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND is_read = 0', [$uid]);
+                $unread += DmController::unreadForUser($uid);
             }
         } catch (Throwable $e) {}
         $checked = (bool) DB::val('SELECT 1 FROM checkins WHERE user_id = ? AND day = ?', [$uid, today_str()]);

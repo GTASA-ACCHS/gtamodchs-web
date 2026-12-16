@@ -246,6 +246,16 @@ CREATE TABLE IF NOT EXISTS follows (
   KEY idx_follow_followee (followee_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS org_follows (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NOT NULL,
+  org_id     INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_org_follow (user_id, org_id),
+  KEY idx_org_follows_org (org_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS announcements (
   id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   title      VARCHAR(200) NOT NULL,

@@ -103,6 +103,14 @@ class Orgs
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   UNIQUE (org_id, user_id)
 )");
+                DB::conn()->exec("CREATE TABLE IF NOT EXISTS org_follows (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,
+  org_id     INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE (user_id, org_id)
+)");
+                DB::conn()->exec('CREATE INDEX IF NOT EXISTS idx_org_follows_org ON org_follows (org_id)');
             } else {
                 DB::conn()->exec("CREATE TABLE IF NOT EXISTS orgs (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -147,6 +155,15 @@ class Orgs
   UNIQUE KEY uk_org_user (org_id, user_id),
   KEY idx_user (user_id),
   KEY idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+                DB::conn()->exec("CREATE TABLE IF NOT EXISTS org_follows (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NOT NULL,
+  org_id     INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_org_follow (user_id, org_id),
+  KEY idx_org_follows_org (org_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
             }
 
@@ -319,6 +336,85 @@ class Orgs
                 'title'     => $r['title'],
                 'status'    => $r['status'],
                 'joinedAt'  => $r['joined_at'] ?: $r['created_at'],
+            ];
+        }
+        return $out;
+    }
+
+    /* ---------------- 关注（用户 → 组织账号） ---------------- */
+
+    /** 是否已关注该组织；表未就绪时按未关注处理 */
+    public static function isFollowing(int $userId, int $orgId): bool
+    {
+        if ($userId <= 0 || $orgId <= 0) return false;
+        try {
+            self::ensureSchema();
+            return (bool) DB::val(
+                'SELECT 1 FROM org_follows WHERE user_id = ? AND org_id = ?',
+                [$userId, $orgId]
+            );
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
+    public static function followerCount(int $orgId): int
+    {
+        if ($orgId <= 0) return 0;
+        try {
+            self::ensureSchema();
+            return (int) DB::val('SELECT COUNT(*) FROM org_follows WHERE org_id = ?', [$orgId]);
+        } catch (Throwable $e) {
+            return 0;
+        }
+    }
+
+    /** 关注（幂等）：已存在时直接返回，不抛唯一键冲突 */
+    public static function follow(int $userId, int $orgId): void
+    {
+        self::ensureSchema();
+        if (self::isFollowing($userId, $orgId)) return;
+        try {
+            DB::insert('org_follows', [
+                'user_id'    => $userId,
+                'org_id'     => $orgId,
+                'created_at' => now_str(),
+            ]);
+        } catch (Throwable $e) {
+            // 并发双击可能同时通过上面的 exists 检查，唯一键冲突按已关注处理
+            if (!self::isFollowing($userId, $orgId)) throw $e;
+        }
+    }
+
+    /** 取消关注（幂等） */
+    public static function unfollow(int $userId, int $orgId): void
+    {
+        self::ensureSchema();
+        DB::exec('DELETE FROM org_follows WHERE user_id = ? AND org_id = ?', [$userId, $orgId]);
+    }
+
+    /** 组织粉丝列表（用户账号） */
+    public static function followerList(int $orgId, int $size, int $offset): array
+    {
+        self::ensureSchema();
+        $rows = DB::all(
+            'SELECT u.id, u.username, u.avatar, u.points, u.bio, u.signature, f.created_at
+             FROM org_follows f JOIN users u ON u.id = f.user_id
+             WHERE f.org_id = ?
+             ORDER BY f.id DESC LIMIT ' . (int) $size . ' OFFSET ' . (int) $offset,
+            [$orgId]
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = [
+                'type'      => 'user',
+                'username'  => (string) $r['username'],
+                'avatar'    => $r['avatar'],
+                'points'    => (int) $r['points'],
+                'bio'       => $r['bio'],
+                'signature' => $r['signature'],
+                'level'     => level_of((int) $r['points']),
+                'at'        => (string) $r['created_at'],
             ];
         }
         return $out;

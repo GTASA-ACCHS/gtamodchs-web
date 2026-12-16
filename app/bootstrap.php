@@ -23,6 +23,7 @@ require_once ROOT . '/app/Icons.php';
 require_once ROOT . '/app/Backgrounds.php';
 require_once ROOT . '/app/Messages.php';
 require_once ROOT . '/app/Orgs.php';
+require_once ROOT . '/app/Accounts.php';
 require_once ROOT . '/app/VcsPackages.php';
 require_once ROOT . '/app/DownloadStats.php';
 require_once ROOT . '/app/ViewStats.php';

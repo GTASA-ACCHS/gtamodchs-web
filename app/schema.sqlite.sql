@@ -209,6 +209,16 @@ CREATE TABLE IF NOT EXISTS follows (
 
 CREATE INDEX IF NOT EXISTS idx_follow_followee ON follows (followee_id);
 
+CREATE TABLE IF NOT EXISTS org_follows (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,
+  org_id     INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE (user_id, org_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_org_follows_org ON org_follows (org_id);
+
 CREATE TABLE IF NOT EXISTS announcements (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   title      TEXT NOT NULL,

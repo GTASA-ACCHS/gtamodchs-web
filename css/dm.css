@@ -50,6 +50,67 @@
   overflow: hidden;
 }
 
+/* ---------- 左侧：身份切换（个人 / 可管理的组织） ---------- */
+.dm-identity {
+  flex: none;
+  padding: 12px 14px 0;
+}
+.dm-identity[hidden] { display: none !important; }
+.dm-identity-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  color: var(--dm-muted);
+}
+.dm-identity-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 32px 0 8px;
+  border: 1px solid var(--dm-line);
+  background: var(--dm-inset);
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+.dm-identity-pick:hover { border-color: var(--dm-line-strong); }
+.dm-identity-pick:focus-within {
+  border-color: var(--brand);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / 0.12);
+}
+.dm-identity-ava { flex: none; display: inline-flex; align-items: center; }
+.dm-identity-ava .avatar { width: 28px; height: 28px; font-size: 12px; }
+.dm-identity-select {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.dm-identity-select:focus-visible { outline: none !important; }
+.dm-identity-select option { background: var(--surface); color: var(--text); }
+.dm-identity-caret {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--dm-muted);
+  pointer-events: none;
+}
+
 /* ---------- 左侧：搜索 + 会话列表 ---------- */
 .dm-conv-head {
   flex: none;
@@ -224,10 +285,11 @@
 .dm-conv-top {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
 }
 .dm-conv-name {
+  flex: 0 1 auto;
   min-width: 0;
   font-size: 14px;
   font-weight: 650;
@@ -237,8 +299,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.dm-conv-org {
+  flex: none;
+  align-self: center;
+  padding: 0 4px;
+  border: 1px solid var(--dm-line);
+  color: var(--dm-muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
 .dm-conv-time {
   flex: none;
+  margin-left: auto;
   font-size: 11px;
   line-height: 1.4;
   color: var(--dm-muted);
@@ -454,16 +528,17 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 4px 6px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 1px solid var(--dm-line);
   background: var(--surface);
   color: var(--dm-muted);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.3;
+  line-height: 1;
   transition: color 0.16s ease, border-color 0.16s ease;
 }
+.dm-user-go > span { display: none; }
 .dm-user-go svg { flex: none; }
 .dm-user-item:hover .dm-user-go,
 .dm-user-item.is-hl .dm-user-go {
@@ -651,6 +726,11 @@
   color: var(--text-brand);
   background: var(--dm-accent-soft);
   border-color: color-mix(in srgb, var(--brand) 28%, var(--dm-line));
+}
+.dm-head-role.is-org {
+  color: var(--text-cyan);
+  background: rgb(var(--cyan-rgb) / 0.1);
+  border-color: rgb(var(--cyan-rgb) / 0.28);
 }
 .dm-head-sub {
   font-size: 12px;

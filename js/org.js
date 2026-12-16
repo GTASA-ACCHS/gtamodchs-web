@@ -3,8 +3,8 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=0eda6af0';
-import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=0eda6af0';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=cd16e32a';
+import { initLayout, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName } from './ui.js?v=cd16e32a';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -15,7 +15,7 @@ let tab = (location.hash || '#overview').replace('#', '');
 if (!TABS.some(([k]) => k === tab)) tab = 'overview';
 
 let org = null;
-let stats = { members: 0, resources: 0, topics: 0, downloads: 0 };
+let stats = { members: 0, resources: 0, topics: 0, downloads: 0, followers: 0 };
 let viewer = {};
 let coreMembers = [];
 
@@ -92,6 +92,7 @@ function renderShell() {
 
         <div class="org-facts">
           <span>${icon('users', 14)}<b>${fmtNum(stats.members)}</b> 位成员</span>
+          <span>${icon('heart', 14)}<b id="org-followers">${fmtNum(stats.followers || 0)}</b> 人关注</span>
           <span>${icon('layers', 14)}<b>${fmtNum(stats.resources)}</b> 个资源</span>
           <span>${icon('chat', 14)}<b>${fmtNum(stats.topics)}</b> 个主题</span>
           ${org.location ? `<span>${icon('globe', 14)}${escapeHtml(org.location)}</span>` : ''}
@@ -121,6 +122,17 @@ function renderShell() {
 
 function headActions() {
   const acts = [];
+  // 组织与个人账号共用同一套社交入口：可被关注、可被私信；负责人/管理员进入组织收件箱
+  if (org.status === 'active') {
+    if (viewer.canInbox) {
+      acts.push(`<a class="btn btn-soft btn-sm" href="dm.html?as=${encodeURIComponent('org:' + org.slug)}">${icon('chat', 14)} 组织私信</a>`);
+    } else if (me && !viewer.role) {
+      acts.push(`<a class="btn btn-soft btn-sm" href="dm.html?with=${encodeURIComponent('org:' + org.slug)}">${icon('chat', 14)} 私信</a>`);
+      acts.push(`<button class="btn ${viewer.isFollowing ? 'btn-soft' : 'btn-primary'} btn-sm" id="org-follow-btn" type="button" data-following="${viewer.isFollowing ? '1' : '0'}" aria-pressed="${viewer.isFollowing ? 'true' : 'false'}">${viewer.isFollowing ? '已关注' : '+ 关注'}</button>`);
+    } else if (!me) {
+      acts.push(`<button class="btn btn-primary btn-sm" id="org-follow-btn" type="button" data-following="0" aria-pressed="false">+ 关注</button>`);
+    }
+  }
   if (viewer.canManage) {
     acts.push(`<button class="btn btn-soft btn-sm" id="org-edit">${icon('edit', 14)} 编辑组织</button>`);
     acts.push(`<button class="btn btn-ghost btn-sm" id="org-invite">${icon('plus', 14)} 邀请成员</button>`);
@@ -138,6 +150,7 @@ function headActions() {
 function bindHead() {
   document.querySelector('#org-edit')?.addEventListener('click', openEditOrg);
   document.querySelector('#org-invite')?.addEventListener('click', openInvite);
+  document.querySelector('#org-follow-btn')?.addEventListener('click', (e) => toggleOrgFollow(e.currentTarget));
 
   const avaWrap = document.querySelector('#org-ava');
   const avaInput = document.querySelector('#ava-input');
@@ -150,6 +163,34 @@ function bindHead() {
   if (coverBtn && coverInput) {
     coverBtn.addEventListener('click', (e) => { e.stopPropagation(); coverInput.click(); });
     coverInput.addEventListener('change', () => uploadImage('cover', coverInput));
+  }
+}
+
+/* 关注 / 取消关注组织：与个人主页同款幂等调用（POST 关注 / DELETE 取关） */
+async function toggleOrgFollow(btn) {
+  if (!btn || btn.disabled) return;
+  const following = btn.dataset.following === '1';
+  const path = `/api/orgs/${encodeURIComponent(slug)}/follow`;
+  btn.disabled = true;
+  try {
+    const r = following ? await del(path) : await post(path, {});
+    const now = !!r.following;
+    btn.dataset.following = now ? '1' : '0';
+    btn.setAttribute('aria-pressed', now ? 'true' : 'false');
+    btn.textContent = now ? '已关注' : '+ 关注';
+    btn.classList.toggle('btn-primary', !now);
+    btn.classList.toggle('btn-soft', now);
+    viewer.isFollowing = now;
+    if (r.followers !== undefined && r.followers !== null) {
+      stats.followers = Number(r.followers) || 0;
+      const el = document.querySelector('#org-followers');
+      if (el) el.textContent = fmtNum(stats.followers);
+    }
+    toast(now ? `已关注「${org.name}」` : '已取消关注', 'success');
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
   }
 }
 

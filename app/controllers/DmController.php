@@ -1,46 +1,120 @@
 <?php
 /**
- * 站内私信（进阶版：会话列表 + 双向聊天气泡）
+ * 站内私信（个人账号 ↔ 个人账号 / 组织账号）
  *
- * 一张表 messages：每条是一个方向的消息。会话 = 两个用户之间的消息集合。
- * 与系统通知（notifications 表）解耦，仅在顶部未读红点处合并计数。
+ * 账号统一由 Accounts 解析：个人引用 = 用户名（兼容旧链接），组织引用 = org:slug。
+ * messages 表按 (sender_type, sender_id) / (receiver_type, receiver_id) 记录双方账号，
+ * 老数据的 sender_type / receiver_type 默认 'user'，原有个人私信完全兼容。
+ *
+ * 权限口径：
+ *   · 默认身份 = 当前登录的个人账号；as=org:slug 仅该组织在任负责人/管理员可用，且组织 active
+ *   · 目标账号必须可用（个人非封禁 / 组织 active），否则统一 403「该账号当前不可用」
+ *   · 不能给自己 / 自己掌管的账号（本人、自己管理的组织）发私信或查看会话，统一 400
  */
 class DmController
 {
-    /** 幂等建表 */
+    /** 幂等建表 + 老库补列（v1.9.7：组织账号收私信） */
     public static function ensureSchema(): void
     {
         static $done = false;
         if ($done) return;
         $done = true;
         try {
+            DB::conn();
             $driver = DB::driver();
             if ($driver === 'sqlite') {
                 DB::conn()->exec("CREATE TABLE IF NOT EXISTS messages (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  sender_id    INTEGER NOT NULL,
-  receiver_id  INTEGER NOT NULL,
-  content      TEXT NOT NULL,
-  is_read      INTEGER NOT NULL DEFAULT 0,
-  created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender_type   TEXT NOT NULL DEFAULT 'user',
+  sender_id     INTEGER NOT NULL,
+  receiver_type TEXT NOT NULL DEFAULT 'user',
+  receiver_id   INTEGER NOT NULL,
+  actor_id      INTEGER,
+  content       TEXT NOT NULL,
+  is_read       INTEGER NOT NULL DEFAULT 0,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 )");
                 DB::conn()->exec('CREATE INDEX IF NOT EXISTS idx_dm_pair ON messages(sender_id, receiver_id)');
                 DB::conn()->exec('CREATE INDEX IF NOT EXISTS idx_dm_recv_unread ON messages(receiver_id, is_read, id)');
             } else {
                 DB::conn()->exec("CREATE TABLE IF NOT EXISTS messages (
-  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  sender_id    INT UNSIGNED NOT NULL,
-  receiver_id  INT UNSIGNED NOT NULL,
-  content      TEXT NOT NULL,
-  is_read      TINYINT(1) NOT NULL DEFAULT 0,
-  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  sender_type   VARCHAR(8) NOT NULL DEFAULT 'user',
+  sender_id     INT UNSIGNED NOT NULL,
+  receiver_type VARCHAR(8) NOT NULL DEFAULT 'user',
+  receiver_id   INT UNSIGNED NOT NULL,
+  actor_id      INT UNSIGNED DEFAULT NULL,
+  content       TEXT NOT NULL,
+  is_read       TINYINT(1) NOT NULL DEFAULT 0,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_dm_pair (sender_id, receiver_id),
   KEY idx_dm_recv_unread (receiver_id, is_read, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
             }
+            // 老库直接 ADD COLUMN 补类型与操作者（不影响旧消息，旧行按 user 处理）
+            self::ensureColumn('sender_type', $driver === 'sqlite' ? "TEXT NOT NULL DEFAULT 'user'" : "VARCHAR(8) NOT NULL DEFAULT 'user'");
+            self::ensureColumn('receiver_type', $driver === 'sqlite' ? "TEXT NOT NULL DEFAULT 'user'" : "VARCHAR(8) NOT NULL DEFAULT 'user'");
+            self::ensureColumn('actor_id', $driver === 'sqlite' ? 'INTEGER' : 'INT UNSIGNED NULL');
         } catch (Throwable $t) {
             app_log('dm schema ensure failed: ' . $t->getMessage());
+        }
+    }
+
+    private static function ensureColumn(string $column, string $type): void
+    {
+        try {
+            if (DB::driver() === 'sqlite') {
+                $cols = [];
+                foreach (DB::all('PRAGMA table_info(messages)') as $c) $cols[] = (string) ($c['name'] ?? '');
+                if (in_array($column, $cols, true)) return;
+            } else {
+                foreach (DB::all('SHOW COLUMNS FROM messages') as $c) {
+                    if ((string) ($c['Field'] ?? '') === $column) return;
+                }
+            }
+            DB::conn()->exec("ALTER TABLE messages ADD COLUMN {$column} {$type}");
+        } catch (Throwable $t) {
+            app_log("dm alter messages.{$column} failed: " . $t->getMessage());
+        }
+    }
+
+    /* ---------- 身份解析 ---------- */
+
+    /**
+     * 当前操作身份：不传或传本人 → 个人账号；as=org:slug → 必须是该组织 owner/admin 且组织 active。
+     */
+    private static function identity(array $me, string $asRef): array
+    {
+        $asRef = trim($asRef);
+        $parsed = Accounts::parseRef($asRef);
+
+        if ($asRef === '' || $parsed['type'] === '' ||
+            ($parsed['type'] === Accounts::TYPE_USER && $parsed['value'] === (string) $me['username'])) {
+            $acc = Accounts::findUser((string) $me['username']);
+            if (!$acc) fail('当前账号不存在', 401);
+            if (!$acc['available']) fail('该账号当前不可用', 403);
+            return $acc;
+        }
+        if ($parsed['type'] === Accounts::TYPE_USER) {
+            fail('无权使用该账号身份', 403);
+        }
+
+        $org = Accounts::findOrg($parsed['value']);
+        if (!$org) fail('组织不存在', 404);
+        $role = Orgs::roleOf((int) $org['id'], (int) $me['id']);
+        if (!in_array($role, ['owner', 'admin'], true)) {
+            fail('无权使用该组织身份', 403);
+        }
+        if (!$org['available']) fail('该账号当前不可用', 403);
+        return $org;
+    }
+
+    /** 目标账号是否就是当前登录者的「自己」或自己掌管的账号 */
+    private static function assertNotSelf(array $me, array $from, array $to): void
+    {
+        if ($to['key'] === $from['key'] || Accounts::controlledBy($me, $to)) {
+            fail('不能给自己发私信');
         }
     }
 
@@ -48,16 +122,16 @@ class DmController
 
     public static function send(array $p): void
     {
-        require_login();
+        $me = require_login();
         self::ensureSchema();
-        $me = current_user();
         $uid = (int) $me['id'];
-
         $d = json_input();
-        $receiverName = trim((string) ($d['receiver'] ?? ''));
+
+        $from = self::identity($me, trim((string) ($d['as'] ?? '')));
+        $receiverRef = trim((string) ($d['receiver'] ?? ''));
         $content = trim((string) ($d['content'] ?? ''));
 
-        if ($receiverName === '' || $content === '') fail('收件人和内容都不能为空');
+        if ($receiverRef === '' || $content === '') fail('收件人和内容都不能为空');
         if (mb_strlen($content) > 500) fail('私信内容不能超过 500 字');
 
         // 敏感词过滤
@@ -71,108 +145,124 @@ class DmController
         $content = str_replace(["\r\n", "\r"], "\n", $content);
         if (trim($content) === '') fail('内容不能为空');
 
-        // 找到收件人
-        $receiver = DB::one('SELECT id, username FROM users WHERE username = ?', [$receiverName]);
-        if (!$receiver) fail('收件人不存在', 404);
-        $rid = (int) $receiver['id'];
-        if ($rid === $uid) fail('不能给自己发私信');
-        if (($receiver['status'] ?? '') === 'banned') fail('该账号已被封禁');
+        $to = Accounts::requireAccount($receiverRef);
+        if (!$to['available']) fail('该账号当前不可用', 403);
+        self::assertNotSelf($me, $from, $to);
 
-        // 限流：同一收件人每分钟最多 10 条
-        if (!RateLimit::hit("dm:{$uid}:to:{$rid}", 10, 'minute')) {
+        // 限流：同一操作者用同一身份发给同一收件账号，每分钟最多 10 条
+        if (!RateLimit::hit("dm:{$uid}:{$from['key']}:to:{$to['key']}", 10, 'minute')) {
             fail('发私信过快，稍后再试', 429);
         }
 
+        $now = date('Y-m-d H:i:s');
         $id = DB::insert('messages', [
-            'sender_id'   => $uid,
-            'receiver_id' => $rid,
-            'content'     => $content,
-            'is_read'     => 0,
-            'created_at'  => date('Y-m-d H:i:s'),
+            'sender_type'   => $from['type'],
+            'sender_id'     => (int) $from['id'],
+            'receiver_type' => $to['type'],
+            'receiver_id'   => (int) $to['id'],
+            'actor_id'      => $uid,
+            'content'       => $content,
+            'is_read'       => 0,
+            'created_at'    => $now,
         ]);
 
-        audit_log('dm.send', 'dm:' . $id, '→' . $receiverName);
+        audit_log('dm.send', 'dm:' . $id, $from['ref'] . ' → ' . $to['ref']);
 
-        json_out(['ok' => true, 'message' => self::formatMessage(['id' => $id, 'sender_id' => $uid, 'receiver_id' => $rid, 'content' => $content, 'is_read' => 0, 'created_at' => date('Y-m-d H:i:s'), '_sender' => public_user($me)])]);
+        $row = [
+            'id'            => $id,
+            'sender_type'   => $from['type'],
+            'sender_id'     => (int) $from['id'],
+            'receiver_type' => $to['type'],
+            'receiver_id'   => (int) $to['id'],
+            'content'       => $content,
+            'is_read'       => 0,
+            'created_at'    => $now,
+        ];
+        json_out(['ok' => true, 'message' => self::formatMessage($row, $from, $to)]);
     }
 
-    /* ---------- 会话列表（左侧栏） ---------- */
+    /* ---------- 会话列表（左侧栏；支持 as=org:slug 组织收件箱） ---------- */
 
     public static function conversations(array $p): void
     {
-        require_login();
+        $me = require_login();
         self::ensureSchema();
-        $me = current_user();
-        $uid = (int) $me['id'];
+        $from = self::identity($me, s_inp('as', 80));
 
-        // 全量拉取跟我有关的消息（通常数量不会很大），在 PHP 里按对方分组
         $rows = DB::all(
-            'SELECT * FROM messages WHERE sender_id = ? OR receiver_id = ? ORDER BY id ASC',
-            [$uid, $uid]
+            'SELECT * FROM messages
+             WHERE (sender_type = ? AND sender_id = ?) OR (receiver_type = ? AND receiver_id = ?)
+             ORDER BY id ASC',
+            [$from['type'], (int) $from['id'], $from['type'], (int) $from['id']]
         );
 
-        // 按「对方」分组，取最新一条
-        $byOther = [];   // otherId => latest row
+        // 按「对方账号」分组，保留最后一条
+        $byOther = [];
         foreach ($rows as $m) {
-            $otherId = (int) ((int) $m['sender_id'] === $uid ? $m['receiver_id'] : $m['sender_id']);
-            $byOther[$otherId] = $m;   // 自然按 id 升序覆盖，留下最后一条
+            $st = self::typeVal($m['sender_type'] ?? 'user');
+            $rt = self::typeVal($m['receiver_type'] ?? 'user');
+            $fromIsSender = ($st === $from['type'] && (int) $m['sender_id'] === (int) $from['id']);
+            $oType = $fromIsSender ? $rt : $st;
+            $oId = $fromIsSender ? (int) $m['receiver_id'] : (int) $m['sender_id'];
+            $byOther[$oType . ':' . $oId] = ['type' => $oType, 'id' => $oId, 'last' => $m];
         }
-
-        // 按最新消息 id 倒序
-        uasort($byOther, static fn($a, $b) => (int) $b['id'] <=> (int) $a['id']);
+        uasort($byOther, static fn($a, $b) => (int) $b['last']['id'] <=> (int) $a['last']['id']);
 
         $result = [];
-        foreach ($byOther as $otherId => $m) {
-            $other = DB::one('SELECT id, username, role, avatar, status FROM users WHERE id = ?', [$otherId]);
-            if (!$other || ($other['status'] ?? '') === 'banned') continue;
-            $unread = (int) DB::val('SELECT COUNT(*) FROM messages WHERE sender_id = ? AND receiver_id = ? AND is_read = 0', [$otherId, $uid]);
-
+        foreach ($byOther as $item) {
+            $other = Accounts::findById($item['type'], $item['id']);
+            if (!$other || !$other['available']) continue;
+            $unread = (int) DB::val(
+                'SELECT COUNT(*) FROM messages
+                 WHERE sender_type = ? AND sender_id = ? AND receiver_type = ? AND receiver_id = ? AND is_read = 0',
+                [$other['type'], (int) $other['id'], $from['type'], (int) $from['id']]
+            );
             $result[] = [
-                'other'    => public_user($other),
-                'lastMsg'  => self::formatMessage($m),
-                'unread'   => $unread,
+                'other'   => Accounts::publicAccount($other),
+                'lastMsg' => self::formatMessage($item['last'], $from, $other),
+                'unread'  => $unread,
             ];
         }
 
-        json_out(['items' => $result]);
+        json_out(['items' => $result, 'account' => Accounts::publicAccount($from)]);
     }
 
-    /* ---------- 与某人的消息历史（右侧聊天区） ---------- */
+    /* ---------- 与某账号的消息历史 ---------- */
 
     public static function history(array $p): void
     {
-        require_login();
+        $me = require_login();
         self::ensureSchema();
-        $me = current_user();
-        $uid = (int) $me['id'];
+        $from = self::identity($me, s_inp('as', 80));
 
-        $otherName = s_inp('with');
-        if ($otherName === '') fail('缺少对话对象');
-        $other = DB::one('SELECT id, username, role, avatar FROM users WHERE username = ?', [$otherName]);
-        if (!$other) fail('用户不存在', 404);
-        $oid = (int) $other['id'];
-        if ($oid === $uid) fail('不能和自己对话');
+        $otherRef = s_inp('with', 120);
+        if ($otherRef === '') fail('缺少对话对象');
+        $other = Accounts::requireAccount($otherRef);
+        if (!$other['available']) fail('该账号当前不可用', 403);
+        self::assertNotSelf($me, $from, $other);
 
-        // 分页
         $page = max(1, i_inp('page', 1));
         $size = 50;
         $offset = ($page - 1) * $size;
 
-        $total = (int) DB::val(
-            'SELECT COUNT(*) FROM messages WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)',
-            [$uid, $oid, $oid, $uid]
-        );
+        $pairSql = '((sender_type = ? AND sender_id = ? AND receiver_type = ? AND receiver_id = ?)
+                  OR (sender_type = ? AND sender_id = ? AND receiver_type = ? AND receiver_id = ?))';
+        $pairParams = [
+            $from['type'], (int) $from['id'], $other['type'], (int) $other['id'],
+            $other['type'], (int) $other['id'], $from['type'], (int) $from['id'],
+        ];
 
+        $total = (int) DB::val("SELECT COUNT(*) FROM messages WHERE {$pairSql}", $pairParams);
         $rows = DB::all(
-            'SELECT * FROM messages WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?) ORDER BY id ASC LIMIT ? OFFSET ?',
-            [$uid, $oid, $oid, $uid, $size, $offset]
+            "SELECT * FROM messages WHERE {$pairSql} ORDER BY id ASC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+            $pairParams
         );
-
-        $messages = array_map(self::formatMessage(...), $rows);
+        $messages = array_map(static fn($m) => self::formatMessage($m, $from, $other), $rows);
 
         json_out([
             'messages' => $messages,
-            'other'    => public_user($other),
+            'other'    => Accounts::publicAccount($other),
+            'account'  => Accounts::publicAccount($from),
             'total'    => $total,
             'page'     => $page,
             'pages'    => (int) ceil($total / $size),
@@ -183,20 +273,21 @@ class DmController
 
     public static function read(array $p): void
     {
-        require_login();
+        $me = require_login();
         self::ensureSchema();
-        $me = current_user();
-        $uid = (int) $me['id'];
         $d = json_input();
-        $otherName = trim((string) ($d['with'] ?? ''));
+        $from = self::identity($me, trim((string) ($d['as'] ?? '')));
+        $otherRef = trim((string) ($d['with'] ?? ''));
 
-        if ($otherName === '') fail('缺少对话对象');
-        $other = DB::one('SELECT id FROM users WHERE username = ?', [$otherName]);
-        if (!$other) fail('用户不存在', 404);
+        if ($otherRef === '') fail('缺少对话对象');
+        $other = Accounts::requireAccount($otherRef);
+        if (!$other['available']) fail('该账号当前不可用', 403);
+        self::assertNotSelf($me, $from, $other);
 
         DB::exec(
-            'UPDATE messages SET is_read = 1 WHERE sender_id = ? AND receiver_id = ? AND is_read = 0',
-            [(int) $other['id'], $uid]
+            'UPDATE messages SET is_read = 1
+             WHERE sender_type = ? AND sender_id = ? AND receiver_type = ? AND receiver_id = ? AND is_read = 0',
+            [$other['type'], (int) $other['id'], $from['type'], (int) $from['id']]
         );
         json_out(['ok' => true]);
     }
@@ -205,16 +296,158 @@ class DmController
 
     public static function unread(array $p): void
     {
-        require_login();
+        $me = require_login();
         self::ensureSchema();
-        $me = current_user();
-        $uid = (int) $me['id'];
-        $n = (int) DB::val('SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND is_read = 0', [$uid]);
-        json_out(['unread' => $n]);
+        $as = s_inp('as', 80);
+        if ($as !== '') {
+            $from = self::identity($me, $as);
+            json_out(['unread' => self::unreadForAccount($from)]);
+        }
+        json_out(['unread' => self::unreadForUser((int) $me['id'])]);
     }
 
-    /* ---------- 搜索用户（私信搜索框，登录可见） ---------- */
+    /** 单个账号收件箱未读（message 指向该账号且未读） */
+    public static function unreadForAccount(array $account): int
+    {
+        return (int) DB::val(
+            'SELECT COUNT(*) FROM messages WHERE receiver_type = ? AND receiver_id = ? AND is_read = 0',
+            [$account['type'], (int) $account['id']]
+        );
+    }
 
+    /** 登录用户的私信总未读：个人收件 + 自己任负责人/管理员的可用组织收件 */
+    public static function unreadForUser(int $uid): int
+    {
+        self::ensureSchema();
+        $n = (int) DB::val(
+            "SELECT COUNT(*) FROM messages WHERE receiver_type = 'user' AND receiver_id = ? AND is_read = 0",
+            [$uid]
+        );
+        try {
+            if (class_exists('Orgs')) Orgs::ensureSchema();
+            $n += (int) DB::val(
+                "SELECT COUNT(*) FROM messages
+                 WHERE receiver_type = 'org' AND is_read = 0 AND receiver_id IN (
+                   SELECT m.org_id FROM org_members m JOIN orgs o ON o.id = m.org_id
+                   WHERE m.user_id = ? AND m.status = 'active'
+                     AND m.role IN ('owner', 'admin') AND o.status = 'active'
+                 )",
+                [$uid]
+            );
+        } catch (Throwable $e) {}
+        return $n;
+    }
+
+    /* ---------- 当前可用的私信身份（个人 + 可管理的组织） ---------- */
+
+    public static function accounts(array $p): void
+    {
+        $me = require_login();
+        self::ensureSchema();
+        $uid = (int) $me['id'];
+        $items = [];
+
+        $personal = Accounts::findUser((string) $me['username']);
+        if ($personal) {
+            $items[] = array_merge(Accounts::publicAccount($personal), [
+                'as'       => '',
+                'identity' => '个人',
+                'unread'   => self::unreadForAccount($personal),
+            ]);
+        }
+
+        Orgs::ensureSchema();
+        $orgs = DB::all(
+            "SELECT o.*, m.role AS my_role FROM org_members m JOIN orgs o ON o.id = m.org_id
+             WHERE m.user_id = ? AND m.status = 'active' AND o.status = 'active'
+               AND m.role IN ('owner', 'admin')
+             ORDER BY CASE m.role WHEN 'owner' THEN 0 ELSE 1 END, o.name ASC",
+            [$uid]
+        );
+        foreach ($orgs as $o) {
+            $acc = Accounts::fromOrg($o);
+            $items[] = array_merge(Accounts::publicAccount($acc), [
+                'as'              => $acc['ref'],
+                'identity'        => '组织',
+                'memberRole'      => (string) ($o['my_role'] ?: 'admin'),
+                'memberRoleLabel' => Orgs::roleLabel((string) ($o['my_role'] ?: 'admin')),
+                'unread'          => self::unreadForAccount($acc),
+            ]);
+        }
+        json_out(['items' => $items]);
+    }
+
+    /* ---------- 搜索账号（登录可见；混排个人与组织，用于私信搜索框） ---------- */
+
+    public static function searchAccounts(array $p): void
+    {
+        $me = require_login();
+        self::ensureSchema();
+        $uid = (int) $me['id'];
+
+        $q = trim(s_inp('q', 64));
+        $q = trim(ltrim($q, '@'));
+        if (preg_match('/^org:(.+)$/i', $q, $m)) $q = trim($m[1]);
+        if ($q === '') json_out(['items' => [], 'query' => '']);
+        if (mb_strlen($q) > 32) $q = mb_substr($q, 0, 32);
+
+        // ! 作 LIKE 转义符，避免用户名 / slug 里的 _ % 被当通配符
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q);
+        $like = '%' . $escaped . '%';
+        $ql = mb_strtolower($q, 'UTF-8');
+
+        $rankedUsers = [];
+        $userRows = DB::all(
+            "SELECT id, username, role, avatar, bio, signature, status, points FROM users
+             WHERE id <> ? AND COALESCE(status, 'active') = 'active'
+               AND LOWER(username) LIKE LOWER(?) ESCAPE '!'
+             ORDER BY username ASC LIMIT 12",
+            [$uid, $like]
+        );
+        foreach ($userRows as $u) {
+            $acc = Accounts::fromUser($u);
+            if (!Accounts::controlledBy($me, $acc)) {
+                $rankedUsers[] = ['rank' => self::refRank($acc, $ql), 'acc' => $acc];
+            }
+        }
+        usort($rankedUsers, static fn($a, $b) => $a['rank'] <=> $b['rank']);
+        $rankedUsers = array_slice($rankedUsers, 0, 8);
+
+        $rankedOrgs = [];
+        Orgs::ensureSchema();
+        $orgRows = DB::all(
+            "SELECT o.* FROM orgs o
+             WHERE o.status = 'active'
+               AND (LOWER(o.name) LIKE LOWER(?) ESCAPE '!' OR LOWER(o.slug) LIKE LOWER(?) ESCAPE '!')
+               AND NOT EXISTS (
+                 SELECT 1 FROM org_members m
+                 WHERE m.org_id = o.id AND m.user_id = ? AND m.status = 'active' AND m.role IN ('owner', 'admin')
+               )
+             ORDER BY o.name ASC LIMIT 20",
+            [$like, $like, $uid]
+        );
+        foreach ($orgRows as $o) {
+            $acc = Accounts::fromOrg($o);
+            if (!Accounts::controlledBy($me, $acc)) {
+                $rankedOrgs[] = ['rank' => self::refRank($acc, $ql), 'acc' => $acc];
+            }
+        }
+        usort($rankedOrgs, static fn($a, $b) => $a['rank'] <=> $b['rank']);
+        $rankedOrgs = array_slice($rankedOrgs, 0, 6);
+
+        $ranked = array_merge($rankedUsers, $rankedOrgs);
+        usort($ranked, static function ($a, $b) {
+            if ($a['rank'] !== $b['rank']) return $a['rank'] <=> $b['rank'];
+            return strcmp(mb_strtolower((string) $a['acc']['name'], 'UTF-8'), mb_strtolower((string) $b['acc']['name'], 'UTF-8'));
+        });
+
+        json_out([
+            'items' => array_map(static fn($x) => Accounts::publicAccount($x['acc']), $ranked),
+            'query' => $q,
+        ]);
+    }
+
+    /** 保留旧接口：仅搜个人账号（/api/dm/users），新前端走 /api/dm/search */
     public static function searchUsers(array $p): void
     {
         require_login();
@@ -235,7 +468,7 @@ class DmController
 
         $rows = DB::all(
             "SELECT id, username, role, avatar, bio FROM users
-             WHERE id <> ? AND COALESCE(status, 'active') <> 'banned'
+             WHERE id <> ? AND COALESCE(status, 'active') = 'active'
                AND LOWER(username) LIKE LOWER(?) ESCAPE '!'
              ORDER BY CASE
                  WHEN LOWER(username) = LOWER(?) THEN 0
@@ -262,16 +495,58 @@ class DmController
 
     /* ---------- 辅助 ---------- */
 
-    private static function formatMessage(array $m): array
+    private static function typeVal($v): string
     {
-        $out = [
-            'id'         => (int) $m['id'],
-            'senderId'   => (int) $m['sender_id'],
-            'receiverId' => (int) $m['receiver_id'],
-            'content'    => (string) $m['content'],
-            'isRead'     => (bool) ($m['is_read'] ?? false),
-            'createdAt'  => (string) $m['created_at'],
+        return $v === Accounts::TYPE_ORG ? Accounts::TYPE_ORG : Accounts::TYPE_USER;
+    }
+
+    /** 搜索排序：精确命中用户名/名称/slug = 0，前缀 = 1，其他 = 2 */
+    private static function refRank(array $acc, string $ql): int
+    {
+        $handles = [];
+        if ($acc['type'] === Accounts::TYPE_ORG) {
+            $handles[] = $acc['slug'] ?? '';
+            $handles[] = $acc['name'] ?? '';
+        } else {
+            $handles[] = $acc['username'] ?? '';
+        }
+        $best = 2;
+        foreach ($handles as $h) {
+            $h = mb_strtolower((string) $h, 'UTF-8');
+            if ($h === '') continue;
+            if ($h === $ql) return 0;
+            if (str_starts_with($h, $ql)) $best = 1;
+        }
+        return $best;
+    }
+
+    /**
+     * 统一消息结构：保留旧字段 senderId / receiverId，新增账号类型与引用 / key，
+     * 前端拿 senderKey 与当前身份 key 比较即可判断是否「我的消息」。
+     */
+    private static function formatMessage(array $m, array $a, array $b): array
+    {
+        $aType = self::typeVal($a['type'] ?? 'user');
+        $aId = (int) ($a['id'] ?? 0);
+        $st = self::typeVal($m['sender_type'] ?? 'user');
+        $sid = (int) ($m['sender_id'] ?? 0);
+        $senderIsA = ($st === $aType && $sid === $aId);
+        $sender = $senderIsA ? $a : $b;
+        $receiver = $senderIsA ? $b : $a;
+
+        return [
+            'id'           => (int) ($m['id'] ?? 0),
+            'senderType'   => self::typeVal($sender['type'] ?? 'user'),
+            'senderId'     => (int) ($sender['id'] ?? 0),
+            'senderRef'    => (string) ($sender['ref'] ?? ''),
+            'senderKey'    => (string) ($sender['key'] ?? ''),
+            'receiverType' => self::typeVal($receiver['type'] ?? 'user'),
+            'receiverId'   => (int) ($receiver['id'] ?? 0),
+            'receiverRef'  => (string) ($receiver['ref'] ?? ''),
+            'receiverKey'  => (string) ($receiver['key'] ?? ''),
+            'content'      => (string) ($m['content'] ?? ''),
+            'isRead'       => (bool) ($m['is_read'] ?? false),
+            'createdAt'    => (string) ($m['created_at'] ?? ''),
         ];
-        return $out;
     }
 }

@@ -136,6 +136,8 @@ Router::post('users/me/messages/read', 'UserController::readMessages');
 
 /* ---------------- 私信 ---------------- */
 Router::post('dm/send', 'DmController::send');
+Router::get('dm/accounts', 'DmController::accounts');
+Router::get('dm/search', 'DmController::searchAccounts');
 Router::get('dm/conversations', 'DmController::conversations');
 Router::get('dm/history', 'DmController::history');
 Router::get('dm/users', 'DmController::searchUsers');
@@ -166,6 +168,9 @@ Router::post('orgs/{slug}/cover', 'OrgController::cover');
 Router::get('orgs/{slug}/resources', 'OrgController::resources');
 Router::get('orgs/{slug}/topics', 'OrgController::topics');
 Router::get('orgs/{slug}/members', 'OrgController::members');
+Router::post('orgs/{slug}/follow', 'OrgController::follow');
+Router::delete('orgs/{slug}/follow', 'OrgController::follow');
+Router::get('orgs/{slug}/followers', 'OrgController::followers');
 Router::post('orgs/{slug}/members', 'OrgController::invite');
 Router::patch('orgs/{slug}/members/{uid}', 'OrgController::updateMember');
 Router::delete('orgs/{slug}/members/{uid}', 'OrgController::removeMember');

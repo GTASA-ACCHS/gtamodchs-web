@@ -89,10 +89,12 @@ class OrgController
         $members = Orgs::members((int) $org['id']);
         // 概览先给核心成员，完整名单由 /members 拿
         $core = array_slice($members, 0, 8);
+        $stats = Orgs::stats((int) $org['id']);
+        $stats['followers'] = Orgs::followerCount((int) $org['id']);
 
         json_out([
             'org'     => Orgs::map($org),
-            'stats'   => Orgs::stats((int) $org['id']),
+            'stats'   => $stats,
             'members' => $core,
             'viewer'  => [
                 'role'       => $role,
@@ -101,7 +103,64 @@ class OrgController
                 'canPublish' => $role !== null && $org['status'] === 'active',
                 'isOwner'    => $role === 'owner',
                 'isStaff'    => (bool) $isStaff,
+                'isMember'   => $role !== null,
+                // 只有组织自己的负责人/管理员能进组织私信收件箱；站内 admin 不默认具备此身份
+                'canInbox'   => in_array($role, ['owner', 'admin'], true),
+                'isFollowing' => $me ? Orgs::isFollowing((int) $me['id'], (int) $org['id']) : false,
             ],
+        ]);
+    }
+
+    /* ---------------- 关注组织（幂等 POST / DELETE） ---------------- */
+
+    public static function follow(array $p): void
+    {
+        $me = require_login();
+        $org = self::orgOrFail((string) ($p['slug'] ?? ''));
+        $uid = (int) $me['id'];
+        $oid = (int) $org['id'];
+        $want = ($_SERVER['REQUEST_METHOD'] ?? 'POST') !== 'DELETE';
+
+        // 与个人账号关注保持同一口径：不可用账号 403、自己/自己所在主体 400、重复操作幂等
+        if (($org['status'] ?? '') !== 'active') fail('该账号当前不可关注', 403);
+        if (Orgs::roleOf($oid, $uid) !== null) fail('不能关注自己所在的组织', 400);
+
+        $existed = Orgs::isFollowing($uid, $oid);
+        if ($want) {
+            if (!$existed) {
+                Orgs::follow($uid, $oid);
+                audit_log('org.follow', 'org:' . $oid, $me['username']);
+            }
+        } elseif ($existed) {
+            Orgs::unfollow($uid, $oid);
+            audit_log('org.unfollow', 'org:' . $oid, $me['username']);
+        }
+
+        json_out([
+            'ok'             => true,
+            'type'           => 'org',
+            'following'      => $want,
+            'followers'      => Orgs::followerCount($oid),
+            'followingCount' => 0,
+        ]);
+    }
+
+    /** 组织粉丝列表（与个人粉丝列表同结构，仅含用户账号） */
+    public static function followers(array $p): void
+    {
+        Orgs::ensureSchema();
+        $org = self::orgOrFail((string) ($p['slug'] ?? ''));
+        if (($org['status'] ?? '') !== 'active') fail('组织不存在，或尚未通过审核', 404);
+
+        [$page, $size, $offset] = page_params(24, 60);
+        $total = Orgs::followerCount((int) $org['id']);
+        json_out([
+            'items'    => Orgs::followerList((int) $org['id'], $size, $offset),
+            'total'    => $total,
+            'page'     => $page,
+            'pageSize' => $size,
+            'pages'    => max(1, (int) ceil($total / $size)),
+            'type'     => 'org',
         ]);
     }
 
@@ -579,6 +638,10 @@ class OrgController
 
         DB::update('orgs', ['status' => 'dissolved', 'updated_at' => now_str()], 'id = ?', [(int) $org['id']]);
         DB::exec('DELETE FROM org_members WHERE org_id = ?', [(int) $org['id']]);
+        try {
+            Orgs::ensureSchema();
+            DB::exec('DELETE FROM org_follows WHERE org_id = ?', [(int) $org['id']]);
+        } catch (Throwable $e) {}
         audit_log('org.dissolve', 'org:' . $org['id'], $org['name']);
         json_out(['ok' => true]);
     }

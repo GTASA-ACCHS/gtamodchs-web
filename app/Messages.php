@@ -213,22 +213,87 @@ class Messages
         }
     }
 
-    /** 返回 [粉丝数, 关注数]；表不存在时给 0，用户主页不至于打不开 */
+    /** 返回 [粉丝数, 关注数]（关注数含已关注且可用的组织账号）；表不存在时给 0，用户主页不至于打不开 */
     public static function followCounts(int $uid): array
     {
         try {
-            return [
-                (int) DB::val('SELECT COUNT(*) FROM follows WHERE followee_id = ?', [$uid]),
-                (int) DB::val('SELECT COUNT(*) FROM follows WHERE follower_id = ?', [$uid]),
-            ];
+            $followers = (int) DB::val('SELECT COUNT(*) FROM follows WHERE followee_id = ?', [$uid]);
+            $following = (int) DB::val('SELECT COUNT(*) FROM follows WHERE follower_id = ?', [$uid]);
+            if (class_exists('Orgs')) {
+                try {
+                    Orgs::ensureSchema();
+                    $following += (int) DB::val(
+                        "SELECT COUNT(*) FROM org_follows f JOIN orgs o ON o.id = f.org_id
+                         WHERE f.user_id = ? AND o.status = 'active'",
+                        [$uid]
+                    );
+                } catch (Throwable $e) {
+                    // 老库缺 org_follows 时只统计个人关注
+                }
+            }
+            return [$followers, $following];
         } catch (Throwable $e) {
             return [0, 0];
         }
     }
 
-    /** 关注列表（$dir = 'followers' | 'following'） */
+    /** 关注列表（$dir = 'following' 同时包含已关注的组织账号，返回项带 type=user|org） */
     public static function followList(int $uid, string $dir, int $size, int $offset): array
     {
+        $size = max(0, $size);
+        $offset = max(0, $offset);
+
+        if ($dir === 'following') {
+            try {
+                if (class_exists('Orgs')) Orgs::ensureSchema();
+                $rows = DB::all(
+                    "SELECT 'user' AS acct_type, u.username AS username, u.username AS name, NULL AS slug,
+                            u.avatar AS avatar, u.points AS points, u.bio AS bio, u.signature AS signature,
+                            NULL AS kind, NULL AS color, f.created_at AS created_at
+                     FROM follows f JOIN users u ON u.id = f.followee_id
+                     WHERE f.follower_id = ?
+                     UNION ALL
+                     SELECT 'org' AS acct_type, NULL AS username, o.name AS name, o.slug AS slug,
+                            o.avatar AS avatar, 0 AS points, o.intro AS bio, NULL AS signature,
+                            o.kind AS kind, o.color AS color, f.created_at AS created_at
+                     FROM org_follows f JOIN orgs o ON o.id = f.org_id
+                     WHERE f.user_id = ? AND o.status = 'active'
+                     ORDER BY created_at DESC
+                     LIMIT " . $size . ' OFFSET ' . $offset,
+                    [$uid, $uid]
+                );
+                $items = [];
+                foreach ($rows as $r) {
+                    if (($r['acct_type'] ?? 'user') === 'org') {
+                        $items[] = [
+                            'type'      => 'org',
+                            'slug'      => (string) $r['slug'],
+                            'name'      => (string) $r['name'],
+                            'avatar'    => $r['avatar'] ?: null,
+                            'intro'     => (string) ($r['bio'] ?? ''),
+                            'kindLabel' => Orgs::kindLabel((string) ($r['kind'] ?: 'other')),
+                            'color'     => (string) ($r['color'] ?: '#7c5cff'),
+                            'at'        => (string) $r['created_at'],
+                        ];
+                    } else {
+                        $items[] = [
+                            'type'      => 'user',
+                            'username'  => (string) $r['username'],
+                            'avatar'    => $r['avatar'],
+                            'points'    => (int) $r['points'],
+                            'bio'       => $r['bio'],
+                            'signature' => $r['signature'],
+                            'level'     => level_of((int) $r['points']),
+                            'at'        => (string) $r['created_at'],
+                        ];
+                    }
+                }
+                return $items;
+            } catch (Throwable $e) {
+                // 老库缺 org_follows 时退回只列个人账号
+            }
+        }
+
         $mine = $dir === 'following' ? 'follower_id' : 'followee_id';
         $other = $dir === 'following' ? 'followee_id' : 'follower_id';
 
@@ -236,13 +301,14 @@ class Messages
             "SELECT u.id, u.username, u.avatar, u.points, u.bio, u.signature, f.created_at
              FROM follows f JOIN users u ON u.id = f.{$other}
              WHERE f.{$mine} = ?
-             ORDER BY f.id DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+             ORDER BY f.id DESC LIMIT " . $size . ' OFFSET ' . $offset,
             [$uid]
         );
 
         $items = [];
         foreach ($rows as $r) {
             $items[] = [
+                'type'      => 'user',
                 'username'  => (string) $r['username'],
                 'avatar'    => $r['avatar'],
                 'points'    => (int) $r['points'],
@@ -258,6 +324,19 @@ class Messages
     public static function followTotal(int $uid, string $dir): int
     {
         $col = $dir === 'following' ? 'follower_id' : 'followee_id';
-        return (int) DB::val("SELECT COUNT(*) FROM follows WHERE {$col} = ?", [$uid]);
+        $n = (int) DB::val("SELECT COUNT(*) FROM follows WHERE {$col} = ?", [$uid]);
+        if ($dir === 'following') {
+            try {
+                if (class_exists('Orgs')) Orgs::ensureSchema();
+                $n += (int) DB::val(
+                    "SELECT COUNT(*) FROM org_follows f JOIN orgs o ON o.id = f.org_id
+                     WHERE f.user_id = ? AND o.status = 'active'",
+                    [$uid]
+                );
+            } catch (Throwable $e) {
+                // 老库未建 org_follows 时只统计个人关注
+            }
+        }
+        return $n;
     }
 }

@@ -240,6 +240,8 @@ class UserController
 
         [$followers, $followingCount] = Messages::followCounts($tid);
         json_out([
+            'ok'             => true,
+            'type'           => 'user',
             'following'      => $want,
             'followers'      => $followers,
             'followingCount' => $followingCount,

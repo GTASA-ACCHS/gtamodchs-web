@@ -1,5 +1,5 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=0eda6af0';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=0eda6af0';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=cd16e32a';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=cd16e32a';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -206,10 +206,13 @@ async function loadTab(tab) {
       const card = (title, list, tip) => `<div class="card card-pad">
         <div class="profile-card-head">${title}
           <span class="profile-card-count">${list.length} 人</span></div>
-        ${list.length ? `<div class="row gap-8 wrap">${list.map((p) => `
-          <a class="org-chip" href="user.html?u=${encodeURIComponent(p.username)}">
-            ${avatarHtml(p, 'sm')}<span>${escapeHtml(p.username)}</span><em>Lv${Number(p.level?.lv) || 1}</em>
-          </a>`).join('')}</div>` : `<div class="profile-empty-note">${tip}</div>`}
+        ${list.length ? `<div class="row gap-8 wrap">${list.map((p) => p.type === 'org'
+          ? `<a class="org-chip" href="org.html?o=${encodeURIComponent(p.slug)}" style="--oc:${escapeHtml(p.color || '#7c5cff')}">
+              ${orgAvatarHtml({ name: p.name, avatar: p.avatar }, 'sm')}<span>${escapeHtml(p.name)}</span><em>组织</em>
+            </a>`
+          : `<a class="org-chip" href="user.html?u=${encodeURIComponent(p.username)}">
+              ${avatarHtml(p, 'sm')}<span>${escapeHtml(p.username)}</span><em>Lv${Number(p.level?.lv) || 1}</em>
+            </a>`).join('')}</div>` : `<div class="profile-empty-note">${tip}</div>`}
       </div>`;
       host.innerHTML = `<div class="stack gap-12">
         ${card('粉丝', fs.items || [], '还没有人关注你')}
