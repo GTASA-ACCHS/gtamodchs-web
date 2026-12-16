@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-16 23:10（北京时间）
+> 最后更新：2026-12-16 23:35（北京时间）
 
 ## 1. 项目速览
 
@@ -21,7 +21,8 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）
+- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）；**之后新增 `7b97e7d` 表情包功能，待线上部署（本地资源版本 `e4ffe405`）**
+  - `7b97e7d` 带数据库迁移：`stickers` 新表（`Stickers::ensureTable()` 幂等建表 + schema 文件已同步）；表情图片存本地 `uploads/stickers/`（需目录可写、静态可访问，`.htaccess` 只拦 `uploads/files` 不拦此处）；上线后到后台「素材库 → 表情包」批量导入图片或 ZIP；SVG 上传会经过白名单清洗（允许基础图形/渐变/裁剪，去掉脚本与外链）
   - 线上首页资源版本（12-16 22:56 核验）：**`fbc43f08`**（这是服务器部署时 `app/AssetStamp.php` 重新计算的结果，与本地 Python stamp 的 `16f3ecfc` 不同，属正常；判断是否已部署以线上脚本内容为准）
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为）
   - `5c338da`（G 批）带数据库迁移：`org_announcements` 新表（`Orgs::ensureSchema` 幂等建表 + schema 文件已同步）；组织成员新增 `editor` 编辑身份（role 字段原为字符串，无需改表）
@@ -36,6 +37,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `7b97e7d` | **表情包功能**：新增 `app/Stickers.php`（`stickers` 表幂等建表 + schema 同步；PNG/JPG/WEBP/GIF/SVG ≤5MB 上传校验；SVG 白名单清洗；文件名生成唯一标识；ZIP 压缩包批量导入 ≤38MB/300 项/自动按压缩包或目录分组；编辑/启停/删除/删文件）与 `app/controllers/StickerController.php`（前台 `GET site/stickers`；后台 `admin/stickers` 列表、`upload`、`import-zip`、`toggle`、`PATCH`、`DELETE`，写操作记审计日志），`api.php` 注册路由并把 `site/stickers` 加入维护模式白名单；后台 `js/admin.js` 素材库新增「表情包」tab（统计/搜索/分组筛选/卡片网格/编辑弹窗/批量导入弹窗支持多选图片或 ZIP 并展示跳过原因），`css/pages.css` 新增 `.stk-*` 与 `.sticker-*` 样式；新增 `js/stickers.js`（加载 `/api/site/stickers` 缓存、`renderStickersInHtml()`/`renderStickerText()` 把 `[sticker:标识]` 替换为站内图片且跳过链接/代码块、通用表情选择面板支持分组/搜索/光标插入）；前台接入：`post.js`（正文/引用/回复渲染 + 回复框按钮）、`resource.js`（说明/更新日志/评论渲染 + 评论框按钮）、`new-topic.js`（编辑器工具栏按钮 + 预览渲染）、`dm.js`（消息气泡渲染 + 输入栏按钮 + 会话预览 `[表情]`）；`helpers.php` 纯文本摘要与 `Auth.php` 通知正文把表情标记替换为 `[表情]`；资源版本 `e4ffe405` | 已推送，**待线上部署** |
 | `c82e0f5` | E 批：**18 SEO 补强**（已部署，线上资源版本 `fbc43f08`；**服务端重写未生效，待补 Nginx 规则**）：新增 `app/Seo.php` 统一汇总公开 URL（修正 sitemap 分类 `?category=slug` 与板块 `?board=slug`、补充 `/orgs.html`、帖子 lastmod 用 `last_reply_at`），并提供 IndexNow（Key 校验 + `/<key>.txt` 验证文件路由）与百度普通收录推送；`seo.php` 列表页服务端 meta：资源库/论坛及分类/板块/标签页独立标题描述与 canonical，搜索 `?q=` 输出 `noindex,follow`，分页第 1 页 canonical 去 page 参数、第 2+ 页自指并输出 `rel=prev/next`，首页 canonical 指向根路径；详情页 JSON-LD 补全：帖子（DiscussionForumPosting + 评论数/浏览数/板块 + BreadcrumbList）、资源（DigitalDocument + 封面/版本/许可/关键词 + BreadcrumbList）、组织（Organization + logo/成立时间 + BreadcrumbList）、首页 WebSite+SearchAction；head 补 `og:site_name` 与 twitter 标签、默认分享图 `gta-logo.png`；`.htaccess` 增加列表页重写与 IndexNow 验证文件重写；`SettingsController::seoPush` + `POST admin/seo/push`，后台 SEO 设置新增 `seo.indexnow_key`/`seo.baidu_token` 与推送按钮；`js/ui.js` 新增 `applyPageMeta`，帖子/资源/组织页渲染后同步 description/og/twitter/canonical；资源版本 `16f3ecfc` | 已推送，**待线上部署** |
 | `1f10d2d` | F 批：**16 私信增强 + 私信举报**：`messages` 新增 `msg_type/image_key/status/recalled_at` 与 `dm_blocks` 表（幂等建表+补列，schema 同步）；`DmController::send` 支持文字/图片（图片仅限 `images/` 上传键）与双向拉黑校验；`history` 返回最新 50 条 + `hasMore`/`before` 向上翻页及 `blocked/blockedByOther`；新增 `POST dm/recall`（2 分钟内撤回自己的消息，超时/非本人拦截）、`POST dm/block`、`POST dm/unblock`；`formatMessage` 输出 `msgType/imageUrl/status/recallable`，撤回/隐藏消息不返回正文；`ReportController` 扩展 `dm_message`（仅对话参与方且非本人消息，可忽略/隐藏/删除）与 `dm_account`（保存 `target_ref`，后台展示最近 5 条对话摘要，可忽略/警告账号并通知）、同目标待处理举报一并结案；后台举报页支持私信类型与警告按钮；`dm.html/js/css` 新增图片发送按钮与图片气泡、消息悬停撤回/举报操作、加载更早消息、拉黑/取消拉黑与提示条、已撤回/已违规隐藏占位；资源版本 `6d46746b` | 已推送，**待线上部署** |
 | `f7bcdf5` | D 批：**17 举报 + 审核队列**：`reports` 新表（幂等建表 + schema 同步）；`ReportController` 提供 `POST reports`（登录提交，预设理由 spam/illegal/porn/abuse/piracy/other + 补充说明、目标存在与可见性校验、不能举报自己、同对象同举报人仅一条待处理、30 次/小时限频）、`GET admin/reports`（状态/类型筛选、目标快照批量查询、各状态计数）、`POST admin/reports/{id}/handle`（ignore/hide/delete，同内容多条待处理举报一并结案，可填处理说明并通知作者/举报人）；前台帖子/回复/资源/资源评论新增举报入口共用 `js/report.js` 弹窗；后台新增侧栏「举报与审核」（待处理/已处理/已忽略/全部 + 类型筛选、处理弹窗、待处理角标），`admin/stats` 增加 `pendingReports`；操作日志记录 `report.*`；资源版本 `addf2efb` | 已推送，**待线上部署** |
