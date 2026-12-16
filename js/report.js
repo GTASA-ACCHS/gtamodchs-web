@@ -2,7 +2,7 @@
  * 前台举报弹窗：帖子 / 回复 / 资源 / 资源评论共用。
  * 登录检查由调用方处理；提交后返回 Promise<boolean>。
  */
-import { post, toast, escapeHtml } from './api.js?v=addf2efb';
+import { post, toast, escapeHtml } from './api.js?v=6d46746b';
 
 export const REPORT_REASONS = [
   ['spam', '垃圾广告 / 引流'],
@@ -13,7 +13,7 @@ export const REPORT_REASONS = [
   ['other', '其他'],
 ];
 
-export function openReportDialog(targetType, targetId, label = '内容') {
+export function openReportDialog(targetType, targetId, label = '内容', opts = {}) {
   return new Promise((resolve) => {
     const mask = document.createElement('div');
     mask.className = 'modal-mask';
@@ -62,7 +62,7 @@ export function openReportDialog(targetType, targetId, label = '内容') {
       if (reason === 'other' && detail.length < 2) return toast('选择「其他」时请填写补充说明', 'error');
       okBtn.disabled = true;
       try {
-        await post('/api/reports', { targetType, targetId, reason, detail });
+        await post('/api/reports', { targetType, targetId, targetRef: opts.targetRef || '', reason, detail });
         toast('举报已提交，感谢反馈，管理员会尽快核实', 'success');
         close(true);
       } catch (e) {

@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=addf2efb';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=addf2efb';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=6d46746b';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=6d46746b';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=addf2efb')
+import('./mode-toggle.js?v=6d46746b')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -2996,11 +2996,12 @@ function openPageEditor(pg) {
 async function renderReports() {
   const state = { status: 'pending', type: '', page: 1 };
   const TABS = [['pending', '待处理'], ['resolved', '已处理'], ['ignored', '已忽略'], ['all', '全部']];
-  const TYPE_OPTIONS = [['topic', '帖子'], ['reply', '回复'], ['resource', '资源'], ['resource_comment', '资源评论']];
+  const TYPE_OPTIONS = [['topic', '帖子'], ['reply', '回复'], ['resource', '资源'], ['resource_comment', '资源评论'], ['dm_message', '私信消息'], ['dm_account', '私信账号']];
   const ACTION_META = {
     ignore: { label: '忽略举报', desc: '不处理内容，仅将举报标记为已忽略', danger: false },
     hide: { label: '隐藏内容', desc: '前台立即不可见，可后续在内容管理中恢复', danger: false },
     delete: { label: '删除内容', desc: '删除后不可恢复（资源会同时清理评论、下载与收藏）', danger: true },
+    warn: { label: '警告账号', desc: '向该账号负责人发送站内警告通知，不封禁账号；封禁请到用户管理操作', danger: false },
   };
   let reportCache = [];
 
@@ -3072,17 +3073,29 @@ async function renderReports() {
     const targetStatus = t.exists
       ? `<span class="tag tag-gray">${escapeHtml(t.statusLabel || t.status || '')}</span>`
       : '<span class="tag tag-red">内容不存在</span>';
+    const targetTitleText = r.targetType === 'dm_account' ? '被举报账号' : (r.targetType === 'dm_message' ? '发送者' : '被举报作者');
+    const contextHtml = (r.targetType === 'dm_account' && Array.isArray(t.recentMessages) && t.recentMessages.length)
+      ? `<div class="report-context">
+          <div class="report-context-title">最近对话摘要（最多 5 条）</div>
+          ${t.recentMessages.map((m) => `<div class="report-context-msg">
+            <span class="who">${m.fromMe ? '举报人' : escapeHtml(t.title || '对方')}：</span>
+            <span class="txt">${escapeHtml(m.text || '')}</span>
+            <time>${escapeHtml(m.at || '')}</time>
+          </div>`).join('')}
+        </div>`
+      : '';
     return `<article class="report-card">
       <div class="report-card-head">
         ${statusTag}
-        <span class="tag tag-brand">${escapeHtml(r.targetTypeLabel)} #${r.targetId}</span>
+        <span class="tag tag-brand">${escapeHtml(r.targetTypeLabel)}${r.targetType === 'dm_account' ? '' : ' #' + r.targetId}</span>
         <span class="report-reason">${escapeHtml(r.reasonLabel)}</span>
         <span class="report-time">${fmtDate(r.createdAt, true)}</span>
       </div>
       <div class="report-target">
         <div class="report-target-title">${link}</div>
-        <div class="report-target-meta">被举报作者：${author} · 状态：${targetStatus}</div>
+        <div class="report-target-meta">${targetTitleText}：${author} · 状态：${targetStatus}</div>
         ${t.excerpt ? `<div class="report-excerpt">${escapeHtml(t.excerpt)}</div>` : ''}
+        ${contextHtml}
       </div>
       <div class="report-meta">
         <span>举报人：${escapeHtml(r.reporter?.username || '已注销')}</span>
@@ -3100,6 +3113,8 @@ async function renderReports() {
 
   function openReportHandle(report) {
     const t = report.target || {};
+    const isAccount = report.targetType === 'dm_account';
+    const actionKeys = isAccount ? ['ignore', 'warn'] : ['ignore', 'hide', 'delete'];
     const mask = document.createElement('div');
     mask.className = 'modal-mask';
     mask.innerHTML = `
@@ -3110,22 +3125,25 @@ async function renderReports() {
           <div class="field">
             <label class="label">处理方式</label>
             <div class="report-actions-pick">
-              ${Object.entries(ACTION_META).map(([k, m], i) => `
+              ${actionKeys.map((k, i) => {
+                const m = ACTION_META[k];
+                return `
                 <label class="report-action-opt ${m.danger ? 'is-danger' : ''}">
                   <input type="radio" name="rh-action" value="${k}" ${i === 0 ? 'checked' : ''}>
                   <span>
                     <b>${escapeHtml(m.label)}</b>
                     <small>${escapeHtml(m.desc)}</small>
                   </span>
-                </label>`).join('')}
+                </label>`;
+              }).join('')}
             </div>
           </div>
           <div class="field">
             <label class="label">处理说明（选填，会写进通知与操作日志）</label>
-            <textarea class="textarea" id="rh-note" rows="3" maxlength="300" placeholder="例如：经核实为广告内容，已隐藏处理"></textarea>
+            <textarea class="textarea" id="rh-note" rows="3" maxlength="300" placeholder="${isAccount ? '例如：经核实存在骚扰行为，已警告该账号' : '例如：经核实为广告内容，已隐藏处理'}"></textarea>
           </div>
           <div class="report-checks">
-            <label><input type="checkbox" id="rh-notify-author" checked> 通知被举报作者（仅隐藏 / 删除时发送）</label>
+            ${isAccount ? '' : '<label><input type="checkbox" id="rh-notify-author" checked> 通知被举报作者 / 发送者（仅隐藏 / 删除时发送）</label>'}
             <label><input type="checkbox" id="rh-notify-reporter" checked> 通知举报人处理结果</label>
           </div>
         </div>
@@ -3167,7 +3185,7 @@ async function renderReports() {
         const res = await post(`/api/admin/reports/${report.id}/handle`, {
           action,
           note,
-          notifyAuthor: mask.querySelector('#rh-notify-author').checked,
+          notifyAuthor: isAccount ? false : mask.querySelector('#rh-notify-author').checked,
           notifyReporter: mask.querySelector('#rh-notify-reporter').checked,
         });
         toast(`${meta.label}成功${res.affected > 1 ? `，同时结案 ${res.affected} 条举报` : ''}`, 'success');

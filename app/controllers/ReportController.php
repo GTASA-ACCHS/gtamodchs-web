@@ -10,6 +10,8 @@ class ReportController
         'reply'            => '回复',
         'resource'         => '资源',
         'resource_comment' => '资源评论',
+        'dm_message'       => '私信消息',
+        'dm_account'       => '私信账号',
     ];
 
     /** 举报理由预设（键值与前端 js/report.js 保持一致） */
@@ -32,6 +34,7 @@ class ReportController
         'ignore' => '忽略举报',
         'hide'   => '隐藏内容',
         'delete' => '删除内容',
+        'warn'   => '警告账号',
     ];
 
     /** 幂等建表：老库升级自动创建 reports 表与索引 */
@@ -46,6 +49,7 @@ class ReportController
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   target_type   TEXT NOT NULL,
   target_id     INTEGER NOT NULL,
+  target_ref    TEXT,
   reporter_id   INTEGER NOT NULL,
   reason        TEXT NOT NULL,
   detail        TEXT,
@@ -66,6 +70,7 @@ class ReportController
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
   target_type   VARCHAR(20) NOT NULL,
   target_id     INT UNSIGNED NOT NULL,
+  target_ref    VARCHAR(120) DEFAULT NULL,
   reporter_id   INT UNSIGNED NOT NULL,
   reason        VARCHAR(40) NOT NULL,
   detail        VARCHAR(500) DEFAULT NULL,
@@ -83,8 +88,28 @@ class ReportController
   KEY idx_reports_reporter (reporter_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
             }
+            // F 批：私信账号举报需要保存账号引用（用户=用户名，组织=org:slug）
+            self::ensureColumn('target_ref', DB::driver() === 'sqlite' ? 'TEXT' : 'VARCHAR(120) DEFAULT NULL');
         } catch (Throwable $e) {
             app_log('reports ensureSchema failed: ' . $e->getMessage());
+        }
+    }
+
+    private static function ensureColumn(string $column, string $type): void
+    {
+        try {
+            if (DB::driver() === 'sqlite') {
+                $cols = [];
+                foreach (DB::all('PRAGMA table_info(reports)') as $c) $cols[] = (string) ($c['name'] ?? '');
+                if (in_array($column, $cols, true)) return;
+            } else {
+                foreach (DB::all('SHOW COLUMNS FROM reports') as $c) {
+                    if ((string) ($c['Field'] ?? '') === $column) return;
+                }
+            }
+            DB::conn()->exec("ALTER TABLE reports ADD COLUMN {$column} {$type}");
+        } catch (Throwable $e) {
+            app_log("reports alter reports.{$column} failed: " . $e->getMessage());
         }
     }
 
@@ -100,7 +125,9 @@ class ReportController
 
         $type = s_inp('targetType', 30);
         $tid = i_inp('targetId', 0);
-        if (!isset(self::TYPES[$type]) || $tid <= 0) fail('举报对象不合法');
+        $targetRef = trim(s_inp('targetRef', 120));
+        if (!isset(self::TYPES[$type])) fail('举报对象不合法');
+        if ($type !== 'dm_account' && $tid <= 0) fail('举报对象不合法');
 
         $reason = s_inp('reason', 40);
         if (!isset(self::REASONS[$reason])) fail('请选择举报理由');
@@ -108,20 +135,48 @@ class ReportController
         if ($reason === 'other' && mb_strlen($detail, 'UTF-8') < 2) fail('选择「其他」时请填写补充说明');
         if (mb_strlen($detail, 'UTF-8') > 300) $detail = mb_substr($detail, 0, 300, 'UTF-8');
 
-        $map = self::loadTargetsMap([$type => [$tid]]);
-        $target = $map[$type . ':' . $tid] ?? null;
-        if (!$target || empty($target['visible'])) fail('举报的内容不存在或已被处理', 404);
-        if ((int) ($target['author']['id'] ?? 0) === $uid) fail('不能举报自己发布的内容', 400);
-
-        $exists = DB::val(
-            "SELECT id FROM reports WHERE target_type = ? AND target_id = ? AND reporter_id = ? AND status = 'pending' LIMIT 1",
-            [$type, $tid, $uid]
-        );
-        if ($exists) fail('你已经举报过该内容，正在等待处理', 409);
+        if ($type === 'dm_account') {
+            $acc = Accounts::requireAccount($targetRef);
+            if (Accounts::controlledBy($me, $acc)) fail('不能举报自己或自己管理的账号', 400);
+            if (!$acc['available']) fail('该账号当前不可用', 403);
+            $tid = 0;
+            $targetRef = (string) $acc['ref'];
+            $exists = DB::val(
+                "SELECT id FROM reports WHERE target_type = 'dm_account' AND target_ref = ? AND reporter_id = ? AND status = 'pending' LIMIT 1",
+                [$targetRef, $uid]
+            );
+            if ($exists) fail('你已经举报过该账号，正在等待处理', 409);
+        } elseif ($type === 'dm_message') {
+            DmController::ensureSchema();
+            $msg = DB::one('SELECT * FROM messages WHERE id = ?', [$tid]);
+            if (!$msg) fail('举报的私信消息不存在或已被删除', 404);
+            if ((string) ($msg['status'] ?? 'visible') !== 'visible') fail('该消息已撤回或已被处理', 404);
+            $access = self::dmReportAccess($me, $msg);
+            if (empty($access['allowed'])) fail('无权举报该私信消息', 403);
+            if (!empty($access['is_own'])) fail('不能举报自己发送的消息', 400);
+            $targetRef = '';
+            $exists = DB::val(
+                "SELECT id FROM reports WHERE target_type = 'dm_message' AND target_id = ? AND reporter_id = ? AND status = 'pending' LIMIT 1",
+                [$tid, $uid]
+            );
+            if ($exists) fail('你已经举报过该消息，正在等待处理', 409);
+        } else {
+            $targetRef = '';
+            $map = self::loadTargetsMap([$type => [$tid]]);
+            $target = $map[$type . ':' . $tid] ?? null;
+            if (!$target || empty($target['visible'])) fail('举报的内容不存在或已被处理', 404);
+            if ((int) ($target['author']['id'] ?? 0) === $uid) fail('不能举报自己发布的内容', 400);
+            $exists = DB::val(
+                "SELECT id FROM reports WHERE target_type = ? AND target_id = ? AND reporter_id = ? AND status = 'pending' LIMIT 1",
+                [$type, $tid, $uid]
+            );
+            if ($exists) fail('你已经举报过该内容，正在等待处理', 409);
+        }
 
         $id = DB::insert('reports', [
             'target_type' => $type,
             'target_id'   => $tid,
+            'target_ref'  => $targetRef !== '' ? $targetRef : null,
             'reporter_id' => $uid,
             'reason'      => $reason,
             'detail'      => $detail !== '' ? $detail : null,
@@ -173,6 +228,7 @@ class ReportController
                 'targetType'        => (string) $r['target_type'],
                 'targetTypeLabel'   => self::TYPES[$r['target_type']] ?? (string) $r['target_type'],
                 'targetId'          => (int) $r['target_id'],
+                'targetRef'         => $r['target_ref'] ?? null,
                 'target'            => $r['target'],
                 'reporter'          => [
                     'id'       => (int) $r['reporter_id'],
@@ -227,19 +283,31 @@ class ReportController
 
         $type = (string) $report['target_type'];
         $tid = (int) $report['target_id'];
+        $targetRef = (string) ($report['target_ref'] ?? '');
         if (!isset(self::TYPES[$type])) fail('举报对象类型异常');
+        if ($type === 'dm_account') {
+            if (!in_array($action, ['ignore', 'warn'], true)) {
+                fail('账号举报仅支持忽略或警告，封禁账号请到用户管理操作');
+            }
+        } elseif ($action === 'warn') {
+            fail('仅账号举报支持警告操作');
+        }
 
-        $map = self::loadTargetsMap([$type => [$tid]]);
-        $target = $map[$type . ':' . $tid] ?? null;
+        $snapshot = self::attachTargets([$report]);
+        $target = $snapshot[0]['target'] ?? null;
         $targetLabel = self::TYPES[$type];
         $targetTitle = (string) ($target['title'] ?? '内容');
         $authorId = (int) ($target['author']['id'] ?? 0);
+        $where = self::reportTargetWhere($type, $tid, $targetRef);
 
-        if ($action !== 'ignore') {
+        if ($action === 'hide' || $action === 'delete') {
             if (!$target || empty($target['exists']) || empty($target['visible'])) {
                 fail('被举报内容已不存在或已被隐藏，无法再次处理，可选择「忽略举报」');
             }
             self::applyAction($type, $tid, $action);
+        }
+        if ($action === 'warn' && (!$target || empty($target['exists']))) {
+            fail('被举报账号不存在', 404);
         }
 
         $now = now_str();
@@ -260,16 +328,16 @@ class ReportController
         } else {
             // 同一内容的其他待处理举报一并结案，避免重复处理
             $pending = DB::all(
-                "SELECT id, reporter_id FROM reports WHERE target_type = ? AND target_id = ? AND status = 'pending'",
-                [$type, $tid]
+                "SELECT id, reporter_id FROM reports WHERE {$where['sql']} AND status = 'pending'",
+                $where['params']
             );
             $reporterIds = [];
             foreach ($pending as $pr) $reporterIds[(int) $pr['reporter_id']] = true;
             $reporterIds = array_keys($reporterIds);
             DB::exec(
                 "UPDATE reports SET status = ?, handler_id = ?, handler_name = ?, handle_action = ?, handle_note = ?, handled_at = ?
-                 WHERE target_type = ? AND target_id = ? AND status = 'pending'",
-                [$status, (int) $me['id'], $handlerName, $action, $note !== '' ? $note : null, $now, $type, $tid]
+                 WHERE {$where['sql']} AND status = 'pending'",
+                array_merge([$status, (int) $me['id'], $handlerName, $action, $note !== '' ? $note : null, $now], $where['params'])
             );
             $affected = count($pending);
         }
@@ -280,14 +348,14 @@ class ReportController
         $shortTitle = mb_substr($targetTitle, 0, 40, 'UTF-8');
         $link = '/notifications.html';
 
-        if ($action !== 'ignore' && $notifyAuthor && $authorId > 0 && $authorId !== (int) $me['id']) {
-            notify(
-                $authorId,
-                'system',
-                '内容处理通知',
-                '你发布的' . $targetLabel . '《' . $shortTitle . '》因「' . $reasonLabel . '」被' . $actionLabel . '。' . $noteText,
-                $link
-            );
+        if (($action === 'hide' || $action === 'delete') && $notifyAuthor && $authorId > 0 && $authorId !== (int) $me['id']) {
+            $msg = $type === 'dm_message'
+                ? '你发送的一条私信因「' . $reasonLabel . '」被' . $actionLabel . '。' . $noteText
+                : '你发布的' . $targetLabel . '《' . $shortTitle . '》因「' . $reasonLabel . '」被' . $actionLabel . '。' . $noteText;
+            notify($authorId, 'system', '内容处理通知', $msg, $link);
+        }
+        if ($action === 'warn') {
+            self::notifyDmAccountWarn($targetRef, $shortTitle, $reasonLabel, $noteText, (int) $me['id']);
         }
         if ($notifyReporter) {
             $seen = [];
@@ -296,14 +364,21 @@ class ReportController
                 if ($rid <= 0 || isset($seen[$rid])) continue;
                 $seen[$rid] = true;
                 if ($rid === (int) $me['id']) continue;
-                $msg = $action === 'ignore'
-                    ? '你举报的' . $targetLabel . '《' . $shortTitle . '》经核实暂未发现违规，已忽略该举报。' . $noteText
-                    : '你举报的' . $targetLabel . '《' . $shortTitle . '》已处理：' . $actionLabel . '。' . $noteText;
+                if ($type === 'dm_account') {
+                    $msg = $action === 'ignore'
+                        ? '你举报的账号 @' . $shortTitle . ' 经核实暂未发现违规，已忽略该举报。' . $noteText
+                        : '你举报的账号 @' . $shortTitle . ' 已处理：' . $actionLabel . '。' . $noteText;
+                } else {
+                    $msg = $action === 'ignore'
+                        ? '你举报的' . $targetLabel . '《' . $shortTitle . '》经核实暂未发现违规，已忽略该举报。' . $noteText
+                        : '你举报的' . $targetLabel . '《' . $shortTitle . '》已处理：' . $actionLabel . '。' . $noteText;
+                }
                 notify($rid, 'system', '举报处理结果', $msg, $link);
             }
         }
 
-        audit_log('report.' . $action, $type . ':' . $tid, $actionLabel . ($note !== '' ? ' / ' . $note : '') . '（#' . $id . '，共 ' . $affected . ' 条举报）');
+        $auditTarget = $type === 'dm_account' ? 'dm_account:' . $targetRef : $type . ':' . $tid;
+        audit_log('report.' . $action, $auditTarget, $actionLabel . ($note !== '' ? ' / ' . $note : '') . '（#' . $id . '，共 ' . $affected . ' 条举报）');
         json_out(['ok' => true, 'action' => $action, 'affected' => $affected]);
     }
 
@@ -367,6 +442,16 @@ class ReportController
             }
             return;
         }
+        if ($type === 'dm_message') {
+            $m = DB::one('SELECT id, status FROM messages WHERE id = ?', [$id]);
+            if (!$m || (string) ($m['status'] ?? 'visible') !== 'visible') fail('私信消息已不存在或已被处理');
+            if ($action === 'hide') {
+                DB::exec("UPDATE messages SET status = 'hidden' WHERE id = ?", [$id]);
+            } else {
+                DB::exec('DELETE FROM messages WHERE id = ?', [$id]);
+            }
+            return;
+        }
         fail('未知的举报对象类型');
     }
 
@@ -377,27 +462,219 @@ class ReportController
     {
         $idsByType = [];
         foreach ($rows as $r) {
-            $idsByType[(string) $r['target_type']][] = (int) $r['target_id'];
+            $type = (string) $r['target_type'];
+            if ($type === 'dm_account') continue;
+            $idsByType[$type][] = (int) $r['target_id'];
         }
         $map = self::loadTargetsMap($idsByType);
+
+        // 私信账号按引用单独读取
+        $dmMap = [];
+        foreach ($rows as $r) {
+            if ((string) $r['target_type'] !== 'dm_account') continue;
+            $ref = (string) ($r['target_ref'] ?? '');
+            if ($ref === '' || array_key_exists($ref, $dmMap)) continue;
+            $dmMap[$ref] = self::dmAccountTarget($ref);
+        }
+
         foreach ($rows as &$r) {
-            $key = $r['target_type'] . ':' . (int) $r['target_id'];
-            $r['target'] = $map[$key] ?? [
-                'exists'      => false,
-                'type'        => (string) $r['target_type'],
-                'typeLabel'   => self::TYPES[$r['target_type']] ?? (string) $r['target_type'],
-                'id'          => (int) $r['target_id'],
-                'title'       => '内容已不存在或已被删除',
-                'excerpt'     => '',
-                'status'      => 'missing',
-                'statusLabel' => '内容不存在',
-                'visible'     => false,
-                'author'      => null,
-                'url'         => '',
-            ];
+            $type = (string) $r['target_type'];
+            if ($type === 'dm_account') {
+                $ref = (string) ($r['target_ref'] ?? '');
+                $r['target'] = $dmMap[$ref] ?? self::missingTarget($type, 0);
+                if (!empty($r['target']['exists'])) {
+                    $r['target']['recentMessages'] = self::recentDmContext($ref, (int) $r['reporter_id']);
+                }
+            } else {
+                $key = $type . ':' . (int) $r['target_id'];
+                $r['target'] = $map[$key] ?? self::missingTarget($type, (int) $r['target_id']);
+            }
         }
         unset($r);
         return $rows;
+    }
+
+    private static function missingTarget(string $type, int $id): array
+    {
+        return [
+            'exists'      => false,
+            'type'        => $type,
+            'typeLabel'   => self::TYPES[$type] ?? $type,
+            'id'          => $id,
+            'title'       => '内容已不存在或已被删除',
+            'excerpt'     => '',
+            'status'      => 'missing',
+            'statusLabel' => '内容不存在',
+            'visible'     => false,
+            'author'      => null,
+            'url'         => '',
+        ];
+    }
+
+    private static function dmAccountTarget(string $ref): ?array
+    {
+        $parsed = Accounts::parseRef($ref);
+        if ($parsed['type'] === '') return null;
+        $acc = $parsed['type'] === Accounts::TYPE_ORG
+            ? Accounts::findOrg($parsed['value'])
+            : Accounts::findUser($parsed['value']);
+        if (!$acc) return null;
+        $isOrg = $acc['type'] === Accounts::TYPE_ORG;
+        $typeLabel = $isOrg ? '组织账号' : '用户账号';
+        $bio = trim((string) ($acc['bio'] ?? ''));
+        $available = !empty($acc['available']);
+        return [
+            'exists'      => true,
+            'type'        => 'dm_account',
+            'typeLabel'   => self::TYPES['dm_account'],
+            'id'          => (int) $acc['id'],
+            'title'       => (string) $acc['name'],
+            'excerpt'     => $typeLabel . ($bio !== '' ? ' · ' . mb_substr($bio, 0, 80, 'UTF-8') : ''),
+            'status'      => (string) ($acc['status'] ?? ''),
+            'statusLabel' => $typeLabel . ' · ' . ($available ? '状态正常' : '账号不可用'),
+            'visible'     => $available,
+            'author'      => [
+                'id'       => 0,
+                'username' => (string) $acc['name'],
+                'avatar'   => $acc['avatar'] ?? null,
+            ],
+            'url'         => (string) ($acc['url'] ?? ''),
+        ];
+    }
+
+    /** 私信账号举报：附上举报人与该账号最近 5 条对话摘要，便于管理员判断 */
+    private static function recentDmContext(string $targetRef, int $reporterId): array
+    {
+        if ($targetRef === '' || $reporterId <= 0) return [];
+        $parsed = Accounts::parseRef($targetRef);
+        if ($parsed['type'] === '') return [];
+        $target = $parsed['type'] === Accounts::TYPE_ORG
+            ? Accounts::findOrg($parsed['value'])
+            : Accounts::findUser($parsed['value']);
+        if (!$target) return [];
+
+        $accounts = [];
+        try {
+            $u = DB::one('SELECT id, username, role, avatar, bio, signature, status, points FROM users WHERE id = ?', [$reporterId]);
+            if ($u) $accounts[] = Accounts::fromUser($u);
+            Orgs::ensureSchema();
+            $orgs = DB::all(
+                "SELECT o.* FROM org_members m JOIN orgs o ON o.id = m.org_id
+                 WHERE m.user_id = ? AND m.status = 'active' AND m.role IN ('owner', 'admin')",
+                [$reporterId]
+            );
+            foreach ($orgs as $o) $accounts[] = Accounts::fromOrg($o);
+        } catch (Throwable $e) {}
+
+        foreach ($accounts as $acc) {
+            $pairSql = '((sender_type = ? AND sender_id = ? AND receiver_type = ? AND receiver_id = ?)
+                      OR (sender_type = ? AND sender_id = ? AND receiver_type = ? AND receiver_id = ?))';
+            $params = [
+                $acc['type'], (int) $acc['id'], $target['type'], (int) $target['id'],
+                $target['type'], (int) $target['id'], $acc['type'], (int) $acc['id'],
+            ];
+            $msgs = DB::all("SELECT * FROM messages WHERE {$pairSql} ORDER BY id DESC LIMIT 5", $params);
+            if (!$msgs) continue;
+            $msgs = array_reverse($msgs);
+            $out = [];
+            foreach ($msgs as $m) {
+                $status = (string) ($m['status'] ?? 'visible');
+                $isMe = self::typeVal($m['sender_type'] ?? 'user') === $acc['type']
+                    && (int) $m['sender_id'] === (int) $acc['id'];
+                if ($status === 'recalled') $text = '[消息已撤回]';
+                elseif ($status === 'hidden') $text = '[消息已隐藏]';
+                elseif (($m['msg_type'] ?? 'text') === 'image') $text = '[图片]';
+                else $text = mb_substr((string) ($m['content'] ?? ''), 0, 80, 'UTF-8');
+                $out[] = [
+                    'fromMe' => $isMe,
+                    'text'   => $text,
+                    'at'     => (string) ($m['created_at'] ?? ''),
+                ];
+            }
+            return $out;
+        }
+        return [];
+    }
+
+    /** 举报去重 / 结案时定位同一目标（私信账号按引用，其余按 id） */
+    private static function reportTargetWhere(string $type, int $targetId, string $targetRef): array
+    {
+        if ($type === 'dm_account') {
+            return ['sql' => "target_type = 'dm_account' AND target_ref = ?", 'params' => [$targetRef]];
+        }
+        return ['sql' => 'target_type = ? AND target_id = ?', 'params' => [$type, $targetId]];
+    }
+
+    /** 举报私信消息的权限：必须是对话参与方（个人账号或管理的组织账号），且不能举报自己发出的消息 */
+    private static function dmReportAccess(array $me, array $msg): array
+    {
+        $senderKey = (($msg['sender_type'] ?? 'user') === 'org' ? 'o:' : 'u:') . (int) $msg['sender_id'];
+        $receiverKey = (($msg['receiver_type'] ?? 'user') === 'org' ? 'o:' : 'u:') . (int) $msg['receiver_id'];
+
+        $personal = Accounts::findUser((string) $me['username']);
+        if ($personal) {
+            $key = (string) $personal['key'];
+            if ($key === $senderKey || $key === $receiverKey) {
+                return ['allowed' => true, 'is_own' => $key === $senderKey];
+            }
+        }
+        try {
+            Orgs::ensureSchema();
+            $rows = DB::all(
+                "SELECT m.org_id FROM org_members m JOIN orgs o ON o.id = m.org_id
+                 WHERE m.user_id = ? AND m.status = 'active' AND m.role IN ('owner', 'admin') AND o.status = 'active'",
+                [(int) $me['id']]
+            );
+            foreach ($rows as $row) {
+                $key = 'o:' . (int) $row['org_id'];
+                if ($key === $senderKey) return ['allowed' => true, 'is_own' => true];
+                if ($key === $receiverKey) return ['allowed' => true, 'is_own' => false];
+            }
+        } catch (Throwable $e) {}
+        return ['allowed' => false, 'is_own' => false];
+    }
+
+    /** 警告被举报的私信账号：通知个人本人或组织负责人/管理员 */
+    private static function notifyDmAccountWarn(string $ref, string $shortName, string $reasonLabel, string $noteText, int $handlerId): void
+    {
+        $parsed = Accounts::parseRef($ref);
+        if ($parsed['type'] === '') return;
+        $acc = $parsed['type'] === Accounts::TYPE_ORG
+            ? Accounts::findOrg($parsed['value'])
+            : Accounts::findUser($parsed['value']);
+        if (!$acc) return;
+
+        $uids = [];
+        if ($acc['type'] === Accounts::TYPE_ORG) {
+            try {
+                Orgs::ensureSchema();
+                foreach (DB::all(
+                    "SELECT user_id FROM org_members WHERE org_id = ? AND status = 'active' AND role IN ('owner', 'admin')",
+                    [(int) $acc['id']]
+                ) as $row) {
+                    $uids[] = (int) $row['user_id'];
+                }
+            } catch (Throwable $e) {}
+        } else {
+            $uids[] = (int) $acc['id'];
+        }
+
+        $seen = [];
+        foreach ($uids as $uid) {
+            $uid = (int) $uid;
+            if ($uid <= 0 || $uid === $handlerId || isset($seen[$uid])) continue;
+            $seen[$uid] = true;
+            $who = $acc['type'] === Accounts::TYPE_ORG
+                ? '你管理的组织账号「' . $shortName . '」'
+                : '你的账号 @' . $shortName;
+            notify(
+                $uid,
+                'system',
+                '私信举报处理通知',
+                $who . '收到私信相关举报（' . $reasonLabel . '），管理员已发出警告，请遵守社区规范、尊重他人。' . $noteText,
+                '/notifications.html'
+            );
+        }
     }
 
     /**
@@ -527,9 +804,49 @@ class ReportController
                         'url'         => '/resource.html?id=' . (int) $x['resource_id'] . '#comment-' . (int) $x['id'],
                     ];
                 }
+            } elseif ($type === 'dm_message') {
+                $rows = DB::all("SELECT * FROM messages WHERE id IN ($ph)", $ids);
+                foreach ($rows as $x) {
+                    $status = (string) ($x['status'] ?? 'visible');
+                    if (!in_array($status, ['visible', 'recalled', 'hidden'], true)) $status = 'visible';
+                    $senderType = self::typeVal($x['sender_type'] ?? 'user');
+                    $senderAcc = Accounts::findById($senderType, (int) $x['sender_id']);
+                    $receiverAcc = Accounts::findById(self::typeVal($x['receiver_type'] ?? 'user'), (int) $x['receiver_id']);
+                    $senderName = $senderAcc ? (string) $senderAcc['name'] : '已注销账号';
+                    $receiverName = $receiverAcc ? (string) $receiverAcc['name'] : '已注销账号';
+                    $msgType = (($x['msg_type'] ?? 'text') === 'image') ? 'image' : 'text';
+                    if ($status === 'recalled') $excerpt = '消息已撤回';
+                    elseif ($status === 'hidden') $excerpt = '消息已隐藏';
+                    elseif ($msgType === 'image') $excerpt = '[图片消息]';
+                    else $excerpt = plain_text((string) ($x['content'] ?? ''), 160);
+                    $notifyId = (int) ($x['actor_id'] ?? 0);
+                    if ($notifyId <= 0 && $senderType === 'user') $notifyId = (int) $x['sender_id'];
+                    $out['dm_message:' . (int) $x['id']] = [
+                        'exists'      => true,
+                        'type'        => 'dm_message',
+                        'typeLabel'   => self::TYPES['dm_message'],
+                        'id'          => (int) $x['id'],
+                        'title'       => '私信消息 · ' . $senderName . ' → ' . $receiverName,
+                        'excerpt'     => $excerpt,
+                        'status'      => $status,
+                        'statusLabel' => self::targetStatusLabel($status),
+                        'visible'     => $status === 'visible',
+                        'author'      => [
+                            'id'       => $notifyId,
+                            'username' => $senderName,
+                            'avatar'   => $senderAcc['avatar'] ?? null,
+                        ],
+                        'url'         => '',
+                    ];
+                }
             }
         }
         return $out;
+    }
+
+    private static function typeVal($v): string
+    {
+        return $v === 'org' ? 'org' : 'user';
     }
 
     private static function targetStatusLabel(string $status): string
@@ -539,6 +856,7 @@ class ReportController
             'hidden'    => '已隐藏',
             'deleted'   => '已删除',
             'visible'   => '正常',
+            'recalled'  => '已撤回',
             'approved'  => '已上架',
             'pending'   => '待审核',
             'rejected'  => '未通过',

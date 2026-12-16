@@ -1,5 +1,6 @@
-import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=addf2efb';
-import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination } from './ui.js?v=addf2efb';
+import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=6d46746b';
+import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog } from './ui.js?v=6d46746b';
+import { openReportDialog } from './report.js?v=6d46746b';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -15,6 +16,11 @@ const state = {
   active: null,           // 当前对话账号 ref（用户=用户名，组织=org:slug）
   activeUser: null,       // 对方账号对象
   messages: [],
+  hasMoreOlder: false,    // 是否还有更早的历史消息
+  loadingOlder: false,    // 正在加载更早消息
+  blocked: false,         // 当前身份是否已拉黑对方
+  blockedByOther: false,  // 对方是否已拉黑当前身份
+  uploadingImage: false,  // 正在上传并发送图片
   pollTimer: null,
   openSeq: 0,             // 切换会话时的请求序号，丢弃过期响应
   query: '',              // 规范化后的搜索词
@@ -369,7 +375,13 @@ function convItemHtml(c, q = '') {
   const isVirtual = !!c.virtual;
   const org = isOrgAccount(other);
   const name = accountName(other);
-  const preview = escapeHtml(last.content || '');
+  const lastStatus = last.status || 'visible';
+  const previewRaw = lastStatus === 'recalled'
+    ? '消息已撤回'
+    : lastStatus === 'hidden'
+      ? '该消息因违规已被隐藏'
+      : (last.msgType === 'image' ? '[图片]' : (last.content || ''));
+  const preview = escapeHtml(previewRaw);
   const mine = !isVirtual && last.senderKey ? last.senderKey === identityKey() : false;
   const unread = Number(c.unread || 0);
   const active = lower(accountRef(other)) === lower(state.active || '');
@@ -756,12 +768,17 @@ async function openConversation(ref) {
     state.activeUser = d.other || null;
     state.active = accountRef(state.activeUser) || targetRef;
     state.messages = d.messages || [];
+    state.hasMoreOlder = !!d.hasMore;
+    state.blocked = !!d.blocked;
+    state.blockedByOther = !!d.blockedByOther;
+    state.loadingOlder = false;
 
     if (shell) shell.classList.add('has-active');
     $('#dm-empty').classList.add('dm-chat-hidden');
     $('#dm-chat-inner').classList.remove('dm-chat-hidden');
     renderChatHead();
     renderMessages();
+    syncComposerState();
     renderList();
 
     // 打开后把对方发的未读全部标为已读
@@ -780,6 +797,9 @@ async function openConversation(ref) {
       state.active = null;
       state.activeUser = null;
       state.messages = [];
+      state.hasMoreOlder = false;
+      state.blocked = false;
+      state.blockedByOther = false;
       stopPolling();
       if (shell) shell.classList.remove('has-active');
       $('#dm-chat-head').innerHTML = '';
@@ -814,28 +834,65 @@ function renderChatHead() {
       </div>
       <div class="dm-head-sub">${subText}</div>
     </div>
-    <a class="dm-head-link" href="${profileUrl}" aria-label="${linkLabel}">${linkIcon}<span>主页</span></a>`;
+    <div class="dm-head-tools">
+      <button type="button" class="dm-head-act" id="dm-report-account" title="举报该账号">${icon('alert', 14)}<span>举报</span></button>
+      <button type="button" class="dm-head-act ${state.blocked ? 'is-danger' : ''}" id="dm-block-btn" title="${state.blocked ? '取消拉黑' : '拉黑'}">${icon('ban', 14)}<span>${state.blocked ? '取消拉黑' : '拉黑'}</span></button>
+      <a class="dm-head-link" href="${profileUrl}" aria-label="${linkLabel}">${linkIcon}<span>主页</span></a>
+    </div>`;
   $('#dm-chat-head .dm-head-back')?.addEventListener('click', focusConvList);
+  $('#dm-report-account')?.addEventListener('click', () => {
+    if (!state.active) return;
+    openReportDialog('dm_account', 0, `账号 ${accountName(state.activeUser)}`, { targetRef: state.active });
+  });
+  $('#dm-block-btn')?.addEventListener('click', toggleBlock);
 }
 
-function renderMessages() {
+function blockBannerHtml() {
+  if (!state.blocked && !state.blockedByOther) return '';
+  const otherName = escapeHtml(accountName(state.activeUser) || '对方');
+  if (state.blocked) {
+    return `<div class="dm-block-banner">你已拉黑 ${otherName}，对方无法再给你发送私信。<button type="button" id="dm-unblock-inline">取消拉黑</button></div>`;
+  }
+  return `<div class="dm-block-banner is-other">对方已拉黑你，无法继续发送私信。</div>`;
+}
+
+function bindMessageEvents(host) {
+  $('#dm-load-more')?.addEventListener('click', loadOlderMessages);
+  $('#dm-unblock-inline')?.addEventListener('click', toggleBlock);
+  host.querySelectorAll('.dm-recall-btn').forEach((b) => b.addEventListener('click', () => recallMessage(Number(b.dataset.id))));
+  host.querySelectorAll('.dm-report-btn').forEach((b) => b.addEventListener('click', () => {
+    openReportDialog('dm_message', Number(b.dataset.id), '私信消息');
+  }));
+}
+
+function renderMessages(options = {}) {
   const host = $('#dm-messages');
   if (!state.messages.length) {
     const other = state.activeUser || {};
     const otherName = escapeHtml(accountName(other) || '对方');
     const isSelfOrg = isOrgAccount(other);
-    host.innerHTML = `<div class="dm-msg-empty">
+    host.innerHTML = `${blockBannerHtml()}<div class="dm-msg-empty">
       <span class="dm-msg-empty-ico" aria-hidden="true">${icon('chat', 22)}</span>
       <b>还没有消息</b>
       <span>在下方输入内容，向 ${otherName} 打个招呼吧${isSelfOrg ? '；消息会进入组织收件箱' : ''}。</span>
     </div>`;
+    bindMessageEvents(host);
     host.scrollTop = 0;
     return;
   }
 
+  const prevHeight = host.scrollHeight;
+  const prevTop = host.scrollTop;
   const myKey = identityKey();
   let lastDay = '';
   const html = [];
+
+  if (state.hasMoreOlder) {
+    html.push('<button type="button" class="dm-load-more" id="dm-load-more">加载更早消息</button>');
+  }
+  const banner = blockBannerHtml();
+  if (banner) html.push(banner);
+
   state.messages.forEach((m, i) => {
     const mine = senderKeyOf(m) === myKey;
     const prev = state.messages[i - 1];
@@ -847,6 +904,7 @@ function renderMessages() {
       ? identityAccount()
       : (state.activeUser || { type: m.senderType === 'org' ? 'org' : 'user', id: m.senderId, name: m.senderRef });
     const rawTime = String(m.createdAt || '');
+    const status = m.status || 'visible';
 
     const day = dayLabel(m.createdAt);
     if (day && day !== lastDay) {
@@ -854,23 +912,70 @@ function renderMessages() {
       lastDay = day;
     }
 
+    let bubbleHtml = '';
+    if (status === 'recalled') {
+      bubbleHtml = '<div class="dm-msg-bubble dm-msg-system">消息已撤回</div>';
+    } else if (status === 'hidden') {
+      bubbleHtml = '<div class="dm-msg-bubble dm-msg-system">该消息因违规已被隐藏</div>';
+    } else if (m.msgType === 'image' && m.imageUrl) {
+      bubbleHtml = `<div class="dm-msg-bubble dm-msg-image"><a href="${escapeHtml(m.imageUrl)}" target="_blank" rel="noopener"><img src="${escapeHtml(m.imageUrl)}" alt="图片消息" loading="lazy" decoding="async"></a></div>`;
+    } else {
+      bubbleHtml = `<div class="dm-msg-bubble">${escapeHtml(m.content || '')}</div>`;
+    }
+
+    const metaBits = [];
+    if (showTime) {
+      metaBits.push(`<time class="dm-msg-time" datetime="${escapeHtml(rawTime.replace(' ', 'T'))}">${escapeHtml(timeAgo(m.createdAt))}</time>`);
+    }
+    if (status === 'visible') {
+      if (mine && m.recallable) {
+        metaBits.push(`<button type="button" class="dm-msg-act dm-recall-btn" data-id="${m.id}">撤回</button>`);
+      }
+      if (!mine) {
+        metaBits.push(`<button type="button" class="dm-msg-act dm-report-btn" data-id="${m.id}">举报</button>`);
+      }
+    }
+
     html.push(`<div class="dm-msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''}">
       <span class="dm-msg-avatar">${showAvatar ? accountAvatarLink(avatarAcc, { asSpan: true }) : ''}</span>
       <div class="dm-msg-body">
-        <div class="dm-msg-bubble">${escapeHtml(m.content || '')}</div>
-        ${showTime ? `<time class="dm-msg-time" datetime="${escapeHtml(rawTime.replace(' ', 'T'))}">${escapeHtml(timeAgo(m.createdAt))}</time>` : ''}
+        ${bubbleHtml}
+        ${metaBits.length ? `<div class="dm-msg-meta">${metaBits.join('')}</div>` : ''}
       </div>
     </div>`);
   });
   host.innerHTML = html.join('');
-  // 滚到底部
-  host.scrollTop = host.scrollHeight;
+  bindMessageEvents(host);
+  if (options.keepScroll) host.scrollTop = prevTop + (host.scrollHeight - prevHeight);
+  else host.scrollTop = host.scrollHeight;
 }
 
-/* ============= 发送 ============= */
+/* ============= 发送 / 撤回 / 拉黑 / 图片 ============= */
+
+function syncComposerState() {
+  if (!state.active) return;
+  const input = $('#dm-input');
+  const btn = $('#dm-send');
+  const imgBtn = $('#dm-img-btn');
+  if (!input || !btn) return;
+  const canSend = !state.blocked && !state.blockedByOther;
+  input.disabled = !canSend;
+  btn.disabled = !canSend || state.uploadingImage;
+  if (imgBtn) {
+    imgBtn.disabled = !canSend || state.uploadingImage;
+    imgBtn.classList.toggle('is-loading', state.uploadingImage);
+  }
+  input.placeholder = canSend
+    ? '输入消息…'
+    : (state.blocked ? '你已拉黑对方，取消拉黑后才能继续发送消息' : '对方已拉黑你，无法发送消息');
+}
 
 async function sendMessage() {
   if (!state.active) return;
+  if (state.blocked || state.blockedByOther) {
+    toast(state.blocked ? '你已拉黑对方，请先取消拉黑' : '对方已拉黑你，无法发送消息', 'error');
+    return;
+  }
   const ta = $('#dm-input');
   const text = ta.value.trim();
   if (!text) return;
@@ -883,16 +988,169 @@ async function sendMessage() {
     await post('/api/dm/send', withAsBody({ receiver: state.active, content: ta.value }));
     ta.value = '';
     updateCount();
-    // 立即刷新历史（带上新消息）
-    const d = await get(withAs('/api/dm/history?with=' + encodeURIComponent(state.active)));
-    state.messages = d.messages || [];
-    renderMessages();
+    await reloadLatestMessages();
     loadConversations();
   } catch (e) {
     toast(e.message || '发送失败', 'error');
   } finally {
-    btn.disabled = false;
+    syncComposerState();
     ta.focus();
+  }
+}
+
+async function uploadDmImage(file) {
+  const sign = await post('/api/upload/sign', { filename: file.name, size: file.size, scope: 'image' });
+  if (sign.driver !== 's3' || !sign.uploadUrl) throw new Error('当前存储模式暂不支持私信图片');
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', sign.uploadUrl, true);
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300)
+      ? resolve()
+      : reject(new Error('图片上传失败（HTTP ' + xhr.status + '）'));
+    xhr.onerror = () => reject(new Error('无法连接对象存储，请检查网络或 CORS'));
+    xhr.send(file);
+  });
+  return sign.objectKey;
+}
+
+async function sendImageMessage(file) {
+  if (!state.active || !file) return;
+  if (state.blocked || state.blockedByOther) { toast('当前无法发送消息', 'error'); return; }
+  if (!/^image\/(png|jpeg|webp|gif|avif)$/i.test(file.type)) {
+    toast('仅支持 PNG / JPG / WebP / GIF / AVIF 图片', 'error');
+    return;
+  }
+  if (state.uploadingImage) return;
+  state.uploadingImage = true;
+  syncComposerState();
+  try {
+    const key = await uploadDmImage(file);
+    await post('/api/dm/send', withAsBody({ receiver: state.active, type: 'image', image: key }));
+    toast('图片已发送', 'success');
+    await reloadLatestMessages();
+    loadConversations();
+  } catch (e) {
+    toast(e.message || '图片发送失败', 'error');
+  } finally {
+    state.uploadingImage = false;
+    syncComposerState();
+    const input = $('#dm-img-input');
+    if (input) input.value = '';
+  }
+}
+
+async function recallMessage(id) {
+  if (!id) return;
+  try {
+    await post('/api/dm/recall', withAsBody({ id }));
+    const m = state.messages.find((x) => Number(x.id) === Number(id));
+    if (m) {
+      m.status = 'recalled';
+      m.content = '';
+      m.imageUrl = '';
+      m.recallable = false;
+    }
+    renderMessages();
+    loadConversations();
+    toast('消息已撤回', 'success');
+  } catch (e) {
+    toast(e.message || '撤回失败', 'error');
+  }
+}
+
+async function toggleBlock() {
+  if (!state.active) return;
+  const otherName = accountName(state.activeUser) || '对方';
+  if (state.blocked) {
+    try {
+      await post('/api/dm/unblock', withAsBody({ with: state.active }));
+      state.blocked = false;
+      toast('已取消拉黑', 'success');
+      renderChatHead();
+      renderMessages();
+      syncComposerState();
+      loadConversations();
+    } catch (e) { toast(e.message || '操作失败', 'error'); }
+    return;
+  }
+  const ok = await confirmDialog({
+    title: `拉黑 ${otherName}`,
+    message: '拉黑后对方将无法再给你发送私信，你可以随时取消拉黑。',
+    confirmText: '确认拉黑',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await post('/api/dm/block', withAsBody({ with: state.active }));
+    state.blocked = true;
+    toast('已拉黑对方', 'success');
+    renderChatHead();
+    renderMessages();
+    syncComposerState();
+    loadConversations();
+  } catch (e) { toast(e.message || '操作失败', 'error'); }
+}
+
+async function fetchLatestMessages() {
+  const d = await get(withAs('/api/dm/history?with=' + encodeURIComponent(state.active)));
+  return {
+    list: d.messages || [],
+    hasMore: !!d.hasMore,
+    blocked: !!d.blocked,
+    blockedByOther: !!d.blockedByOther,
+  };
+}
+
+/** 合并最新一页与已加载的更早消息：保留早于最新页首条的历史，其余以最新数据为准 */
+function mergeLatest(existing, latest) {
+  if (!latest.length) return [];
+  const minLatest = Number(latest[0].id || 0);
+  const older = existing.filter((m) => Number(m.id || 0) < minLatest);
+  const map = new Map();
+  older.forEach((m) => map.set(m.id, m));
+  latest.forEach((m) => map.set(m.id, m));
+  return Array.from(map.values()).sort((a, b) => Number(a.id) - Number(b.id));
+}
+
+async function reloadLatestMessages() {
+  if (!state.active) return;
+  const activeAtRequest = state.active;
+  const info = await fetchLatestMessages();
+  if (state.active !== activeAtRequest) return;
+  const oldBlocked = state.blocked;
+  const oldBlockedByOther = state.blockedByOther;
+  state.messages = mergeLatest(state.messages, info.list);
+  if (!info.list.length) state.hasMoreOlder = false;
+  state.blocked = info.blocked;
+  state.blockedByOther = info.blockedByOther;
+  if (oldBlocked !== state.blocked || oldBlockedByOther !== state.blockedByOther) {
+    renderChatHead();
+    syncComposerState();
+  }
+  renderMessages();
+}
+
+async function loadOlderMessages() {
+  if (!state.active || state.loadingOlder || !state.messages.length) return;
+  const firstId = Number(state.messages[0].id || 0);
+  if (!firstId) return;
+  const activeAtRequest = state.active;
+  state.loadingOlder = true;
+  const btn = $('#dm-load-more');
+  if (btn) { btn.disabled = true; btn.textContent = '加载中…'; }
+  try {
+    const d = await get(withAs('/api/dm/history?with=' + encodeURIComponent(state.active) + '&before=' + firstId));
+    if (state.active !== activeAtRequest) return;
+    const older = (d.messages || []).filter((m) => !state.messages.some((x) => Number(x.id) === Number(m.id)));
+    state.messages = older.concat(state.messages);
+    state.hasMoreOlder = !!d.hasMore;
+    state.loadingOlder = false;
+    renderMessages({ keepScroll: true });
+    syncComposerState();
+  } catch (e) {
+    state.loadingOlder = false;
+    toast(e.message || '加载失败', 'error');
+    if (btn) { btn.disabled = false; btn.textContent = '加载更早消息'; }
   }
 }
 
@@ -902,18 +1160,40 @@ function startPolling() {
   stopPolling();
   state.pollTimer = setInterval(async () => {
     if (!state.active) return;
+    const activeAtRequest = state.active;
     try {
-      // 刷新历史（有新消息就追加）
-      const d = await get(withAs('/api/dm/history?with=' + encodeURIComponent(state.active)));
-      const newList = d.messages || [];
-      if (newList.length !== state.messages.length ||
-          (newList.length && newList[newList.length - 1].id !== state.messages[state.messages.length - 1].id)) {
-        state.messages = newList;
-        renderMessages();
-        // 把对方发的标为已读
-        post('/api/dm/read', withAsBody({ with: state.active })).catch(() => {});
+      const info = await fetchLatestMessages();
+      if (state.active !== activeAtRequest) return;
+      const oldBlocked = state.blocked;
+      const oldBlockedByOther = state.blockedByOther;
+      const merged = mergeLatest(state.messages, info.list);
+      let changed = merged.length !== state.messages.length;
+      if (!changed) {
+        for (let i = 0; i < merged.length; i++) {
+          const a = merged[i];
+          const b = state.messages[i];
+          if (!b || a.id !== b.id || (a.status || 'visible') !== (b.status || 'visible') ||
+              (a.content || '') !== (b.content || '') || (a.imageUrl || '') !== (b.imageUrl || '')) {
+            changed = true;
+            break;
+          }
+        }
       }
-      // 刷新会话列表（未读数）
+      const blockChanged = oldBlocked !== info.blocked || oldBlockedByOther !== info.blockedByOther;
+      if (changed || blockChanged) {
+        state.messages = merged;
+        if (!info.list.length) state.hasMoreOlder = false;
+        state.blocked = info.blocked;
+        state.blockedByOther = info.blockedByOther;
+        if (blockChanged) {
+          renderChatHead();
+          syncComposerState();
+        }
+        renderMessages();
+        if (info.list.length) {
+          post('/api/dm/read', withAsBody({ with: state.active })).catch(() => {});
+        }
+      }
       loadConversations();
       refreshNavUnread();
     } catch (e) { /* 静默 */ }
@@ -951,6 +1231,11 @@ $('#dm-input').addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sendMessage(); }
 });
 $('#dm-send').addEventListener('click', sendMessage);
+$('#dm-img-btn')?.addEventListener('click', () => $('#dm-img-input')?.click());
+$('#dm-img-input')?.addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) sendImageMessage(f);
+});
 
 const identitySelect = $('#dm-identity-select');
 identitySelect?.addEventListener('change', () => {

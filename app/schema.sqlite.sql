@@ -385,6 +385,7 @@ CREATE TABLE IF NOT EXISTS reports (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   target_type   TEXT NOT NULL,
   target_id     INTEGER NOT NULL,
+  target_ref    TEXT,
   reporter_id   INTEGER NOT NULL,
   reason        TEXT NOT NULL,
   detail        TEXT,

@@ -438,6 +438,7 @@ CREATE TABLE IF NOT EXISTS reports (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
   target_type   VARCHAR(20) NOT NULL,
   target_id     INT UNSIGNED NOT NULL,
+  target_ref    VARCHAR(120) DEFAULT NULL,
   reporter_id   INT UNSIGNED NOT NULL,
   reason        VARCHAR(40) NOT NULL,
   detail        VARCHAR(500) DEFAULT NULL,

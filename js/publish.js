@@ -1,7 +1,7 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml } from './api.js?v=addf2efb';
-import { initLayout, isStaff, icon } from './ui.js?v=addf2efb';
-import { attachMention } from './mention.js?v=addf2efb';
-import { sha256File } from './sha256.js?v=addf2efb';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml } from './api.js?v=6d46746b';
+import { initLayout, isStaff, icon } from './ui.js?v=6d46746b';
+import { attachMention } from './mention.js?v=6d46746b';
+import { sha256File } from './sha256.js?v=6d46746b';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');

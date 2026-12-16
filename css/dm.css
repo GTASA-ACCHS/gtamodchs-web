@@ -960,6 +960,123 @@
 .dm-send-btn:active:not(:disabled) { transform: translateY(0) scale(0.98); }
 .dm-send-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
+/* ---------- F 批：消息操作 / 图片 / 拉黑 / 加载更早 ---------- */
+.dm-head-tools { display: flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
+.dm-head-tools .dm-head-link { margin-left: 0; }
+.dm-head-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--dm-line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--dm-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.dm-head-act:hover { color: var(--text); border-color: var(--dm-line-strong); background: var(--dm-accent-soft); }
+.dm-head-act.is-danger { color: var(--text-red, #ef4444); border-color: color-mix(in srgb, var(--text-red, #ef4444) 35%, var(--dm-line)); }
+.dm-head-act svg { flex: none; }
+
+.dm-load-more {
+  align-self: center;
+  margin: 4px auto 2px;
+  padding: 6px 14px;
+  border: 1px solid var(--dm-line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--dm-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.dm-load-more:hover:not(:disabled) { color: var(--brand); border-color: color-mix(in srgb, var(--brand) 35%, var(--dm-line)); background: var(--dm-accent-soft); }
+.dm-load-more:disabled { opacity: 0.65; cursor: default; }
+
+.dm-block-banner {
+  align-self: stretch;
+  margin: 2px 0 6px;
+  padding: 8px 12px;
+  border: 1px dashed var(--dm-line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--dm-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+.dm-block-banner.is-other { border-style: solid; }
+.dm-block-banner button {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.dm-msg-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dm-msg.mine .dm-msg-meta { justify-content: flex-end; }
+.dm-msg-act {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--dm-muted);
+  opacity: 0.78;
+  transition: color 0.15s ease, opacity 0.15s ease;
+}
+.dm-msg-act:hover { color: var(--brand); opacity: 1; }
+
+.dm-msg-bubble.dm-msg-system {
+  background: var(--surface-2) !important;
+  border-color: var(--dm-line) !important;
+  color: var(--dm-muted) !important;
+  font-style: italic;
+  font-size: 12.5px;
+}
+.dm-msg-bubble.dm-msg-image { padding: 3px; line-height: 0; background: var(--surface); }
+.dm-msg.mine .dm-msg-bubble.dm-msg-image { background: var(--dm-accent); }
+.dm-msg-bubble.dm-msg-image a { display: block; line-height: 0; }
+.dm-msg-bubble.dm-msg-image img {
+  display: block;
+  max-width: min(240px, 100%);
+  max-height: 280px;
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.dm-img-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--dm-line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--dm-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.dm-img-btn:hover:not(:disabled) { color: var(--brand); border-color: color-mix(in srgb, var(--brand) 35%, var(--dm-line)); background: var(--dm-accent-soft); }
+.dm-img-btn:disabled { opacity: 0.55; cursor: default; }
+.dm-img-btn.is-loading { opacity: 0.6; pointer-events: none; }
+
+#dm-input:disabled { opacity: 0.68; cursor: not-allowed; }
+.dm-send-btn:disabled { opacity: 0.55; cursor: default; }
+
 /* ============================================================
    响应式
    ============================================================ */
@@ -971,6 +1088,8 @@
 
 /* 手机：上下堆叠，会话列表内部滚动，聊天区定高独立滚动 */
 @media (max-width: 760px) {
+  .dm-head-act span { display: none; }
+  .dm-head-act { padding: 6px 7px; }
   .dm-container { padding-left: 16px; padding-right: 16px; }
   .dm-shell {
     grid-template-columns: minmax(0, 1fr);

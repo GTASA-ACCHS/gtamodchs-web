@@ -1015,6 +1015,12 @@
   color: var(--text-3);
 }
 .report-note { width: 100%; font-size: 12px; color: var(--text-2); }
+.report-context { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 5px; }
+.report-context-title { font-size: 11.5px; color: var(--text-3); font-weight: 600; }
+.report-context-msg { display: flex; gap: 6px; align-items: baseline; font-size: 12px; line-height: 1.6; color: var(--text-2); }
+.report-context-msg .who { flex: none; color: var(--text-3); }
+.report-context-msg .txt { min-width: 0; overflow-wrap: anywhere; }
+.report-context-msg time { flex: none; margin-left: auto; font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
 .report-actions-pick { display: flex; flex-direction: column; gap: 8px; }
 .report-action-opt {
   display: flex;
