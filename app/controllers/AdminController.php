@@ -327,12 +327,14 @@ class AdminController
             DB::exec('DELETE FROM downloads WHERE resource_id = ?', [(int) $r['id']]);
             DB::exec('DELETE FROM favorites WHERE resource_id = ?', [(int) $r['id']]);
             DB::exec("DELETE FROM likes WHERE target_type = 'resource' AND target_id = ?", [(int) $r['id']]);
+            ViewStats::purge('resource', (int) $r['id']);
         }
 
         $topicIds = DB::all('SELECT id FROM topics WHERE user_id = ?', [$id]);
         foreach ($topicIds as $t) {
             DB::exec('DELETE FROM replies WHERE topic_id = ?', [(int) $t['id']]);
             DB::exec("DELETE FROM likes WHERE target_type = 'topic' AND target_id = ?", [(int) $t['id']]);
+            ViewStats::purge('topic', (int) $t['id']);
         }
 
         DB::exec('DELETE FROM resources WHERE user_id = ?', [$id]);
@@ -1379,6 +1381,7 @@ class AdminController
             if (!empty($r['file_path'])) {
                 Storage::deleteByPath($r['file_path']);
             }
+            ViewStats::purge('resource', $id);
             DB::exec('DELETE FROM resources WHERE id = ?', [$id]);
             return;
         }

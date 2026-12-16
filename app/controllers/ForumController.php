@@ -185,8 +185,11 @@ class ForumController
         }
         $t['tags'] = topic_tags_read($id);
 
-        DB::exec('UPDATE topics SET views = views + 1 WHERE id = ?', [$id]);
-        $t['views'] = (int) $t['views'] + 1;
+        // 同一访客当天只计一次，作者本人浏览不计
+        if (ViewStats::hit('topic', $id, (int) $t['user_id'])) {
+            DB::exec('UPDATE topics SET views = views + 1 WHERE id = ?', [$id]);
+            $t['views'] = (int) $t['views'] + 1;
+        }
 
         $rows = DB::all(
             "SELECT r.*, u.username, u.avatar, u.role, u.points

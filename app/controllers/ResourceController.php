@@ -260,8 +260,11 @@ class ResourceController
             $r['downloaded'] = (bool) DB::val('SELECT 1 FROM downloads WHERE user_id = ? AND resource_id = ?', [$uid, $id]);
         }
 
-        DB::exec('UPDATE resources SET view_count = view_count + 1 WHERE id = ?', [$id]);
-        $r['view_count'] = (int) $r['view_count'] + 1;
+        // 同一访客当天只计一次，作者本人浏览不计
+        if (ViewStats::hit('resource', $id, (int) $r['user_id'])) {
+            DB::exec('UPDATE resources SET view_count = view_count + 1 WHERE id = ?', [$id]);
+            $r['view_count'] = (int) $r['view_count'] + 1;
+        }
 
         $comments = DB::all(
             "SELECT cm.*, u.username, u.avatar, u.role, u.points
@@ -695,6 +698,7 @@ class ResourceController
         DB::exec('DELETE FROM resource_comments WHERE resource_id = ?', [$id]);
         DB::exec('DELETE FROM downloads WHERE resource_id = ?', [$id]);
         DownloadStats::purge('resource', $id);
+        ViewStats::purge('resource', $id);
         DB::exec('DELETE FROM favorites WHERE resource_id = ?', [$id]);
         DB::exec("DELETE FROM likes WHERE target_type = 'resource' AND target_id = ?", [$id]);
         DB::exec('DELETE FROM resources WHERE id = ?', [$id]);
