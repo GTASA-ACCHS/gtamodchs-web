@@ -363,6 +363,35 @@ function assert_daily_quota(string $table, int $userId, int $limit, string $labe
     }
 }
 
+/**
+ * 规范化备用下载链接：每行一个 http(s) 链接，去重，最多 5 条。
+ * 非法链接抛 InvalidArgumentException，由调用方转成 fail()。
+ */
+function normalize_mirror_urls(string $raw): string
+{
+    $out = [];
+    foreach (preg_split('/\r\n|\r|\n/', $raw) ?: [] as $line) {
+        $u = trim($line);
+        if ($u === '') continue;
+        if (!preg_match('#^https?://#i', $u)) throw new InvalidArgumentException('备用下载链接需以 http(s):// 开头');
+        if (strlen($u) > 500) throw new InvalidArgumentException('备用下载链接过长（最多 500 字符）');
+        if (!in_array($u, $out, true)) $out[] = $u;
+    }
+    if (count($out) > 5) throw new InvalidArgumentException('备用下载链接最多 5 条');
+    return implode("\n", $out);
+}
+
+/** 把 mirror_urls 文本解析为链接数组（只保留 http(s)） */
+function parse_mirror_urls(?string $raw): array
+{
+    $out = [];
+    foreach (preg_split('/\r\n|\r|\n/', (string) $raw) ?: [] as $line) {
+        $u = trim($line);
+        if ($u !== '' && preg_match('#^https?://#i', $u)) $out[] = $u;
+    }
+    return $out;
+}
+
 /** 允许上传的扩展名（后台可配；配置为空或非法时用稳妥默认值） */
 function allowed_upload_ext(): array
 {

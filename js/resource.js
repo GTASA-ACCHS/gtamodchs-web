@@ -1,7 +1,7 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml } from './api.js?v=6c3752c1';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=6c3752c1';
-import { slideVerify } from './slide-verify.js?v=6c3752c1';
-import { attachMention } from './mention.js?v=6c3752c1';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml } from './api.js?v=e48dcbff';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName } from './ui.js?v=e48dcbff';
+import { slideVerify } from './slide-verify.js?v=e48dcbff';
+import { attachMention } from './mention.js?v=e48dcbff';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -65,6 +65,12 @@ function render(d) {
           <div class="md-body">${linkifyMentionsHtml(md(r.content || r.summary || '作者还没有填写详细说明。'))}</div>
         </div>
 
+        ${r.changelog ? `
+        <div class="card card-pad">
+          <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>更新日志</div>
+          <div class="md-body">${linkifyMentionsHtml(md(r.changelog))}</div>
+        </div>` : ''}
+
         <div class="card card-pad" id="comments-card">
           <div class="section-title" style="font-size:16px;margin-bottom:6px"><span class="bar"></span>评论与评分 <span class="text-3" style="font-size:13px;font-weight:400">(${r.commentCount})</span></div>
           <div id="comment-form-wrap"></div>
@@ -113,6 +119,16 @@ function render(d) {
             <button class="btn btn-soft" id="fav-btn" title="收藏" style="width:44px;padding:0">${icon('heart', 17)}</button>
             <button class="btn btn-soft" id="like-btn" title="点赞" style="width:44px;padding:0">${icon('star', 17)}</button>
           </div>
+          ${r.sha256 ? `
+          <div class="dl-sha">
+            <div class="dl-sha-head"><span>SHA-256 校验和</span><button type="button" class="dl-copy" id="sha-copy">复制</button></div>
+            <code class="dl-sha-code">${escapeHtml(r.sha256)}</code>
+          </div>` : ''}
+          ${(r.mirrorUrls && r.mirrorUrls.length) ? `
+          <div class="dl-mirrors">
+            <div class="dl-mirrors-title">备用下载链接</div>
+            ${r.mirrorUrls.map((u, i) => `<a class="dl-mirror" href="${escapeHtml(u)}" target="_blank" rel="noopener nofollow">↗ 备用链接 ${i + 1}<span>${escapeHtml(mirrorHost(u))}</span></a>`).join('')}
+          </div>` : ''}
           <div class="dl-note">
             ${icon('sparkle', 14)}
             <span>${free ? '本资源免费，登录后即可下载。' : `下载将扣除 ${r.points} 积分，其中 80% 归创作者所有。`}已下载过的不再重复扣分。</span>
@@ -166,6 +182,10 @@ function render(d) {
   observeReveal();
 }
 
+function mirrorHost(u) {
+  try { return new URL(u).hostname.replace(/^www\./i, ''); } catch (_) { return '外部链接'; }
+}
+
 function relCard(x) {
   return `
     <a class="res-row" href="resource.html?id=${x.id}">
@@ -180,6 +200,16 @@ function relCard(x) {
 /* ---------------- 下载 / 点赞 / 收藏 ---------------- */
 function bindActions(d) {
   const r = d.resource;
+
+  $('#sha-copy')?.addEventListener('click', async () => {
+    if (!r.sha256) return;
+    try {
+      await navigator.clipboard.writeText(r.sha256);
+      toast('SHA-256 已复制', 'success', 1500);
+    } catch (_) {
+      toast('复制失败，请手动选中复制', 'error');
+    }
+  });
 
   $('#dl-btn')?.addEventListener('click', async () => {
     if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
@@ -247,12 +277,15 @@ function bindActions(d) {
         { name: 'coverImage', label: '封面图地址（images/ 对象键或 http(s) 外链，留空清除）', value: r.coverImageKey || '' },
         { name: 'bannerImage', label: '顶部横幅地址（同上，留空清除）', value: r.bannerImageKey || '' },
         { name: 'points', label: '所需积分（0 为免费）', type: 'number', value: r.points },
+        { name: 'changelog', label: '更新日志（Markdown，留空不显示）', type: 'textarea', rows: 6, value: r.changelog || '' },
+        { name: 'mirrorUrls', label: '备用下载链接（每行一个 http(s) 链接，最多 5 条）', type: 'textarea', rows: 3, value: (r.mirrorUrls || []).join('\n') },
       ],
       onSubmit: async (v) => {
         if (v.title.length < 4) throw new Error('标题至少 4 个字');
         await patch('/api/resources/' + r.id, {
           title: v.title, summary: v.summary, content: v.content, points: Number(v.points) || 0,
           coverImage: v.coverImage || '', bannerImage: v.bannerImage || '',
+          changelog: v.changelog || '', mirrorUrls: v.mirrorUrls || '',
         });
         toast('已保存', 'success');
         const nd = await get('/api/resources/' + r.id);

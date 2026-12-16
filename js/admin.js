@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=6c3752c1';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=6c3752c1';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=e48dcbff';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=e48dcbff';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=6c3752c1')
+import('./mode-toggle.js?v=e48dcbff')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -534,6 +534,7 @@ function resourceSourceHTML(item) {
       <div class="res-file-info">
         <div class="res-file-name">${escapeHtml(item.fileName || '资源文件')}</div>
         <div class="text-3" style="font-size:11px">${meta}</div>
+        ${item.sha256 ? `<div class="res-sha">SHA-256：<code>${escapeHtml(item.sha256)}</code></div>` : ''}
         ${(ext === 'mp3' || ext === 'wav') ? `<audio src="${inl}" controls preload="metadata" style="width:100%;margin-top:8px"></audio>` : ''}
         <div class="row gap-8" style="margin-top:8px">
           <a class="btn btn-ghost btn-sm" href="${inl}" target="_blank" rel="noopener">${icon('eye', 13)} 查看</a>
@@ -621,6 +622,8 @@ function openResourceEditor(item, afterSave, cats) {
     { name: 'summary', label: '简介', default: item?.summary || '', placeholder: '至少 10 个字' },
     { name: 'content', label: '详细说明', type: 'textarea', default: item?.content || '' },
     ...(item ? [{ name: 'contentPreview', label: '详细说明预览', type: 'html', html: resourceContentPreviewHTML(item) }] : []),
+    { name: 'changelog', label: '更新日志（Markdown）', type: 'textarea', default: item?.changelog || '', placeholder: '每次更新改动说明，会显示在资源详情页' },
+    { name: 'mirrorUrls', label: '备用下载链接', type: 'textarea', default: item?.mirrorUrlsRaw || '', placeholder: '每行一个 http(s) 链接，最多 5 条' },
     { name: 'categoryId', label: '分类', type: 'select', options: catOpts, default: String(item?.categoryId || '') },
     { name: 'authorId', label: '发布人', type: 'user', selected: { id: item?.userId || me.id, username: item?.author?.username || me.username, orgId: item?.orgId || 0, orgName: item?.org?.name || '' }, hint: '可搜索用户名或已认证组织；选组织后再选该组织成员作为实际发布人' },
     { name: 'externalUrl', label: '外链地址', default: item?.externalUrl || '', placeholder: 'https://…（无文件时使用）' },
@@ -637,6 +640,7 @@ function openResourceEditor(item, afterSave, cats) {
         categoryId: Number(v.categoryId), points: Number(v.points) || 0,
         externalUrl: v.externalUrl, status: v.status, featured: v.featured === '1',
         orgId: Number(v.orgId) || 0,
+        changelog: v.changelog || '', mirrorUrls: v.mirrorUrls || '',
       };
       if (Number(v.authorId) > 0) body.authorId = Number(v.authorId);
       if (item) await patch(`/api/admin/resources/${item.id}`, body);

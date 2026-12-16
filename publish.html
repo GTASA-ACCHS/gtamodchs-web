@@ -8,10 +8,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>发布资源 — GTAmod中文组</title>
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=6c3752c1">
-<link rel="stylesheet" href="css/pages.css?v=6c3752c1">
-<link rel="stylesheet" href="css/handmade.css?v=6c3752c1">
-<link rel="stylesheet" href="css/mobile.css?v=6c3752c1">
+<link rel="stylesheet" href="css/base.css?v=e48dcbff">
+<link rel="stylesheet" href="css/pages.css?v=e48dcbff">
+<link rel="stylesheet" href="css/handmade.css?v=e48dcbff">
+<link rel="stylesheet" href="css/mobile.css?v=e48dcbff">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
 <body>
@@ -147,6 +147,19 @@
             </div>
           </div>
 
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="label">更新日志 <span class="text-3" style="font-weight:400;font-size:12px">（可选）</span></label>
+              <textarea class="textarea" name="changelog" rows="4" placeholder="v1.0：首次发布&#10;v1.1：修复…（支持 Markdown）"></textarea>
+              <div class="hint">会显示在资源详情页「更新日志」区块，方便用户了解每次改了什么</div>
+            </div>
+            <div class="field">
+              <label class="label">备用下载链接 <span class="text-3" style="font-weight:400;font-size:12px">（可选）</span></label>
+              <textarea class="textarea" name="mirrorUrls" rows="4" placeholder="每行一个 http(s):// 链接，最多 5 条"></textarea>
+              <div class="hint">网盘 / 镜像站备用地址，主文件失效时供用户下载</div>
+            </div>
+          </div>
+
           <div class="field">
             <label class="label">资源文件 <span class="req">*</span></label>
             <label class="dropzone" id="dropzone" for="file-input">
@@ -181,6 +194,6 @@
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/publish.js?v=6c3752c1"></script>
+<script type="module" src="js/publish.js?v=e48dcbff"></script>
 </body>
 </html>

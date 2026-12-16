@@ -578,6 +578,10 @@ class AdminController
                 'fileName' => $r['file_name'], 'fileSize' => (int) $r['file_size'],
                 'fileType' => (string) ($r['file_type'] ?? ''),
                 'hasFile' => !empty($r['file_path']), 'externalUrl' => $r['external_url'],
+                'sha256' => (string) ($r['file_sha256'] ?? ''),
+                'changelog' => (string) ($r['changelog'] ?? ''),
+                'mirrorUrlsRaw' => (string) ($r['mirror_urls'] ?? ''),
+                'mirrorUrls' => parse_mirror_urls($r['mirror_urls'] ?? ''),
                 'coverImage' => UploadController::imageUrl((string) ($r['cover_image'] ?? '')),
                 'bannerImage' => UploadController::imageUrl((string) ($r['banner_image'] ?? '')),
                 'downloads' => (int) $r['download_count'], 'views' => (int) $r['view_count'],
@@ -686,6 +690,12 @@ class AdminController
         $objectKey = s_inp('objectKey', 300);
         $status = s_inp('status', 20) ?: 'approved';
         $featured = b_inp('featured') ? 1 : 0;
+        $changelog = s_inp('changelog', 10000);
+        try {
+            $mirrorUrls = normalize_mirror_urls((string) ($_REQUEST['mirrorUrls'] ?? ''));
+        } catch (Throwable $e) {
+            fail($e->getMessage());
+        }
 
         if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
         if (mb_strlen($summary, 'UTF-8') < 10) fail('简介至少 10 个字');
@@ -710,6 +720,8 @@ class AdminController
             'org_id' => $orgId > 0 ? $orgId : null,
             'file_path' => $filePath, 'file_name' => $fileName,
             'external_url' => $externalUrl ?: null,
+            'changelog' => $changelog !== '' ? sensitive_filter($changelog) : null,
+            'mirror_urls' => $mirrorUrls !== '' ? $mirrorUrls : null,
             'version' => s_inp('version', 40), 'license' => s_inp('license', 60),
             'points' => $points, 'tags' => s_inp('tags', 200),
             'status' => $status, 'is_featured' => $featured,
@@ -823,6 +835,18 @@ class AdminController
             }
             foreach (['version' => 40, 'license' => 60, 'tags' => 200] as $f => $max) {
                 if (inp($f) !== null) $data[$f] = s_inp($f, $max);
+            }
+            if (inp('changelog') !== null) {
+                $ch = sensitive_filter(s_inp('changelog', 10000));
+                $data['changelog'] = $ch !== '' ? $ch : null;
+            }
+            if (inp('mirrorUrls') !== null) {
+                try {
+                    $mu = normalize_mirror_urls((string) inp('mirrorUrls'));
+                } catch (Throwable $e) {
+                    fail($e->getMessage());
+                }
+                $data['mirror_urls'] = $mu !== '' ? $mu : null;
             }
             if (inp('status') !== null) {
                 $s = s_inp('status', 20);

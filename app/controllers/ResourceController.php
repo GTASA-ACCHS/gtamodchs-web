@@ -77,6 +77,9 @@ class ResourceController
             'fileType'      => $r['file_type'],
             'hasFile'       => !empty($r['file_path']),
             'externalUrl'   => $r['external_url'],
+            'sha256'        => (string) ($r['file_sha256'] ?? ''),
+            'changelog'     => (string) ($r['changelog'] ?? ''),
+            'mirrorUrls'    => parse_mirror_urls($r['mirror_urls'] ?? ''),
             'downloadCount' => (int) $r['download_count'],
             'viewCount'     => (int) $r['view_count'],
             'likeCount'     => (int) $r['like_count'],
@@ -497,6 +500,16 @@ class ResourceController
         $externalUrl = s_inp('externalUrl', 500);
         $coverImage = self::normalizeImage(inp('coverImage'), '封面图');
         $bannerImage = self::normalizeImage(inp('bannerImage'), '横幅图');
+        $changelog = s_inp('changelog', 10000);
+        try {
+            $mirrorUrls = normalize_mirror_urls((string) ($_REQUEST['mirrorUrls'] ?? ''));
+        } catch (Throwable $e) {
+            fail($e->getMessage());
+        }
+        $fileSha256 = strtolower(trim((string) s_inp('fileSha256', 64)));
+        if ($fileSha256 !== '' && !preg_match('/^[a-f0-9]{64}$/', $fileSha256)) {
+            $fileSha256 = '';
+        }
 
         if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
         if (mb_strlen($summary, 'UTF-8') < 10) fail('简介至少 10 个字');
@@ -520,6 +533,7 @@ class ResourceController
         $title = sensitive_filter($title);
         $summary = sensitive_filter($summary);
         $content = sensitive_filter($content);
+        $changelog = $changelog !== '' ? sensitive_filter($changelog) : '';
 
         $filePath = null;
         $fileName = null;
@@ -566,6 +580,9 @@ class ResourceController
             if ($fileName === '') $fileName = 'resource' . ($ext !== '' ? '.' . $ext : '');
             $fileSize = (int) $f['size'];
             $fileType = $ext;
+            // 本地存储可直接由服务端计算 SHA-256，覆盖前端结果
+            $hash = @hash_file('sha256', $dest);
+            if (is_string($hash) && $hash !== '') $fileSha256 = $hash;
         }
 
         // 直传结果：文件已在对象存储里，这里只收对象键。
@@ -601,6 +618,9 @@ class ResourceController
             'file_name'     => $fileName,
             'file_size'     => $fileSize,
             'file_type'     => $fileType,
+            'file_sha256'   => $fileSha256 !== '' ? $fileSha256 : null,
+            'changelog'     => $changelog !== '' ? $changelog : null,
+            'mirror_urls'   => $mirrorUrls !== '' ? $mirrorUrls : null,
             'external_url'  => $externalUrl ?: null,
             'version'       => $version,
             'license'       => $license,
@@ -657,7 +677,7 @@ class ResourceController
 
         if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
 
-        DB::update('resources', [
+        $data = [
             'title'       => $title,
             'summary'     => $summary,
             'content'     => $content,
@@ -667,7 +687,21 @@ class ResourceController
             'category_id' => $categoryId,
             'tags'        => $tags,
             'updated_at'  => now_str(),
-        ], 'id = ?', [$id]);
+        ];
+        if (inp('changelog') !== null) {
+            $ch = sensitive_filter(s_inp('changelog', 10000));
+            $data['changelog'] = $ch !== '' ? $ch : null;
+        }
+        if (inp('mirrorUrls') !== null) {
+            try {
+                $mu = normalize_mirror_urls((string) inp('mirrorUrls'));
+            } catch (Throwable $e) {
+                fail($e->getMessage());
+            }
+            $data['mirror_urls'] = $mu !== '' ? $mu : null;
+        }
+
+        DB::update('resources', $data, 'id = ?', [$id]);
 
         json_out(['ok' => true]);
     }

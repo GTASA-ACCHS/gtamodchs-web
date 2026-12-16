@@ -1,6 +1,7 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml } from './api.js?v=6c3752c1';
-import { initLayout, isStaff, icon } from './ui.js?v=6c3752c1';
-import { attachMention } from './mention.js?v=6c3752c1';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml } from './api.js?v=e48dcbff';
+import { initLayout, isStaff, icon } from './ui.js?v=e48dcbff';
+import { attachMention } from './mention.js?v=e48dcbff';
+import { sha256File } from './sha256.js?v=e48dcbff';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');
@@ -129,6 +130,9 @@ $('#md-preview-btn').addEventListener('click', () => {
 const dropzone = $('#dropzone');
 const fileInput = $('#file-input');
 let selectedFile = null;
+let fileSha256 = '';
+let fileHashPromise = null;
+let fileHashSeq = 0;
 
 /* 存储模式：local = 随表单上传到本站；s3 = 浏览器直传对象存储 */
 let storageMode = { remote: false, ready: false, driver: 'local' };
@@ -188,6 +192,9 @@ function setFile(f) {
 
   if (f.size > limit) {
     selectedFile = null;
+    fileHashSeq++;
+    fileSha256 = '';
+    fileHashPromise = null;
     dropzone.classList.remove('has-file');
     dropzone.classList.add('over-limit');
     $('#dz-title').textContent = '文件太大，未被选中';
@@ -205,6 +212,9 @@ function setFile(f) {
     const ext = (String(f.name).split('.').pop() || '').toLowerCase();
     if (!allowedExt.includes(ext)) {
       selectedFile = null;
+      fileHashSeq++;
+      fileSha256 = '';
+      fileHashPromise = null;
       dropzone.classList.remove('has-file');
       $('#dz-title').textContent = '点击选择文件，或拖拽到此处';
       $('#dz-sub').textContent = `支持 ${allowedExt.join(' / ')}，点击选择或拖入`;
@@ -224,8 +234,26 @@ function setFile(f) {
   $('#dz-sub').textContent = `${fmtSize(f.size)} · 点击可更换`;
   if (status) {
     status.className = 'file-status ok';
-    status.innerHTML = `${icon('check', 13)} 已选择：${escapeHtml(f.name)} · ${fmtSize(f.size)} · 点击「发布资源」即可提交`;
+    status.innerHTML = `${icon('check', 13)} 已选择：${escapeHtml(f.name)} · ${fmtSize(f.size)} · 正在计算 SHA-256…`;
   }
+  // 异步计算 SHA-256（大文件分块，不阻塞页面）
+  const seq = ++fileHashSeq;
+  fileSha256 = '';
+  fileHashPromise = sha256File(f).then((hash) => {
+    if (seq !== fileHashSeq) return '';
+    fileSha256 = hash;
+    if (status) {
+      status.className = 'file-status ok';
+      status.innerHTML = `${icon('check', 13)} 已选择：${escapeHtml(f.name)} · ${fmtSize(f.size)} · SHA-256 ${hash.slice(0, 16)}…`;
+      status.title = 'SHA-256: ' + hash;
+    }
+    return hash;
+  }).catch(() => {
+    if (seq === fileHashSeq && status) {
+      status.innerHTML = `${icon('check', 13)} 已选择：${escapeHtml(f.name)} · ${fmtSize(f.size)} · 点击「发布资源」即可提交`;
+    }
+    return '';
+  });
   const tip = document.getElementById('storage-tip');
   if (tip && storageMode.remote && storageMode.ready) {
     tip.textContent = `文件将直接上传到对象存储，不经过本站 · 上限 ${limitMb}MB`;
@@ -330,6 +358,8 @@ $('#publish-form').addEventListener('submit', async (e) => {
   payload.append('externalUrl', externalUrl);
   payload.append('coverImage', fd.get('coverImage') || '');
   payload.append('bannerImage', fd.get('bannerImage') || '');
+  payload.append('changelog', fd.get('changelog') || '');
+  payload.append('mirrorUrls', fd.get('mirrorUrls') || '');
 
   const btn = $('#submit-btn');
   const useRemote = selectedFile && storageMode.remote && storageMode.ready;
@@ -338,6 +368,11 @@ $('#publish-form').addEventListener('submit', async (e) => {
   $('#upload-progress').classList.remove('hidden');
 
   try {
+    if (selectedFile) {
+      $('#upload-text').textContent = fileSha256 ? '文件校验和已就绪，准备上传…' : '正在计算文件校验和（SHA-256）…';
+      if (fileHashPromise) { try { await fileHashPromise; } catch (_) {} }
+      payload.append('fileSha256', fileSha256 || '');
+    }
     if (useRemote) {
       // 第一步：文件直传对象存储
       const obj = await uploadToStorage(selectedFile, (pct) => {

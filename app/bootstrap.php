@@ -105,6 +105,44 @@ function ensure_resource_images_columns(): void
 }
 
 /**
+ * 老库升级：资源可信度字段（SHA-256 校验和、更新日志、备用下载链接）
+ * 一次性迁移，写 settings.db.resource_meta_v1 标记；单列失败只记日志不阻断。
+ */
+function ensure_resource_meta_columns(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (Settings::get('db.resource_meta_v1', '') === '1') return;
+        $driver = DB::driver();
+        $defs = [
+            'file_sha256' => $driver === 'sqlite' ? 'TEXT' : 'VARCHAR(64) DEFAULT NULL',
+            'changelog'   => 'TEXT',
+            'mirror_urls' => 'TEXT',
+        ];
+        if ($driver === 'sqlite') {
+            $cols = [];
+            foreach (DB::all('PRAGMA table_info(resources)') as $c) $cols[] = $c['name'] ?? '';
+            foreach ($defs as $col => $type) {
+                if (!in_array($col, $cols, true)) {
+                    DB::conn()->exec("ALTER TABLE resources ADD COLUMN {$col} {$type}");
+                }
+            }
+        } else {
+            foreach ($defs as $col => $type) {
+                if (!DB::val("SHOW COLUMNS FROM resources LIKE '{$col}'")) {
+                    DB::conn()->exec("ALTER TABLE resources ADD COLUMN {$col} {$type}");
+                }
+            }
+        }
+        Settings::put('db.resource_meta_v1', '1');
+    } catch (Throwable $e) {
+        app_log('ensure_resource_meta_columns failed: ' . $e->getMessage());
+    }
+}
+
+/**
  * 老库升级：组织表与内容归属列（v2.0 组织账号）
  * 必须在任何内容查询之前执行 —— 首页/资源库/论坛都会 LEFT JOIN orgs，
  * 表不存在会直接 500（生产 debug 关闭时就是「服务器开小差了」）。

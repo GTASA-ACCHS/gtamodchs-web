@@ -1941,3 +1941,17 @@
 .res-probe-flags li.lv-warn { color:#d97706; }
 .res-probe-flags li.lv-info { color:var(--text-3); }
 .res-probe-clean { color:#16a34a; font-size:11.5px; }
+
+/* ===== 资源详情：SHA-256 / 备用下载链接 / 更新日志 ===== */
+.dl-sha { margin-top:12px; padding:9px 10px; border:1px solid var(--border); border-radius:10px; background:rgb(var(--white) / .03); }
+.dl-sha-head { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; color:var(--text-3); margin-bottom:5px; }
+.dl-copy { border:1px solid var(--border); background:transparent; color:var(--text-2); border-radius:6px; padding:1px 8px; font-size:11px; cursor:pointer; }
+.dl-copy:hover { border-color:var(--border-strong); color:var(--text); }
+.dl-sha-code { display:block; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11px; line-height:1.55; color:var(--text-2); word-break:break-all; user-select:all; }
+.dl-mirrors { margin-top:12px; display:flex; flex-direction:column; gap:6px; }
+.dl-mirrors-title { font-size:11.5px; color:var(--text-3); }
+.dl-mirror { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border:1px solid var(--border); border-radius:9px; font-size:12.5px; color:var(--text-2); text-decoration:none; transition:border-color .16s, background .16s; }
+.dl-mirror:hover { border-color:var(--border-strong); background:rgb(var(--white) / .04); color:var(--text); }
+.dl-mirror span { font-size:11px; color:var(--text-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:55%; }
+.res-sha { margin-top:6px; font-size:11px; color:var(--text-3); word-break:break-all; }
+.res-sha code { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color:var(--text-2); }
