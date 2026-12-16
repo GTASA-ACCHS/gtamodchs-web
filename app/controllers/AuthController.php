@@ -76,6 +76,13 @@ class AuthController
 
         $uid = (int) $u['id'];
         $unread = (int) DB::val('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0', [$uid]);
+        // 私信未读合并到总未读红点
+        try {
+            if (class_exists('DmController')) {
+                DmController::ensureSchema();
+                $unread += (int) DB::val('SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND is_read = 0', [$uid]);
+            }
+        } catch (Throwable $e) {}
         $checked = (bool) DB::val('SELECT 1 FROM checkins WHERE user_id = ? AND day = ?', [$uid, today_str()]);
         $favCount = (int) DB::val('SELECT COUNT(*) FROM favorites WHERE user_id = ?', [$uid]);
         $downloads = (int) DB::val('SELECT COUNT(*) FROM downloads WHERE user_id = ?', [$uid]);

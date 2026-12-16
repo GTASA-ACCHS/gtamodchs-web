@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>document.documentElement.setAttribute("data-pending","1")</script>
+<script>try{var m=localStorage.getItem("nebula.mode");if(m==="dark"||m==="light")document.documentElement.dataset.mode=m}catch(e){}</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>私信 — GTAmod中文组</title>
+<link rel="icon" href="favicon.php">
+<link rel="stylesheet" href="css/base.css?v=a54b745d">
+<link rel="stylesheet" href="css/pages.css?v=a54b745d">
+<link rel="stylesheet" href="css/handmade.css?v=a54b745d">
+<link rel="stylesheet" href="css/mobile.css?v=a54b745d">
+<link rel="stylesheet" href="css/dm.css?v=a54b745d">
+<link rel="stylesheet" href="theme-boot.php">
+</head>
+<body>
+<div id="site-nav"></div>
+<main class="page">
+  <div class="container dm-container">
+    <div class="page-head" style="gap:16px;flex-wrap:wrap">
+      <div>
+        <div class="crumbs"><a href="index.html">首页</a><span>/</span><span>私信</span></div>
+        <h1 class="page-title">私信</h1>
+      </div>
+      <div class="row gap-8 wrap">
+        <a class="btn btn-ghost btn-sm" href="messages.html">系统通知</a>
+      </div>
+    </div>
+
+    <div class="dm-shell">
+      <!-- 左侧会话列表 -->
+      <aside class="dm-conv-list" aria-label="会话列表">
+        <div class="dm-conv-head">
+          <input id="dm-new-input" class="input" type="search" placeholder="输入用户名发起新对话" style="width:100%;font-size:12.5px">
+        </div>
+        <div id="dm-conv-list">
+          <div class="skeleton" style="height:56px;margin:8px"></div>
+          <div class="skeleton" style="height:56px;margin:8px"></div>
+          <div class="skeleton" style="height:56px;margin:8px"></div>
+        </div>
+      </aside>
+
+      <!-- 右侧聊天区 -->
+      <section class="dm-chat card" id="dm-chat">
+        <div class="dm-chat-empty" id="dm-empty">
+          <div class="empty">
+            <div class="empty-ico">💬</div>
+            <div class="empty-title">选择一个对话开始聊天吧</div>
+            <div class="text-3" style="font-size:12.5px">在左侧搜索用户名发起新对话，或点击已有会话</div>
+          </div>
+        </div>
+        <div class="dm-chat-hidden" id="dm-chat-inner">
+          <div class="dm-chat-head" id="dm-chat-head">
+            <!-- 对方信息由 JS 填充 -->
+          </div>
+          <div class="dm-chat-messages" id="dm-messages"></div>
+          <div class="dm-chat-input">
+            <textarea id="dm-input" rows="2" placeholder="输入消息…（Ctrl/⌘+Enter 发送）" maxlength="500"></textarea>
+            <div class="dm-input-bar">
+              <span class="text-3" id="dm-count">0 / 500</span>
+              <button class="btn btn-primary btn-sm" id="dm-send">发送</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script type="module" src="js/dm.js?v=a54b745d"></script>
+</body>
+</html>

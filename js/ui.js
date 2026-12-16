@@ -1024,6 +1024,7 @@ function renderActions(me) {
           <a class="dropdown-item" href="user.html">${icon('user', 16)} 个人中心</a>
           <a class="dropdown-item" href="user.html#resources">${icon('layers', 16)} 我的投稿</a>
           <a class="dropdown-item" href="messages.html">${icon('bell', 16)} 消息中心</a>
+          <a class="dropdown-item" href="dm.html">${icon('chat', 16)} 私信</a>
           <a class="dropdown-item" href="publish.html">${icon('upload', 16)} 发布资源</a>
           <div class="dropdown-sep"></div>
           ${isStaff(me) ? `<a class="dropdown-item" href="admin.html">${icon('settings', 16)} 管理后台</a>` : ''}

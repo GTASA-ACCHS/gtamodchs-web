@@ -15,7 +15,7 @@ $__controllers = [
     'AdminController', 'SiteController', 'InstallController', 'ThemeController',
     'SettingsController', 'UploadController', 'DeployController', 'FileController',
     'AppearanceController', 'PageController', 'IconController', 'OrgController',
-    'BackgroundsController', 'VcsController',
+    'BackgroundsController', 'VcsController', 'DmController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -56,6 +56,7 @@ ensure_resource_images_columns();
 ensure_org_schema();
 ensure_background_schema();
 ensure_messages_schema();
+ensure_dm_schema();
 ensure_upload_ext_exe();
 
 /* ---------------- 维护模式 ----------------
@@ -132,6 +133,13 @@ Router::get('users/me/notifications', 'UserController::notifications');
 Router::post('users/me/notifications/read', 'UserController::readNotifications');
 Router::get('users/me/messages', 'UserController::messages');
 Router::post('users/me/messages/read', 'UserController::readMessages');
+
+/* ---------------- 私信 ---------------- */
+Router::post('dm/send', 'DmController::send');
+Router::get('dm/conversations', 'DmController::conversations');
+Router::get('dm/history', 'DmController::history');
+Router::post('dm/read', 'DmController::read');
+Router::get('dm/unread', 'DmController::unread');
 Router::get('users/me/points', 'UserController::points');
 Router::get('users/me/favorites', 'UserController::favorites');
 Router::get('users/me/resources', 'UserController::myResources');

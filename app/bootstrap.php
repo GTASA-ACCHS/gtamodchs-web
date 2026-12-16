@@ -190,6 +190,19 @@ function ensure_messages_schema(): void
     Messages::ensureSchema();
 }
 
+/** 老库升级：站内私信表 */
+function ensure_dm_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        DmController::ensureSchema();
+    } catch (Throwable $e) {
+        app_log('ensure_dm_schema failed: ' . $e->getMessage());
+    }
+}
+
 /**
  * 老库升级：上传白名单加入 exe
  * 只迁移一次（写 upload.ext_migrated_exe 标记），之后可在后台「允许的扩展名」自由增删。

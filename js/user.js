@@ -62,8 +62,10 @@ function renderShell() {
             <button class="btn btn-soft btn-sm" id="edit-profile">编辑资料</button>
             <a class="btn btn-primary btn-sm" href="publish.html">发布资源</a>
             <a class="btn btn-ghost btn-sm" href="messages.html">消息中心</a>
+            <a class="btn btn-ghost btn-sm" href="dm.html">私信</a>
             ${isStaff(p) ? '<a class="btn btn-ghost btn-sm" href="admin.html">管理后台</a>' : ''}
           ` : `
+            ${me ? `<a class="btn btn-soft btn-sm" href="dm.html?with=${encodeURIComponent(p.username)}">私信 TA</a>` : ''}
             <button class="btn ${p.isFollowing ? 'btn-soft' : 'btn-primary'} btn-sm" id="follow-btn"
                     data-following="${p.isFollowing ? '1' : '0'}" aria-pressed="${p.isFollowing ? 'true' : 'false'}">
               ${p.isFollowing ? '已关注' : '+ 关注'}

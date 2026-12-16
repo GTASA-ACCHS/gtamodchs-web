@@ -143,6 +143,7 @@ function seo_robots(): void
         '/forgot.html',
         '/reset.html',
         '/messages.html',
+        '/dm.html',
         '/publish.html',
         '/user.html',
         '/maintenance.html',
