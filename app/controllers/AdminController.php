@@ -576,7 +576,10 @@ class AdminController
                 'org' => empty($r['org_name']) ? null : ['name' => $r['org_name'], 'slug' => $r['org_slug']],
                 'status' => $r['status'], 'points' => (int) $r['points'],
                 'fileName' => $r['file_name'], 'fileSize' => (int) $r['file_size'],
+                'fileType' => (string) ($r['file_type'] ?? ''),
                 'hasFile' => !empty($r['file_path']), 'externalUrl' => $r['external_url'],
+                'coverImage' => UploadController::imageUrl((string) ($r['cover_image'] ?? '')),
+                'bannerImage' => UploadController::imageUrl((string) ($r['banner_image'] ?? '')),
                 'downloads' => (int) $r['download_count'], 'views' => (int) $r['view_count'],
                 'featured' => (bool) $r['is_featured'], 'rejectReason' => $r['reject_reason'],
                 'createdAt' => $r['created_at'],
@@ -585,6 +588,64 @@ class AdminController
             ];
         }
         json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    /**
+     * 后台查看/下载资源文件：供管理员/版主在内容管理（含待审核）里审核用户上传的文件。
+     * 跳过前台积分扣减与人机验证，不写下载记录/计数。
+     * ?inline=1 时在安全类型范围内内联预览，其余一律按附件下载。
+     */
+    public static function resourceFile(array $p): void
+    {
+        require_staff();
+        $id = (int) ($p['id'] ?? 0);
+        $r = DB::one('SELECT * FROM resources WHERE id = ?', [$id]);
+        if (!$r) fail('资源不存在', 404);
+        if (empty($r['file_path'])) fail('该资源没有上传文件', 404);
+
+        $ext = strtolower((string) ($r['file_type'] ?: safe_ext((string) $r['file_path'])));
+        // 仅安全类型允许内联预览，防 SVG/HTML 在本站域内执行脚本
+        $inlineSafe = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'pdf', 'txt', 'md', 'mp4', 'webm', 'mp3', 'wav'];
+        $inline = b_inp('inline') && in_array($ext, $inlineSafe, true);
+
+        $downloadName = Storage::sanitizeFilename((string) ($r['file_name'] ?? ''), 160);
+        if ($downloadName === '') {
+            $downloadName = Storage::sanitizeFilename(trim(str_replace(['/', '\\'], '_', (string) $r['title'])) . ($ext !== '' ? '.' . $ext : ''), 160);
+        }
+        if ($downloadName === '') $downloadName = 'resource' . ($ext !== '' ? '.' . $ext : '');
+
+        if (Storage::isRemote() && Storage::isRemoteKey((string) $r['file_path'])) {
+            $url = Storage::downloadUrl((string) $r['file_path'], 600, $inline ? '' : $downloadName);
+            header('Cache-Control: no-store');
+            header('Location: ' . $url, true, 302);
+            exit;
+        }
+
+        $abs = realpath(ROOT . '/uploads/' . $r['file_path']);
+        $base = realpath(ROOT . '/uploads');
+        if (!$abs || !$base || strpos($abs, $base) !== 0 || !is_file($abs)) fail('文件已丢失', 404);
+
+        if (function_exists('set_time_limit')) @set_time_limit(0);
+        while (ob_get_level() > 0) @ob_end_clean();
+
+        $mimeMap = [
+            'pdf' => 'application/pdf', 'zip' => 'application/zip', 'rar' => 'application/vnd.rar',
+            'txt' => 'text/plain; charset=utf-8', 'md' => 'text/markdown; charset=utf-8',
+            'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
+            'gif' => 'image/gif', 'webp' => 'image/webp', 'bmp' => 'image/bmp',
+            'svg' => 'image/svg+xml', 'mp4' => 'video/mp4', 'webm' => 'video/webm',
+            'mp3' => 'audio/mpeg', 'wav' => 'audio/wav',
+        ];
+        $disp = Storage::attachmentDisposition($downloadName);
+        if ($inline) $disp = (string) preg_replace('/^attachment/', 'inline', $disp);
+
+        header('Content-Type: ' . ($mimeMap[$ext] ?? 'application/octet-stream'));
+        header('Content-Length: ' . filesize($abs));
+        header('Content-Disposition: ' . $disp);
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        readfile($abs);
+        exit;
     }
 
     /** 后台直接创建资源（仅管理员）：外链或已有对象键，文件请走前台上传流程 */

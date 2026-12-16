@@ -1,6 +1,6 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs } from './api.js?v=09be0284';
-import { initLayout, isStaff, icon } from './ui.js?v=09be0284';
-import { attachMention } from './mention.js?v=09be0284';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs } from './api.js?v=588a1139';
+import { initLayout, isStaff, icon } from './ui.js?v=588a1139';
+import { attachMention } from './mention.js?v=588a1139';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');

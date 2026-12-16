@@ -1,5 +1,5 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, timeAgo, toast, levelOf, md } from './api.js?v=09be0284';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=09be0284';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml } from './api.js?v=588a1139';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=588a1139';
 
 const $ = (s) => document.querySelector(s);
 
@@ -10,7 +10,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=09be0284')
+import('./mode-toggle.js?v=588a1139')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -499,22 +499,92 @@ async function renderResources(host = main) {
   await load();
 }
 
+const ADMIN_IMG_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp'];
+
+function resourceFileExt(item) {
+  const t = String(item?.fileType || '').toLowerCase();
+  if (t) return t;
+  const name = String(item?.fileName || '');
+  const i = name.lastIndexOf('.');
+  return i >= 0 ? name.slice(i + 1).toLowerCase() : '';
+}
+
+/** 资源编辑弹窗：用户上传的文件预览/下载、外链、封面/横幅配图 */
+function resourceSourceHTML(item) {
+  if (!item) return '';
+  const parts = [];
+  if (item.hasFile) {
+    const ext = resourceFileExt(item);
+    const inlineUrl = apiUrl(`/api/admin/resources/${item.id}/file?inline=1`);
+    const dlUrl = apiUrl(`/api/admin/resources/${item.id}/file`);
+    const inl = escapeHtml(inlineUrl);
+    const meta = [item.fileName || '资源文件', item.fileSize ? fmtSize(item.fileSize) : '', ext ? ext.toUpperCase() : '']
+      .filter(Boolean).map(escapeHtml).join(' · ');
+    let preview = '';
+    if (ADMIN_IMG_EXT.includes(ext)) {
+      preview = `<a class="res-file-thumb" href="${inl}" target="_blank" rel="noopener"><img src="${inl}" alt="${escapeHtml(item.fileName || '资源文件')}" loading="lazy"></a>`;
+    } else if (ext === 'mp4' || ext === 'webm') {
+      preview = `<video class="res-file-video" src="${inl}" controls preload="metadata"></video>`;
+    }
+    parts.push(`<div class="res-file-card">
+      ${preview}
+      <div class="res-file-info">
+        <div class="res-file-name">${escapeHtml(item.fileName || '资源文件')}</div>
+        <div class="text-3" style="font-size:11px">${meta}</div>
+        ${(ext === 'mp3' || ext === 'wav') ? `<audio src="${inl}" controls preload="metadata" style="width:100%;margin-top:8px"></audio>` : ''}
+        <div class="row gap-8" style="margin-top:8px">
+          <a class="btn btn-ghost btn-sm" href="${inl}" target="_blank" rel="noopener">${icon('eye', 13)} 查看</a>
+          <a class="btn btn-primary btn-sm" href="${escapeHtml(dlUrl)}">${icon('download', 13)} 下载</a>
+        </div>
+      </div>
+    </div>`);
+  }
+  if (item.externalUrl) {
+    const u = String(item.externalUrl);
+    const safe = /^https?:\/\//i.test(u);
+    parts.push(`<div class="res-ext-link"><span class="text-3">外链：</span>${safe
+      ? `<a href="${escapeHtml(u)}" target="_blank" rel="noopener">${escapeHtml(u)}</a>`
+      : escapeHtml(u)}</div>`);
+  }
+  if (!item.hasFile && !item.externalUrl) {
+    parts.push('<div class="text-3" style="font-size:12px">该资源没有上传文件，也没有填写外链</div>');
+  }
+  if (item.coverImage || item.bannerImage) {
+    const img = (label, url) => url
+      ? `<div class="res-cover-thumb"><span class="text-3">${label}</span><a href="${escapeHtml(url)}" target="_blank" rel="noopener"><img src="${escapeHtml(url)}" alt="${label}" loading="lazy"></a></div>`
+      : '';
+    parts.push(`<div class="res-cover-row">${img('封面图', item.coverImage)}${img('横幅图', item.bannerImage)}</div>`);
+  }
+  return `<div class="res-source-box">${parts.join('')}</div>`;
+}
+
+/** 资源编辑弹窗：详细说明 Markdown 渲染预览（含正文图片） */
+function resourceContentPreviewHTML(item) {
+  if (!item || !String(item.content || '').trim()) {
+    return '<div class="text-3" style="font-size:12px">暂无详细说明</div>';
+  }
+  return `<div class="res-content-preview md-body">${sanitizeHtml(md(String(item.content)))}</div>`;
+}
+
 /** 资源新建 / 完整编辑弹窗（管理员） */
 function openResourceEditor(item, afterSave, cats) {
   const catOpts = cats.map((c) => `<option value="${c.id}" ${item && item.categoryId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+  const fields = [
+    ...(item ? [{ name: 'source', label: '用户上传的资源', type: 'html', html: resourceSourceHTML(item) }] : []),
+    { name: 'title', label: '标题', default: item?.title || '', placeholder: '至少 4 个字' },
+    { name: 'summary', label: '简介', default: item?.summary || '', placeholder: '至少 10 个字' },
+    { name: 'content', label: '详细说明', type: 'textarea', default: item?.content || '' },
+    ...(item ? [{ name: 'contentPreview', label: '详细说明预览', type: 'html', html: resourceContentPreviewHTML(item) }] : []),
+    { name: 'categoryId', label: '分类', type: 'select', options: catOpts, default: String(item?.categoryId || '') },
+    { name: 'authorId', label: '发布人', type: 'user', selected: { id: item?.userId || me.id, username: item?.author?.username || me.username, orgId: item?.orgId || 0, orgName: item?.org?.name || '' }, hint: '可搜索用户名或已认证组织；选组织后再选该组织成员作为实际发布人' },
+    { name: 'externalUrl', label: '外链地址', default: item?.externalUrl || '', placeholder: 'https://…（无文件时使用）' },
+    { name: 'points', label: '下载积分', type: 'number', default: String(item?.points || 0) },
+    { name: 'status', label: '状态', type: 'select', options: ['approved', 'pending', 'hidden'].map((s) => `<option value="${s}" ${item?.status === s ? 'selected' : ''}>${statusTag(s).replace(/<[^>]+>/g, '')}</option>`).join(''), default: item?.status || 'approved' },
+    { name: 'featured', label: '设为精选', type: 'checkbox', default: item?.featured ? '1' : '' },
+  ];
   openFormModal({
     title: item ? `编辑资源 #${item.id}` : '新建资源',
-    fields: [
-      { name: 'title', label: '标题', default: item?.title || '', placeholder: '至少 4 个字' },
-      { name: 'summary', label: '简介', default: item?.summary || '', placeholder: '至少 10 个字' },
-      { name: 'content', label: '详细说明', type: 'textarea', default: item?.content || '' },
-      { name: 'categoryId', label: '分类', type: 'select', options: catOpts, default: String(item?.categoryId || '') },
-      { name: 'authorId', label: '发布人', type: 'user', selected: { id: item?.userId || me.id, username: item?.author?.username || me.username, orgId: item?.orgId || 0, orgName: item?.org?.name || '' }, hint: '可搜索用户名或已认证组织；选组织后再选该组织成员作为实际发布人' },
-      { name: 'externalUrl', label: '外链地址', default: item?.externalUrl || '', placeholder: 'https://…（无文件时使用）' },
-      { name: 'points', label: '下载积分', type: 'number', default: String(item?.points || 0) },
-      { name: 'status', label: '状态', type: 'select', options: ['approved', 'pending', 'hidden'].map((s) => `<option value="${s}" ${item?.status === s ? 'selected' : ''}>${statusTag(s).replace(/<[^>]+>/g, '')}</option>`).join(''), default: item?.status || 'approved' },
-      { name: 'featured', label: '设为精选', type: 'checkbox', default: item?.featured ? '1' : '' },
-    ],
+    fields,
     onSubmit: async (v) => {
       const body = {
         title: v.title, summary: v.summary, content: v.content,
@@ -3113,7 +3183,9 @@ function fieldBox(f) {
   return `
     <div class="field">
       <label class="label">${escapeHtml(f.label)}</label>
-      ${f.type === 'rich'
+      ${f.type === 'html'
+        ? (f.html || '')
+        : f.type === 'rich'
         ? richTextField(f.name, f.default || '', f.placeholder || '')
         : f.type === 'icon'
           ? iconPickerField(f.name, f.default || '')
