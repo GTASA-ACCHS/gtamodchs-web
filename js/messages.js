@@ -1,5 +1,6 @@
-import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=eb580a7a';
-import { initLayout, pagination, icon, userAvatarLink, siteName, refreshNavUnread } from './ui.js?v=eb580a7a';
+import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=762fe8d6';
+import { initLayout, pagination, icon, userAvatarLink, siteName, refreshNavUnread } from './ui.js?v=762fe8d6';
+import { loadStickers, renderStickerText } from './stickers.js?v=762fe8d6';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -69,17 +70,39 @@ function dayLabel(value) {
 
 function rowHtml(n) {
   const withActor = !!n.actor && n.box !== 'system';
-  const who = withActor ? escapeHtml(n.actor.username) : escapeHtml(n.title);
+  const actorName = withActor ? String(n.actor.username || '') : '';
+  const who = withActor ? escapeHtml(actorName) : escapeHtml(n.title);
   const action = withActor ? escapeHtml(ACTION[n.box] || '') : '';
   const avatar = withActor
     ? userAvatarLink(n.actor, '', { asSpan: true })
     : `<span class="msg-avatar-ico ${escapeHtml(n.box)}">${icon(ROW_ICON[n.box] || 'bell', 18)}</span>`;
 
   // 有触发者时，title 当作"对象描述"放第二行；没有时用正文补上，不重复同一个词
-  const subtitle = withActor
-    ? n.title
-    : (n.content || n.title);
-  const quote = withActor && n.content && n.content !== n.title ? n.content : '';
+  let subtitle = withActor ? String(n.title || '') : String(n.content || n.title || '');
+  if (withActor && subtitle) {
+    // 兼容历史通知：标题里带了触发者用户名（如「xx 在内容里 @ 了你」），去掉重复的称呼
+    if (actorName && subtitle.startsWith(actorName)) {
+      subtitle = subtitle.slice(actorName.length).replace(/^\s+/, '');
+    }
+    // 与动作完全重复（如「关注了你」）就不再重复显示
+    if (subtitle === (ACTION[n.box] || '')) subtitle = '';
+  }
+
+  let quote = withActor && n.content && n.content !== n.title ? String(n.content) : '';
+  if (quote && actorName && quote.startsWith(actorName)) {
+    const rest = quote.slice(actorName.length).trim();
+    if (/^[：:]/.test(rest)) {
+      quote = rest.replace(/^[：:]\s*/, '');
+    } else if (/^(赞了你的回复|赞了你的帖子|赞了《)/.test(rest)) {
+      // 历史「xx 赞了你的回复：内容」提取冒号后的正文
+      const idx = rest.search(/[：:]/);
+      if (idx >= 0) quote = rest.slice(idx + 1).trim();
+    } else if (/^(回复了|评论了|在内容里)/.test(rest)) {
+      quote = rest;
+    }
+  }
+  // 正文里的 [sticker:xxx] 渲染成表情图片（renderStickerText 内部会先转义）
+  const quoteHtml = quote ? renderStickerText(quote) : '';
 
   return `<button type="button" class="msg-row ${n.read ? '' : 'unread'}" data-id="${n.id}">
       <span class="msg-avatar">${avatar}</span>
@@ -90,7 +113,7 @@ function rowHtml(n) {
           <span class="msg-time">${escapeHtml(timeAgo(n.createdAt))}</span>
         </span>
         ${subtitle ? `<span class="msg-subtitle">${escapeHtml(subtitle)}</span>` : ''}
-        ${quote ? `<span class="msg-quote">${escapeHtml(quote)}</span>` : ''}
+        ${quoteHtml ? `<span class="msg-quote">${quoteHtml}</span>` : ''}
       </span>
       ${n.read ? '' : '<span class="msg-unread-dot" aria-label="未读"></span>'}
     </button>`;
@@ -104,6 +127,7 @@ async function load() {
     });
     if (state.unreadOnly) q.set('unread', '1');
 
+    await loadStickers();
     const d = await get('/api/users/me/messages?' + q.toString());
     state.items = d.items || [];
     state.unread = d.unread || {};

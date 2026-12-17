@@ -644,7 +644,7 @@ class ResourceController
         }
 
         // @ 提及通知（正文里的 @用户名，最多提醒 8 人；作者本人自动跳过）
-        notify_mentions($content, $u, '/resource.html?id=' . $rid);
+        notify_mentions($content, $u, '/resource.html?id=' . $rid, [], '资源');
 
         json_out([
             'id'      => $rid,
@@ -769,7 +769,7 @@ class ResourceController
             $liked = true;
             if ((int) $r['user_id'] !== $uid) {
                 add_points((int) $r['user_id'], pts('like', 2), '资源被点赞');
-                notify((int) $r['user_id'], 'like', '你的资源收到了新点赞', $u['username'] . ' 赞了《' . $r['title'] . '》', '/resource.html?id=' . $id, $uid, true);
+                notify((int) $r['user_id'], 'like', '你的资源收到了新点赞', '《' . $r['title'] . '》', '/resource.html?id=' . $id, $uid, true);
             }
         }
         $count = (int) DB::val('SELECT like_count FROM resources WHERE id = ?', [$id]);
@@ -829,11 +829,12 @@ class ResourceController
             DB::exec('UPDATE resources SET rating_sum = rating_sum + ?, rating_count = rating_count + 1 WHERE id = ?', [$rating, $id]);
         }
         $summary = trim($content) !== '' ? mb_substr($content, 0, 40, 'UTF-8') : '[图片]';
+        $commentLink = '/resource.html?id=' . $id . '#comment-' . (int) $cid;
         if ((int) $r['user_id'] !== (int) $u['id']) {
-            notify((int) $r['user_id'], 'comment', '你的资源收到新评论', $u['username'] . '：' . $summary, '/resource.html?id=' . $id, (int) $u['id']);
+            notify((int) $r['user_id'], 'comment', '你的资源收到新评论', $u['username'] . '：' . $summary, $commentLink, (int) $u['id']);
         }
         // 评论区里 @ 到的人：显式 @ 必须进「@我的」通知，即使对方是资源作者也不跳过
-        notify_mentions($content, $u, '/resource.html?id=' . $id);
+        notify_mentions($content, $u, $commentLink, [], '资源评论');
 
         json_out([
             'id'        => $cid,

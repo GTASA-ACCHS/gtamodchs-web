@@ -1,7 +1,7 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=eb580a7a';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=eb580a7a';
-import { compressImage } from './image-compress.js?v=eb580a7a';
-import { getHistory, removeHistory, clearHistory } from './history.js?v=eb580a7a';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=762fe8d6';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=762fe8d6';
+import { compressImage } from './image-compress.js?v=762fe8d6';
+import { getHistory, removeHistory, clearHistory } from './history.js?v=762fe8d6';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');

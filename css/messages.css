@@ -191,6 +191,7 @@
   line-height: 1.6;
 }
 .msg-quote {
+  display: block;
   margin-top: 7px;
   padding: 8px 10px;
   border-left: 2px solid rgb(var(--brand) / .45);
@@ -201,6 +202,7 @@
   line-height: 1.7;
   word-break: break-word;
 }
+.msg-quote .sticker-inline { max-width: 42px; max-height: 42px; }
 .msg-unread-dot {
   position: absolute;
   top: 20px;

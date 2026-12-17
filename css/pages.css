@@ -586,6 +586,8 @@
 /* 评论 */
 .comment { display: flex; gap: 12px; padding: 16px 0; border-bottom: 1px solid rgb(var(--white) / .055); }
 .comment:last-child { border-bottom: none; }
+.comment.is-target { animation: commentFlash 2.6s ease-out; border-radius: 10px; }
+@keyframes commentFlash { 0% { background: rgb(var(--brand) / .18); } 100% { background: transparent; } }
 .comment-main { flex: 1; min-width: 0; }
 .comment-head { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
 .comment-name { font-weight: 600; }

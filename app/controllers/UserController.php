@@ -289,7 +289,7 @@ class UserController
                 'created_at'  => now_str(),
             ]);
             // 同一个人反复关注不该刷出一串消息
-            notify($tid, 'follow', $me['username'] . ' 关注了你', '点开看看 TA 的主页', '/user.html?u=' . urlencode($me['username']), $uid, true);
+            notify($tid, 'follow', '关注了你', '', '/user.html?u=' . urlencode($me['username']), $uid, true);
         } elseif (!$want && $exists) {
             DB::exec('DELETE FROM follows WHERE follower_id = ? AND followee_id = ?', [$uid, $tid]);
         }

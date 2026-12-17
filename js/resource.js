@@ -1,11 +1,11 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=eb580a7a';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=eb580a7a';
-import { slideVerify } from './slide-verify.js?v=eb580a7a';
-import { attachMention } from './mention.js?v=eb580a7a';
-import { openReportDialog } from './report.js?v=eb580a7a';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=eb580a7a';
-import { attachCommentImages } from './comment-images.js?v=eb580a7a';
-import { recordView } from './history.js?v=eb580a7a';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=762fe8d6';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=762fe8d6';
+import { slideVerify } from './slide-verify.js?v=762fe8d6';
+import { attachMention } from './mention.js?v=762fe8d6';
+import { openReportDialog } from './report.js?v=762fe8d6';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=762fe8d6';
+import { attachCommentImages } from './comment-images.js?v=762fe8d6';
+import { recordView } from './history.js?v=762fe8d6';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -368,7 +368,25 @@ function renderComments(list) {
     if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
     openReportDialog('resource_comment', Number(b.dataset.report), '资源评论');
   }));
+
+  // 评论渲染完成后，如果地址带 #comment-ID（来自通知链接）就滚动定位并高亮
+  setTimeout(jumpToCommentFromHash, 80);
 }
+
+function jumpToCommentFromHash() {
+  const m = /^#comment-(\d+)$/.exec(location.hash || '');
+  if (!m) return;
+  const el = document.getElementById('comment-' + m[1]);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.remove('is-target');
+  void el.offsetWidth;
+  el.classList.add('is-target');
+  clearTimeout(el._targetTimer);
+  el._targetTimer = setTimeout(() => el.classList.remove('is-target'), 2600);
+}
+
+window.addEventListener('hashchange', jumpToCommentFromHash);
 
 function bindCommentForm() {
   const host = $('#comment-form-wrap');

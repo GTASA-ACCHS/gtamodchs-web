@@ -163,8 +163,7 @@ function notify(int $userId, string $type, string $title, string $content = '', 
                 [$userId, $type, $actorId, mb_substr($link, 0, 255)]
             );
         }
-        // 通知正文是纯文本，表情包标记换成占位文字
-        $content = preg_replace('/\[sticker:[a-z0-9][a-z0-9_-]{0,39}\]/i', '[表情]', $content);
+        // 正文保留 [sticker:标识] 原标记，由消息中心前端渲染为表情图
         DB::insert('notifications', [
             'user_id'    => $userId,
             'actor_id'   => $actorId,
@@ -184,10 +183,11 @@ function notify(int $userId, string $type, string $title, string $content = '', 
  * 解析正文里的 @用户名 并逐个通知。
  * 用户名规则与注册一致（3–20 位字母数字下划线或中文），前面不能是同类字符，避免把邮箱当成提及。
  *
- * @param array $actor      触发者（含 id / username）
- * @param array $skipUserIds 已经通过别的方式收到通知的人，避免一件事通知两遍
+ * @param array  $actor       触发者（含 id / username）
+ * @param array  $skipUserIds 已经通过别的方式收到通知的人，避免一件事通知两遍
+ * @param string $context     场景名（帖子 / 回复 / 资源 / 资源评论），用于通知标题
  */
-function notify_mentions(string $text, array $actor, string $link, array $skipUserIds = []): void
+function notify_mentions(string $text, array $actor, string $link, array $skipUserIds = [], string $context = '内容'): void
 {
     if ($text === '') return;
     if (!preg_match_all('/(?<![a-zA-Z0-9_.])@([a-zA-Z0-9_\x{4e00}-\x{9fa5}]{3,20})/u', $text, $m)) return;
@@ -209,13 +209,13 @@ function notify_mentions(string $text, array $actor, string $link, array $skipUs
         return;
     }
 
-    $who = (string) ($actor['username'] ?? '有人');
     $brief = mb_substr(trim(preg_replace('/\s+/u', ' ', $text) ?? ''), 0, 60, 'UTF-8');
+    $scene = $context !== '' ? '在' . $context . '中 @ 了你' : '@ 了你';
 
     foreach ($rows as $r) {
         $uid = (int) $r['id'];
         if (in_array($uid, $skip, true)) continue;
-        notify($uid, 'mention', $who . ' 在内容里 @ 了你', $brief, $link, $actorId, true);
+        notify($uid, 'mention', $scene, $brief, $link, $actorId, true);
         // 亲自被 @ 的人要不要额外加积分，交给积分体系管；这里只负责把消息送到
     }
 }
