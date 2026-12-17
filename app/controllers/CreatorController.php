@@ -415,7 +415,7 @@ class CreatorController
     /* -------- 创作中心侧栏：我的资源 / 我的帖子 -------- */
 
     /** 当前用户的资源列表（用于创作中心「内容管理」Tab） */
-    public function mineResources(): void
+    public static function mineResources(array $p = []): void
     {
         $u = require_login();
         $uid = (int) $u['id'];
@@ -448,7 +448,7 @@ class CreatorController
     }
 
     /** 当前用户的帖子列表（用于创作中心「内容管理」Tab） */
-    public function mineTopics(): void
+    public static function mineTopics(array $p = []): void
     {
         $u = require_login();
         $uid = (int) $u['id'];
@@ -481,7 +481,7 @@ class CreatorController
     }
 
     /** 指定用户已发布作品（给 user.html 的「作品」Tab） */
-    public function userWorks(): void
+    public static function userWorks(array $p = []): void
     {
         $uid = (int) inp('user_id', 0);
         if ($uid <= 0) fail('缺少 user_id', 400);
