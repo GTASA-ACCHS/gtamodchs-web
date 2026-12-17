@@ -134,11 +134,20 @@ Router::delete('forum/replies/{id}', 'ForumController::destroyReply');
 /* ---------------- 创作中心 ---------------- */
 Router::get('creator/meta', 'CreatorController::meta');
 Router::get('creator/mine', 'CreatorController::mine');
+Router::get('creator/mine/resources', 'CreatorController::mineResources');
+Router::get('creator/mine/topics', 'CreatorController::mineTopics');
 Router::get('creator/works', 'CreatorController::index');
 Router::post('creator/works', 'CreatorController::create');
 Router::get('creator/works/{id}', 'CreatorController::show');
 Router::patch('creator/works/{id}', 'CreatorController::update');
 Router::delete('creator/works/{id}', 'CreatorController::destroy');
+Router::get('creator/user/works', 'CreatorController::userWorks');
+
+/* ---------------- 创作中心工作台 ---------------- */
+Router::get('creator/dashboard/overview', 'CreatorDashboardController::overview');
+Router::get('creator/dashboard/trend', 'CreatorDashboardController::trend');
+Router::get('creator/dashboard/recent-comments', 'CreatorDashboardController::recentComments');
+Router::get('creator/dashboard/level', 'CreatorDashboardController::level');
 
 /* ---------------- 举报 ---------------- */
 Router::post('reports', 'ReportController::create');

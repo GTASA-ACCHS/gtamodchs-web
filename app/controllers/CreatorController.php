@@ -411,4 +411,107 @@ class CreatorController
     {
         return mb_strlen((string) preg_replace('/\s+/u', '', $content), 'UTF-8');
     }
+
+    /* -------- 创作中心侧栏：我的资源 / 我的帖子 -------- */
+
+    /** 当前用户的资源列表（用于创作中心「内容管理」Tab） */
+    public function mineResources(): void
+    {
+        $u = require_login();
+        $uid = (int) $u['id'];
+        $page = max(1, (int) inp('page', 1));
+        $size = max(1, min(50, (int) inp('size', 20)));
+        $offset = ($page - 1) * $size;
+        $status = trim((string) inp('status', ''));
+
+        $where = ['user_id = ?'];
+        $params = [$uid];
+        if ($status !== '') {
+            $where[] = 'status = ?';
+            $params[] = $status;
+        }
+        $whereSql = implode(' AND ', $where);
+
+        $total = (int) DB::val("SELECT COUNT(*) FROM resources WHERE $whereSql", $params);
+        $rows = DB::all(
+            "SELECT id, title, status, view_count, like_count, download_count, comment_count, created_at, updated_at
+             FROM resources WHERE $whereSql ORDER BY updated_at DESC LIMIT $size OFFSET $offset",
+            $params
+        );
+
+        json_ok([
+            'total' => $total,
+            'page' => $page,
+            'size' => $size,
+            'list' => $rows,
+        ]);
+    }
+
+    /** 当前用户的帖子列表（用于创作中心「内容管理」Tab） */
+    public function mineTopics(): void
+    {
+        $u = require_login();
+        $uid = (int) $u['id'];
+        $page = max(1, (int) inp('page', 1));
+        $size = max(1, min(50, (int) inp('size', 20)));
+        $offset = ($page - 1) * $size;
+        $status = trim((string) inp('status', ''));
+
+        $where = ['user_id = ?'];
+        $params = [$uid];
+        if ($status !== '') {
+            $where[] = 'status = ?';
+            $params[] = $status;
+        }
+        $whereSql = implode(' AND ', $where);
+
+        $total = (int) DB::val("SELECT COUNT(*) FROM topics WHERE $whereSql", $params);
+        $rows = DB::all(
+            "SELECT id, title, status, views, like_count, reply_count, created_at, updated_at
+             FROM topics WHERE $whereSql ORDER BY updated_at DESC LIMIT $size OFFSET $offset",
+            $params
+        );
+
+        json_ok([
+            'total' => $total,
+            'page' => $page,
+            'size' => $size,
+            'list' => $rows,
+        ]);
+    }
+
+    /** 指定用户已发布作品（给 user.html 的「作品」Tab） */
+    public function userWorks(): void
+    {
+        $uid = (int) inp('user_id', 0);
+        if ($uid <= 0) fail('缺少 user_id', 400);
+        $page = max(1, (int) inp('page', 1));
+        $size = max(1, min(30, (int) inp('size', 12)));
+        $offset = ($page - 1) * $size;
+
+        $total = (int) DB::val(
+            DB::driver() === 'sqlite'
+                ? 'SELECT COUNT(*) FROM creator_works WHERE user_id = ? AND status = "published"'
+                : 'SELECT COUNT(*) FROM creator_works WHERE user_id = ? AND status = ?',
+            DB::driver() === 'sqlite' ? [$uid] : [$uid, 'published']
+        );
+
+        $rows = DB::all(
+            DB::driver() === 'sqlite'
+                ? "SELECT id, title, summary, category, tags, view_count, word_count, published_at, created_at
+                     FROM creator_works WHERE user_id = ? AND status = 'published'
+                     ORDER BY published_at DESC LIMIT $size OFFSET $offset"
+                : "SELECT id, title, summary, category, tags, view_count, word_count, published_at, created_at
+                     FROM creator_works WHERE user_id = ? AND status = 'published'
+                     ORDER BY published_at DESC LIMIT $size OFFSET $offset",
+            [$uid]
+        );
+
+        json_ok([
+            'total' => $total,
+            'page' => $page,
+            'size' => $size,
+            'list' => $rows,
+        ]);
+    }
 }

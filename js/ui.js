@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=7b03c85c';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=eaa94e04';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=7b03c85c').catch((e) => {
+    themeModPromise = import('./theme.js?v=eaa94e04').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -908,6 +908,7 @@ const LINKS = [
   ['resources', 'resources.html', '资源库'],
   ['orgs', 'orgs.html', '组织'],
   ['forum', 'forum.html', '论坛'],
+  ['creator', 'creator.html', '创作中心'],
   ['leaderboard', 'leaderboard.html', '排行榜'],
 ];
 
@@ -966,7 +967,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=7b03c85c')
+    import('./mode-toggle.js?v=eaa94e04')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 

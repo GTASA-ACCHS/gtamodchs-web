@@ -1,327 +1,405 @@
-import { get, patch, del, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, debounce } from './api.js?v=7b03c85c';
-import { initLayout, pagination, icon, avatarHtml, confirmDialog } from './ui.js?v=7b03c85c';
+import { get, patch, del, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=eaa94e04';
+import { initLayout, pagination } from './ui.js?v=eaa94e04';
 
-const $ = (s) => document.querySelector(s);
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const LEVEL_THRESHOLDS = [0, 100, 500, 2000, 5000, 15000];
+
+/* ========== 初始化 ========== */
 const me = await initLayout('creator');
-const DEFAULT_CATS = ['教程', '经验', '评测', '杂谈', '故事', '其他'];
 
-const state = {
-  tab: ['mine', 'all'].includes(qs('tab')) ? qs('tab') : (me ? 'mine' : 'all'),
-  status: 'all',
-  sort: 'latest',
-  category: '',
-  q: (qs('q') || '').trim(),
-  page: 1,
-  stats: null,
-  categories: DEFAULT_CATS,
-  seq: 0,
-};
-
-/* ---------- 初始化 ---------- */
-const newBtn = $('#new-work-btn');
-if (!me && newBtn) newBtn.href = 'login.html?next=' + encodeURIComponent('/creator-edit.html');
-if (newBtn) newBtn.classList.toggle('hidden', false);
-if (state.q) $('#creator-search').value = state.q;
-
-try {
-  const meta = await get('/api/creator/meta');
-  if (Array.isArray(meta?.categories) && meta.categories.length) state.categories = meta.categories;
-} catch (_) { /* 用默认分类兜底 */ }
-
-const catSel = $('#creator-category');
-catSel.innerHTML = '<option value="">全部分类</option>' + state.categories.map((c) =>
-  `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-const initCat = qs('category') || '';
-if (initCat && state.categories.includes(initCat)) {
-  state.category = initCat;
-  catSel.value = initCat;
+// 未登录：只显示广场 + 登录引导
+if (!me) {
+  showPane('guest');
+  initPlaza();
+  return;
 }
 
-syncControls();
-if (me) renderStats();
-load();
+// 侧栏：头像 / 用户名
+const avatarEl = $('#cd-avatar');
+avatarEl.src = me.avatar || '';
+avatarEl.onerror = () => avatarEl.style.visibility = 'hidden';
+$('#cd-username').textContent = me.username || '用户';
 
-/* ---------- 控件与筛选 ---------- */
-function syncControls() {
-  const mine = state.tab === 'mine';
-  document.querySelectorAll('#creator-tabs .tab').forEach((b) => {
-    const on = b.dataset.tab === state.tab;
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-selected', on ? 'true' : 'false');
+/* ========== 侧栏导航切换 ========== */
+let currentPane = qs('pane') || 'overview';
+if (!['overview', 'content', 'comments', 'level', 'plaza'].includes(currentPane)) currentPane = 'overview';
+
+$$('.cd-nav-item').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (currentPane === btn.dataset.key) return;
+    currentPane = btn.dataset.key;
+    showPane(currentPane);
   });
-  // 未登录时「我的创作」只显示登录引导，不需要筛选控件
-  document.querySelector('.creator-search').classList.toggle('hidden', mine && !me);
-  $('#creator-status-chips').classList.toggle('hidden', !mine || !me);
-  catSel.classList.toggle('hidden', mine);
-  $('#creator-sort').classList.toggle('hidden', mine);
-  $('#creator-search').placeholder = mine ? '搜索我的作品…' : '搜索作品标题、摘要或标签…';
-  document.querySelectorAll('#creator-status-chips .cw-chip').forEach((b) => {
-    b.classList.toggle('active', b.dataset.status === state.status);
-  });
-  document.querySelectorAll('#creator-sort .cw-chip').forEach((b) => {
-    b.classList.toggle('active', b.dataset.sort === state.sort);
-  });
-}
-
-document.querySelectorAll('#creator-tabs .tab').forEach((b) => b.addEventListener('click', () => {
-  if (state.tab === b.dataset.tab) return;
-  state.tab = b.dataset.tab;
-  state.page = 1;
-  syncControls();
-  load();
-}));
-
-document.querySelectorAll('#creator-status-chips .cw-chip').forEach((b) => b.addEventListener('click', () => {
-  if (state.status === b.dataset.status) return;
-  state.status = b.dataset.status;
-  state.page = 1;
-  syncControls();
-  load();
-}));
-
-document.querySelectorAll('#creator-sort .cw-chip').forEach((b) => b.addEventListener('click', () => {
-  if (state.sort === b.dataset.sort) return;
-  state.sort = b.dataset.sort;
-  state.page = 1;
-  syncControls();
-  load();
-}));
-
-catSel.addEventListener('change', () => {
-  state.category = catSel.value;
-  state.page = 1;
-  load();
 });
 
-const onSearch = debounce(() => {
-  state.q = $('#creator-search').value.trim();
-  state.page = 1;
-  load();
-}, 260);
-$('#creator-search').addEventListener('input', onSearch);
+function showPane(key) {
+  $$('.cd-nav-item').forEach((b) => b.classList.toggle('active', b.dataset.key === key));
+  const panes = ['overview', 'content', 'comments', 'level', 'plaza', 'guest'];
+  panes.forEach((p) => {
+    const el = document.getElementById('pane-' + p);
+    if (!el) return;
+    el.classList.toggle('hidden', p !== key);
+  });
 
-/* ---------- 加载列表 ---------- */
-async function load() {
-  const seq = ++state.seq;
-  const list = $('#creator-list');
-  const pager = $('#creator-pager');
+  // 懒加载
+  if (key === 'overview') loadOverview();
+  if (key === 'comments') loadComments();
+  if (key === 'level') loadLevel();
+  if (key === 'content') loadContent();
+  if (key === 'plaza') initPlaza();
+  if (key === 'guest') document.getElementById('pane-guest').classList.remove('hidden');
+}
 
-  if (state.tab === 'mine' && !me) {
-    renderMineGuest();
+showPane(currentPane);
+
+/* ========== 概览 ========== */
+let overviewData = null;
+async function loadOverview() {
+  try {
+    overviewData = await get('/api/creator/dashboard/overview');
+  } catch (e) {
+    console.error(e);
+    toast('概览加载失败：' + (e.message || e), 'error');
     return;
   }
-  $('#creator-count').textContent = '加载中…';
-  pager.innerHTML = '';
-  list.innerHTML = state.tab === 'mine'
-    ? '<div class="skeleton" style="height:92px;border-radius:14px"></div><div class="skeleton" style="height:92px;border-radius:14px"></div>'
-    : '<div class="cw-grid"><div class="skeleton" style="height:168px;border-radius:14px"></div><div class="skeleton" style="height:168px;border-radius:14px"></div></div>';
+
+  // 顶部用户等级
+  $('#cd-level').textContent = `Lv${overviewData.level.level} · ${fmtNum(overviewData.points)} 积分`;
+
+  // 卡片
+  $('#ov-followers').textContent = fmtNum(overviewData.followers);
+  $('#ov-views').textContent = fmtNum(overviewData.views.total);
+  $('#ov-likes').textContent = fmtNum(overviewData.likes.total);
+  $('#ov-downloads').textContent = fmtNum(overviewData.downloads);
+  $('#ov-favorites').textContent = fmtNum(overviewData.favorites);
+  $('#ov-comments').textContent = fmtNum(overviewData.comments);
+
+  // 发布分布
+  const { resources, topics, works, total } = overviewData.publish_count;
+  $('#pb-resource').textContent = resources;
+  $('#pb-topic').textContent = topics;
+  $('#pb-work').textContent = works;
+  const denom = Math.max(1, total);
+  $('#pb-resource-fill').style.width = (resources / denom * 100).toFixed(1) + '%';
+  $('#pb-topic-fill').style.width   = (topics   / denom * 100).toFixed(1) + '%';
+  $('#pb-work-fill').style.width    = (works    / denom * 100).toFixed(1) + '%';
+
+  // 等级（概览里也更新）
+  renderLevel(overviewData.level, overviewData.points);
+
+  // 趋势图默认拉 7 天
+  await loadTrend(7);
+}
+
+/* ========== 趋势图 ========== */
+$$('.cd-trend-tab').forEach((t) => {
+  t.addEventListener('click', async () => {
+    $$('.cd-trend-tab').forEach((x) => x.classList.toggle('active', x === t));
+    await loadTrend(parseInt(t.dataset.days, 10));
+  });
+});
+
+async function loadTrend(days) {
+  try {
+    const data = await get(`/api/creator/dashboard/trend?days=${days}`);
+    drawChart(data.series || []);
+  } catch (e) {
+    console.error(e);
+    drawChart([]);
+  }
+}
+
+function drawChart(series) {
+  const svg = $('#cd-chart');
+  const empty = $('#cd-chart-empty');
+  if (!series.length || series.every((d) => d.value === 0)) {
+    svg.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  const W = 600, H = 200, PAD_L = 34, PAD_R = 10, PAD_T = 14, PAD_B = 26;
+  const innerW = W - PAD_L - PAD_R;
+  const innerH = H - PAD_T - PAD_B;
+  const maxV = Math.max(1, ...series.map((d) => d.value));
+  const stepX = series.length > 1 ? innerW / (series.length - 1) : innerW / 2;
+
+  // 画坐标
+  let yAxis = `<line class="cd-chart-axis" x1="${PAD_L}" y1="${PAD_T}" x2="${PAD_L}" y2="${H - PAD_B}"/>`;
+  let xAxis = `<line class="cd-chart-axis" x1="${PAD_L}" y1="${H - PAD_B}" x2="${W - PAD_R}" y2="${H - PAD_B}"/>`;
+  // Y 轴刻度（3 档）
+  let yTicks = '';
+  for (let i = 0; i <= 3; i++) {
+    const val = Math.round((maxV * (3 - i)) / 3);
+    const y = PAD_T + (innerH * i) / 3;
+    yTicks += `<line class="cd-chart-axis" x1="${PAD_L}" y1="${y}" x2="${W - PAD_R}" y2="${y}" stroke-dasharray="2,3"/>`;
+    yTicks += `<text class="cd-chart-label" x="${PAD_L - 6}" y="${y + 3}" text-anchor="end">${fmtNum(val)}</text>`;
+  }
+  // X 轴标签（隔几个画一个）
+  let xLabels = '';
+  const labelEvery = Math.max(1, Math.floor(series.length / 6));
+  series.forEach((d, i) => {
+    if (i % labelEvery !== 0 && i !== series.length - 1) return;
+    const x = PAD_L + i * stepX;
+    xLabels += `<text class="cd-chart-label" x="${x}" y="${H - PAD_B + 14}" text-anchor="middle">${d.day}</text>`;
+  });
+
+  // 折线
+  const pts = series.map((d, i) => {
+    const x = PAD_L + i * stepX;
+    const y = H - PAD_B - (d.value / maxV) * innerH;
+    return [x, y, d.value, d.day];
+  });
+  const pathLine = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0] + ',' + p[1]).join(' ');
+  const pathArea = pathLine + ` L${pts[pts.length - 1][0]},${H - PAD_B} L${pts[0][0]},${H - PAD_B} Z`;
+
+  let dots = pts.map((p) =>
+    `<circle class="cd-chart-dot" cx="${p[0]}" cy="${p[1]}" r="2.5" title="${p[day]} · ${p[2]} 次浏览"/>`
+  ).join('');
+
+  svg.innerHTML = yAxis + xAxis + yTicks + xLabels
+    + `<path class="cd-chart-area" d="${pathArea}"/>`
+    + `<path class="cd-chart-line" d="${pathLine}"/>`
+    + dots;
+}
+
+/* ========== 等级（两种入口都用） ========== */
+function renderLevel(level, points) {
+  // 侧栏小等级：在 loadOverview 里已更新
+  const big = $('#cd-level-big');
+  if (big) big.textContent = 'Lv' + level.level;
+  const cur = $('#cd-level-cur');
+  const nx = $('#cd-level-next');
+  if (cur) cur.textContent = fmtNum(level.points);
+  if (nx)  nx.textContent  = fmtNum(level.next);
+  const fill = $('#cd-level-fill');
+  if (fill) fill.style.width = level.progress + '%';
+
+  // 阈值高亮
+  $$('.cd-th').forEach((th) => {
+    const lv = parseInt(th.dataset.lv, 10);
+    th.classList.toggle('active', lv === level.level);
+  });
+}
+
+async function loadLevel() {
+  if (overviewData) {
+    renderLevel(overviewData.level, overviewData.points);
+    return;
+  }
+  try {
+    const data = await get('/api/creator/dashboard/overview');
+    renderLevel(data.level, data.points);
+  } catch (e) {
+    toast('等级加载失败', 'error');
+  }
+}
+
+/* ========== 评论/回复 ========== */
+async function loadComments() {
+  const listEl = $('#cd-comments');
+  const emptyEl = $('#cd-comments-empty');
+  listEl.innerHTML = '<div class="skeleton" style="height:80px;border-radius:12px"></div>'.repeat(2);
+  emptyEl.classList.add('hidden');
+  try {
+    const data = await get('/api/creator/dashboard/recent-comments?limit=20');
+    const list = data.list || [];
+    if (!list.length) {
+      listEl.innerHTML = '';
+      emptyEl.classList.remove('hidden');
+      return;
+    }
+    listEl.innerHTML = list.map((c) => {
+      const url = c.kind === 'reply'
+        ? `post.html?id=${c.target.id}`
+        : `resource.html?id=${c.target.id}`;
+      const kindLabel = c.kind === 'reply' ? '帖子回复' : '资源评论';
+      return `
+        <div class="cd-comment">
+          <img class="cd-comment-avatar" src="${escapeHtml(c.user.avatar || '')}" alt="" onerror="this.style.display='none'">
+          <div class="cd-comment-body">
+            <div class="cd-comment-head">
+              <span class="cd-comment-user">${escapeHtml(c.user.username)}</span>
+              <span class="cd-comment-kind">${kindLabel}</span>
+              <a class="cd-comment-target" href="${url}">《${escapeHtml(c.target.title)}》</a>
+              <span class="cd-comment-time" title="${escapeHtml(c.created_at)}">${timeAgo(c.created_at)}</span>
+            </div>
+            <p class="cd-comment-content">${escapeHtml(c.content)}</p>
+            <a class="cd-comment-link" href="${url}#bottom">去查看 →</a>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    listEl.innerHTML = '';
+    emptyEl.classList.remove('hidden');
+    emptyEl.textContent = '评论加载失败：' + (e.message || e);
+  }
+}
+
+/* ========== 内容管理：作品 / 资源 / 帖子 ========== */
+let contentState = { ctype: 'work', page: 1, size: 20, status: '' };
+
+$$('#cd-content-tabs .cd-tab').forEach((t) => {
+  t.addEventListener('click', () => {
+    $$('#cd-content-tabs .cd-tab').forEach((x) => x.classList.toggle('active', x === t));
+    contentState.ctype = t.dataset.ctype;
+    contentState.page = 1;
+    // 资源和帖子才有草稿状态筛选；作品是 draft/published
+    $('#cd-content-filters').classList.remove('hidden');
+    // 重置 status select
+    $('#cd-content-status').value = '';
+    contentState.status = '';
+    loadContent();
+  });
+});
+
+$('#cd-content-status').addEventListener('change', (e) => {
+  contentState.status = e.target.value;
+  contentState.page = 1;
+  loadContent();
+});
+
+async function loadContent() {
+  const listEl = $('#cd-content-list');
+  listEl.innerHTML = '<div class="skeleton" style="height:56px;border-radius:10px"></div>'.repeat(3);
+  let url;
+  switch (contentState.ctype) {
+    case 'resource':
+      url = `/api/creator/mine/resources?page=${contentState.page}&size=${contentState.size}`;
+      if (contentState.status) url += `&status=${encodeURIComponent(contentState.status)}`;
+      break;
+    case 'topic':
+      url = `/api/creator/mine/topics?page=${contentState.page}&size=${contentState.size}`;
+      if (contentState.status) url += `&status=${encodeURIComponent(contentState.status)}`;
+      break;
+    default: // work
+      url = `/api/creator/mine?page=${contentState.page}&size=${contentState.size}`;
+      if (contentState.status) url += `&status=${encodeURIComponent(contentState.status)}`;
+  }
 
   try {
-    if (state.tab === 'mine') {
-      const p = new URLSearchParams({ page: String(state.page), pageSize: '10' });
-      if (state.status !== 'all') p.set('status', state.status);
-      if (state.q) p.set('q', state.q);
-      const d = await get('/api/creator/mine?' + p.toString());
-      if (seq !== state.seq) return;
-      state.stats = d.stats || null;
-      state.items = d.items || [];
-      renderStats();
-      renderMine(d);
-    } else {
-      const p = new URLSearchParams({ page: String(state.page), pageSize: '12', sort: state.sort });
-      if (state.q) p.set('q', state.q);
-      if (state.category) p.set('category', state.category);
-      const d = await get('/api/creator/works?' + p.toString());
-      if (seq !== state.seq) return;
-      state.items = d.items || [];
-      renderAll(d);
-    }
+    const data = await get(url);
+    renderContentList(data);
   } catch (e) {
-    if (seq !== state.seq) return;
-    $('#creator-count').textContent = '加载失败';
-    list.innerHTML = `<div class="empty">
-      <div class="empty-ico">${icon('alert', 22)}</div>
-      <div class="empty-title">${escapeHtml(e.message || '加载失败')}</div>
-      <div style="margin-top:12px"><button type="button" class="btn btn-soft btn-sm" id="creator-retry">重新加载</button></div>
-    </div>`;
-    $('#creator-retry')?.addEventListener('click', () => load());
+    listEl.innerHTML = '<div class="cd-empty">加载失败：' + escapeHtml(e.message || e) + '</div>';
   }
 }
 
-/* ---------- 统计 ---------- */
-function renderStats() {
-  const host = $('#creator-stats');
-  if (!me) { host.classList.add('hidden'); return; }
-  const s = state.stats || { total: 0, published: 0, draft: 0, views: 0 };
-  const defs = [
-    { label: '作品总数', value: s.total, ico: 'write' },
-    { label: '已发布', value: s.published, ico: 'check' },
-    { label: '草稿箱', value: s.draft, ico: 'file' },
-    { label: '累计浏览', value: s.views, ico: 'eye' },
-  ];
-  host.innerHTML = defs.map((d) => `
-    <div class="cw-stat">
-      <span class="cw-stat-ico">${icon(d.ico, 17)}</span>
-      <span>
-        <b class="cw-stat-num">${fmtNum(d.value)}</b>
-        <span class="cw-stat-label">${d.label}</span>
-      </span>
-    </div>`).join('');
-  host.classList.remove('hidden');
-}
-
-/* ---------- 我的创作 ---------- */
-function renderMineGuest() {
-  $('#creator-count').textContent = '登录后查看我的创作';
-  $('#creator-pager').innerHTML = '';
-  const next = encodeURIComponent('/creator.html');
-  $('#creator-list').innerHTML = `<div class="empty">
-    <div class="empty-ico">${icon('write', 22)}</div>
-    <div class="empty-title">登录后开始创作</div>
-    <div class="cw-empty-desc">登录账号即可新建作品、保存草稿、编辑并发布到作品广场。</div>
-    <div class="row gap-8 wrap" style="justify-content:center;margin-top:16px">
-      <a class="btn btn-primary" href="login.html?next=${next}">立即登录</a>
-      <a class="btn btn-ghost" href="creator.html?tab=all">先逛逛作品广场</a>
-    </div>
-  </div>`;
-}
-
-function renderMine(d) {
-  const list = $('#creator-list');
-  const items = d.items || [];
-  $('#creator-count').textContent = `共 ${d.total} 篇${state.status === 'published' ? '已发布作品' : state.status === 'draft' ? '草稿' : '作品'}`;
+function renderContentList(data) {
+  const listEl = $('#cd-content-list');
+  const items = data.list || [];
   if (!items.length) {
-    const filtered = state.q || state.status !== 'all';
-    list.innerHTML = `<div class="empty">
-      <div class="empty-ico">${icon(filtered ? 'search' : 'write', 22)}</div>
-      <div class="empty-title">${filtered ? '没有符合条件的作品' : '还没有作品'}</div>
-      <div class="cw-empty-desc">${filtered ? '换个关键词或状态筛选试试。' : '写下第一篇教程、经验或想法吧，随时可以保存草稿。'}</div>
-      ${filtered ? '' : `<div style="margin-top:14px"><a class="btn btn-primary btn-sm" href="creator-edit.html">${icon('plus', 14)} 新建作品</a></div>`}
-    </div>`;
-    $('#creator-pager').innerHTML = '';
-    return;
-  }
-  list.innerHTML = `<div class="cw-list">${items.map(itemRowHtml).join('')}</div>`;
-  pagination($('#creator-pager'), d, (p) => { state.page = p; load(); });
-}
-
-function itemRowHtml(w) {
-  const pub = w.status === 'published';
-  const titleHref = pub ? `work.html?id=${w.id}` : `creator-edit.html?id=${w.id}`;
-  const tags = (w.tags || []).slice(0, 3).map((t) =>
-    `<span class="cw-tag">${icon('hash', 11)}${escapeHtml(t)}</span>`).join('');
-  return `<article class="cw-item" data-id="${w.id}">
-    <div class="cw-item-main">
-      <div class="cw-item-top">
-        <span class="tag tag-brand">${escapeHtml(w.category)}</span>
-        <span class="cw-status ${pub ? 'published' : 'draft'}">${pub ? '已发布' : '草稿'}</span>
-        <span class="cw-item-date">更新于 ${escapeHtml(fmtDate(w.updatedAt, true))}</span>
-      </div>
-      <h3 class="cw-item-title"><a href="${titleHref}">${escapeHtml(w.title || '未命名草稿')}</a></h3>
-      <p class="cw-item-summary">${escapeHtml(w.summary || '暂无摘要，点击编辑补充内容。')}</p>
-      <div class="cw-item-meta">
-        <span>${icon('write', 12)} ${fmtNum(w.wordCount)} 字</span>
-        <span>${icon('eye', 12)} ${fmtNum(w.viewCount)} 浏览</span>
-        <span>${icon('clock', 12)} ${escapeHtml(timeAgo(w.updatedAt))}</span>
-        ${tags}
-      </div>
-    </div>
-    <div class="cw-item-actions">
-      <a class="btn btn-soft btn-sm" href="creator-edit.html?id=${w.id}">${icon('edit', 13)} 编辑</a>
-      ${pub ? `<a class="btn btn-ghost btn-sm" href="work.html?id=${w.id}">${icon('eye', 13)} 查看</a>` : ''}
-      <button type="button" class="btn btn-ghost btn-sm" data-act="toggle" data-id="${w.id}" data-status="${w.status}">
-        ${icon(pub ? 'eyeOff' : 'check', 13)} ${pub ? '转为草稿' : '发布'}
-      </button>
-      <button type="button" class="btn btn-danger btn-sm" data-act="delete" data-id="${w.id}" data-title="${escapeHtml(w.title || '未命名草稿')}">
-        ${icon('trash', 13)} 删除
-      </button>
-    </div>
-  </article>`;
-}
-
-/* ---------- 作品广场 ---------- */
-function renderAll(d) {
-  const list = $('#creator-list');
-  const items = d.items || [];
-  $('#creator-count').textContent = `共 ${d.total} 篇已发布作品`;
-  if (!items.length) {
-    const filtered = state.q || state.category;
-    list.innerHTML = `<div class="empty">
-      <div class="empty-ico">${icon(filtered ? 'search' : 'compass', 22)}</div>
-      <div class="empty-title">${filtered ? '没有找到匹配的作品' : '作品广场还没有内容'}</div>
-      <div class="cw-empty-desc">${filtered ? '试试换个关键词或分类。' : (me ? '来写下第一篇作品吧。' : '登录后即可创建并发布你的第一篇作品。')}</div>
-      ${filtered ? '' : `<div style="margin-top:14px"><a class="btn btn-primary btn-sm" href="${me ? 'creator-edit.html' : 'login.html?next=' + encodeURIComponent('/creator-edit.html')}">${icon('write', 14)} 开始创作</a></div>`}
-    </div>`;
-    $('#creator-pager').innerHTML = '';
-    return;
-  }
-  list.innerHTML = `<div class="cw-grid">${items.map(cardHtml).join('')}</div>`;
-  pagination($('#creator-pager'), d, (p) => { state.page = p; load(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
-}
-
-function cardHtml(w) {
-  const a = w.author || {};
-  const tags = (w.tags || []).slice(0, 4).map((t) =>
-    `<span class="cw-tag">${icon('hash', 11)}${escapeHtml(t)}</span>`).join('');
-  return `<article class="cw-card">
-    <div class="cw-card-top">
-      <span class="tag tag-brand">${escapeHtml(w.category)}</span>
-      <span>${escapeHtml(fmtDate(w.publishedAt || w.createdAt))}</span>
-    </div>
-    <h3 class="cw-card-title"><a href="work.html?id=${w.id}">${escapeHtml(w.title || '未命名作品')}</a></h3>
-    <p class="cw-card-summary">${escapeHtml(w.summary || '作者还没有填写摘要。')}</p>
-    ${tags ? `<div class="cw-card-tags">${tags}</div>` : ''}
-    <div class="cw-card-foot">
-      <a class="cw-author" href="user.html?u=${encodeURIComponent(a.username || '')}">
-        ${avatarHtml(a, 'sm')}<span>${escapeHtml(a.username || '已注销')}</span>
-      </a>
-      <span class="cw-card-stats">
-        <span>${icon('write', 12)} ${fmtNum(w.wordCount)} 字</span>
-        <span>${icon('eye', 12)} ${fmtNum(w.viewCount)}</span>
-      </span>
-    </div>
-  </article>`;
-}
-
-/* ---------- 列表操作（发布 / 撤回 / 删除） ---------- */
-$('#creator-list').addEventListener('click', async (e) => {
-  const btn = e.target.closest('button[data-act]');
-  if (!btn) return;
-  const id = Number(btn.dataset.id);
-  if (!id) return;
-
-  if (btn.dataset.act === 'toggle') {
-    const next = btn.dataset.status === 'published' ? 'draft' : 'published';
-    btn.disabled = true;
-    try {
-      await patch('/api/creator/works/' + id, { status: next });
-      toast(next === 'published' ? '作品已发布' : '已转为草稿', 'success');
-      await load();
-    } catch (err) {
-      toast(err.message, 'error');
-      btn.disabled = false;
-    }
-    return;
-  }
-
-  if (btn.dataset.act === 'delete') {
-    const title = btn.dataset.title || '这篇作品';
-    const ok = await confirmDialog({
-      title: '删除作品',
-      message: `确定删除《${title}》吗？删除后无法恢复。`,
-      confirmText: '删除',
-      danger: true,
+    listEl.innerHTML = '<div class="cd-empty">暂无内容～</div>';
+    pagination('#cd-content-pager', 0, contentState.page, contentState.size, () => {
+      contentState.page = 1;
+      loadContent();
     });
-    if (!ok) return;
-    btn.disabled = true;
-    try {
-      await del('/api/creator/works/' + id);
-      toast('作品已删除', 'success');
-      if (state.page > 1 && state.items && state.items.length === 1) state.page -= 1;
-      await load();
-    } catch (err) {
-      toast(err.message, 'error');
-      btn.disabled = false;
-    }
+    return;
   }
+
+  let html = '';
+  items.forEach((it) => {
+    const title = escapeHtml(it.title);
+    let stats = '', statusLabel = '', editUrl = '', viewUrl = '';
+    switch (contentState.ctype) {
+      case 'resource':
+        stats = `📥 ${fmtNum(it.download_count)}  ·  👁 ${fmtNum(it.view_count)}  ·  ❤ ${fmtNum(it.like_count)}`;
+        editUrl = `publish.html?edit=${it.id}`;
+        viewUrl = `resource.html?id=${it.id}`;
+        break;
+      case 'topic':
+        stats = `👁 ${fmtNum(it.views)}  ·  ❤ ${fmtNum(it.like_count)}  ·  💬 ${fmtNum(it.reply_count)}`;
+        editUrl = `new-topic.html?edit=${it.id}`;
+        viewUrl = `post.html?id=${it.id}`;
+        break;
+      default:
+        stats = `👁 ${fmtNum(it.view_count)}  ·  ❤ ${fmtNum(it.like_count)}`;
+        editUrl = `creator-edit.html?id=${it.id}`;
+        viewUrl = `work.html?id=${it.id}`;
+    }
+    statusLabel = escapeHtml(it.status || '');
+
+    html += `
+      <div class="cd-cl-item">
+        <div class="cd-cl-title"><a href="${viewUrl}" target="_blank">${title}</a></div>
+        <span class="cd-cl-stat" title="更新时间">${escapeHtml(it.updated_at || '')}</span>
+        <span class="cd-cl-stat">${stats}</span>
+        <span class="cd-cl-status ${statusLabel}">${statusLabel}</span>
+        <div class="cd-cl-actions">
+          <a class="btn btn-sm btn-ghost" href="${editUrl}">编辑</a>
+          <a class="btn btn-sm btn-ghost" href="${viewUrl}" target="_blank">查看</a>
+        </div>
+      </div>
+    `;
+  });
+  listEl.innerHTML = html;
+
+  pagination('#cd-content-pager', data.total, contentState.page, contentState.size, (p) => {
+    contentState.page = p;
+    loadContent();
+  });
+}
+
+/* ========== 作品广场（保留旧功能） ========== */
+let plazaState = { tab: 'all', sort: 'latest', q: '', page: 1 };
+const plazaSearch = $('#cd-plaza-search');
+const plazaSortChips = $$('#pane-plaza .cw-chips .cw-chip');
+
+plazaSearch?.addEventListener('input', (e) => {
+  plazaState.q = e.target.value.trim();
+  plazaState.page = 1;
+  loadPlaza();
 });
+plazaSortChips.forEach((b) => b.addEventListener('click', () => {
+  plazaSortChips.forEach((x) => x.classList.toggle('active', x === b));
+  plazaState.sort = b.dataset.sort;
+  plazaState.page = 1;
+  loadPlaza();
+}));
+
+function initPlaza() {
+  if (!$('#pane-plaza')) return;
+  loadPlaza();
+}
+
+async function loadPlaza() {
+  const listEl = $('#cd-plaza-list');
+  if (!listEl) return;
+  listEl.innerHTML = '<div class="skeleton" style="height:92px;border-radius:14px"></div>'.repeat(3);
+  try {
+    let url = `/api/creator/works?tab=all&sort=${plazaState.sort}&page=${plazaState.page}&size=20`;
+    if (plazaState.q) url += `&q=${encodeURIComponent(plazaState.q)}`;
+    const data = await get(url);
+    renderPlaza(data);
+  } catch (e) {
+    listEl.innerHTML = '<div class="cd-empty">加载失败：' + escapeHtml(e.message || e) + '</div>';
+  }
+}
+
+function renderPlaza(data) {
+  const listEl = $('#cd-plaza-list');
+  const items = data.list || [];
+  if (!items.length) {
+    listEl.innerHTML = '<div class="cd-empty">没有作品～</div>';
+    pagination('#cd-plaza-pager', 0, plazaState.page, 20, () => { plazaState.page = 1; loadPlaza(); });
+    return;
+  }
+  listEl.innerHTML = items.map((w) => `
+    <a class="cw-card" href="work.html?id=${w.id}">
+      <div class="cw-card-title">${escapeHtml(w.title)}</div>
+      <div class="cw-card-meta">
+        <span class="cw-card-cat">${escapeHtml(w.category || '其他')}</span>
+        <span class="cw-card-stats">👁 ${fmtNum(w.view_count)}  ·  ❤ ${fmtNum(w.like_count)}</span>
+        <span class="cw-card-time">${w.published_at ? timeAgo(w.published_at) : timeAgo(w.created_at)}</span>
+      </div>
+      ${w.summary ? `<div class="cw-card-summary">${escapeHtml(w.summary)}</div>` : ''}
+    </a>
+  `).join('');
+  pagination('#cd-plaza-pager', data.total, plazaState.page, 20, (p) => {
+    plazaState.page = p;
+    loadPlaza();
+  });
+}

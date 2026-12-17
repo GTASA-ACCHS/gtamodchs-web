@@ -7,75 +7,197 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>创作中心 — GTAmod中文组</title>
-<meta name="description" content="创作中心：写下教程、经验与想法，随时保存草稿、发布作品并管理你的创作。">
+<meta name="description" content="创作中心：管理你的资源、帖子、创作作品，查看数据概览与粉丝互动。">
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=7b03c85c">
-<link rel="stylesheet" href="css/pages.css?v=7b03c85c">
-<link rel="stylesheet" href="css/refine.css?v=7b03c85c">
-<link rel="stylesheet" href="css/handmade.css?v=7b03c85c">
-<link rel="stylesheet" href="css/tone.css?v=7b03c85c">
-<link rel="stylesheet" href="css/creator.css?v=7b03c85c">
-<link rel="stylesheet" href="css/mobile.css?v=7b03c85c">
+<link rel="stylesheet" href="css/base.css?v=eaa94e04">
+<link rel="stylesheet" href="css/pages.css?v=eaa94e04">
+<link rel="stylesheet" href="css/refine.css?v=eaa94e04">
+<link rel="stylesheet" href="css/handmade.css?v=eaa94e04">
+<link rel="stylesheet" href="css/tone.css?v=eaa94e04">
+<link rel="stylesheet" href="css/creator.css?v=eaa94e04">
+<link rel="stylesheet" href="css/mobile.css?v=eaa94e04">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
 <body>
 <div id="site-nav"></div>
 
 <main class="page creator-page">
-  <div class="container">
-    <div class="page-head creator-head">
-      <div>
-        <div class="crumbs"><a href="index.html">首页</a><span>/</span><span>创作中心</span></div>
-        <h1 class="page-title">创作中心</h1>
-        <p class="page-desc">写下教程、经验与想法：随时保存草稿，一键发布作品，也可在这里浏览大家的最新创作。</p>
-      </div>
-      <div class="creator-head-actions">
-        <a class="btn btn-primary" id="new-work-btn" href="creator-edit.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          新建作品
-        </a>
-      </div>
-    </div>
+  <div class="container creator-wrap">
 
-    <div class="creator-stats hidden" id="creator-stats" aria-live="polite"></div>
-
-    <section class="card creator-panel" aria-label="作品列表">
-      <div class="creator-tabs-row">
-        <div class="tabs creator-tabs" id="creator-tabs" role="tablist">
-          <button type="button" class="tab active" data-tab="mine" role="tab" aria-selected="true">我的创作</button>
-          <button type="button" class="tab" data-tab="all" role="tab" aria-selected="false">作品广场</button>
+    <!-- 侧栏 -->
+    <aside class="cd-sidebar" aria-label="创作中心导航">
+      <div class="cd-user" id="cd-user">
+        <img class="cd-avatar" id="cd-avatar" alt="">
+        <div class="cd-userinfo">
+          <div class="cd-username" id="cd-username">—</div>
+          <div class="cd-level" id="cd-level">Lv1 · 0 积分</div>
         </div>
-        <div class="creator-tools">
-          <div class="creator-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
-            <input type="search" id="creator-search" placeholder="搜索我的作品…" autocomplete="off" aria-label="搜索作品">
+      </div>
+
+      <nav class="cd-nav">
+        <button type="button" class="cd-nav-item active" data-key="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-5"/></svg>
+          数据概览
+        </button>
+        <button type="button" class="cd-nav-item" data-key="content">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg>
+          内容管理
+        </button>
+        <button type="button" class="cd-nav-item" data-key="comments">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          评论/回复
+          <span class="cd-badge hidden" id="cd-comments-badge">0</span>
+        </button>
+        <button type="button" class="cd-nav-item" data-key="level">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 5 3.5 9 8 10 4.5-1 8-5 8-10V6z"/></svg>
+          创作等级
+        </button>
+        <button type="button" class="cd-nav-item" data-key="plaza">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+          作品广场
+        </button>
+      </nav>
+
+      <div class="cd-publish">
+        <div class="cd-publish-title">快捷发布</div>
+        <a class="cd-publish-btn" href="publish.html">资源</a>
+        <a class="cd-publish-btn" href="new-topic.html">帖子</a>
+        <a class="cd-publish-btn" href="creator-edit.html">作品</a>
+      </div>
+    </aside>
+
+    <!-- 主区域 -->
+    <section class="cd-main" id="cd-main" aria-live="polite">
+
+      <!-- 概览 -->
+      <div class="cd-pane" id="pane-overview">
+        <h2 class="cd-pane-title">数据概览</h2>
+        <div class="cd-cards" id="cd-overview-cards">
+          <div class="cd-card"><div class="cd-card-num" id="ov-followers">—</div><div class="cd-card-label">粉丝数</div></div>
+          <div class="cd-card"><div class="cd-card-num" id="ov-views">—</div><div class="cd-card-label">总浏览</div></div>
+          <div class="cd-card"><div class="cd-card-num" id="ov-likes">—</div><div class="cd-card-label">总点赞</div></div>
+          <div class="cd-card"><div class="cd-card-num" id="ov-downloads">—</div><div class="cd-card-label">总下载</div></div>
+          <div class="cd-card"><div class="cd-card-num" id="ov-favorites">—</div><div class="cd-card-label">总收藏</div></div>
+          <div class="cd-card"><div class="cd-card-num" id="ov-comments">—</div><div class="cd-card-label">总评论/回复</div></div>
+        </div>
+
+        <div class="cd-trend">
+          <div class="cd-trend-head">
+            <div class="cd-trend-title">浏览趋势</div>
+            <div class="cd-trend-tabs" role="tablist">
+              <button type="button" class="cd-trend-tab active" data-days="7" role="tab" aria-selected="true">近 7 天</button>
+              <button type="button" class="cd-trend-tab" data-days="30" role="tab" aria-selected="false">近 30 天</button>
+            </div>
           </div>
-          <div class="cw-chips" id="creator-status-chips" role="group" aria-label="按状态筛选">
-            <button type="button" class="cw-chip active" data-status="all">全部</button>
-            <button type="button" class="cw-chip" data-status="published">已发布</button>
-            <button type="button" class="cw-chip" data-status="draft">草稿</button>
+          <div class="cd-chart-wrap">
+            <svg class="cd-chart" id="cd-chart" viewBox="0 0 600 200" preserveAspectRatio="none" aria-label="浏览趋势图"></svg>
           </div>
-          <select class="select hidden" id="creator-category" aria-label="按分类筛选">
-            <option value="">全部分类</option>
+          <div class="cd-chart-empty hidden" id="cd-chart-empty">近期还没有浏览数据～</div>
+        </div>
+
+        <div class="cd-publish-breakdown">
+          <h3 class="cd-sub-title">发布分布</h3>
+          <div class="cd-pbar">
+            <div class="cd-pbar-label">资源 <span id="pb-resource">0</span></div>
+            <div class="cd-pbar-bar"><div class="cd-pbar-fill cd-pf-resource" id="pb-resource-fill" style="width:0"></div></div>
+          </div>
+          <div class="cd-pbar">
+            <div class="cd-pbar-label">帖子 <span id="pb-topic">0</span></div>
+            <div class="cd-pbar-bar"><div class="cd-pbar-fill cd-pf-topic" id="pb-topic-fill" style="width:0"></div></div>
+          </div>
+          <div class="cd-pbar">
+            <div class="cd-pbar-label">作品 <span id="pb-work">0</span></div>
+            <div class="cd-pbar-bar"><div class="cd-pbar-fill cd-pf-work" id="pb-work-fill" style="width:0"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 内容管理 -->
+      <div class="cd-pane hidden" id="pane-content">
+        <h2 class="cd-pane-title">内容管理</h2>
+        <div class="cd-tabs" role="tablist" id="cd-content-tabs">
+          <button type="button" class="cd-tab active" data-ctype="work" role="tab" aria-selected="true">作品</button>
+          <button type="button" class="cd-tab" data-ctype="resource" role="tab" aria-selected="false">资源</button>
+          <button type="button" class="cd-tab" data-ctype="topic" role="tab" aria-selected="false">帖子</button>
+        </div>
+        <div class="cd-content-filters hidden" id="cd-content-filters">
+          <select class="select" id="cd-content-status" aria-label="按状态筛选">
+            <option value="">全部状态</option>
+            <option value="published">已发布</option>
+            <option value="draft">草稿</option>
+            <option value="pending">审核中</option>
+            <option value="rejected">已驳回</option>
+            <option value="hidden">已隐藏</option>
           </select>
-          <div class="cw-sort hidden" id="creator-sort" role="group" aria-label="排序方式">
+        </div>
+        <div class="cd-content-list" id="cd-content-list">
+          <div class="skeleton" style="height:56px;border-radius:10px"></div>
+          <div class="skeleton" style="height:56px;border-radius:10px"></div>
+          <div class="skeleton" style="height:56px;border-radius:10px"></div>
+        </div>
+        <div class="pagination cd-pager" id="cd-content-pager"></div>
+      </div>
+
+      <!-- 评论管理 -->
+      <div class="cd-pane hidden" id="pane-comments">
+        <h2 class="cd-pane-title">最近收到的评论/回复</h2>
+        <div class="cd-comments" id="cd-comments">
+          <div class="skeleton" style="height:80px;border-radius:12px"></div>
+          <div class="skeleton" style="height:80px;border-radius:12px"></div>
+        </div>
+        <div class="cd-empty hidden" id="cd-comments-empty">暂无新评论～</div>
+      </div>
+
+      <!-- 等级 -->
+      <div class="cd-pane hidden" id="pane-level">
+        <h2 class="cd-pane-title">创作等级</h2>
+        <div class="cd-level-card">
+          <div class="cd-level-big" id="cd-level-big">Lv1</div>
+          <div class="cd-level-pts"><span id="cd-level-cur">0</span> / <span id="cd-level-next">100</span> 积分</div>
+          <div class="cd-level-bar"><div class="cd-level-bar-fill" id="cd-level-fill" style="width:0"></div></div>
+          <div class="cd-level-thresholds">
+            <span class="cd-th active" data-lv="1">Lv1<br>0</span>
+            <span class="cd-th" data-lv="2">Lv2<br>100</span>
+            <span class="cd-th" data-lv="3">Lv3<br>500</span>
+            <span class="cd-th" data-lv="4">Lv4<br>2000</span>
+            <span class="cd-th" data-lv="5">Lv5<br>5000</span>
+            <span class="cd-th" data-lv="6">Lv6<br>15000</span>
+          </div>
+        </div>
+        <p class="cd-level-tip">等级依据 <code>users.points</code>（注册 / 签到 / 发帖 / 资源审核通过 / 点赞等均可能加分）。积分累积、行为良好即可稳步升级。</p>
+      </div>
+
+      <!-- 作品广场（保留旧功能） -->
+      <div class="cd-pane hidden" id="pane-plaza">
+        <h2 class="cd-pane-title">作品广场</h2>
+        <div class="cd-plaza-tools">
+          <div class="cd-plaza-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input type="search" id="cd-plaza-search" placeholder="搜索作品…" autocomplete="off">
+          </div>
+          <div class="cw-chips">
             <button type="button" class="cw-chip active" data-sort="latest">最新</button>
             <button type="button" class="cw-chip" data-sort="hot">最热</button>
           </div>
         </div>
+        <div class="creator-list" id="cd-plaza-list"></div>
+        <div class="pagination creator-pager" id="cd-plaza-pager"></div>
       </div>
-      <div class="creator-listbar"><span id="creator-count">加载中…</span></div>
-      <div class="creator-list" id="creator-list" aria-live="polite">
-        <div class="skeleton" style="height:92px;border-radius:14px"></div>
-        <div class="skeleton" style="height:92px;border-radius:14px"></div>
-        <div class="skeleton" style="height:92px;border-radius:14px"></div>
+
+      <!-- 未登录 -->
+      <div class="cd-pane hidden" id="pane-guest">
+        <div class="cd-guest">
+          <h2 class="cd-guest-title">登录后管理你的创作</h2>
+          <p class="cd-guest-desc">数据概览、内容管理、评论互动、等级激励，登录即可解锁。</p>
+          <a class="btn btn-primary" href="login.html">立即登录</a>
+        </div>
       </div>
-      <div class="pagination creator-pager" id="creator-pager"></div>
+
     </section>
   </div>
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/creator.js?v=7b03c85c"></script>
+<script type="module" src="js/creator.js?v=eaa94e04"></script>
 </body>
 </html>
