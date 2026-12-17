@@ -1,7 +1,7 @@
-import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=eaa94e04';
-import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=eaa94e04';
-import { openReportDialog } from './report.js?v=eaa94e04';
-import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=eaa94e04';
+import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=de3c6343';
+import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=de3c6343';
+import { openReportDialog } from './report.js?v=de3c6343';
+import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=de3c6343';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');

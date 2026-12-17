@@ -1,5 +1,5 @@
-import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=eaa94e04';
-import { initLayout, pagination, icon, userAvatarLink, siteName, refreshNavUnread } from './ui.js?v=eaa94e04';
+import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=de3c6343';
+import { initLayout, pagination, icon, userAvatarLink, siteName, refreshNavUnread } from './ui.js?v=de3c6343';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
