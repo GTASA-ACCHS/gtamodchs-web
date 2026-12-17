@@ -7,6 +7,8 @@
  * admin/appearance/presets  预设列表
  * admin/appearance/cursor   上传自定义鼠标指针（file=成品 PNG，src=原始图）
  * admin/appearance/cursor-zip 上传 ZIP 压缩包导入指针（按文件名自动识别箭头/手型）
+ * admin/appearance/cursor-library/rename  重命名指针库条目
+ * admin/appearance/cursor-library/delete  删除指针库条目（含磁盘文件）
  */
 class AppearanceController
 {
@@ -102,7 +104,7 @@ class AppearanceController
         json_out(['ok' => true, 'path' => $rel, 'url' => $rel]);
     }
 
-    /** 上传自定义鼠标指针（file=按当前尺寸缩放好的 PNG；src=原始图，可选） */
+    /** 上传自定义指针成品（file=按当前尺寸缩放好的 PNG；src=原始图可选；id=更新已有条目，留空则新建一组） */
     public static function uploadCursor(array $p): void
     {
         require_admin();
@@ -120,40 +122,140 @@ class AppearanceController
         $h = (int) $info[1];
         if ($w !== $h || $w < 16 || $w > 32) fail('指针尺寸需为 16–32px 的正方形（推荐 20/24/28/32）');
 
-        $dir = ROOT . '/uploads/appearance';
-        if (!is_dir($dir)) @mkdir($dir, 0755, true);
-        $dst = $dir . '/cursor-' . $type . '.png';
-        if (!@move_uploaded_file($f['tmp_name'], $dst)) fail('保存失败，请检查 uploads 目录权限');
-        @chmod($dst, 0644);
-
-        // 原始图：保留下来，方便后台切换尺寸时重新缩放
-        $srcRel = '';
+        // 可选源图：保留下来，方便后台切换尺寸时重新缩放
+        $srcInfo = null;
         if (!empty($_FILES['src']) && ($_FILES['src']['error'] ?? 0) === UPLOAD_ERR_OK) {
             $sf = $_FILES['src'];
             if (($sf['size'] ?? 0) <= 2 * 1024 * 1024) {
                 $si = @getimagesize($sf['tmp_name']);
                 $map = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
                 if ($si && isset($map[$si[2] ?? 0]) && (int) $si[0] <= 1024 && (int) $si[1] <= 1024) {
-                    $ext = $map[$si[2]];
-                    foreach (['png', 'jpg', 'jpeg', 'webp'] as $oldExt) {
-                        $old = $dir . '/cursor-' . $type . '-src.' . $oldExt;
-                        if (is_file($old) && $old !== $dir . '/cursor-' . $type . '-src.' . $ext) @unlink($old);
-                    }
-                    $srcName = 'cursor-' . $type . '-src.' . $ext;
-                    if (@move_uploaded_file($sf['tmp_name'], $dir . '/' . $srcName)) $srcRel = 'uploads/appearance/' . $srcName;
+                    $srcInfo = ['tmp' => $sf['tmp_name'], 'ext' => $map[$si[2]]];
                 }
             }
         }
 
-        audit_log('appearance.cursor', '', '上传 ' . $type . ' 指针');
+        $cfg = Appearance::get();
+        $lib = Appearance::sanitizeCustoms($cfg['cursor']['customs'] ?? []);
+        $id = trim((string) inp('id', ''));
+        $entry = null;
+        if ($id !== '') {
+            foreach ($lib as $it) {
+                if ($it['id'] === $id) { $entry = $it; break; }
+            }
+            if (!$entry) fail('指针条目不存在或已被删除，请刷新后台后重试');
+        }
+
+        // 新建一组：空库或用单图首次上传时，另一侧先用当前内置风格/尺寸的图占位，之后可单独替换
+        if ($entry === null) {
+            $seedStyle = (string) inp('style', 'hard');
+            if (!isset(Appearance::CURSOR_STYLES[$seedStyle])) $seedStyle = 'hard';
+            $seedSize = (int) inp('size', 24);
+            if (!in_array($seedSize, Appearance::CURSOR_SIZES, true)) $seedSize = 24;
+            $other = $type === 'default' ? 'pointer' : 'default';
+            $seed = ROOT . '/assets/cursors/' . $seedStyle . '-' . $other . '-' . $seedSize . '.png';
+            if (!is_file($seed)) fail('内置指针素材缺失，无法创建占位图');
+
+            $id = Appearance::genCustomId($lib);
+            $dirRel = Appearance::CUSTOMS_DIR . '/' . $id;
+            $dir = ROOT . '/' . $dirRel;
+            if (!is_dir($dir) && !@mkdir($dir, 0755, true)) fail('保存失败，请检查 uploads 目录权限');
+
+            $cleanup = static function () use ($dir): void {
+                foreach (glob($dir . '/*') ?: [] as $ff) {
+                    if (is_file($ff)) @unlink($ff);
+                }
+                @rmdir($dir);
+            };
+
+            // 占位侧：成品与源图都用内置 PNG
+            if (!@copy($seed, $dir . '/' . $other . '.png') || !@copy($seed, $dir . '/' . $other . '-src.png')) {
+                $cleanup();
+                fail('保存失败，请检查 uploads 目录权限');
+            }
+            @chmod($dir . '/' . $other . '.png', 0644);
+            @chmod($dir . '/' . $other . '-src.png', 0644);
+
+            // 上传侧：成品
+            if (!@move_uploaded_file($f['tmp_name'], $dir . '/' . $type . '.png')) {
+                $cleanup();
+                fail('保存失败，请检查 uploads 目录权限');
+            }
+            @chmod($dir . '/' . $type . '.png', 0644);
+
+            // 上传侧：源图（优先用上传的原始图，否则用成品 PNG 兼作源图）
+            $srcName = '';
+            if ($srcInfo && @move_uploaded_file($srcInfo['tmp'], $dir . '/' . $type . '-src.' . $srcInfo['ext'])) {
+                $srcName = $type . '-src.' . $srcInfo['ext'];
+            }
+            if ($srcName === '') {
+                $srcName = $type . '-src.png';
+                if (!@copy($dir . '/' . $type . '.png', $dir . '/' . $srcName)) {
+                    $cleanup();
+                    fail('原始图片保存失败，请检查 uploads 目录权限');
+                }
+            }
+            @chmod($dir . '/' . $srcName, 0644);
+
+            $srcs = [
+                'default' => $type === 'default' ? $dirRel . '/' . $srcName : $dirRel . '/default-src.png',
+                'pointer' => $type === 'pointer' ? $dirRel . '/' . $srcName : $dirRel . '/pointer-src.png',
+            ];
+            $baseName = trim((string) inp('name', ''));
+            if ($baseName === '' && $srcInfo) $baseName = (string) ($_FILES['src']['name'] ?? '');
+            if ($baseName === '') $baseName = '我的指针';
+
+            $res = Appearance::addCursorEntry([
+                'id'         => $id,
+                'name'       => Appearance::nextCursorName($baseName, $lib),
+                'createdAt'  => date('Y-m-d H:i:s'),
+                'defaultSrc' => $srcs['default'],
+                'pointerSrc' => $srcs['pointer'],
+            ]);
+            audit_log('appearance.cursor', '', '新增自定义指针「' . $res['entry']['name'] . '」');
+            json_out([
+                'ok'      => true,
+                'id'      => $id,
+                'created' => true,
+                'entry'   => $res['entry'],
+                'customs' => $res['customs'],
+                'path'    => Appearance::customFinalRel($res['entry'], $type) . '?t=' . time(),
+                'src'     => $srcs[$type],
+            ]);
+        }
+
+        // 更新已有条目的一侧：成品覆盖，源图有上传则替换
+        $dirRel = Appearance::CUSTOMS_DIR . '/' . $entry['id'];
+        $dir = ROOT . '/' . $dirRel;
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) fail('保存失败，请检查 uploads 目录权限');
+        if (!@move_uploaded_file($f['tmp_name'], $dir . '/' . $type . '.png')) fail('保存失败，请检查 uploads 目录权限');
+        @chmod($dir . '/' . $type . '.png', 0644);
+
+        $srcRel = $type === 'default' ? $entry['defaultSrc'] : $entry['pointerSrc'];
+        if ($srcInfo) {
+            $newName = $type . '-src.' . $srcInfo['ext'];
+            foreach (['png', 'jpg', 'jpeg', 'webp'] as $oldExt) {
+                $old = $dir . '/' . $type . '-src.' . $oldExt;
+                if (is_file($old) && $old !== $dir . '/' . $newName) @unlink($old);
+            }
+            if (!@move_uploaded_file($srcInfo['tmp'], $dir . '/' . $newName)) fail('原始图片保存失败，请检查 uploads 目录权限');
+            @chmod($dir . '/' . $newName, 0644);
+            $srcRel = $dirRel . '/' . $newName;
+        }
+        $res = Appearance::updateCursorEntrySource($entry['id'], $type, $srcRel);
+        audit_log('appearance.cursor', '', '更新自定义指针「' . $res['entry']['name'] . '」的' . ($type === 'default' ? '箭头' : '手型'));
         json_out([
-            'ok'   => true,
-            'path' => 'uploads/appearance/cursor-' . $type . '.png?t=' . time(),
-            'src'  => $srcRel,
+            'ok'      => true,
+            'id'      => $entry['id'],
+            'created' => false,
+            'entry'   => $res['entry'],
+            'customs' => $res['customs'],
+            'path'    => Appearance::customFinalRel($res['entry'], $type) . '?t=' . time(),
+            'src'     => $srcRel,
         ]);
     }
 
-    /** 从 ZIP 压缩包导入指针：按文件名识别箭头/手型，解压保存为源图（成品由前端按当前尺寸缩放后调 uploadCursor） */
+    /** 从 ZIP 压缩包导入指针：按文件名识别箭头/手型，解压保存为源图并加入指针库（成品由前端按当前尺寸缩放后调 uploadCursor） */
     public static function uploadZipCursor(array $p): void
     {
         require_admin();
@@ -182,11 +284,11 @@ class AppearanceController
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $stat = $zip->statIndex($i);
                 if (!$stat || empty($stat['name'])) continue;
-                $entry = str_replace('\\', '/', (string) $stat['name']);
-                if (str_ends_with($entry, '/')) continue;                       // 目录
-                $base = basename($entry);
+                $entryName = str_replace('\\', '/', (string) $stat['name']);
+                if (str_ends_with($entryName, '/')) continue;                       // 目录
+                $base = basename($entryName);
                 if ($base === '' || $base[0] === '.' || str_starts_with($base, '._')) continue; // 隐藏文件 / macOS 资源叉
-                if (str_contains($entry, '__MACOSX/')) continue;
+                if (str_contains($entryName, '__MACOSX/')) continue;
                 $ext = strtolower((string) pathinfo($base, PATHINFO_EXTENSION));
                 if (!in_array($ext, ['png', 'jpg', 'jpeg', 'webp'], true)) continue;            // 说明.txt 等忽略
                 $size = (int) ($stat['size'] ?? 0);
@@ -205,7 +307,7 @@ class AppearanceController
                 $h = (int) $info[1];
                 if ($w < 16 || $h < 16 || $w > 1024 || $h > 1024) continue;
                 $found[$type][] = [
-                    'name'  => $entry,
+                    'name'  => $entryName,
                     'base'  => $base,
                     'bytes' => $bytes,
                     'ext'   => $map[$info[2]],
@@ -234,28 +336,87 @@ class AppearanceController
             }
         }
 
-        $dir = ROOT . '/uploads/appearance';
-        if (!is_dir($dir)) @mkdir($dir, 0755, true);
+        // 写入指针库：uploads/appearance/customs/<id>/{type}-src.<ext>
+        $cfgNow = Appearance::get();
+        $libNow = Appearance::sanitizeCustoms($cfgNow['cursor']['customs'] ?? []);
+        $id = Appearance::genCustomId($libNow);
+        $dirRel = Appearance::CUSTOMS_DIR . '/' . $id;
+        $dir = ROOT . '/' . $dirRel;
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) fail('保存失败，请检查 uploads 目录权限');
         $out = [];
         foreach (['default', 'pointer'] as $t) {
             $item = $found[$t][0];
-            foreach (['png', 'jpg', 'jpeg', 'webp'] as $oldExt) {
-                $old = $dir . '/cursor-' . $t . '-src.' . $oldExt;
-                if (is_file($old) && $old !== $dir . '/cursor-' . $t . '-src.' . $item['ext']) @unlink($old);
+            $srcName = $t . '-src.' . $item['ext'];
+            if (@file_put_contents($dir . '/' . $srcName, $item['bytes']) === false) {
+                foreach (glob($dir . '/*') ?: [] as $ff) {
+                    if (is_file($ff)) @unlink($ff);
+                }
+                @rmdir($dir);
+                fail('保存失败，请检查 uploads 目录权限');
             }
-            $srcName = 'cursor-' . $t . '-src.' . $item['ext'];
-            if (@file_put_contents($dir . '/' . $srcName, $item['bytes']) === false) fail('保存失败，请检查 uploads 目录权限');
             @chmod($dir . '/' . $srcName, 0644);
             $out[$t] = [
-                'src'  => 'uploads/appearance/' . $srcName,
+                'src'  => $dirRel . '/' . $srcName,
                 'name' => $item['base'],
                 'w'    => $item['w'],
                 'h'    => $item['h'],
             ];
         }
 
-        audit_log('appearance.cursor', '', '压缩包导入指针：' . $out['default']['name'] . ' / ' . $out['pointer']['name']);
-        json_out(['ok' => true, 'sources' => $out]);
+        $nameIn = trim((string) inp('name', ''));
+        if ($nameIn === '') $nameIn = (string) pathinfo($name, PATHINFO_FILENAME);
+        $libName = Appearance::nextCursorName($nameIn, $libNow);
+        $res = Appearance::addCursorEntry([
+            'id'         => $id,
+            'name'       => $libName,
+            'createdAt'  => date('Y-m-d H:i:s'),
+            'defaultSrc' => $out['default']['src'],
+            'pointerSrc' => $out['pointer']['src'],
+        ]);
+        audit_log('appearance.cursor', '', '压缩包导入指针「' . $libName . '」：' . $out['default']['name'] . ' / ' . $out['pointer']['name']);
+        json_out([
+            'ok'      => true,
+            'sources' => $out,
+            'entry'   => $res['entry'],
+            'customs' => $res['customs'],
+        ]);
+    }
+
+    /** 重命名指针库条目 */
+    public static function renameCursor(array $p): void
+    {
+        require_admin();
+        $id = trim((string) inp('id', ''));
+        $name = (string) inp('name', '');
+        if ($id === '') fail('缺少指针条目 id');
+        try {
+            $res = Appearance::renameCursorEntry($id, $name);
+        } catch (InvalidArgumentException $e) {
+            fail($e->getMessage());
+        }
+        audit_log('appearance.cursor', '', '重命名指针为「' . $res['entry']['name'] . '」');
+        json_out(['ok' => true, 'entry' => $res['entry'], 'customs' => $res['customs']]);
+    }
+
+    /** 删除指针库条目（含磁盘文件） */
+    public static function deleteCursor(array $p): void
+    {
+        require_admin();
+        $id = trim((string) inp('id', ''));
+        if ($id === '') fail('缺少指针条目 id');
+        try {
+            $res = Appearance::removeCursorEntry($id);
+        } catch (InvalidArgumentException $e) {
+            fail($e->getMessage());
+        }
+        audit_log('appearance.cursor', '', '删除自定义指针「' . $res['removed'] . '」');
+        json_out([
+            'ok'         => true,
+            'removed'    => $res['removed'],
+            'customs'    => $res['customs'],
+            'selectedId' => $res['selectedId'],
+            'style'      => $res['style'],
+        ]);
     }
 
     /** 按文件名关键词判断指针类型：pointer 类优先，其次 default 类；无法判断返回空串 */

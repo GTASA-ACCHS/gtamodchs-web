@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=356d1bbd';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=356d1bbd';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=356d1bbd';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=f88e461a';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=f88e461a';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=f88e461a';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=356d1bbd')
+import('./mode-toggle.js?v=f88e461a')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -6659,8 +6659,10 @@ async function renderAppearance() {
     { id: 'mono', name: '极简黑白', desc: '白底细黑边，干净耐看' },
   ]).concat([{ id: 'custom', name: '自定义', desc: '上传自己的箭头与手型' }]);
   const cursorSizes = cursorMeta.sizes || [20, 24, 28, 32];
-  const cursorDef = (data.defaults && data.defaults.cursor) || { enabled: true, style: 'hard', size: 24, customDefault: '', customPointer: '' };
+  const cursorDef = (data.defaults && data.defaults.cursor) || { enabled: true, style: 'hard', size: 24, customId: '', customs: [] };
   cfg.cursor = Object.assign({}, cursorDef, cfg.cursor || {});
+  if (!Array.isArray(cfg.cursor.customs)) cfg.cursor.customs = [];
+  if (typeof cfg.cursor.customId !== 'string') cfg.cursor.customId = '';
   let curStamp = Date.now();
   let frameReady = false;
   let frame = null;
@@ -6726,24 +6728,25 @@ async function renderAppearance() {
             <div class="ap-cursor-styles" id="ap-cur-styles" role="group" aria-label="指针风格"></div>
           </div>
           <div class="ap-cursor-custom" id="ap-cur-custom">
+            <div class="ap-cur-lib" id="ap-cur-lib"></div>
             <div class="ap-cursor-up">
               <div class="ap-cursor-thumb" aria-hidden="true"><img id="ap-cur-def-img" alt=""></div>
-              <div class="ap-cursor-uinfo"><b>默认箭头</b><span>JPG / PNG / WebP，≤ 2MB</span></div>
+              <div class="ap-cursor-uinfo"><b>默认箭头</b><span>替换当前选中组的箭头；没有选中组时新建一组</span></div>
               <button class="btn btn-soft btn-sm" type="button" id="ap-cur-def-btn">上传</button>
               <input type="file" id="ap-cur-def-file" accept="image/png,image/webp,image/jpeg" class="hidden">
             </div>
             <div class="ap-cursor-up">
               <div class="ap-cursor-thumb" aria-hidden="true"><img id="ap-cur-ptr-img" alt=""></div>
-              <div class="ap-cursor-uinfo"><b>手型指针</b><span>JPG / PNG / WebP，≤ 2MB</span></div>
+              <div class="ap-cursor-uinfo"><b>手型指针</b><span>替换当前选中组的手型；没有选中组时新建一组</span></div>
               <button class="btn btn-soft btn-sm" type="button" id="ap-cur-ptr-btn">上传</button>
               <input type="file" id="ap-cur-ptr-file" accept="image/png,image/webp,image/jpeg" class="hidden">
             </div>
             <div class="ap-cursor-up ap-cursor-zip">
-              <div class="ap-cursor-uinfo"><b>上传压缩包（zip）</b><span>内含箭头与手型两张图，文件名含 default/arrow 与 pointer/hand 自动识别，≤ 5MB</span></div>
+              <div class="ap-cursor-uinfo"><b>上传压缩包（zip）</b><span>新建一组并保存到指针库；文件名含 default/arrow 与 pointer/hand 自动识别，≤ 5MB</span></div>
               <button class="btn btn-soft btn-sm" type="button" id="ap-cur-zip-btn">选择 zip</button>
               <input type="file" id="ap-cur-zip-file" accept=".zip,application/zip" class="hidden">
             </div>
-            <div class="field-hint">单张上传会按所选尺寸自动缩放；压缩包导入后同样按当前尺寸生成成品；热点按 32 网格比例计算（箭头左上、手型指尖）。</div>
+            <div class="field-hint">上传的指针会保存在网站「我的指针」里，下次可直接点选；单张与压缩包都按当前尺寸自动缩放，热点按 32 网格比例计算（箭头左上、手型指尖）。</div>
           </div>
           <div class="ap-cursor-tip">修改会立即在本页与右侧实时预览生效；点「保存并发布」后全站生效（清 CDN 后）。</div>
         </div>
@@ -6955,18 +6958,34 @@ async function renderAppearance() {
   /* ---------- 鼠标指针管理 ---------- */
   const CUR_SIZE_LABELS = { 20: '小巧', 24: '标准', 28: '偏大', 32: '特大' };
 
+  function cursorLibOf(cu) {
+    return Array.isArray(cu && cu.customs) ? cu.customs : [];
+  }
+
+  function findCustom(id, cu) {
+    return cursorLibOf(cu || cfg.cursor).find((it) => it.id === id) || null;
+  }
+
+  function activeCustomId(cu) {
+    const c = cu || cfg.cursor;
+    const lib = cursorLibOf(c);
+    if (!lib.length) return '';
+    const cid = String(c.customId || '');
+    return lib.some((it) => it.id === cid) ? cid : lib[0].id;
+  }
+
   function cursorEffective(cu) {
-    // 自定义缺任一源图时按硬朗风预览（与后端保存时的回退一致）
-    if (cu.style === 'custom' && !(cu.customDefault && cu.customPointer)) return Object.assign({}, cu, { style: 'hard' });
+    // 没有可用自定义组时按硬朗风预览（与后端保存时的回退一致）
+    if (cu.style === 'custom' && !activeCustomId(cu)) return Object.assign({}, cu, { style: 'hard' });
     return cu;
   }
 
   function cursorAssetUrl(cu, type) {
     const size = Number(cu.size) || 24;
     if (cu.style === 'custom') {
-      const src = type === 'default' ? cu.customDefault : cu.customPointer;
-      if (!src) return '';
-      return `/uploads/appearance/cursor-${type}.png?t=${curStamp}`;
+      const id = activeCustomId(cu);
+      if (!id) return '';
+      return `/uploads/appearance/customs/${id}/${type}.png?t=${curStamp}`;
     }
     return `/assets/cursors/${cu.style || 'hard'}-${type}-${size}.png`;
   }
@@ -6999,6 +7018,11 @@ async function renderAppearance() {
     }
   }
 
+  function cursorSrcUrl(entry, type) {
+    const rel = String((type === 'default' ? entry.defaultSrc : entry.pointerSrc) || '').replace(/^\/+/, '');
+    return rel ? `/${rel}?t=${curStamp}` : '';
+  }
+
   function renderCursorUI() {
     const cu = cfg.cursor;
     const off = cu.enabled ? '' : ' disabled';
@@ -7011,9 +7035,35 @@ async function renderAppearance() {
       return `<button type="button" class="ap-cur-style${act ? ' active' : ''}" data-cur-style="${st.id}" aria-pressed="${act}" title="${escapeHtml(st.desc || '')}"${off}>${img}<span>${escapeHtml(st.name)}</span></button>`;
     }).join('');
     $('#ap-cur-custom').classList.toggle('show', cu.style === 'custom');
+
+    // 我的指针：已保存的自定义指针库
+    const lib = cursorLibOf(cu);
+    const selId = activeCustomId(cu);
+    const sel = findCustom(selId, cu);
+    const libEl = $('#ap-cur-lib');
+    if (!lib.length) {
+      libEl.innerHTML = '<div class="ap-cur-lib-empty">还没有保存的自定义指针：上传压缩包或单张图片后会保存在这里，下次可直接点选切换。</div>';
+    } else {
+      libEl.innerHTML = `<div class="ap-cur-lib-title">我的指针<em>已保存 ${lib.length} 组</em></div><div class="ap-cur-lib-grid">` + lib.map((it) => {
+        const act = selId === it.id;
+        const d = cursorSrcUrl(it, 'default'), p = cursorSrcUrl(it, 'pointer');
+        return `<div class="ap-cur-card${act ? ' active' : ''}">
+          <button type="button" class="ap-cur-pick" data-cur-pick="${escapeHtml(it.id)}" aria-pressed="${act}" title="点击切换到「${escapeHtml(it.name)}」"${off}>
+            <span class="ap-cur-card-thumbs" aria-hidden="true"><img src="${escapeHtml(d)}" alt=""><img src="${escapeHtml(p)}" alt=""></span>
+            <span class="ap-cur-card-name">${escapeHtml(it.name)}</span>
+            <span class="ap-cur-card-time">${escapeHtml(String(it.createdAt || '').slice(0, 10))}</span>
+          </button>
+          <span class="ap-cur-card-ops">
+            <button type="button" data-cur-rename="${escapeHtml(it.id)}"${off}>改名</button>
+            <button type="button" class="danger" data-cur-del="${escapeHtml(it.id)}"${off}>删除</button>
+          </span>
+        </div>`;
+      }).join('') + '</div>';
+    }
+
     const dImg = $('#ap-cur-def-img'), pImg = $('#ap-cur-ptr-img');
-    const dSrc = cu.style === 'custom' && cu.customDefault ? `uploads/appearance/cursor-default.png?t=${curStamp}` : '';
-    const pSrc = cu.style === 'custom' && cu.customPointer ? `uploads/appearance/cursor-pointer.png?t=${curStamp}` : '';
+    const dSrc = sel ? cursorSrcUrl(sel, 'default') : '';
+    const pSrc = sel ? cursorSrcUrl(sel, 'pointer') : '';
     if (dSrc) { dImg.src = dSrc; dImg.style.visibility = 'visible'; } else { dImg.removeAttribute('src'); dImg.style.visibility = 'hidden'; }
     if (pSrc) { pImg.src = pSrc; pImg.style.visibility = 'visible'; } else { pImg.removeAttribute('src'); pImg.style.visibility = 'hidden'; }
     $('#ap-cur-def-btn').disabled = !cu.enabled;
@@ -7045,8 +7095,20 @@ async function renderAppearance() {
     return new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error('图片处理失败')), 'image/png'));
   }
 
+  function applyCursorEntry(r, selectId) {
+    if (r && Array.isArray(r.customs)) {
+      cfg.cursor.customs = r.customs;
+    } else if (r && r.entry) {
+      const i = cursorLibOf(cfg.cursor).findIndex((it) => it.id === r.entry.id);
+      if (i >= 0) cfg.cursor.customs[i] = r.entry;
+      else cfg.cursor.customs.push(r.entry);
+    }
+    if (selectId) cfg.cursor.customId = selectId;
+    curStamp = Date.now();
+  }
+
   async function uploadCustomCursor(type, file) {
-    if (!file) return;
+    if (!file) return null;
     if (file.size > 2 * 1024 * 1024) throw new Error('图片不要超过 2MB');
     const size = Number(cfg.cursor.size) || 24;
     const url = URL.createObjectURL(file);
@@ -7056,28 +7118,42 @@ async function renderAppearance() {
       if (img.naturalWidth > 1024 || img.naturalHeight > 1024) throw new Error('图片边长不要超过 1024px');
       png = await resizeToSquarePng(img, size);
     } finally { URL.revokeObjectURL(url); }
+    // 有选中的组就替换它的一侧；没有就新建一组（另一侧先用当前内置风格占位）
+    const curId = findCustom(cfg.cursor.customId) ? cfg.cursor.customId : activeCustomId(cfg.cursor);
+    const builtin = ['hard', 'violet', 'mono'].includes(cfg.cursor.style) ? cfg.cursor.style : 'hard';
     const fd = new FormData();
     fd.append('type', type);
     fd.append('file', png, 'cursor.png');
     fd.append('src', file, file.name || 'source');
+    fd.append('id', curId);
+    fd.append('name', String(file.name || '').replace(/\.[^.]+$/, ''));
+    fd.append('size', String(size));
+    fd.append('style', builtin);
     const r = await postForm('/api/admin/appearance/cursor', fd);
-    if (!r.src) throw new Error('原始图片未能保存（请换一张 JPG / PNG / WebP）');
-    if (type === 'default') cfg.cursor.customDefault = r.src; else cfg.cursor.customPointer = r.src;
-    curStamp = Date.now();
+    if (!r || !r.entry) throw new Error('服务器未返回指针条目');
+    applyCursorEntry(r, r.entry.id);
+    cfg.cursor.style = 'custom';
+    return r.entry;
   }
 
   async function rebuildCustomCursors() {
-    const cu = cfg.cursor;
-    const size = Number(cu.size) || 24;
-    const pairs = [['default', cu.customDefault], ['pointer', cu.customPointer]];
-    for (const [type, src] of pairs) {
+    const entry = findCustom(activeCustomId(cfg.cursor));
+    if (!entry) return;
+    const size = Number(cfg.cursor.size) || 24;
+    for (const type of ['default', 'pointer']) {
+      const src = String((type === 'default' ? entry.defaultSrc : entry.pointerSrc) || '').replace(/^\/+/, '');
       if (!src) continue;
-      const img = await loadImage(src + '?t=' + Date.now());
+      const img = await loadImage('/' + src + '?t=' + Date.now());
       const png = await resizeToSquarePng(img, size);
       const fd = new FormData();
+      fd.append('id', entry.id);
       fd.append('type', type);
       fd.append('file', png, 'cursor.png');
-      await postForm('/api/admin/appearance/cursor', fd);
+      const r = await postForm('/api/admin/appearance/cursor', fd);
+      if (r && r.entry) {
+        const i = cursorLibOf(cfg.cursor).findIndex((it) => it.id === r.entry.id);
+        if (i >= 0) cfg.cursor.customs[i] = r.entry;
+      }
     }
     curStamp = Date.now();
   }
@@ -7087,25 +7163,31 @@ async function renderAppearance() {
     if (file.size > 5 * 1024 * 1024) throw new Error('压缩包不要超过 5MB');
     const fd = new FormData();
     fd.append('file', file, file.name || 'cursors.zip');
+    fd.append('name', String(file.name || '').replace(/\.zip$/i, ''));
     const r = await postForm('/api/admin/appearance/cursor-zip', fd);
-    const sources = r && r.sources;
-    if (!sources || !sources.default || !sources.pointer) throw new Error('压缩包里没有识别到指针图片');
+    const entry = r && r.entry;
+    if (!entry || !entry.defaultSrc || !entry.pointerSrc) throw new Error('压缩包里没有识别到指针图片');
+    applyCursorEntry(r, entry.id);
+    // 服务端已保存源图，这里按当前所选尺寸生成成品
     const size = Number(cfg.cursor.size) || 24;
     for (const type of ['default', 'pointer']) {
-      const info = sources[type];
-      const img = await loadImage('/' + String(info.src || '').replace(/^\/+/, '') + '?t=' + Date.now());
+      const src = String((type === 'default' ? entry.defaultSrc : entry.pointerSrc) || '').replace(/^\/+/, '');
+      const img = await loadImage('/' + src + '?t=' + Date.now());
       const png = await resizeToSquarePng(img, size);
       const fd2 = new FormData();
+      fd2.append('id', entry.id);
       fd2.append('type', type);
       fd2.append('file', png, 'cursor.png');
-      await postForm('/api/admin/appearance/cursor', fd2);
+      const r2 = await postForm('/api/admin/appearance/cursor', fd2);
+      if (r2 && r2.entry) {
+        const i = cursorLibOf(cfg.cursor).findIndex((it) => it.id === r2.entry.id);
+        if (i >= 0) cfg.cursor.customs[i] = r2.entry;
+      }
     }
-    cfg.cursor.customDefault = sources.default.src;
-    cfg.cursor.customPointer = sources.pointer.src;
     cfg.cursor.style = 'custom';
     curStamp = Date.now();
     renderCursorUI();
-    return sources;
+    return { entry: findCustom(entry.id) || entry, sources: r.sources };
   }
 
   $('#ap-cur-enabled').addEventListener('change', (e) => {
@@ -7118,7 +7200,7 @@ async function renderAppearance() {
     const sz = Number(b.dataset.curSize);
     if (Number(cfg.cursor.size) === sz) return;
     cfg.cursor.size = sz;
-    if (cfg.cursor.style === 'custom' && cfg.cursor.customDefault && cfg.cursor.customPointer) {
+    if (cfg.cursor.style === 'custom' && findCustom(activeCustomId(cfg.cursor))) {
       try { await rebuildCustomCursors(); } catch (err) { toast('调整自定义指针尺寸失败：' + err.message, 'error'); }
     }
     renderCursorUI();
@@ -7127,23 +7209,94 @@ async function renderAppearance() {
     const b = e.target.closest('[data-cur-style]');
     if (!b || b.disabled) return;
     cfg.cursor.style = b.dataset.curStyle;
+    if (cfg.cursor.style === 'custom' && !findCustom(cfg.cursor.customId) && cursorLibOf(cfg.cursor).length) {
+      cfg.cursor.customId = cursorLibOf(cfg.cursor)[0].id;
+      curStamp = Date.now();
+    }
     renderCursorUI();
   });
+
+  // 指针库：点选切换 / 改名 / 删除
+  $('#ap-cur-lib').addEventListener('click', async (e) => {
+    const pick = e.target.closest('[data-cur-pick]');
+    if (pick) {
+      if (pick.disabled) return;
+      cfg.cursor.style = 'custom';
+      cfg.cursor.customId = pick.dataset.curPick;
+      curStamp = Date.now();
+      renderCursorUI();
+      return;
+    }
+    const ren = e.target.closest('[data-cur-rename]');
+    if (ren) {
+      if (ren.disabled) return;
+      const it = findCustom(ren.dataset.curRename);
+      if (!it) return;
+      const v = await formModal({
+        title: '重命名指针',
+        subtitle: '只改显示名称，不影响指针图片',
+        fields: [{ name: 'name', label: '名称（最多 30 字）', value: it.name }],
+        submitText: '保存',
+      });
+      if (!v) return;
+      const name = String(v.name || '').trim();
+      if (!name) { toast('名称不能为空', 'error'); return; }
+      if (name === it.name) return;
+      try {
+        const r = await post('/api/admin/appearance/cursor-library/rename', { id: it.id, name });
+        if (r && Array.isArray(r.customs)) cfg.cursor.customs = r.customs;
+        renderCursorUI();
+        toast('已重命名', 'success');
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    const del = e.target.closest('[data-cur-del]');
+    if (del) {
+      if (del.disabled) return;
+      const it = findCustom(del.dataset.curDel);
+      if (!it) return;
+      const ok = await confirmDialog({ title: '删除指针', message: `确定删除「${it.name}」吗？该组箭头与手型图片会一并删除，且不可恢复。`, confirmText: '删除', danger: true });
+      if (!ok) return;
+      try {
+        const wasSelected = activeCustomId(cfg.cursor) === it.id;
+        const r = await post('/api/admin/appearance/cursor-library/delete', { id: it.id });
+        if (r && Array.isArray(r.customs)) cfg.cursor.customs = r.customs;
+        if (wasSelected) {
+          if (cursorLibOf(cfg.cursor).length) cfg.cursor.customId = (r && r.selectedId) || cursorLibOf(cfg.cursor)[0].id;
+          else {
+            cfg.cursor.customId = '';
+            if (cfg.cursor.style === 'custom') cfg.cursor.style = 'hard';
+          }
+        }
+        curStamp = Date.now();
+        renderCursorUI();
+        toast('已删除', 'success');
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+  });
+
   $('#ap-cur-def-btn').addEventListener('click', () => $('#ap-cur-def-file').click());
   $('#ap-cur-ptr-btn').addEventListener('click', () => $('#ap-cur-ptr-file').click());
   $('#ap-cur-def-file').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!f) return;
-    try { await uploadCustomCursor('default', f); renderCursorUI(); toast('箭头指针已上传，保存后生效', 'success'); }
-    catch (err) { toast(err.message, 'error'); }
+    try {
+      const entry = await uploadCustomCursor('default', f);
+      renderCursorUI();
+      toast(`默认箭头已保存到指针库「${entry.name}」，保存并发布后生效`, 'success');
+    } catch (err) { toast(err.message, 'error'); }
   });
   $('#ap-cur-ptr-file').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!f) return;
-    try { await uploadCustomCursor('pointer', f); renderCursorUI(); toast('手型指针已上传，保存后生效', 'success'); }
-    catch (err) { toast(err.message, 'error'); }
+    try {
+      const entry = await uploadCustomCursor('pointer', f);
+      renderCursorUI();
+      toast(`手型指针已保存到指针库「${entry.name}」，保存并发布后生效`, 'success');
+    } catch (err) { toast(err.message, 'error'); }
   });
   $('#ap-cur-zip-btn').addEventListener('click', () => $('#ap-cur-zip-file').click());
   $('#ap-cur-zip-file').addEventListener('change', async (e) => {
@@ -7151,11 +7304,14 @@ async function renderAppearance() {
     e.target.value = '';
     if (!f) return;
     try {
-      const src = await importCursorZip(f);
-      toast(`已导入压缩包：箭头「${src.default.name}」/ 手型「${src.pointer.name}」，保存后生效`, 'success');
+      const res = await importCursorZip(f);
+      toast(`已保存到指针库「${res.entry.name}」，保存并发布后生效`, 'success');
     } catch (err) { toast('导入压缩包失败：' + err.message, 'error'); }
   });
 
+  if (cfg.cursor.style === 'custom' && !findCustom(cfg.cursor.customId) && cursorLibOf(cfg.cursor).length) {
+    cfg.cursor.customId = cursorLibOf(cfg.cursor)[0].id;
+  }
   renderCursorUI();
 
   /* ---------- 自定义 CSS ---------- */

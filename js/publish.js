@@ -1,8 +1,8 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=356d1bbd';
-import { initLayout, isStaff, icon } from './ui.js?v=356d1bbd';
-import { attachMention } from './mention.js?v=356d1bbd';
-import { sha256File } from './sha256.js?v=356d1bbd';
-import { compressImage } from './image-compress.js?v=356d1bbd';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=f88e461a';
+import { initLayout, isStaff, icon } from './ui.js?v=f88e461a';
+import { attachMention } from './mention.js?v=f88e461a';
+import { sha256File } from './sha256.js?v=f88e461a';
+import { compressImage } from './image-compress.js?v=f88e461a';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');

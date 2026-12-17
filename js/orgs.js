@@ -1,8 +1,8 @@
 /**
  * 组织目录：搜索、按类型/规模筛选，登录用户还能看到自己所在的组织与待处理邀请
  */
-import { get, post, escapeHtml, fmtNum, toast } from './api.js?v=356d1bbd';
-import { initLayout, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, pagination, confirmDialog, skeletonCards } from './ui.js?v=356d1bbd';
+import { get, post, escapeHtml, fmtNum, toast } from './api.js?v=f88e461a';
+import { initLayout, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, pagination, confirmDialog, skeletonCards } from './ui.js?v=f88e461a';
 
 const me = await initLayout('orgs');
 const $ = (s) => document.querySelector(s);

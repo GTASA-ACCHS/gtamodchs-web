@@ -337,6 +337,8 @@ Router::post('admin/appearance/reset', 'AppearanceController::adminReset');
 Router::post('admin/appearance/hero', 'AppearanceController::uploadHero');
 Router::post('admin/appearance/cursor', 'AppearanceController::uploadCursor');
 Router::post('admin/appearance/cursor-zip', 'AppearanceController::uploadZipCursor');
+Router::post('admin/appearance/cursor-library/rename', 'AppearanceController::renameCursor');
+Router::post('admin/appearance/cursor-library/delete', 'AppearanceController::deleteCursor');
 
 /* ---------------- 主题 ---------------- */
 Router::get('admin/themes', 'ThemeController::index');

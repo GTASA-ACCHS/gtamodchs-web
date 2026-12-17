@@ -51,8 +51,10 @@ class Appearance
             'enabled'       => true,
             'style'         => 'hard',   // hard | violet | mono | custom
             'size'          => 24,       // 20 | 24 | 28 | 32
-            'customDefault' => '',       // 自定义箭头源图（相对根目录）
-            'customPointer' => '',       // 自定义手型源图（相对根目录）
+            'customId'      => '',       // 当前选中的自定义指针库条目 id
+            'customDefault' => '',       // 旧版兼容：自定义箭头源图（已迁移到指针库）
+            'customPointer' => '',       // 旧版兼容：自定义手型源图（已迁移到指针库）
+            'customs'       => [],       // 自定义指针库：[{id,name,createdAt,defaultSrc,pointerSrc}]
         ],
         'updatedAt' => '',
     ];
@@ -123,6 +125,10 @@ class Appearance
     ];
     public const CURSOR_SIZES = [20, 24, 28, 32];
 
+    /** 自定义指针库目录（每组一个子目录：<id>/default-src.*、pointer-src.*、default.png、pointer.png） */
+    public const CUSTOMS_DIR = 'uploads/appearance/customs';
+    public const CURSOR_NAME_MAX = 30;
+
     private static ?array $cache = null;
 
     public static function path(): string
@@ -144,6 +150,7 @@ class Appearance
         }
 
         self::$cache = self::merge(self::DEFAULTS, $saved);
+        self::migrateLegacyCursor();
         return self::$cache;
     }
 
@@ -192,33 +199,49 @@ class Appearance
         $media = trim((string) $cfg['hero']['media']);
         $cfg['hero']['media'] = preg_match('#^[a-zA-Z0-9_\-/\.]+$#', $media) && !str_contains($media, '..') ? $media : '';
 
-        // 鼠标指针：开关 / 风格 / 尺寸 / 自定义源图路径
+        // 鼠标指针：开关 / 风格 / 尺寸 / 自定义指针库选中项
+        // 指针库列表由专用接口维护（上传 / 重命名 / 删除），这里以磁盘里现有的库为准，忽略客户端提交的 customs
         $cu = is_array($cfg['cursor'] ?? null) ? $cfg['cursor'] : [];
         $cu['enabled'] = !empty($cu['enabled']);
         $cuStyle = (string) ($cu['style'] ?? 'hard');
         if ($cuStyle !== 'custom' && !isset(self::CURSOR_STYLES[$cuStyle])) $cuStyle = 'hard';
         $cu['style'] = $cuStyle;
         $cu['size'] = in_array((int) ($cu['size'] ?? 24), self::CURSOR_SIZES, true) ? (int) $cu['size'] : 24;
-        foreach (['customDefault', 'customPointer'] as $ck) {
-            $v = (string) ($cu[$ck] ?? '');
-            $cu[$ck] = preg_match('#^uploads/appearance/cursor-(default|pointer)-src\.(png|jpg|jpeg|webp)$#', $v) ? $v : '';
-        }
+        $library = self::sanitizeCustoms($cur['cursor']['customs'] ?? []);
+        $cu['customs'] = $library;
+        $ids = array_column($library, 'id');
+        $cid = (string) ($cu['customId'] ?? '');
+        if (!in_array($cid, $ids, true)) $cid = $ids[0] ?? '';
+        $cu['customId'] = $cid;
+        $cu['customDefault'] = '';
+        $cu['customPointer'] = '';
         if ($cu['style'] === 'custom') {
-            $hasSrc = $cu['customDefault'] !== '' && $cu['customPointer'] !== ''
-                && is_file(ROOT . '/' . $cu['customDefault']) && is_file(ROOT . '/' . $cu['customPointer']);
-            $hasDst = is_file(ROOT . '/uploads/appearance/cursor-default.png') && is_file(ROOT . '/uploads/appearance/cursor-pointer.png');
-            if (!$hasSrc || !$hasDst) $cu['style'] = 'hard';
+            $entry = null;
+            foreach ($library as $it) {
+                if ($it['id'] === $cid) { $entry = $it; break; }
+            }
+            $hasDst = $entry
+                && is_file(ROOT . '/' . self::customFinalRel($entry, 'default'))
+                && is_file(ROOT . '/' . self::customFinalRel($entry, 'pointer'))
+                && is_file(ROOT . '/' . $entry['defaultSrc'])
+                && is_file(ROOT . '/' . $entry['pointerSrc']);
+            if (!$hasDst) $cu['style'] = 'hard';
         }
         $cfg['cursor'] = $cu;
 
         $cfg['updatedAt'] = date('Y-m-d H:i:s');
 
+        self::writeConfig($cfg);
+        return $cfg;
+    }
+
+    /** 写回 appearance.json 并刷新内存缓存 */
+    private static function writeConfig(array $cfg): void
+    {
         $dir = dirname(self::path());
         if (!is_dir($dir)) @mkdir($dir, 0755, true);
         @file_put_contents(self::path(), json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
-
         self::$cache = $cfg;
-        return $cfg;
     }
 
     /** 生成覆盖用的 CSS（注入到前台） */
@@ -278,9 +301,12 @@ class Appearance
         $size  = (int) ($c['size'] ?? 24);
         if (!in_array($size, self::CURSOR_SIZES, true)) $size = 24;
         if ($style === 'custom') {
-            $d = 'uploads/appearance/cursor-default.png';
-            $p = 'uploads/appearance/cursor-pointer.png';
-            if (is_file(ROOT . '/' . $d) && is_file(ROOT . '/' . $p)) return [$d, $p];
+            $entry = self::activeCustom($c);
+            if ($entry) {
+                $d = self::customFinalRel($entry, 'default');
+                $p = self::customFinalRel($entry, 'pointer');
+                if (is_file(ROOT . '/' . $d) && is_file(ROOT . '/' . $p)) return [$d, $p];
+            }
             $style = 'hard';
         }
         if (!isset(self::CURSOR_STYLES[$style])) $style = 'hard';
@@ -301,6 +327,262 @@ class Appearance
             . '--cursor-default:url("/' . $def . '?v=' . $vt($def) . '") ' . $ax . ' ' . $ay . ',auto;'
             . '--cursor-pointer:url("/' . $ptr . '?v=' . $vt($ptr) . '") ' . $px . ' ' . $py . ',pointer;}'
             ;
+    }
+
+    /** 指针库条目成品 PNG 路径（相对根目录） */
+    public static function customFinalRel(array $entry, string $type): string
+    {
+        return self::CUSTOMS_DIR . '/' . $entry['id'] . '/' . $type . '.png';
+    }
+
+    /** 指针库源图路径白名单校验 */
+    private static function isCustomSrc(string $id, string $type, string $path): bool
+    {
+        return (bool) preg_match('#^' . preg_quote(self::CUSTOMS_DIR, '#') . '/' . $id . '/' . $type . '-src\.(png|jpg|jpeg|webp)$#', $path);
+    }
+
+    /** 规范化指针库列表（id / 名称 / 路径白名单） */
+    public static function sanitizeCustoms($list): array
+    {
+        if (!is_array($list)) return [];
+        $out = [];
+        $seen = [];
+        foreach ($list as $it) {
+            if (!is_array($it)) continue;
+            $id = (string) ($it['id'] ?? '');
+            if (!preg_match('/^[a-f0-9]{8,16}$/', $id) || isset($seen[$id])) continue;
+            $d = (string) ($it['defaultSrc'] ?? '');
+            $p = (string) ($it['pointerSrc'] ?? '');
+            if (!self::isCustomSrc($id, 'default', $d) || !self::isCustomSrc($id, 'pointer', $p)) continue;
+            $seen[$id] = true;
+            $name = self::cleanCursorName((string) ($it['name'] ?? ''));
+            if ($name === '') $name = '我的指针';
+            $created = (string) ($it['createdAt'] ?? '');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $created)) $created = date('Y-m-d H:i:s');
+            $out[] = [
+                'id'         => $id,
+                'name'       => $name,
+                'createdAt'  => $created,
+                'defaultSrc' => $d,
+                'pointerSrc' => $p,
+            ];
+        }
+        return $out;
+    }
+
+    /** 清理指针名称：去控制字符、斜杠，限长 */
+    private static function cleanCursorName(string $name): string
+    {
+        $name = str_replace(['/', '\\'], '', $name);
+        $name = preg_replace('/[\x00-\x1F\x7F]+/u', '', $name) ?? '';
+        return mb_substr(trim($name), 0, self::CURSOR_NAME_MAX, 'UTF-8');
+    }
+
+    /** 指针库中源图文件仍在的条目（按保存顺序） */
+    public static function cursorLibrary(?array $c = null): array
+    {
+        $c = $c ?? (self::get()['cursor'] ?? []);
+        $out = [];
+        foreach (self::sanitizeCustoms($c['customs'] ?? []) as $it) {
+            if (is_file(ROOT . '/' . $it['defaultSrc']) && is_file(ROOT . '/' . $it['pointerSrc'])) $out[] = $it;
+        }
+        return $out;
+    }
+
+    /** 当前选中的自定义指针条目（customId 不在库中时回退到第一条；无则 null） */
+    public static function activeCustom(array $c): ?array
+    {
+        $lib = self::cursorLibrary($c);
+        if (!$lib) return null;
+        $cid = (string) ($c['customId'] ?? '');
+        foreach ($lib as $it) {
+            if ($it['id'] === $cid) return $it;
+        }
+        return $lib[0];
+    }
+
+    /** 生成不重复的指针库条目 id（8 位十六进制） */
+    public static function genCustomId(array $customs = []): string
+    {
+        $used = [];
+        foreach ($customs as $it) $used[(string) ($it['id'] ?? '')] = true;
+        do {
+            $id = bin2hex(random_bytes(4));
+        } while (isset($used[$id]));
+        return $id;
+    }
+
+    /** 生成库内不重复的显示名（超出上限自动截断，重名追加 2、3…） */
+    public static function nextCursorName(string $base, array $customs = []): string
+    {
+        $base = preg_replace('/\.(zip|png|jpe?g|webp)$/i', '', trim($base)) ?? '';
+        $base = self::cleanCursorName($base);
+        if ($base === '') $base = '我的指针';
+        $used = [];
+        foreach ($customs as $it) $used[mb_strtolower((string) ($it['name'] ?? ''), 'UTF-8')] = true;
+        if (!isset($used[mb_strtolower($base, 'UTF-8')])) return $base;
+        for ($n = 2; $n < 1000; $n++) {
+            $suffix = ' ' . $n;
+            $cand = mb_substr($base, 0, self::CURSOR_NAME_MAX - mb_strlen($suffix, 'UTF-8'), 'UTF-8') . $suffix;
+            if (!isset($used[mb_strtolower($cand, 'UTF-8')])) return $cand;
+        }
+        return $base;
+    }
+
+    /** 追加一条指针库条目并持久化（不改变已保存的选中项） */
+    public static function addCursorEntry(array $entry): array
+    {
+        $clean = self::sanitizeCustoms([$entry]);
+        if (!$clean) throw new InvalidArgumentException('指针条目无效');
+        $entry = $clean[0];
+        $cfg = self::get();
+        $cu = $cfg['cursor'];
+        $lib = self::sanitizeCustoms($cu['customs'] ?? []);
+        $lib[] = $entry;
+        $cu['customs'] = $lib;
+        $cfg['cursor'] = $cu;
+        $cfg['updatedAt'] = date('Y-m-d H:i:s');
+        self::writeConfig($cfg);
+        return ['entry' => $entry, 'customs' => self::cursorLibrary($cu)];
+    }
+
+    /** 重命名指针库条目并持久化 */
+    public static function renameCursorEntry(string $id, string $name): array
+    {
+        $name = self::cleanCursorName($name);
+        if ($name === '') throw new InvalidArgumentException('名称不能为空');
+        $cfg = self::get();
+        $cu = $cfg['cursor'];
+        $lib = self::sanitizeCustoms($cu['customs'] ?? []);
+        $found = false;
+        foreach ($lib as &$it) {
+            if ($it['id'] === $id) {
+                $it['name'] = $name;
+                $found = true;
+                break;
+            }
+        }
+        unset($it);
+        if (!$found) throw new InvalidArgumentException('指针条目不存在或已被删除');
+        $cu['customs'] = $lib;
+        $cfg['cursor'] = $cu;
+        $cfg['updatedAt'] = date('Y-m-d H:i:s');
+        self::writeConfig($cfg);
+        $entry = null;
+        foreach ($lib as $it) {
+            if ($it['id'] === $id) { $entry = $it; break; }
+        }
+        return ['entry' => $entry, 'customs' => self::cursorLibrary($cu)];
+    }
+
+    /** 更新条目某一侧的源图路径并持久化（单图替换时调用） */
+    public static function updateCursorEntrySource(string $id, string $type, string $srcRel): array
+    {
+        if (!in_array($type, ['default', 'pointer'], true)) throw new InvalidArgumentException('指针类型不正确');
+        $cfg = self::get();
+        $cu = $cfg['cursor'];
+        $lib = self::sanitizeCustoms($cu['customs'] ?? []);
+        $found = false;
+        foreach ($lib as &$it) {
+            if ($it['id'] === $id) {
+                if (!self::isCustomSrc($id, $type, $srcRel)) throw new InvalidArgumentException('源图路径不合法');
+                $it[$type . 'Src'] = $srcRel;
+                $found = true;
+                break;
+            }
+        }
+        unset($it);
+        if (!$found) throw new InvalidArgumentException('指针条目不存在或已被删除');
+        $cu['customs'] = $lib;
+        $cfg['cursor'] = $cu;
+        $cfg['updatedAt'] = date('Y-m-d H:i:s');
+        self::writeConfig($cfg);
+        $entry = null;
+        foreach ($lib as $it) {
+            if ($it['id'] === $id) { $entry = $it; break; }
+        }
+        return ['entry' => $entry, 'customs' => self::cursorLibrary($cu)];
+    }
+
+    /** 删除指针库条目（含磁盘文件）并持久化；若删的是选中项则顺延到第一条或回退内置硬朗风 */
+    public static function removeCursorEntry(string $id): array
+    {
+        $cfg = self::get();
+        $cu = $cfg['cursor'];
+        $lib = self::sanitizeCustoms($cu['customs'] ?? []);
+        $target = null;
+        $rest = [];
+        foreach ($lib as $it) {
+            if ($it['id'] === $id) $target = $it;
+            else $rest[] = $it;
+        }
+        if (!$target) throw new InvalidArgumentException('指针条目不存在或已被删除');
+
+        $dir = ROOT . '/' . self::CUSTOMS_DIR . '/' . $target['id'];
+        if (is_dir($dir)) {
+            foreach (glob($dir . '/*') ?: [] as $f) {
+                if (is_file($f)) @unlink($f);
+            }
+            @rmdir($dir);
+        }
+
+        $cu['customs'] = $rest;
+        $ids = array_column($rest, 'id');
+        if (!in_array((string) ($cu['customId'] ?? ''), $ids, true)) {
+            $cu['customId'] = $ids[0] ?? '';
+        }
+        if (!$rest && ($cu['style'] ?? '') === 'custom') $cu['style'] = 'hard';
+        $cfg['cursor'] = $cu;
+        $cfg['updatedAt'] = date('Y-m-d H:i:s');
+        self::writeConfig($cfg);
+        return [
+            'removed'    => $target['name'],
+            'customs'    => self::cursorLibrary($cu),
+            'selectedId' => (string) $cu['customId'],
+            'style'      => (string) ($cu['style'] ?? 'hard'),
+        ];
+    }
+
+    /** 迁移旧版单组自定义指针（uploads/appearance/cursor-*-src.* + cursor-*.png）到指针库，一次生效 */
+    private static function migrateLegacyCursor(): void
+    {
+        $cfg = self::$cache;
+        $cu = $cfg['cursor'] ?? [];
+        if (!empty($cu['customs'])) return;
+        $legacy = [
+            'default' => (string) ($cu['customDefault'] ?? ''),
+            'pointer' => (string) ($cu['customPointer'] ?? ''),
+        ];
+        foreach (['default', 'pointer'] as $t) {
+            if (!preg_match('#^uploads/appearance/cursor-' . $t . '-src\.(png|jpg|jpeg|webp)$#', $legacy[$t])) return;
+            if (!is_file(ROOT . '/' . $legacy[$t]) || !is_file(ROOT . '/uploads/appearance/cursor-' . $t . '.png')) return;
+        }
+        $id = self::genCustomId([]);
+        $dirRel = self::CUSTOMS_DIR . '/' . $id;
+        $dir = ROOT . '/' . $dirRel;
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return;
+        $entry = ['id' => $id, 'name' => '我的指针', 'createdAt' => date('Y-m-d H:i:s')];
+        foreach (['default', 'pointer'] as $t) {
+            $ext = strtolower((string) pathinfo($legacy[$t], PATHINFO_EXTENSION));
+            $oldSrc = ROOT . '/' . $legacy[$t];
+            $newSrc = $dir . '/' . $t . '-src.' . $ext;
+            $oldFinal = ROOT . '/uploads/appearance/cursor-' . $t . '.png';
+            $newFinal = $dir . '/' . $t . '.png';
+            $okSrc = @rename($oldSrc, $newSrc);
+            if (!$okSrc) $okSrc = @copy($oldSrc, $newSrc);
+            $okFinal = @rename($oldFinal, $newFinal);
+            if (!$okFinal) $okFinal = @copy($oldFinal, $newFinal);
+            if (!$okSrc || !$okFinal) return;
+            @unlink($oldSrc);
+            @unlink($oldFinal);
+            $entry[$t . 'Src'] = $dirRel . '/' . $t . '-src.' . $ext;
+        }
+        $cu['customs'] = [$entry];
+        $cu['customId'] = $id;
+        $cu['customDefault'] = '';
+        $cu['customPointer'] = '';
+        $cfg['cursor'] = $cu;
+        self::writeConfig($cfg);
     }
 
     /** #d94f6d → "217 79 109" */
