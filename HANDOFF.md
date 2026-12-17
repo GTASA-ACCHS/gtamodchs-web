@@ -31,7 +31,7 @@
   - `c82e0f5`（E 批）无数据库迁移，但依赖 `.htaccess` 重写：**12-16 22:56 线上复核发现 `/robots.txt`、`/sitemap.xml` 均为 CDN 返回的 404，`post.html?id=1` 返回静态页（无服务端注入的 canonical / ld+json），说明当前环境未生效 `.htaccess` 重写（源站大概率为 Nginx 或部署未带 `.htaccess`）**；因此 E 批的服务端列表页 meta、sitemap 修正、IndexNow 验证文件需在宝塔站点配置「伪静态」里补等价规则后才生效（见待办）。主动推送接口本身不依赖重写，但 IndexNow 验证文件依赖重写
 - 线上静态资源版本：**`f1508c4f`**（12-17 13:30 核验；服务器部署时自动 AssetStamp；本地最后一次 stamp 为 `3ff0ba4d`）
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
-- 诊断/测试文件 `check.php`、`ping.php`、`storage-test.html`、`reset-demo.php` 已从仓库删除（`a5d2074`）；部署只覆盖文件不删除旧文件，线上如仍存在需手动删除
+- 诊断/测试文件 `check.php`、`ping.php`、`storage-test.html`、`reset-demo.php` 已从仓库删除（`a5d2074`）；部署只覆盖文件不删除旧文件。**12-17 13:35 复核：`check.php` / `ping.php` / `storage-test.html` 仍返回 200，`reset-demo.php` 返回 403**；需在宝塔手动删除或限制访问
 
 ## 3. 最近关键提交（新 → 旧）
 
