@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=f3daf599';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=f3daf599';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=f3daf599';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=51f0e199';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=51f0e199';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=51f0e199';
 
 const $ = (s) => document.querySelector(s);
 
@@ -19,12 +19,78 @@ if (main) {
       main.prepend(h);
     }
   };
-  new MutationObserver(ensureAdminHeading).observe(main, { childList: true });
+  new MutationObserver((muts) => {
+    ensureAdminHeading();
+    muts.forEach((m) => m.addedNodes.forEach(queueTableDecorate));
+  }).observe(main, { childList: true, subtree: true });
   ensureAdminHeading();
 }
+
+/* ---------------- 手机端表格卡片化 ----------------
+   窄屏下表格只能横向滚动看到前两列。这里给每个单元格补上表头名称并包一层 .m-val，
+   再由 css/mobile.css（≤720px）把每行排成带标签的卡片；桌面端仅多一层包装，不影响表格外观。 */
+function decorateTable(table) {
+  if (!table || table.dataset.mCards === '1') return;
+  table.dataset.mCards = '1';
+  const heads = [...table.querySelectorAll('thead tr:last-child th')]
+    .map((th) => (th.textContent || '').replace(/\s+/g, ' ').trim());
+  table.querySelectorAll('tbody tr').forEach((tr) => {
+    const cells = [...tr.children].filter((c) => c.tagName === 'TD');
+    if (!cells.length) return;
+    tr.classList.add('m-row');
+    let hasCheck = false;
+    cells.forEach((td, i) => {
+      if (td.hasAttribute('colspan')) { td.classList.add('m-span'); return; }
+      if (td.classList.contains('tbl-check')) { td.classList.add('m-check'); hasCheck = true; return; }
+      const label = heads[i] || '';
+      if (label) td.dataset.label = label;
+      if (!td.querySelector(':scope > .m-val')) {
+        const val = document.createElement('div');
+        val.className = 'm-val';
+        while (td.firstChild) val.appendChild(td.firstChild);
+        td.appendChild(val);
+      }
+      // 空单元格（例如没有标记的帖子）在卡片里不显示孤立标签
+      if (!td.textContent.trim() && !td.querySelector('input, select, textarea, button, img, svg')) td.classList.add('m-empty');
+    });
+    if (hasCheck) tr.classList.add('m-has-check');
+    const title = cells.find((td) => !td.classList.contains('m-check') && !td.classList.contains('m-span'));
+    if (title) title.classList.add('m-title');
+    const last = cells[cells.length - 1];
+    if (last && last.dataset.label === '操作') last.classList.add('m-actions');
+  });
+  table.closest('.table-wrap')?.classList.add('m-cards');
+}
+function decorateAdminTables(root = document) {
+  const scope = root && root.querySelectorAll ? root : document;
+  const tables = [];
+  if (scope.matches?.('.table-wrap > table.table')) tables.push(scope);
+  scope.querySelectorAll?.('.table-wrap > table.table').forEach((t) => tables.push(t));
+  tables.forEach(decorateTable);
+}
+const pendingTableNodes = new Set();
+let tableDecorateQueued = false;
+function queueTableDecorate(node) {
+  if (!node || node.nodeType !== 1) return;
+  pendingTableNodes.add(node);
+  if (tableDecorateQueued) return;
+  tableDecorateQueued = true;
+  requestAnimationFrame(() => {
+    tableDecorateQueued = false;
+    const nodes = [...pendingTableNodes];
+    pendingTableNodes.clear();
+    nodes.forEach((n) => decorateAdminTables(n));
+  });
+}
+// 后台弹窗直接挂在 body 上：弹窗里的表格也要卡片化
+new MutationObserver((muts) => {
+  muts.forEach((m) => m.addedNodes.forEach((n) => {
+    if (n.nodeType === 1 && n.classList?.contains('modal-mask')) queueTableDecorate(n);
+  }));
+}).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=f3daf599')
+import('./mode-toggle.js?v=51f0e199')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -85,13 +151,61 @@ function syncNav() {
   const v = currentView();
   // 旧的资源/帖子地址统一高亮「内容管理」
   const activeNav = (v === 'resources' || v === 'topics') ? 'content' : v;
+  let activeLabel = '';
   document.querySelectorAll('[data-nav]').forEach((a) => {
     const on = a.dataset.nav === activeNav;
     a.classList.toggle('active', on);
-    if (on) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
+    if (on) {
+      a.setAttribute('aria-current', 'page');
+      activeLabel = a.querySelector('.nav-label')?.textContent?.trim() || '';
+    } else a.removeAttribute('aria-current');
   });
+  // 手机端顶部栏显示当前版块名
+  const barTitle = $('#admin-mbar-title');
+  if (barTitle && activeLabel) barTitle.textContent = activeLabel;
 }
+
+/* ---------------- 手机端后台导航抽屉 ---------------- */
+function initAdminMobileNav() {
+  const side = $('#admin-side');
+  const menuBtn = $('#admin-menu-btn');
+  const scrim = $('#admin-scrim');
+  const mbar = $('.admin-mbar');
+  if (!side || !menuBtn || !scrim) return;
+  const mq = window.matchMedia('(max-width: 900px)');
+  const isOpen = () => side.classList.contains('open');
+  const setOpen = (open, restoreFocus = false) => {
+    side.classList.toggle('open', open);
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    menuBtn.setAttribute('aria-label', open ? '关闭后台导航' : '打开后台导航');
+    scrim.hidden = !open;
+    document.body.classList.toggle('admin-nav-open', open);
+    if (main) main.inert = open;
+    if (mbar) mbar.inert = open;
+    if (open) {
+      const target = side.querySelector('.admin-nav-item.active') || side.querySelector('.admin-nav-item');
+      setTimeout(() => target?.focus({ preventScroll: true }), 60);
+    } else if (restoreFocus) {
+      menuBtn.focus();
+    }
+  };
+  menuBtn.addEventListener('click', () => setOpen(!isOpen()));
+  $('#admin-drawer-close')?.addEventListener('click', () => setOpen(false, true));
+  scrim.addEventListener('click', () => setOpen(false, true));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !isOpen()) return;
+    e.preventDefault();
+    setOpen(false, true);
+  });
+  // 点击任一导航项后收起抽屉并回到新页面顶部
+  side.addEventListener('click', (e) => {
+    if (!e.target.closest('.admin-nav-item')) return;
+    setOpen(false);
+    window.scrollTo(0, 0);
+  });
+  mq.addEventListener?.('change', () => { if (!mq.matches && isOpen()) setOpen(false); });
+}
+initAdminMobileNav();
 
 async function route() {
   syncNav();
@@ -3344,7 +3458,7 @@ async function renderPages() {
 
     <div class="admin-section">
       <div class="row between gap-12 wrap" style="margin-bottom:12px">
-        <div class="row gap-8 wrap">
+        <div class="row gap-8 wrap admin-inline-filter">
           <input class="input" id="page-q" placeholder="搜索标题 / 子域名" aria-label="搜索页面标题或子域名" value="${escapeHtml(pagesState.q)}" style="width:200px">
           <select class="input" id="page-status" aria-label="按页面状态筛选" style="width:130px">
             <option value="">全部状态</option>
@@ -5493,7 +5607,7 @@ async function renderDeploy() {
       </div>
       <div class="set-row">
         <label>仓库路径</label>
-        <div class="row gap-8">
+        <div class="row gap-8 repo-path">
           <input class="input" data-k="repo.owner" aria-label="仓库所有者或组织名" value="${escapeHtml(c.owner || '')}" placeholder="用户名 / 组织名" style="flex:1">
           <span class="text-3">/</span>
           <input class="input" data-k="repo.name" aria-label="仓库名称" value="${escapeHtml(c.name || '')}" placeholder="仓库名" style="flex:1">

@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=f3daf599';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=51f0e199';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=f3daf599').catch((e) => {
+    themeModPromise = import('./theme.js?v=51f0e199').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -967,7 +967,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=f3daf599')
+    import('./mode-toggle.js?v=51f0e199')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1408,6 +1408,16 @@ export function initA11yRuntime() {
     if (scope.matches?.('.table-wrap')) wraps.push(scope);
     scope.querySelectorAll('.table-wrap').forEach((w) => wraps.push(w));
     for (const el of wraps) {
+      // 手机端后台表格已卡片化（.m-cards），不再需要作为横向滚动区域播报
+      if (el.classList.contains('m-cards') && window.matchMedia('(max-width: 900px)').matches) {
+        if (el.dataset.scrollRegion === '1') {
+          el.removeAttribute('tabindex');
+          el.removeAttribute('role');
+          el.removeAttribute('aria-label');
+          delete el.dataset.scrollRegion;
+        }
+        continue;
+      }
       if (el.scrollWidth > el.clientWidth + 1) {
         if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
         if (!el.hasAttribute('role')) el.setAttribute('role', 'region');
