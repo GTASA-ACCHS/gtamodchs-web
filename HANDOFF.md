@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-17 00:30（北京时间）
+> 最后更新：2026-12-17（原待办已由站长确认完成，待办清单已清理）
 
 ## 1. 项目速览
 
@@ -15,7 +15,7 @@
 
 ## 2. 当前线上状态（2026-12-16 23:00）
 
-- **主站仍处于维护模式（测试公告）**：`maintenance.enabled=1`，文案「主站正在内部测试，暂不对外开放，敬请期待。」（12-16 23:0x 通过 `api.php?p=site/meta` 复核仍为开启）。
+- **主站维护模式：2026-12-17 站长已确认测试结束并关闭**（以下为 12-16 时的历史记录：`maintenance.enabled=1`，文案「主站正在内部测试，暂不对外开放，敬请期待。」）。
   - 普通访客访问主站会跳转到 `maintenance.html`；admin / moderator 登录后放行
   - VCS 路由（`vcs/*`）和 VCS 子站**不受维护模式影响**
   - 注册已关闭（`flags.register=false`）
@@ -84,34 +84,22 @@
 
 ## 4. 待办（按优先级）
 
-0. **线上复核（12-16 23:00 发现，随后已处理）**：
-   - **维护模式仍开启**（12-16 23:0x 复核 `api.php?p=site/meta` 仍返回 `maintenance.enabled=true`，`seo.php` / 重写后的 `sitemap.xml` / `robots.txt` / `post.html?id=1` 均返回 503，静态页可直开但业务接口 503）。若测试已结束：后台 → 设置 → 进阶 → 关闭维护模式 → 保存 → 清 CDN 缓存；如仍在测试则忽略，但需知 sitemap/robots 在维护期对外不可用。
-   - **Nginx 伪静态已配置并验证成功（12-16 站长在宝塔 `gtamodchs.cn` 站点伪静态粘贴规则；23:0x 复核 `sitemap.xml` / `robots.txt` / `post.html?id=1` 均返回 503，确认已重写到 `seo.php` 并被维护模式拦截）**。注意：Nginx 下正则含 `{}` 必须加双引号（如 `rewrite "^/([A-Za-z0-9-]{8,128})\.txt$" ...`），否则 nginx -t 会报 `directive "rewrite" is not terminated by ";"` / `} unexpected`。规则映射如下（保留备查，源站为 Nginx 时 `.htaccess` 不生效）：
-     - `/sitemap.xml` → `/seo.php?type=sitemap`
-     - `/robots.txt` → `/seo.php?type=robots`
-     - `/resource.html?id=N` → `/seo.php?type=render&file=resource.html&id=N`
-     - `/post.html?id=N` → `/seo.php?type=render&file=post.html&id=N`
-     - `/org.html?o=slug` → `/seo.php?type=render&file=org.html&slug=slug`
-     - `/resources.html` → `/seo.php?type=render&file=resources.html`（保留 query）
-     - `/forum.html` → `/seo.php?type=render&file=forum.html`（保留 query）
-     - `/<8-128位字母数字短横线>.txt` → `/seo.php?type=indexnow-key&k=$1`（IndexNow 用，需放在 `robots.txt` 规则之后）
-   - 若暂不方便改 Nginx，可先不做服务端 meta：前台 JS 的 `applyPageMeta` 仍会同步分享卡片；但 sitemap/robots 与爬虫不执行 JS 的收录会受限。
-   - E 批主动推送：后台 → 设置 → SEO 填 `IndexNow Key`、`百度普通收录 Token` 并保存，再点「提交 URL 到搜索引擎」（IndexNow 需先让 `/<key>.txt` 可访问）。
-
-1. **上线 4GB 改动**（`75e7be1`）：
-   - 后台「立即部署」，等完成；
-   - 后台 → 设置 → **运营** → 单文件上限（MB）填 `4096`；
-   - 后台 → 设置 → **存储** → 上传签名有效期（秒）填 `3600`（默认 900 秒，4GB 文件 15 分钟传不完签名会过期；R2/S3 最高 3600）；
-   - 保存设置 → 清 CDN 缓存 → 打开首页确认 `?v=3343cbfe`；
-   - 注意：单次 PUT 直传无分片/断点续传，4GB 断线要整包重传，大资源建议提示用户分卷（2GB 左右更稳）
-2. **敏感词配置**：后台 → 设置 → 进阶 → 启用敏感词过滤，命中处理建议「拒绝发布（block）」，把词库粘进敏感词列表（换行/顿号/逗号均可分隔，每行或顿号隔开）。词表口径：广告引流、刷单诈骗、赌博、毒品、色情、黑产、辱骂；**GTA 语境慎用泛词**（外挂、开挂、作弊、辅助、赌场、大麻、赌场、枪、按摩、小姐）和短英文（`sb` 会误伤 `USB`；用中文「傻逼/煞笔」代替）——用「出售外挂」「外挂购买」这类组合短语。涉政涉恐涉黄严重内容不要手堆词库，建议接官方内容安全接口 + 人工审核。
-3. **163 SMTP 验证**：后台 → 设置 → 邮件，`smtp.163.com`、端口 `465`、SSL、账号填完整邮箱、密码填**授权码**（不是登录密码）、发件人邮箱与登录账号一致（否则 553）；保存后到设置页底部「测试发信」→ 填收件邮箱 → 发送测试邮件；主题「【站点名】SMTP 测试邮件」。开启后前台「忘记密码」才可用。
-4. **维护模式验收与关闭**：用无痕窗口/退出登录访问主站，应看到「网站建设中」；管理员登录后访问前台正常。测试完成后：后台 → 设置 → 进阶 → 关「维护模式」→ 保存 → 清 CDN 缓存。`seo.php` 维护拦截已在 `a5d2074` 补上（部署后生效）；静态 HTML 直链仍需 CDN/服务器层控制。
-5. **清理与安全**：`check.php`、`ping.php`、`storage-test.html`、`reset-demo.php` 已从仓库删除，部署后到宝塔/文件管理确认线上站点根目录已无残留（部署不会自动删旧文件）；轮换此前在聊天里出现过的宝塔/Cdnfly/Cloudflare/COS 凭据；R2 的 AccessKey ID（32 位）与 Secret（64 位）在后台对象存储设置里确认过再保存（之前曾误把 `cfat_` token 填进 AccessKey）。
-6. **待确认**：旧腾讯云 COS 被封后的资源迁移/缺失资源恢复；VCS 大文件包可从后台重新上传。此项未完成，需和站长确认。
-7. **已知缺口（可选加固）**：维护模式只拦应用层——直接访问静态 HTML/图片直链仍可打开（业务数据接口与已重写的 `seo.php` 入口会 503）；`login.html` 未挡未登录访客（可看到登录框但进不去）。若需更严格，得在 CDN/服务器层加访问控制（站点走 CDN，需处理回源与缓存）。
+暂无（2026-12-17 站长确认：原待办（4GB 上限/签名 TTL 设置、敏感词词库、163 SMTP、维护模式关闭、线上旧文件清理与凭据轮换、COS 缺失资源确认等）均已处理完成）。
+创作中心后续可选功能（P2：作品点赞收藏、等级权益、积分明细、系列合集、定时发布/置顶、创作周报等）记录在协作对话中，按需再排期。
 
 ## 5. 关键实现与坑
+
+### Nginx 伪静态规则（备查）
+> 12-16 站长已在宝塔 `gtamodchs.cn` 站点伪静态粘贴规则并验证成功（源站为 Nginx 时 `.htaccess` 不生效）。Nginx 下正则含 `{}` 必须加双引号（如 `rewrite "^/([A-Za-z0-9-]{8,128})\.txt$" ...`），否则 nginx -t 会报 `directive "rewrite" is not terminated by ";"` / `} unexpected`。规则映射：
+- `/sitemap.xml` → `/seo.php?type=sitemap`
+- `/robots.txt` → `/seo.php?type=robots`
+- `/resource.html?id=N` → `/seo.php?type=render&file=resource.html&id=N`
+- `/post.html?id=N` → `/seo.php?type=render&file=post.html&id=N`
+- `/org.html?o=slug` → `/seo.php?type=render&file=org.html&slug=slug`
+- `/resources.html` → `/seo.php?type=render&file=resources.html`（保留 query）
+- `/forum.html` → `/seo.php?type=render&file=forum.html`（保留 query）
+- `/<8-128位字母数字短横线>.txt` → `/seo.php?type=indexnow-key&k=$1`（IndexNow 用，需放在 `robots.txt` 规则之后）
+- 主动推送：后台 → 设置 → SEO 填 `IndexNow Key`、`百度普通收录 Token` 并保存，再点「提交 URL 到搜索引擎」（IndexNow 需先让 `/<key>.txt` 可访问）。
 
 ### 维护模式
 - 入口：`maintenance.html`（读 `api.php?p=site/meta` 的 `maintenance.message` 填文案，读不到就用默认文案）
