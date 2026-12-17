@@ -956,14 +956,15 @@ body {
 }
 
 /* ============================================================
-   自定义鼠标指针（GTA 硬朗风：白底黑边 + 金色棱线）
+   自定义鼠标指针默认值（GTA 硬朗风 24px：白底黑边 + 金色棱线）
+   theme-boot.php 会按后台「外观设计 → 鼠标指针」配置覆盖这两个变量
    仅替换「默认箭头」与「可点击手型」；文本输入、禁用、拖拽、
    缩放等光标保持系统原生。触控 / 无精细指针设备不生效。
    如需关闭：删除本段并把各文件里的 var(--cursor-*) 还原即可。
    ============================================================ */
 :root {
-  --cursor-default: url("../assets/cursors/cursor-default.png") 2 2, auto;
-  --cursor-pointer: url("../assets/cursors/cursor-pointer.png") 8 2, pointer;
+  --cursor-default: url("../assets/cursors/hard-default-24.png") 2 2, auto;
+  --cursor-pointer: url("../assets/cursors/hard-pointer-24.png") 6 2, pointer;
 }
 @media (hover: hover) and (pointer: fine) {
   html { cursor: var(--cursor-default, auto); }

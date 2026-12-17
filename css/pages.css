@@ -1912,6 +1912,32 @@ textarea.is-dragover {
 .ap-switch-txt { font-size: 13.5px; color: var(--text-2); display: flex; flex-direction: column; line-height: 1.45; }
 .ap-switch-txt em { font-style: normal; font-size: 11.5px; color: var(--text-3); }
 
+/* 外观设计 · 鼠标指针管理 */
+.ap-cursor-sizes, .ap-cursor-styles { display: flex; flex-wrap: wrap; gap: 6px; }
+.ap-cur-size, .ap-cur-style {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 30px; padding: 4px 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--text-2); font-size: 12.5px; line-height: 1.3;
+  cursor: var(--cursor-pointer, pointer);
+  transition: border-color .15s, background .15s, color .15s, box-shadow .15s;
+}
+.ap-cur-size em { font-style: normal; font-size: 11px; color: var(--text-3); }
+.ap-cur-size:hover, .ap-cur-style:hover { border-color: var(--border-strong); color: var(--text); }
+.ap-cur-size.active, .ap-cur-style.active { border-color: var(--brand); color: var(--text); background: rgb(var(--brand-rgb) / .09); box-shadow: 0 0 0 1px var(--brand) inset; }
+.ap-cur-size.active em { color: var(--text-2); }
+.ap-cur-size:disabled, .ap-cur-style:disabled { opacity: .45; cursor: not-allowed; }
+.ap-cur-style img { width: 22px; height: 22px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.ap-cursor-custom { display: none; flex-direction: column; gap: 8px; margin: 2px 0 10px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: 10px; background: rgb(var(--white) / .02); }
+.ap-cursor-custom.show { display: flex; }
+.ap-cursor-up { display: flex; align-items: center; gap: 10px; }
+.ap-cursor-thumb { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); overflow: hidden; }
+.ap-cursor-thumb img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
+.ap-cursor-uinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.45; }
+.ap-cursor-uinfo b { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.ap-cursor-uinfo span { font-size: 11px; color: var(--text-3); }
+.ap-cursor-tip { margin-top: 8px; font-size: 11.5px; line-height: 1.7; color: var(--text-3); }
+
 /* 预览区 */
 .ap-preview {
   display: flex; flex-direction: column; min-height: 0;

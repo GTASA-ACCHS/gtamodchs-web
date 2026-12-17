@@ -47,6 +47,13 @@ class Appearance
             'announcement'   => true,
         ],
         'customCss' => '',
+        'cursor' => [
+            'enabled'       => true,
+            'style'         => 'hard',   // hard | violet | mono | custom
+            'size'          => 24,       // 20 | 24 | 28 | 32
+            'customDefault' => '',       // 自定义箭头源图（相对根目录）
+            'customPointer' => '',       // 自定义手型源图（相对根目录）
+        ],
         'updatedAt' => '',
     ];
 
@@ -107,6 +114,14 @@ class Appearance
             ],
         ],
     ];
+
+    /** 鼠标指针内置风格 */
+    public const CURSOR_STYLES = [
+        'hard'   => ['name' => 'GTA 硬朗风', 'desc' => '白底黑粗边 + 金色棱线'],
+        'violet' => ['name' => '品牌紫青',   'desc' => '紫青渐变 + 深色描边'],
+        'mono'   => ['name' => '极简黑白',   'desc' => '白底细黑边，干净耐看'],
+    ];
+    public const CURSOR_SIZES = [20, 24, 28, 32];
 
     private static ?array $cache = null;
 
@@ -177,6 +192,25 @@ class Appearance
         $media = trim((string) $cfg['hero']['media']);
         $cfg['hero']['media'] = preg_match('#^[a-zA-Z0-9_\-/\.]+$#', $media) && !str_contains($media, '..') ? $media : '';
 
+        // 鼠标指针：开关 / 风格 / 尺寸 / 自定义源图路径
+        $cu = is_array($cfg['cursor'] ?? null) ? $cfg['cursor'] : [];
+        $cu['enabled'] = !empty($cu['enabled']);
+        $cuStyle = (string) ($cu['style'] ?? 'hard');
+        if ($cuStyle !== 'custom' && !isset(self::CURSOR_STYLES[$cuStyle])) $cuStyle = 'hard';
+        $cu['style'] = $cuStyle;
+        $cu['size'] = in_array((int) ($cu['size'] ?? 24), self::CURSOR_SIZES, true) ? (int) $cu['size'] : 24;
+        foreach (['customDefault', 'customPointer'] as $ck) {
+            $v = (string) ($cu[$ck] ?? '');
+            $cu[$ck] = preg_match('#^uploads/appearance/cursor-(default|pointer)-src\.(png|jpg|jpeg|webp)$#', $v) ? $v : '';
+        }
+        if ($cu['style'] === 'custom') {
+            $hasSrc = $cu['customDefault'] !== '' && $cu['customPointer'] !== ''
+                && is_file(ROOT . '/' . $cu['customDefault']) && is_file(ROOT . '/' . $cu['customPointer']);
+            $hasDst = is_file(ROOT . '/uploads/appearance/cursor-default.png') && is_file(ROOT . '/uploads/appearance/cursor-pointer.png');
+            if (!$hasSrc || !$hasDst) $cu['style'] = 'hard';
+        }
+        $cfg['cursor'] = $cu;
+
         $cfg['updatedAt'] = date('Y-m-d H:i:s');
 
         $dir = dirname(self::path());
@@ -225,6 +259,48 @@ class Appearance
         if ($custom !== '') $css .= "\n/* 自定义 */\n" . $custom;
 
         return $css;
+    }
+
+    /** 指针热点（按 32 网格比例换算取整）：[箭头x, 箭头y, 手型x, 手型y] */
+    public static function cursorHotspots(array $c): array
+    {
+        $sz = (int) ($c['size'] ?? 24);
+        return [
+            (int) round(2 * $sz / 32), (int) round(2 * $sz / 32),
+            (int) round(8 * $sz / 32), (int) round(2 * $sz / 32),
+        ];
+    }
+
+    /** 当前配置对应的指针图片（相对根目录，不含前导 /）；自定义文件不完整时回退 hard */
+    public static function cursorFiles(array $c): array
+    {
+        $style = (string) ($c['style'] ?? 'hard');
+        $size  = (int) ($c['size'] ?? 24);
+        if (!in_array($size, self::CURSOR_SIZES, true)) $size = 24;
+        if ($style === 'custom') {
+            $d = 'uploads/appearance/cursor-default.png';
+            $p = 'uploads/appearance/cursor-pointer.png';
+            if (is_file(ROOT . '/' . $d) && is_file(ROOT . '/' . $p)) return [$d, $p];
+            $style = 'hard';
+        }
+        if (!isset(self::CURSOR_STYLES[$style])) $style = 'hard';
+        return ["assets/cursors/{$style}-default-{$size}.png", "assets/cursors/{$style}-pointer-{$size}.png"];
+    }
+
+    /** 全局鼠标指针 CSS（由 theme-boot.php 输出；关闭时覆盖回系统原生） */
+    public static function cursorCss(array $cfg = null): string
+    {
+        $c = ($cfg ?? self::get())['cursor'] ?? self::DEFAULTS['cursor'];
+        if (empty($c['enabled'])) {
+            return ':root:root{--cursor-default:auto;--cursor-pointer:pointer;}';
+        }
+        [$def, $ptr] = self::cursorFiles($c);
+        [$ax, $ay, $px, $py] = self::cursorHotspots($c);
+        $vt = static fn(string $rel): string => is_file(ROOT . '/' . $rel) ? (string) filemtime(ROOT . '/' . $rel) : '0';
+        return ':root:root{'
+            . '--cursor-default:url("/' . $def . '?v=' . $vt($def) . '") ' . $ax . ' ' . $ay . ',auto;'
+            . '--cursor-pointer:url("/' . $ptr . '?v=' . $vt($ptr) . '") ' . $px . ' ' . $py . ',pointer;}'
+            ;
     }
 
     /** #d94f6d → "217 79 109" */

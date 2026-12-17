@@ -335,6 +335,7 @@ Router::get('admin/appearance', 'AppearanceController::adminGet');
 Router::post('admin/appearance', 'AppearanceController::adminSave');
 Router::post('admin/appearance/reset', 'AppearanceController::adminReset');
 Router::post('admin/appearance/hero', 'AppearanceController::uploadHero');
+Router::post('admin/appearance/cursor', 'AppearanceController::uploadCursor');
 
 /* ---------------- 主题 ---------------- */
 Router::get('admin/themes', 'ThemeController::index');

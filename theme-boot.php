@@ -22,18 +22,25 @@ if (!empty($GLOBALS['__need_install'])) {
 header('Content-Type: text/css; charset=utf-8');
 header('Cache-Control: public, max-age=60');
 
+/** 输出主题样式，并追加全局鼠标指针 CSS（Appearance 指针配置） */
+function tb_emit(string $css): void
+{
+    echo $css;
+    echo "\n" . Appearance::cursorCss() . "\n";
+}
+
 $cur = Theme::current();
 $id = (string) ($cur['theme'] ?? '');
 $mode = (string) ($cur['mode'] ?? 'auto');
 
 if ($id === '' || $id === 'aurora' || !Theme::valid($id)) {
     // 内置星云主题的令牌就在 css/base.css 里，无需额外首屏样式
-    echo "/* theme-boot: built-in theme */\n";
+    tb_emit("/* theme-boot: built-in theme */\n");
     exit;
 }
 $file = Theme::dir($id) . '/theme.css';
 if (!is_file($file)) {
-    echo "/* theme-boot: theme.css not found */\n";
+    tb_emit("/* theme-boot: theme.css not found */\n");
     exit;
 }
 
@@ -184,8 +191,8 @@ if ($mode === 'auto') {
 if (!$hit) {
     // 主题包选择器不是 [data-theme="id"] 形式时，保留原样交给 JS 处理
     // （此时回退到原有动态加载路径，不影响功能）
-    echo "/* theme-boot: unrecognized selector pattern, fallback to runtime */\n";
+    tb_emit("/* theme-boot: unrecognized selector pattern, fallback to runtime */\n");
     exit;
 }
 
-echo $out;
+tb_emit($out);

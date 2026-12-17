@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=740d1204';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=740d1204';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=740d1204';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=273e2d54';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=273e2d54';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=273e2d54';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=740d1204')
+import('./mode-toggle.js?v=273e2d54')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -6652,6 +6652,16 @@ async function renderAppearance() {
   const data = await get('/api/admin/appearance');
   let cfg = JSON.parse(JSON.stringify(data.config || {}));
   const presets = data.presets || [];
+  const cursorMeta = data.cursor || {};
+  const cursorStyles = (cursorMeta.styles || [
+    { id: 'hard', name: 'GTA 硬朗风', desc: '白底黑粗边 + 金色棱线' },
+    { id: 'violet', name: '品牌紫青', desc: '紫青渐变 + 深色描边' },
+    { id: 'mono', name: '极简黑白', desc: '白底细黑边，干净耐看' },
+  ]).concat([{ id: 'custom', name: '自定义', desc: '上传自己的箭头与手型' }]);
+  const cursorSizes = cursorMeta.sizes || [20, 24, 28, 32];
+  const cursorDef = (data.defaults && data.defaults.cursor) || { enabled: true, style: 'hard', size: 24, customDefault: '', customPointer: '' };
+  cfg.cursor = Object.assign({}, cursorDef, cfg.cursor || {});
+  let curStamp = Date.now();
   let frameReady = false;
   let frame = null;
 
@@ -6698,6 +6708,39 @@ async function renderAppearance() {
             <label>圆角 <b id="ap-radius-val">${cfg.colors.radius}px</b></label>
             <input type="range" min="0" max="28" step="1" data-c="radius" aria-label="圆角大小（像素）" value="${cfg.colors.radius}">
           </div>
+        </div>
+
+        <div class="ap-group">
+          <div class="ap-group-title">鼠标指针<em>全站生效</em></div>
+          <label class="ap-switch">
+            <input type="checkbox" id="ap-cur-enabled"${cfg.cursor.enabled ? ' checked' : ''}>
+            <span class="ap-switch-ui"></span>
+            <span class="ap-switch-txt">启用自定义鼠标指针<em>关闭后恢复系统原生箭头与手型</em></span>
+          </label>
+          <div class="ap-field" style="margin-top:12px">
+            <label>指针大小</label>
+            <div class="ap-cursor-sizes" id="ap-cur-sizes" role="group" aria-label="指针大小"></div>
+          </div>
+          <div class="ap-field">
+            <label>指针风格</label>
+            <div class="ap-cursor-styles" id="ap-cur-styles" role="group" aria-label="指针风格"></div>
+          </div>
+          <div class="ap-cursor-custom" id="ap-cur-custom">
+            <div class="ap-cursor-up">
+              <div class="ap-cursor-thumb" aria-hidden="true"><img id="ap-cur-def-img" alt=""></div>
+              <div class="ap-cursor-uinfo"><b>默认箭头</b><span>JPG / PNG / WebP，≤ 2MB</span></div>
+              <button class="btn btn-soft btn-sm" type="button" id="ap-cur-def-btn">上传</button>
+              <input type="file" id="ap-cur-def-file" accept="image/png,image/webp,image/jpeg" class="hidden">
+            </div>
+            <div class="ap-cursor-up">
+              <div class="ap-cursor-thumb" aria-hidden="true"><img id="ap-cur-ptr-img" alt=""></div>
+              <div class="ap-cursor-uinfo"><b>手型指针</b><span>JPG / PNG / WebP，≤ 2MB</span></div>
+              <button class="btn btn-soft btn-sm" type="button" id="ap-cur-ptr-btn">上传</button>
+              <input type="file" id="ap-cur-ptr-file" accept="image/png,image/webp,image/jpeg" class="hidden">
+            </div>
+            <div class="field-hint">上传后按所选尺寸自动缩放；热点按 32 网格比例计算（箭头左上、手型指尖）。</div>
+          </div>
+          <div class="ap-cursor-tip">修改会立即在本页生效；点「保存并发布」后全站生效（清 CDN 后）。</div>
         </div>
 
         <div class="ap-group">
@@ -6904,6 +6947,175 @@ async function renderAppearance() {
     update();
   });
 
+  /* ---------- 鼠标指针管理 ---------- */
+  const CUR_SIZE_LABELS = { 20: '小巧', 24: '标准', 28: '偏大', 32: '特大' };
+
+  function cursorEffective(cu) {
+    // 自定义缺任一源图时按硬朗风预览（与后端保存时的回退一致）
+    if (cu.style === 'custom' && !(cu.customDefault && cu.customPointer)) return Object.assign({}, cu, { style: 'hard' });
+    return cu;
+  }
+
+  function cursorAssetUrl(cu, type) {
+    const size = Number(cu.size) || 24;
+    if (cu.style === 'custom') {
+      const src = type === 'default' ? cu.customDefault : cu.customPointer;
+      if (!src) return '';
+      return `uploads/appearance/cursor-${type}.png?t=${curStamp}`;
+    }
+    return `assets/cursors/${cu.style || 'hard'}-${type}-${size}.png`;
+  }
+
+  function cursorRule(cu) {
+    if (!cu.enabled) return { def: 'auto', ptr: 'pointer', d: '', p: '' };
+    const eff = cursorEffective(cu);
+    const size = Number(eff.size) || 24;
+    const ax = Math.round(2 * size / 32), ay = Math.round(2 * size / 32);
+    const px = Math.round(8 * size / 32), py = Math.round(2 * size / 32);
+    const d = cursorAssetUrl(eff, 'default'), p = cursorAssetUrl(eff, 'pointer');
+    return { def: `url("${d}") ${ax} ${ay}, auto`, ptr: `url("${p}") ${px} ${py}, pointer`, d, p };
+  }
+
+  function cursorCssText(cu) {
+    if (!cu.enabled) return ':root:root{--cursor-default:auto;--cursor-pointer:pointer;}';
+    const r = cursorRule(cu);
+    return `:root:root{--cursor-default:${r.def};--cursor-pointer:${r.ptr};}`;
+  }
+
+  function applyCursorLive() {
+    const st = document.documentElement.style;
+    if (!cfg.cursor.enabled) {
+      st.setProperty('--cursor-default', 'auto');
+      st.setProperty('--cursor-pointer', 'pointer');
+    } else {
+      const r = cursorRule(cfg.cursor);
+      st.setProperty('--cursor-default', r.def);
+      st.setProperty('--cursor-pointer', r.ptr);
+    }
+  }
+
+  function renderCursorUI() {
+    const cu = cfg.cursor;
+    const off = cu.enabled ? '' : ' disabled';
+    const size = Number(cu.size) || 24;
+    $('#ap-cur-sizes').innerHTML = cursorSizes.map((s) => `
+      <button type="button" class="ap-cur-size${size === s ? ' active' : ''}" data-cur-size="${s}" aria-pressed="${size === s}"${off}>${s}px<em>${CUR_SIZE_LABELS[s] || ''}</em></button>`).join('');
+    $('#ap-cur-styles').innerHTML = cursorStyles.map((st) => {
+      const act = cu.style === st.id;
+      const img = st.id === 'custom' ? '' : `<img src="assets/cursors/${st.id}-default-${size}.png" alt="" width="22" height="22">`;
+      return `<button type="button" class="ap-cur-style${act ? ' active' : ''}" data-cur-style="${st.id}" aria-pressed="${act}" title="${escapeHtml(st.desc || '')}"${off}>${img}<span>${escapeHtml(st.name)}</span></button>`;
+    }).join('');
+    $('#ap-cur-custom').classList.toggle('show', cu.style === 'custom');
+    const dImg = $('#ap-cur-def-img'), pImg = $('#ap-cur-ptr-img');
+    const dSrc = cu.style === 'custom' && cu.customDefault ? `uploads/appearance/cursor-default.png?t=${curStamp}` : '';
+    const pSrc = cu.style === 'custom' && cu.customPointer ? `uploads/appearance/cursor-pointer.png?t=${curStamp}` : '';
+    if (dSrc) { dImg.src = dSrc; dImg.style.visibility = 'visible'; } else { dImg.removeAttribute('src'); dImg.style.visibility = 'hidden'; }
+    if (pSrc) { pImg.src = pSrc; pImg.style.visibility = 'visible'; } else { pImg.removeAttribute('src'); pImg.style.visibility = 'hidden'; }
+    $('#ap-cur-def-btn').disabled = !cu.enabled;
+    $('#ap-cur-ptr-btn').disabled = !cu.enabled;
+    applyCursorLive();
+    update();
+  }
+
+  function loadImage(src) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => rej(new Error('图片读取失败'));
+      img.src = src;
+    });
+  }
+
+  function resizeToSquarePng(img, size) {
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    const sc = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+    const w = Math.max(1, Math.round(img.naturalWidth * sc));
+    const h = Math.max(1, Math.round(img.naturalHeight * sc));
+    ctx.drawImage(img, Math.round((size - w) / 2), Math.round((size - h) / 2), w, h);
+    return new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error('图片处理失败')), 'image/png'));
+  }
+
+  async function uploadCustomCursor(type, file) {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) throw new Error('图片不要超过 2MB');
+    const size = Number(cfg.cursor.size) || 24;
+    const url = URL.createObjectURL(file);
+    let png;
+    try {
+      const img = await loadImage(url);
+      if (img.naturalWidth > 1024 || img.naturalHeight > 1024) throw new Error('图片边长不要超过 1024px');
+      png = await resizeToSquarePng(img, size);
+    } finally { URL.revokeObjectURL(url); }
+    const fd = new FormData();
+    fd.append('type', type);
+    fd.append('file', png, 'cursor.png');
+    fd.append('src', file, file.name || 'source');
+    const r = await post('/api/admin/appearance/cursor', fd);
+    if (!r.src) throw new Error('原始图片未能保存（请换一张 JPG / PNG / WebP）');
+    if (type === 'default') cfg.cursor.customDefault = r.src; else cfg.cursor.customPointer = r.src;
+    curStamp = Date.now();
+  }
+
+  async function rebuildCustomCursors() {
+    const cu = cfg.cursor;
+    const size = Number(cu.size) || 24;
+    const pairs = [['default', cu.customDefault], ['pointer', cu.customPointer]];
+    for (const [type, src] of pairs) {
+      if (!src) continue;
+      const img = await loadImage(src + '?t=' + Date.now());
+      const png = await resizeToSquarePng(img, size);
+      const fd = new FormData();
+      fd.append('type', type);
+      fd.append('file', png, 'cursor.png');
+      await post('/api/admin/appearance/cursor', fd);
+    }
+    curStamp = Date.now();
+  }
+
+  $('#ap-cur-enabled').addEventListener('change', (e) => {
+    cfg.cursor.enabled = e.target.checked;
+    renderCursorUI();
+  });
+  $('#ap-cur-sizes').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cur-size]');
+    if (!b || b.disabled) return;
+    const sz = Number(b.dataset.curSize);
+    if (Number(cfg.cursor.size) === sz) return;
+    cfg.cursor.size = sz;
+    if (cfg.cursor.style === 'custom' && cfg.cursor.customDefault && cfg.cursor.customPointer) {
+      try { await rebuildCustomCursors(); } catch (err) { toast('调整自定义指针尺寸失败：' + err.message, 'error'); }
+    }
+    renderCursorUI();
+  });
+  $('#ap-cur-styles').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cur-style]');
+    if (!b || b.disabled) return;
+    cfg.cursor.style = b.dataset.curStyle;
+    renderCursorUI();
+  });
+  $('#ap-cur-def-btn').addEventListener('click', () => $('#ap-cur-def-file').click());
+  $('#ap-cur-ptr-btn').addEventListener('click', () => $('#ap-cur-ptr-file').click());
+  $('#ap-cur-def-file').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try { await uploadCustomCursor('default', f); renderCursorUI(); toast('箭头指针已上传，保存后生效', 'success'); }
+    catch (err) { toast(err.message, 'error'); }
+  });
+  $('#ap-cur-ptr-file').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try { await uploadCustomCursor('pointer', f); renderCursorUI(); toast('手型指针已上传，保存后生效', 'success'); }
+    catch (err) { toast(err.message, 'error'); }
+  });
+
+  renderCursorUI();
+
   /* ---------- 自定义 CSS ---------- */
   main.querySelector('[data-x="customCss"]').addEventListener('input', (e) => {
     cfg.customCss = e.target.value;
@@ -6917,6 +7129,7 @@ async function renderAppearance() {
       if (h.length === 3) h = h.split('').map((x) => x + x).join('');
       return [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16)).join(' ');
     };
+    const curCss = cursorCssText(c.cursor || { enabled: false });
     return `:root:root{
       --brand:${c.colors.brand};--brand-rgb:${rgb(c.colors.brand)};
       --accent:${c.colors.accent};--blue-rgb:${rgb(c.colors.accent)};
@@ -6927,7 +7140,7 @@ async function renderAppearance() {
       --chrome:rgb(${rgb(c.colors.surface)} / .72);--chrome-solid:${c.colors.surface};
       --deep:${c.colors.surface};--code-bg:rgb(${rgb(c.colors.bg)} / .55);
       --overlay:rgb(${rgb(c.colors.text)} / .45);
-    }\n${c.customCss || ''}`;
+    }\n${c.customCss || ''}\n${curCss}`;
   }
 
   function update() {
