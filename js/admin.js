@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=273e2d54';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=273e2d54';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=273e2d54';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=a9167c03';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=a9167c03';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=a9167c03';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=273e2d54')
+import('./mode-toggle.js?v=a9167c03')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -6740,7 +6740,7 @@ async function renderAppearance() {
             </div>
             <div class="field-hint">上传后按所选尺寸自动缩放；热点按 32 网格比例计算（箭头左上、手型指尖）。</div>
           </div>
-          <div class="ap-cursor-tip">修改会立即在本页生效；点「保存并发布」后全站生效（清 CDN 后）。</div>
+          <div class="ap-cursor-tip">修改会立即在本页与右侧实时预览生效；点「保存并发布」后全站生效（清 CDN 后）。</div>
         </div>
 
         <div class="ap-group">
@@ -6961,9 +6961,9 @@ async function renderAppearance() {
     if (cu.style === 'custom') {
       const src = type === 'default' ? cu.customDefault : cu.customPointer;
       if (!src) return '';
-      return `uploads/appearance/cursor-${type}.png?t=${curStamp}`;
+      return `/uploads/appearance/cursor-${type}.png?t=${curStamp}`;
     }
-    return `assets/cursors/${cu.style || 'hard'}-${type}-${size}.png`;
+    return `/assets/cursors/${cu.style || 'hard'}-${type}-${size}.png`;
   }
 
   function cursorRule(cu) {
