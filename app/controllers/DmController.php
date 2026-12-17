@@ -468,7 +468,7 @@ class DmController
     public static function unreadForAccount(array $account): int
     {
         return (int) DB::val(
-            'SELECT COUNT(*) FROM messages WHERE receiver_type = ? AND receiver_id = ? AND is_read = 0',
+            'SELECT COUNT(*) FROM messages WHERE receiver_type = ? AND receiver_id = ? AND is_read = 0 AND status = \'visible\'',
             [$account['type'], (int) $account['id']]
         );
     }
@@ -478,14 +478,14 @@ class DmController
     {
         self::ensureSchema();
         $n = (int) DB::val(
-            "SELECT COUNT(*) FROM messages WHERE receiver_type = 'user' AND receiver_id = ? AND is_read = 0",
+            "SELECT COUNT(*) FROM messages WHERE receiver_type = 'user' AND receiver_id = ? AND is_read = 0 AND status = 'visible'",
             [$uid]
         );
         try {
             if (class_exists('Orgs')) Orgs::ensureSchema();
             $n += (int) DB::val(
                 "SELECT COUNT(*) FROM messages
-                 WHERE receiver_type = 'org' AND is_read = 0 AND receiver_id IN (
+                 WHERE receiver_type = 'org' AND is_read = 0 AND status = 'visible' AND receiver_id IN (
                    SELECT m.org_id FROM org_members m JOIN orgs o ON o.id = m.org_id
                    WHERE m.user_id = ? AND m.status = 'active'
                      AND m.role IN ('owner', 'admin') AND o.status = 'active'

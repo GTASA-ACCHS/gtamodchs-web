@@ -17,6 +17,7 @@ $__controllers = [
     'AppearanceController', 'PageController', 'IconController', 'OrgController',
     'BackgroundsController', 'VcsController', 'DmController', 'ReportController',
     'StickerController', 'CreatorController', 'CreatorDashboardController',
+    'AdminReplyController', 'AdminDmController', 'AdminUploadController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -242,6 +243,18 @@ Router::delete('admin/boards/{id}', 'AdminController::deleteBoard');
 Router::get('admin/logs', 'AdminController::logs');
 Router::get('admin/logs/php', 'AdminController::phpLogs');
 Router::post('admin/batch', 'AdminController::batch');
+Router::get('admin/replies', 'AdminReplyController::replies');
+Router::post('admin/replies/{id}/status', 'AdminReplyController::setReplyStatus');
+Router::delete('admin/replies/{id}', 'AdminReplyController::deleteReply');
+Router::get('admin/comments', 'AdminReplyController::comments');
+Router::post('admin/comments/{id}/status', 'AdminReplyController::setCommentStatus');
+Router::delete('admin/comments/{id}', 'AdminReplyController::deleteComment');
+Router::get('admin/dm/conversations', 'AdminDmController::conversations');
+Router::get('admin/dm/thread', 'AdminDmController::thread');
+Router::post('admin/dm/messages/{id}/status', 'AdminDmController::setMessageStatus');
+Router::get('admin/uploads', 'AdminUploadController::index');
+Router::get('admin/uploads/file', 'AdminUploadController::file');
+Router::post('admin/uploads/delete', 'AdminUploadController::delete');
 Router::get('admin/reports', 'ReportController::adminIndex');
 Router::post('admin/reports/{id}/handle', 'ReportController::adminHandle');
 Router::get('admin/orgs', 'AdminController::orgs');

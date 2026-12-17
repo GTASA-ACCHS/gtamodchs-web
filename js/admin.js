@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=51f0e199';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=51f0e199';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=51f0e199';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=a097cfa9';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=a097cfa9';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=a097cfa9';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=51f0e199')
+import('./mode-toggle.js?v=a097cfa9')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -118,6 +118,9 @@ const VIEWS = {
   overview: renderOverview,
   analytics: renderAnalytics,
   content: renderContent,
+  replies: renderReplies,
+  dm: renderDm,
+  uploads: renderUploads,
   reports: renderReports,
   // 旧链接兼容：统一落到内容管理的对应标签
   resources: () => renderContent('resources'),
@@ -3732,6 +3735,638 @@ function openPageEditor(pg) {
   });
 }
 
+/* ============================================================
+   回复与评论管理 / 私信管理 / 上传文件管理
+   ============================================================ */
+
+const AM_STATUS_MAP = {
+  visible: ['tag-green', '正常'],
+  hidden: ['tag-amber', '已隐藏'],
+  deleted: ['tag-red', '已删除'],
+};
+function amStatusTag(status) {
+  const [cls, txt] = AM_STATUS_MAP[status] || ['tag-gray', status || '—'];
+  return `<span class="tag ${cls}">${txt}</span>`;
+}
+function amUserChip(author) {
+  if (!author) return '<span class="text-3">—</span>';
+  const name = author.username || '已注销';
+  return `<span class="am-user">${avatarHtml({ username: name, avatar: author.avatar || null }, 'sm')}<span>${escapeHtml(name)}</span></span>`;
+}
+function amImgsHtml(images, alt = '图片') {
+  if (!Array.isArray(images) || !images.length) return '';
+  return `<span class="am-imgs">${images.map((im) => `<a href="${escapeHtml(im.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(im.url)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"></a>`).join('')}</span>`;
+}
+function amDmWho(acc, extra = '') {
+  if (!acc) return '<span class="text-3">未知账号</span>';
+  const name = acc.username || acc.name || '未知账号';
+  const avatar = avatarHtml({ username: name, avatar: acc.avatar || null }, 'sm');
+  const orgTag = acc.type === 'org' ? '<span class="tag tag-gray" style="font-size:10px;padding:1px 4px">组织</span>' : '';
+  return `<span class="am-msg-who">${avatar}<span>${escapeHtml(name)}</span>${orgTag}${extra}</span>`;
+}
+
+/* ---------------- 回复与评论 ---------------- */
+async function renderReplies() {
+  const state = { kind: 'topic', page: 1, q: '', status: '', images: '', boardId: 0 };
+  let cache = [];
+  let boards = [];
+  try {
+    const c = await get('/api/admin/categories');
+    boards = Array.isArray(c.boards) ? c.boards : [];
+  } catch (_) {}
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <h2 class="admin-title">回复与评论</h2>
+        <div class="admin-sub">集中管理帖子回复与资源评论：查看含图片的内容，隐藏、恢复或删除违规回复</div>
+      </div>
+    </div>
+    <div class="report-toolbar">
+      <div class="report-tabs" id="rv-type-tabs" role="group" aria-label="回复类型">
+        <button type="button" data-rv-kind="topic" class="is-on">帖子回复</button>
+        <button type="button" data-rv-kind="comment">资源评论</button>
+      </div>
+    </div>
+    <div class="admin-toolbar">
+      <div class="row gap-8 wrap">
+        <input class="input" id="rv-q" placeholder="搜索内容 / 作者 / 标题" aria-label="搜索回复内容、作者或所属标题" style="height:34px;width:200px;font-size:12.5px">
+        <select class="input" id="rv-status" aria-label="按状态筛选" style="height:34px;width:130px;font-size:12.5px">
+          <option value="">全部状态</option>
+          <option value="visible">正常</option>
+          <option value="hidden">已隐藏</option>
+          <option value="deleted">已删除</option>
+        </select>
+        <select class="input" id="rv-images" aria-label="按是否含图片筛选" style="height:34px;width:130px;font-size:12.5px">
+          <option value="">含图：全部</option>
+          <option value="1">仅看含图片</option>
+          <option value="0">仅看无图片</option>
+        </select>
+        <select class="input" id="rv-board" aria-label="按板块筛选" style="height:34px;width:130px;font-size:12.5px">
+          <option value="0">全部板块</option>
+          ${boards.map((b) => `<option value="${b.id}">${escapeHtml(b.name)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div id="rv-list"></div>
+    <div class="pagination" id="rv-pager"></div>`;
+
+  const tabs = [...main.querySelectorAll('#rv-type-tabs [data-rv-kind]')];
+  const boardSel = main.querySelector('#rv-board');
+  const syncKindUI = () => {
+    tabs.forEach((b) => {
+      b.classList.toggle('is-on', b.dataset.rvKind === state.kind);
+    });
+    boardSel.classList.toggle('hidden', state.kind !== 'topic');
+  };
+
+  tabs.forEach((b) => b.addEventListener('click', () => {
+    if (state.kind === b.dataset.rvKind) return;
+    state.kind = b.dataset.rvKind;
+    state.page = 1;
+    state.boardId = 0;
+    boardSel.value = '0';
+    syncKindUI();
+    load();
+  }));
+  let searchTimer = null;
+  main.querySelector('#rv-q').addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { state.q = e.target.value.trim(); state.page = 1; load(); }, 300);
+  });
+  main.querySelector('#rv-status').addEventListener('change', (e) => { state.status = e.target.value; state.page = 1; load(); });
+  main.querySelector('#rv-images').addEventListener('change', (e) => { state.images = e.target.value; state.page = 1; load(); });
+  boardSel.addEventListener('change', (e) => { state.boardId = Number(e.target.value) || 0; state.page = 1; load(); });
+
+  async function load() {
+    const listEl = main.querySelector('#rv-list');
+    const pagerEl = main.querySelector('#rv-pager');
+    const isTopic = state.kind === 'topic';
+    const params = new URLSearchParams({ page: String(state.page), pageSize: '15' });
+    if (state.q) params.set('q', state.q);
+    if (state.status) params.set('status', state.status);
+    if (state.images !== '') params.set('hasImages', state.images);
+    if (isTopic && state.boardId) params.set('boardId', String(state.boardId));
+    listEl.innerHTML = '<div class="empty">加载中…</div>';
+    pagerEl.innerHTML = '';
+    let d;
+    try {
+      d = await get((isTopic ? '/api/admin/replies?' : '/api/admin/comments?') + params.toString());
+    } catch (e) {
+      listEl.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+      return;
+    }
+    cache = d.items || [];
+
+    const counts = d.counts || {};
+    const stSel = main.querySelector('#rv-status');
+    const labelOf = { '': '全部状态', visible: '正常', hidden: '已隐藏', deleted: '已删除' };
+    [...stSel.options].forEach((o) => {
+      const n = o.value === '' ? counts.all : counts[o.value];
+      o.textContent = labelOf[o.value] + (n ? ` (${n})` : '');
+    });
+    const imgSel = main.querySelector('#rv-images');
+    [...imgSel.options].forEach((o) => {
+      if (o.value === '1') o.textContent = '仅看含图片' + (counts.images ? ` (${counts.images})` : '');
+    });
+
+    if (!cache.length) {
+      const filtered = Boolean(state.q || state.status || state.images !== '' || (isTopic && state.boardId));
+      listEl.innerHTML = `<div class="empty"><div class="empty-ico">${icon('chat', 22)}</div><div class="empty-title">${filtered ? '没有符合条件的记录' : (isTopic ? '暂无帖子回复' : '暂无资源评论')}</div><div>${filtered ? '可以调整搜索词或筛选条件' : '前台用户发表回复后会出现在这里'}</div></div>`;
+      return;
+    }
+
+    listEl.innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr>
+        <th>${isTopic ? '回复内容' : '评论内容'}</th>
+        <th>${isTopic ? '所属帖子' : '所属资源'}</th>
+        <th>作者</th>
+        <th>${isTopic ? '楼层' : '评分'}</th>
+        <th>状态</th>
+        <th>时间</th>
+        <th style="text-align:right">操作</th>
+      </tr></thead>
+      <tbody>${cache.map((it) => renderRow(it, isTopic)).join('')}</tbody>
+    </table></div>`;
+    if (d.pages > 1) renderPager(d, pagerEl, (pg) => { state.page = pg; load(); });
+    listEl.querySelectorAll('[data-rv-act]').forEach((b) => b.addEventListener('click', () => {
+      const it = cache.find((x) => Number(x.id) === Number(b.dataset.rvId));
+      if (!it) return;
+      const act = b.dataset.rvAct;
+      if (act === 'view') openDetail(it, isTopic);
+      else if (act === 'toggle') changeStatus(it, isTopic, it.status === 'visible' ? 'hidden' : 'visible');
+      else if (act === 'delete') removeItem(it, isTopic);
+    }));
+  }
+
+  function renderRow(it, isTopic) {
+    const content = `<div class="am-excerpt">${it.content ? escapeHtml(it.content) : '<span class="text-3">（仅图片）</span>'}</div>${amImgsHtml(it.images, isTopic ? '回复图片' : '评论图片')}`;
+    const link = isTopic ? `post.html?id=${it.topicId}` : `resource.html?id=${it.resourceId}`;
+    const title = isTopic ? (it.topicTitle || '（帖子已删除）') : (it.resourceTitle || '（资源已删除）');
+    const sub = isTopic
+      ? `${escapeHtml(it.boardName || '')}${it.replyTo ? ` · 回复 @${escapeHtml(it.replyTo.username)}` : ''}`
+      : `资源 #${it.resourceId}`;
+    const meta = `<a class="am-row-link" href="${link}" target="_blank" rel="noopener">${escapeHtml(title)}</a><div class="text-3" style="font-size:11px">${sub}</div>`;
+    const floorOrRating = isTopic ? `${it.floor} 楼` : (it.rating ? `${it.rating} 星` : '—');
+    const actions = [
+      `<button type="button" class="mini-btn" data-rv-act="view" data-rv-id="${it.id}">查看</button>`,
+      it.status === 'visible'
+        ? `<button type="button" class="mini-btn" data-rv-act="toggle" data-rv-id="${it.id}">隐藏</button>`
+        : (it.status === 'hidden' ? `<button type="button" class="mini-btn ok" data-rv-act="toggle" data-rv-id="${it.id}">恢复</button>` : ''),
+      it.status !== 'deleted' ? `<button type="button" class="mini-btn danger" data-rv-act="delete" data-rv-id="${it.id}">删除</button>` : '',
+    ].filter(Boolean).join('');
+    return `<tr>
+      <td>${content}</td>
+      <td>${meta}</td>
+      <td>${amUserChip(it.author)}</td>
+      <td class="text-3" style="white-space:nowrap">${floorOrRating}</td>
+      <td>${amStatusTag(it.status)}</td>
+      <td class="text-3" style="white-space:nowrap;font-size:11.5px">${fmtDate(it.createdAt, true)}</td>
+      <td style="text-align:right;white-space:nowrap"><div class="row gap-4" style="justify-content:flex-end;flex-wrap:nowrap">${actions}</div></td>
+    </tr>`;
+  }
+
+  async function changeStatus(it, isTopic, target) {
+    try {
+      await post(`/api/admin/${isTopic ? 'replies' : 'comments'}/${it.id}/status`, { status: target });
+      toast(target === 'visible' ? '已恢复，前台重新展示' : '已隐藏，前台不再展示', 'success');
+      await load();
+      return true;
+    } catch (e) {
+      toast(e.message, 'error');
+      return false;
+    }
+  }
+
+  async function removeItem(it, isTopic) {
+    const hasImgs = Array.isArray(it.images) && it.images.length > 0;
+    const ok = await confirmDialog({
+      title: `删除${isTopic ? '回复' : '评论'} #${it.id}？`,
+      message: `删除后前台立即不可见且不可恢复${hasImgs ? '；回复附带的图片会失去引用，可在「上传文件」中按未引用文件清理' : ''}。如果只是临时屏蔽，请改用「隐藏」。`,
+      confirmText: '确认删除',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await del(`/api/admin/${isTopic ? 'replies' : 'comments'}/${it.id}`);
+      toast('已删除', 'success');
+      await load();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  function openDetail(it, isTopic) {
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    const link = isTopic ? `post.html?id=${it.topicId}` : `resource.html?id=${it.resourceId}`;
+    const title = isTopic ? (it.topicTitle || '（帖子已删除）') : (it.resourceTitle || '（资源已删除）');
+    mask.innerHTML = `
+      <div class="modal" style="max-width:620px">
+        <div class="modal-title">${isTopic ? '帖子回复' : '资源评论'} #${it.id}</div>
+        <div class="modal-sub">${amStatusTag(it.status)} · ${escapeHtml(it.author?.username || '已注销')} · ${fmtDate(it.createdAt, true)}</div>
+        <div class="am-detail">
+          <div class="am-detail-row"><span>${isTopic ? '所属帖子' : '所属资源'}</span><b><a href="${link}" target="_blank" rel="noopener">${escapeHtml(title)}</a></b></div>
+          ${isTopic
+            ? `<div class="am-detail-row"><span>楼层 / 回复对象</span><b>${it.floor} 楼${it.replyTo ? ` · @${escapeHtml(it.replyTo.username)}` : ''}</b></div>`
+            : `<div class="am-detail-row"><span>评分</span><b>${it.rating ? it.rating + ' 星' : '未评分'}</b></div>`}
+          <div class="am-full">${it.content ? escapeHtml(it.content) : '<span class="text-3">（仅图片）</span>'}</div>
+          ${it.images && it.images.length ? `<div class="am-detail-imgs">${it.images.map((im) => `<a href="${escapeHtml(im.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(im.url)}" alt="${isTopic ? '回复图片' : '评论图片'}" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
+        </div>
+        <div class="modal-actions">
+          ${it.status !== 'deleted' ? `<button type="button" class="btn btn-ghost" data-rv-modal-toggle="${it.status === 'visible' ? 'hidden' : 'visible'}">${it.status === 'visible' ? '隐藏' : '恢复'}</button>` : ''}
+          <button type="button" class="btn btn-primary" data-x>关闭</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.querySelector('[data-x]').onclick = close;
+    mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+    const toggleBtn = mask.querySelector('[data-rv-modal-toggle]');
+    if (toggleBtn) toggleBtn.addEventListener('click', async () => {
+      toggleBtn.disabled = true;
+      const ok = await changeStatus(it, isTopic, toggleBtn.dataset.rvModalToggle);
+      if (ok) close(); else toggleBtn.disabled = false;
+    });
+  }
+
+  syncKindUI();
+  await load();
+}
+
+/* ---------------- 私信管理（仅管理员） ---------------- */
+async function renderDm() {
+  if (!isAdmin) {
+    main.innerHTML = `<div class="empty" style="margin-top:40px"><div class="empty-ico">${icon('lock', 22)}</div><div class="empty-title">仅管理员可查看私信内容</div><div>私信属于用户私密通信，仅超级管理员可检索与处理</div></div>`;
+    return;
+  }
+  const state = { page: 1, q: '' };
+  let cache = [];
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <h2 class="admin-title">私信管理</h2>
+        <div class="admin-sub">按账号对查看站内私信会话与消息内容，可隐藏或恢复违规消息（仅管理员可见）</div>
+      </div>
+    </div>
+    <div class="admin-toolbar">
+      <div class="row gap-8 wrap">
+        <input class="input" id="dm-q" placeholder="搜索消息内容 / 用户名 / 组织名" aria-label="搜索私信内容或参与者" style="height:34px;width:260px;font-size:12.5px">
+      </div>
+    </div>
+    <div id="dm-list"></div>
+    <div class="pagination" id="dm-pager"></div>`;
+
+  let searchTimer = null;
+  main.querySelector('#dm-q').addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { state.q = e.target.value.trim(); state.page = 1; load(); }, 320);
+  });
+
+  async function load() {
+    const listEl = main.querySelector('#dm-list');
+    const pagerEl = main.querySelector('#dm-pager');
+    const params = new URLSearchParams({ page: String(state.page), pageSize: '15' });
+    if (state.q) params.set('q', state.q);
+    listEl.innerHTML = '<div class="empty">加载中…</div>';
+    pagerEl.innerHTML = '';
+    let d;
+    try {
+      d = await get('/api/admin/dm/conversations?' + params.toString());
+    } catch (e) {
+      listEl.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+      return;
+    }
+    cache = d.items || [];
+    if (!cache.length) {
+      listEl.innerHTML = `<div class="empty"><div class="empty-ico">${icon('envelope', 22)}</div><div class="empty-title">${state.q ? '没有匹配的私信会话' : '暂无私信会话'}</div><div>${state.q ? '可以换一个关键词，或按用户名 / 组织名搜索' : '用户之间发送私信后会出现在这里'}</div></div>`;
+      return;
+    }
+    listEl.innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr>
+        <th>对话双方</th>
+        <th>最近消息</th>
+        <th>消息数</th>
+        <th>最近时间</th>
+        <th style="text-align:right">操作</th>
+      </tr></thead>
+      <tbody>${cache.map((c, i) => {
+        const lm = c.lastMessage;
+        const hiddenTag = c.hiddenCount ? `<span class="tag tag-amber" style="font-size:10px">已处理 ${c.hiddenCount}</span>` : '';
+        return `<tr>
+          <td>
+            <div class="am-users">${amDmWho(c.a)}<span class="arrow">→</span>${amDmWho(c.b)}</div>
+            <div class="text-3" style="font-size:10.5px;margin-top:3px">${escapeHtml(c.a.ref)} ↔ ${escapeHtml(c.b.ref)}</div>
+          </td>
+          <td>
+            <div class="am-excerpt">${lm ? escapeHtml(lm.preview) : '—'}</div>
+            <div class="text-3" style="font-size:11px">${lm ? fmtDate(lm.createdAt, true) : ''}${lm?.status && lm.status !== 'visible' ? ' · ' + amStatusTag(lm.status) : ''}</div>
+          </td>
+          <td class="text-3" style="white-space:nowrap">${fmtNum(c.total)} 条 <div class="am-badges">${hiddenTag}</div></td>
+          <td class="text-3" style="white-space:nowrap;font-size:11.5px">${fmtDate(c.lastAt, true)}</td>
+          <td style="text-align:right"><div class="row gap-4" style="justify-content:flex-end"><button type="button" class="mini-btn" data-dm-open="${i}">查看对话</button></div></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>`;
+    if (d.pages > 1) renderPager(d, pagerEl, (pg) => { state.page = pg; load(); });
+    listEl.querySelectorAll('[data-dm-open]').forEach((b) => b.addEventListener('click', () => {
+      const c = cache[Number(b.dataset.dmOpen)];
+      if (c) openDmThread(c.a, c.b);
+    }));
+  }
+
+  function openDmThread(accA, accB) {
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = `
+      <div class="modal modal-wide" style="max-width:760px">
+        <div class="modal-title">私信对话</div>
+        <div class="modal-sub" id="dm-thread-sub">${amDmWho(accA)} <span class="arrow" style="color:var(--text-3)">↔</span> ${amDmWho(accB)}</div>
+        <div class="am-dm-thread" id="dm-thread"><div class="empty">加载中…</div></div>
+        <div class="am-dm-thread-foot">
+          <span class="text-3" id="dm-thread-info" style="font-size:12px"></span>
+          <div class="row gap-8">
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="dm-more">加载更早消息</button>
+            <button type="button" class="btn btn-primary btn-sm" data-x>关闭</button>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.querySelector('[data-x]').onclick = close;
+    mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+
+    const threadEl = mask.querySelector('#dm-thread');
+    const infoEl = mask.querySelector('#dm-thread-info');
+    const moreBtn = mask.querySelector('#dm-more');
+    let messages = [];
+    let total = 0;
+    let hasMore = false;
+    let loading = false;
+
+    function paint() {
+      if (!messages.length) {
+        threadEl.innerHTML = '<div class="empty">该会话暂无消息</div>';
+        infoEl.textContent = '';
+        moreBtn.classList.add('hidden');
+        return;
+      }
+      threadEl.innerHTML = messages.map((m) => {
+        const cls = m.status === 'hidden' || m.status === 'deleted' ? ' is-hidden' : (m.status === 'recalled' ? ' is-recalled' : '');
+        let body = '';
+        if (m.msgType === 'image' && m.imageUrl) {
+          body = `<a href="${escapeHtml(m.imageUrl)}" target="_blank" rel="noopener"><img class="am-msg-img" src="${escapeHtml(m.imageUrl)}" alt="私信图片" loading="lazy" decoding="async"></a>`;
+        } else if (m.content) {
+          body = `<div class="am-msg-body">${escapeHtml(m.content)}</div>`;
+        } else {
+          body = '<div class="am-msg-body text-3">（无正文）</div>';
+        }
+        const statusTag = m.status === 'visible' ? '' : amStatusTag(m.status);
+        const action = m.status === 'visible'
+          ? `<button type="button" class="mini-btn" data-dm-msg-id="${m.id}" data-dm-msg-status="hidden">隐藏消息</button>`
+          : (m.status === 'hidden' ? `<button type="button" class="mini-btn ok" data-dm-msg-id="${m.id}" data-dm-msg-status="visible">恢复消息</button>` : '');
+        return `<article class="am-msg${cls}">
+          <div class="am-msg-head">
+            ${amDmWho(m.sender)}<span class="arrow">→</span>${amDmWho(m.receiver)}
+            ${statusTag}
+            <span class="am-msg-time">${fmtDate(m.createdAt, true)}</span>
+          </div>
+          ${body}
+          ${action ? `<div class="am-msg-actions">${action}</div>` : ''}
+        </article>`;
+      }).join('');
+      infoEl.textContent = `共 ${total} 条消息，当前显示 ${messages.length} 条`;
+      moreBtn.classList.toggle('hidden', !hasMore);
+      threadEl.querySelectorAll('[data-dm-msg-id]').forEach((b) => b.addEventListener('click', async () => {
+        const id = Number(b.dataset.dmMsgId);
+        const target = b.dataset.dmMsgStatus;
+        const msg = messages.find((x) => x.id === id);
+        if (!msg) return;
+        b.disabled = true;
+        try {
+          await post(`/api/admin/dm/messages/${id}/status`, { status: target });
+          msg.status = target;
+          toast(target === 'hidden' ? '消息已隐藏，前台不再展示正文' : '消息已恢复展示', 'success');
+          paint();
+        } catch (e) {
+          toast(e.message, 'error');
+          b.disabled = false;
+        }
+      }));
+    }
+
+    async function fetchThread(before = 0) {
+      if (loading) return;
+      loading = true;
+      const params = new URLSearchParams({ a: accA.key, b: accB.key });
+      if (before) params.set('before', String(before));
+      try {
+        const d = await get('/api/admin/dm/thread?' + params.toString());
+        total = d.total || 0;
+        hasMore = Boolean(d.hasMore);
+        const list = Array.isArray(d.messages) ? d.messages : [];
+        messages = before ? list.concat(messages) : list;
+        paint();
+        if (before) threadEl.scrollTop = Math.max(0, 40);
+      } catch (e) {
+        threadEl.innerHTML = `<div class="empty"><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+      } finally {
+        loading = false;
+      }
+    }
+
+    moreBtn.addEventListener('click', async () => {
+      if (!messages.length) return;
+      moreBtn.disabled = true;
+      await fetchThread(messages[0].id);
+      moreBtn.disabled = false;
+    });
+
+    fetchThread(0);
+  }
+
+  await load();
+}
+
+/* ---------------- 上传文件管理 ---------------- */
+async function renderUploads() {
+  const AM_SOURCES = [
+    ['', '全部来源'], ['reply', '帖子回复图片'], ['comment', '资源评论图片'], ['topic', '帖子正文图片'],
+    ['resource', '资源图片与文件'], ['dm', '私信图片'], ['avatar', '用户头像'], ['org', '组织头像/封面'],
+    ['asset', '站点素材'], ['other', '其他/未归类'],
+  ];
+  const sourceLabel = (k) => (AM_SOURCES.find((x) => x[0] === k) || ['', '其他/未归类'])[1];
+  const state = { page: 1, q: '', source: '', state: '', storage: '', kind: '' };
+  let cache = [];
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <h2 class="admin-title">上传文件</h2>
+        <div class="admin-sub">本地 uploads/ 与对象存储中的全部上传文件：头像、资源文件、回复/评论图片、私信图片与站点素材</div>
+      </div>
+      <div class="row gap-8"><button type="button" class="btn btn-ghost btn-sm" id="up-refresh">刷新清单</button></div>
+    </div>
+    <div class="am-stats" id="up-stats"></div>
+    <div id="up-note"></div>
+    <div class="admin-toolbar">
+      <div class="row gap-8 wrap">
+        <input class="input" id="up-q" placeholder="搜索文件名 / 路径 / 引用对象" aria-label="搜索上传文件路径或引用对象" style="height:34px;width:220px;font-size:12.5px">
+        <select class="input" id="up-source" aria-label="按文件来源筛选" style="height:34px;width:150px;font-size:12.5px">
+          ${AM_SOURCES.map(([v, l]) => `<option value="${v}">${escapeHtml(l)}</option>`).join('')}
+        </select>
+        <select class="input" id="up-state" aria-label="按引用状态筛选" style="height:34px;width:140px;font-size:12.5px">
+          <option value="">全部状态</option>
+          <option value="referenced">引用中</option>
+          <option value="orphan">未引用可清理</option>
+          <option value="missing">文件缺失</option>
+        </select>
+        <select class="input" id="up-kind" aria-label="按文件类型筛选" style="height:34px;width:130px;font-size:12.5px">
+          <option value="">全部类型</option>
+          <option value="image">仅图片</option>
+          <option value="file">仅非图片文件</option>
+        </select>
+        <select class="input" id="up-storage" aria-label="按存储位置筛选" style="height:34px;width:130px;font-size:12.5px">
+          <option value="">全部存储</option>
+          <option value="local">本地 uploads</option>
+          <option value="remote">对象存储</option>
+        </select>
+      </div>
+    </div>
+    <div id="up-list"></div>
+    <div class="pagination" id="up-pager"></div>`;
+
+  let searchTimer = null;
+  main.querySelector('#up-q').addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { state.q = e.target.value.trim(); state.page = 1; load(false); }, 320);
+  });
+  main.querySelector('#up-source').addEventListener('change', (e) => { state.source = e.target.value; state.page = 1; load(false); });
+  main.querySelector('#up-state').addEventListener('change', (e) => { state.state = e.target.value; state.page = 1; load(false); });
+  main.querySelector('#up-kind').addEventListener('change', (e) => { state.kind = e.target.value; state.page = 1; load(false); });
+  main.querySelector('#up-storage').addEventListener('change', (e) => { state.storage = e.target.value; state.page = 1; load(false); });
+  main.querySelector('#up-refresh').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = '刷新中…';
+    await load(true);
+    btn.disabled = false;
+    btn.textContent = '刷新清单';
+  });
+
+  function paintSummary(d) {
+    const s = d.summary || {};
+    main.querySelector('#up-stats').innerHTML = `
+      <div class="am-stat"><span>文件总数</span><b>${fmtNum(s.total || 0)}</b></div>
+      <div class="am-stat"><span>占用空间</span><b>${fmtSize(s.size || 0)}</b></div>
+      <div class="am-stat"><span>引用中</span><b>${fmtNum(s.protected || 0)}</b></div>
+      <div class="am-stat"><span>未引用可清理</span><b>${fmtNum(s.orphan || 0)}</b></div>
+      <div class="am-stat"><span>文件缺失</span><b>${fmtNum(s.missing || 0)}</b></div>`;
+    const r = d.remote || {};
+    const notes = [];
+    if (r.enabled && !r.ready) notes.push('对象存储已启用但配置不完整，暂只显示本地文件与数据库已引用对象键');
+    if (r.error) notes.push('对象存储列举失败：' + r.error + '（当前仍显示本地文件与数据库已引用对象）');
+    else if (r.truncated) notes.push('对象较多，仅列举了前 ' + fmtNum(r.count || 0) + ' 个对象；可按需刷新重试');
+    else if (r.note) notes.push(r.note);
+    if (r.enabled && r.ready && r.checkedAt) notes.push('对象存储上次列举：' + fmtDate(new Date(r.checkedAt * 1000).toISOString(), true));
+    main.querySelector('#up-note').innerHTML = `<div class="am-note">${notes.length ? notes.map(escapeHtml).join('<br>') + '<br>' : ''}只允许删除<strong>未被使用中内容引用</strong>的文件（例如已删除回复遗留的图片、未使用的上传）；引用中的文件请先到「回复与评论」「私信管理」或对应编辑页移除引用。</div>`;
+  }
+
+  async function load(refresh) {
+    const listEl = main.querySelector('#up-list');
+    const pagerEl = main.querySelector('#up-pager');
+    const params = new URLSearchParams({ page: String(state.page), pageSize: '24' });
+    if (state.q) params.set('q', state.q);
+    if (state.source) params.set('source', state.source);
+    if (state.state) params.set('state', state.state);
+    if (state.storage) params.set('storage', state.storage);
+    if (state.kind) params.set('kind', state.kind);
+    if (refresh) params.set('refresh', '1');
+    listEl.innerHTML = '<div class="empty">加载中…</div>';
+    pagerEl.innerHTML = '';
+    let d;
+    try {
+      d = await api('/api/admin/uploads?' + params.toString(), { timeout: 60000 });
+    } catch (e) {
+      listEl.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message)}</div></div>`;
+      return;
+    }
+    cache = d.items || [];
+    paintSummary(d);
+    if (!cache.length) {
+      const filtered = Boolean(state.q || state.source || state.state || state.storage || state.kind);
+      listEl.innerHTML = `<div class="empty"><div class="empty-ico">${icon('image', 22)}</div><div class="empty-title">${filtered ? '没有符合条件的文件' : '暂无上传文件'}</div><div>${filtered ? '可以调整搜索或筛选条件' : '用户上传头像、资源文件或回复图片后会出现在这里'}</div></div>`;
+      return;
+    }
+    listEl.innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr>
+        <th>文件</th>
+        <th>来源 / 引用</th>
+        <th>大小</th>
+        <th>上传时间</th>
+        <th>存储 / 状态</th>
+        <th style="text-align:right">操作</th>
+      </tr></thead>
+      <tbody>${cache.map(renderRow).join('')}</tbody>
+    </table></div>`;
+    if (d.pages > 1) renderPager(d, pagerEl, (pg) => { state.page = pg; load(false); });
+    listEl.querySelectorAll('[data-up-del]').forEach((b) => b.addEventListener('click', async () => {
+      const it = cache.find((x) => x.id === b.dataset.upDel);
+      if (!it) return;
+      const ok = await confirmDialog({
+        title: '删除未引用文件？',
+        message: `将${it.storage === 'remote' ? '从对象存储' : '从服务器 uploads/'}永久删除：${it.path}（${fmtSize(it.size)}）。该文件当前没有被使用中的内容引用，删除后不可恢复。`,
+        confirmText: '确认删除',
+        danger: true,
+      });
+      if (!ok) return;
+      b.disabled = true;
+      try {
+        await post('/api/admin/uploads/delete', { path: it.path, storage: it.storage });
+        toast('文件已删除', 'success');
+        await load(false);
+      } catch (e) {
+        toast(e.message, 'error');
+        b.disabled = false;
+      }
+    }));
+  }
+
+  function renderRow(it) {
+    const fileName = it.path.split('/').pop();
+    const thumb = it.isImage && it.previewUrl
+      ? `<a class="am-thumb" href="${escapeHtml(it.previewUrl)}" target="_blank" rel="noopener"><img src="${escapeHtml(it.previewUrl)}" alt="${escapeHtml(fileName)}" loading="lazy" decoding="async"></a>`
+      : `<span class="am-file-ico">${icon('file', 18)}</span>`;
+    const fileCell = `<div class="am-upload-name">${thumb}<span style="min-width:0"><b class="am-fname">${escapeHtml(fileName)}</b><span class="am-path mono">${escapeHtml(it.path)}</span></span></div>`;
+    const refsCell = it.refs.length
+      ? `<div class="am-refs">${it.refs.slice(0, 4).map((r) => `<span class="am-ref ${r.active ? '' : 'is-off'}"><span class="tag ${r.active ? 'tag-brand' : 'tag-gray'}" style="font-size:10px;padding:1px 5px">${escapeHtml(sourceLabel(r.source))}</span>${r.link ? `<a href="${escapeHtml(r.link)}" target="_blank" rel="noopener">${escapeHtml(r.label)}</a>` : `<span>${escapeHtml(r.label)}</span>`}${r.title ? `<em>${escapeHtml(r.title)}</em>` : ''}</span>`).join('')}${it.refs.length > 4 ? `<span class="text-3" style="font-size:11px">等 ${it.refs.length} 处引用</span>` : ''}</div>`
+      : '<span class="tag tag-gray">未引用</span>';
+    const badges = [];
+    if (it.missing) badges.push('<span class="tag tag-red">文件缺失</span>');
+    if (it.unverified) badges.push('<span class="tag tag-amber">待核对</span>');
+    if (it.protected) badges.push('<span class="tag tag-green">引用中</span>');
+    else if (!it.missing && !it.unverified) badges.push('<span class="tag tag-amber">可清理</span>');
+    const actions = [];
+    if (!it.missing && !it.unverified) actions.push(`<a class="mini-btn" href="${escapeHtml(it.downloadUrl)}" target="_blank" rel="noopener">下载</a>`);
+    if (isAdmin) {
+      const blocked = it.protected || it.missing || it.unverified;
+      const tip = it.protected ? '仍被使用中的内容引用，需先移除引用' : (it.missing ? '文件不存在' : (it.unverified ? '对象存储未列出，暂不能确认' : '删除未引用文件'));
+      actions.push(`<button type="button" class="mini-btn danger" data-up-del="${escapeHtml(it.id)}" ${blocked ? 'disabled' : ''} title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip + '：' + fileName)}">删除</button>`);
+    }
+    return `<tr>
+      <td>${fileCell}</td>
+      <td>${refsCell}</td>
+      <td class="text-3" style="white-space:nowrap">${it.missing ? '—' : fmtSize(it.size)}</td>
+      <td class="text-3" style="white-space:nowrap;font-size:11.5px">${it.updatedAt ? fmtDate(it.updatedAt, true) : '—'}</td>
+      <td><span class="tag tag-gray">${escapeHtml(it.storageLabel)}</span><div class="am-badges">${badges.join('')}</div></td>
+      <td style="text-align:right;white-space:nowrap"><div class="row gap-4" style="justify-content:flex-end;flex-wrap:nowrap">${actions.join('')}</div></td>
+    </tr>`;
+  }
+
+  await load(false);
+}
+
 /* ---------------- 举报与审核 ---------------- */
 async function renderReports() {
   const state = { status: 'pending', type: '', page: 1 };
@@ -3976,6 +4611,9 @@ async function renderLogs() {
     ['restore', '恢复'],
     ['batch', '批量操作'],
     ['dm', '私信'],
+    ['reply', '回复管理'],
+    ['comment', '评论管理'],
+    ['upload', '上传文件'],
   ];
   const auditState = { page: 1, q: '', action: '', admin: '', from: '', to: '' };
   const phpState = { file: '', tail: 32 };

@@ -1,0 +1,75 @@
+/* ============================================================
+   后台：回复与评论 / 私信管理 / 上传文件
+   仅 admin.html 加载；表格沿用 .table 与 mobile.css 的卡片化
+   ============================================================ */
+
+.am-user { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--text-2); vertical-align: middle; }
+.am-user > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-users { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.am-users .arrow, .am-msg-head .arrow { color: var(--text-3); font-size: 11px; flex: none; }
+.am-row-link { color: var(--text); text-decoration: none; font-weight: 560; display: inline-flex; align-items: center; min-height: 24px; }
+.am-row-link:hover { color: var(--text-brand); }
+
+.am-excerpt { font-size: 12.5px; line-height: 1.65; color: var(--text-2); overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.am-full { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.8; color: var(--text); padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); margin-top: 10px; }
+
+.am-imgs { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; vertical-align: top; }
+.am-imgs a { display: block; width: 46px; height: 46px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); flex: none; }
+.am-imgs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.am-detail { display: flex; flex-direction: column; gap: 8px; }
+.am-detail-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.am-detail-row > span { color: var(--text-3); flex: none; }
+.am-detail-row > b { text-align: right; font-weight: 550; min-width: 0; overflow-wrap: anywhere; }
+.am-detail-row > b a { color: var(--text-brand); text-decoration: none; }
+.am-detail-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 6px; }
+.am-detail-imgs a { display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
+.am-detail-imgs img { width: 100%; max-height: 220px; object-fit: contain; display: block; background: var(--surface-2); }
+
+.am-dm-thread { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; max-height: 56vh; overflow-y: auto; padding: 2px 4px 2px 2px; }
+.am-msg { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+.am-msg.is-hidden { border-color: rgb(var(--red-rgb) / .38); background: rgb(var(--red-rgb) / .07); }
+.am-msg.is-recalled { opacity: .7; }
+.am-msg-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: 11.5px; color: var(--text-3); }
+.am-msg-who { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--text-2); min-width: 0; }
+.am-msg-who .avatar { flex: none; }
+.am-msg-who > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-msg-time { margin-left: auto; white-space: nowrap; }
+.am-msg-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.65; color: var(--text); }
+.am-msg-img { display: block; max-width: 220px; max-height: 260px; margin-top: 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); object-fit: contain; }
+.am-msg-actions { margin-top: 8px; display: flex; justify-content: flex-end; gap: 6px; }
+.am-dm-thread-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+.am-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.am-stat { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.am-stat span { display: block; font-size: 11.5px; color: var(--text-3); }
+.am-stat b { display: block; font-size: 17px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.am-note { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); font-size: 12px; color: var(--text-2); line-height: 1.65; margin-bottom: 12px; overflow-wrap: anywhere; }
+
+.am-upload-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.am-thumb { width: 44px; height: 44px; flex: none; border-radius: 9px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); display: block; }
+.am-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.am-file-ico { width: 44px; height: 44px; flex: none; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); display: grid; place-items: center; color: var(--text-3); }
+.am-fname { display: block; font-size: 12.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.am-path { display: block; font-size: 10.5px; line-height: 1.45; color: var(--text-3); overflow-wrap: anywhere; margin-top: 1px; }
+.am-refs { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.am-ref { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 11.5px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
+.am-ref.is-off { opacity: .62; }
+.am-ref a { color: var(--text-brand); text-decoration: none; display: inline-flex; align-items: center; min-height: 24px; }
+.am-ref a:hover { text-decoration: underline; }
+.am-ref em { font-style: normal; color: var(--text-3); }
+.am-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.mini-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+@media (max-width: 720px) {
+  .am-dm-thread { max-height: 50vh; }
+  .am-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .am-stat { padding: 8px 10px; }
+  .am-stat b { font-size: 15px; }
+  .am-detail-row { flex-direction: column; gap: 2px; }
+  .am-detail-row > b { text-align: left; }
+  .am-dm-thread-foot > .row { width: 100%; }
+  .am-dm-thread-foot .btn { flex: 1; justify-content: center; min-height: 40px; }
+  .am-excerpt { -webkit-line-clamp: 6; }
+  .am-msg-time { margin-left: 0; width: 100%; }
+}

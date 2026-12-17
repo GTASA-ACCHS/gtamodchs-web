@@ -31,6 +31,7 @@ require_once ROOT . '/app/ViewStats.php';
 require_once ROOT . '/app/Search.php';
 require_once ROOT . '/app/Seo.php';
 require_once ROOT . '/app/FileSniffer.php';
+require_once ROOT . '/app/UploadInventory.php';
 require_once ROOT . '/app/RateLimit.php';
 
 // ---------- 配置 ----------

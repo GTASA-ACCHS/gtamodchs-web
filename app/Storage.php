@@ -256,6 +256,114 @@ class Storage
         ];
     }
 
+    /**
+     * 列举对象存储桶内对象（S3 ListObjectsV2）。
+     * @return array{ok:bool,objects:array<int,array{key:string,size:int,mtime:?int}>,truncated:bool,next:string,error:string}
+     */
+    public static function listObjects(string $prefix = '', string $continuation = '', int $maxKeys = 1000): array
+    {
+        $bad = static fn(string $msg): array => ['ok' => false, 'objects' => [], 'truncated' => false, 'next' => '', 'error' => $msg];
+        if (!self::isRemote()) return $bad('当前不是对象存储模式');
+        if (!self::ready()) return $bad('对象存储配置不完整');
+        if (!extension_loaded('curl')) return $bad('PHP 未启用 curl 扩展');
+
+        $extra = ['list-type' => '2', 'max-keys' => (string) max(1, min(1000, $maxKeys))];
+        if ($prefix !== '') $extra['prefix'] = $prefix;
+        if ($continuation !== '') $extra['continuation-token'] = $continuation;
+        $url = self::presign('GET', '', 120, $extra);
+
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT        => 12,
+        ]);
+        $body = curl_exec($ch);
+        $err = curl_error($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($body === false) return $bad('列举对象网络失败：' . $err);
+        if ($code < 200 || $code >= 300) {
+            $msg = trim(strip_tags((string) $body));
+            return $bad('列举对象失败（HTTP ' . $code . '）' . ($msg !== '' ? '：' . mb_substr($msg, 0, 160, 'UTF-8') : ''));
+        }
+
+        $objects = [];
+        $truncated = false;
+        $next = '';
+        $parsed = false;
+        if (function_exists('simplexml_load_string')) {
+            $prev = libxml_use_internal_errors(true);
+            $xml = simplexml_load_string((string) $body);
+            libxml_clear_errors();
+            libxml_use_internal_errors($prev);
+            if ($xml !== false) {
+                $parsed = true;
+                $nodes = $xml->xpath('//*[local-name()="Contents"]') ?: [];
+                foreach ($nodes as $node) {
+                    $kn = $node->xpath('./*[local-name()="Key"]');
+                    if (!$kn) continue;
+                    $sz = $node->xpath('./*[local-name()="Size"]');
+                    $lm = $node->xpath('./*[local-name()="LastModified"]');
+                    $mtime = null;
+                    if ($lm) { $ts = strtotime((string) $lm[0]); if ($ts) $mtime = $ts; }
+                    $objects[] = ['key' => (string) $kn[0], 'size' => $sz ? (int) $sz[0] : 0, 'mtime' => $mtime];
+                }
+                $isTr = $xml->xpath('//*[local-name()="IsTruncated"]');
+                $truncated = $isTr && strtolower((string) $isTr[0]) === 'true';
+                $nt = $xml->xpath('//*[local-name()="NextContinuationToken"]');
+                if ($nt) $next = (string) $nt[0];
+            }
+        }
+        if (!$parsed) {
+            if (preg_match_all('~<Contents>(.*?)</Contents>~s', (string) $body, $blocks)) {
+                foreach ($blocks[1] as $blk) {
+                    $key = preg_match('~<Key>(.*?)</Key>~s', $blk, $km) ? html_entity_decode($km[1], ENT_QUOTES | ENT_XML1, 'UTF-8') : '';
+                    if ($key === '') continue;
+                    $size = preg_match('~<Size>(\d+)</Size>~', $blk, $sm) ? (int) $sm[1] : 0;
+                    $mtime = preg_match('~<LastModified>(.*?)</LastModified>~s', $blk, $mm) ? (strtotime($mm[1]) ?: null) : null;
+                    $objects[] = ['key' => $key, 'size' => $size, 'mtime' => $mtime];
+                }
+            }
+            $truncated = (bool) preg_match('~<IsTruncated>\s*true\s*</IsTruncated>~i', (string) $body);
+            $next = preg_match('~<NextContinuationToken>(.*?)</NextContinuationToken>~s', (string) $body, $nm)
+                ? html_entity_decode($nm[1], ENT_QUOTES | ENT_XML1, 'UTF-8') : '';
+        }
+
+        return ['ok' => true, 'objects' => $objects, 'truncated' => $truncated, 'next' => $next, 'error' => ''];
+    }
+
+    /** 连续列举多页对象（最多 $maxPages 页、每页最多 1000 个，避免拖慢后台） */
+    public static function listAllObjects(int $maxPages = 3, int $maxKeys = 1000): array
+    {
+        $maxPages = max(1, min(10, $maxPages));
+        $maxKeys = max(1, min(1000, $maxKeys));
+        $all = [];
+        $token = '';
+        $truncated = false;
+        $error = '';
+        $ok = true;
+        for ($i = 0; $i < $maxPages; $i++) {
+            $r = self::listObjects('', $token, $maxKeys);
+            if (empty($r['ok'])) {
+                $ok = $i > 0;
+                $error = (string) ($r['error'] ?? '列举失败');
+                break;
+            }
+            foreach ($r['objects'] as $obj) $all[] = $obj;
+            if (!empty($r['truncated']) && !empty($r['next'])) {
+                $token = (string) $r['next'];
+                $truncated = true;
+            } else {
+                $truncated = false;
+                break;
+            }
+            if ($i === $maxPages - 1) $truncated = true;
+        }
+        return ['ok' => $ok, 'objects' => $all, 'truncated' => $truncated, 'error' => $error];
+    }
+
     /** 删除对象 */
     public static function delete(string $key): bool
     {
