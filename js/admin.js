@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=ffe8a292';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=ffe8a292';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=ffe8a292';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=f6db4277';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=f6db4277';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=f6db4277';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=ffe8a292')
+import('./mode-toggle.js?v=f6db4277')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -2538,6 +2538,8 @@ let stickerHost = null;
 
 async function renderStickers(host = main) {
   stickerHost = host;
+  // 后台增删改/启停表情后，同步刷新前台公用表情缓存，保证其它后台页面立即按最新清单渲染
+  await loadStickers(true);
   const d = await get('/api/admin/stickers');
   stickerLib = d.items || [];
   const st = d.stats || {};
@@ -3777,6 +3779,8 @@ function amDmWho(acc, extra = '') {
 
 /* ---------------- 回复与评论 ---------------- */
 async function renderReplies() {
+  // 列表与详情里的表情标记 [sticker:xx] 需要表情清单才能渲染成图片
+  await loadStickers();
   const state = { kind: 'topic', page: 1, q: '', status: '', images: '', boardId: 0 };
   let cache = [];
   let boards = [];
@@ -3910,7 +3914,7 @@ async function renderReplies() {
   }
 
   function renderRow(it, isTopic) {
-    const content = `<div class="am-excerpt">${it.content ? escapeHtml(it.content) : '<span class="text-3">（仅图片）</span>'}</div>${amImgsHtml(it.images, isTopic ? '回复图片' : '评论图片')}`;
+    const content = `<div class="am-excerpt">${it.content ? renderStickersInHtml(escapeHtml(it.content)) : '<span class="text-3">（仅图片）</span>'}</div>${amImgsHtml(it.images, isTopic ? '回复图片' : '评论图片')}`;
     const link = isTopic ? `post.html?id=${it.topicId}` : `resource.html?id=${it.resourceId}`;
     const title = isTopic ? (it.topicTitle || '（帖子已删除）') : (it.resourceTitle || '（资源已删除）');
     const sub = isTopic
@@ -3980,7 +3984,7 @@ async function renderReplies() {
           ${isTopic
             ? `<div class="am-detail-row"><span>楼层 / 回复对象</span><b>${it.floor} 楼${it.replyTo ? ` · @${escapeHtml(it.replyTo.username)}` : ''}</b></div>`
             : `<div class="am-detail-row"><span>评分</span><b>${it.rating ? it.rating + ' 星' : '未评分'}</b></div>`}
-          <div class="am-full">${it.content ? escapeHtml(it.content) : '<span class="text-3">（仅图片）</span>'}</div>
+          <div class="am-full">${it.content ? renderStickersInHtml(escapeHtml(it.content)) : '<span class="text-3">（仅图片）</span>'}</div>
           ${it.images && it.images.length ? `<div class="am-detail-imgs">${it.images.map((im) => `<a href="${escapeHtml(im.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(im.url)}" alt="${isTopic ? '回复图片' : '评论图片'}" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
         </div>
         <div class="modal-actions">
@@ -4010,6 +4014,7 @@ async function renderDm() {
     main.innerHTML = `<div class="empty" style="margin-top:40px"><div class="empty-ico">${icon('lock', 22)}</div><div class="empty-title">仅管理员可查看私信内容</div><div>私信属于用户私密通信，仅超级管理员可检索与处理</div></div>`;
     return;
   }
+  await loadStickers(); // 私信正文/会话预览里的表情同样需要清单
   const state = { page: 1, q: '' };
   let cache = [];
 
@@ -4070,7 +4075,7 @@ async function renderDm() {
             <div class="text-3" style="font-size:10.5px;margin-top:3px">${escapeHtml(c.a.ref)} ↔ ${escapeHtml(c.b.ref)}</div>
           </td>
           <td>
-            <div class="am-excerpt">${lm ? escapeHtml(lm.preview) : '—'}</div>
+            <div class="am-excerpt">${lm ? renderStickersInHtml(escapeHtml(lm.preview)) : '—'}</div>
             <div class="text-3" style="font-size:11px">${lm ? fmtDate(lm.createdAt, true) : ''}${lm?.status && lm.status !== 'visible' ? ' · ' + amStatusTag(lm.status) : ''}</div>
           </td>
           <td class="text-3" style="white-space:nowrap">${fmtNum(c.total)} 条 <div class="am-badges">${hiddenTag}</div></td>
@@ -4128,7 +4133,7 @@ async function renderDm() {
         if (m.msgType === 'image' && m.imageUrl) {
           body = `<a href="${escapeHtml(m.imageUrl)}" target="_blank" rel="noopener"><img class="am-msg-img" src="${escapeHtml(m.imageUrl)}" alt="私信图片" loading="lazy" decoding="async"></a>`;
         } else if (m.content) {
-          body = `<div class="am-msg-body">${escapeHtml(m.content)}</div>`;
+          body = `<div class="am-msg-body">${renderStickersInHtml(escapeHtml(m.content))}</div>`;
         } else {
           body = '<div class="am-msg-body text-3">（无正文）</div>';
         }
