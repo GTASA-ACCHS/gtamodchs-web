@@ -397,10 +397,10 @@ button { cursor: pointer; }
   opacity: 0; visibility: hidden; pointer-events: none;
   transform: translateY(-8px) scale(.985); transform-origin: top right;
   transition: opacity .18s ease, transform .2s cubic-bezier(.22, .8, .25, 1), visibility .18s;
-  z-index: 140; scrollbar-width: thin;
+  z-index: 140; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent;
 }
 .dropdown::-webkit-scrollbar { width: 6px; }
-.dropdown::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+.dropdown::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 28%, transparent); border-radius: 99px; }
 .dropdown.open { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1); }
 .dropdown-head { padding: 10px 12px 11px; border-bottom: 1px solid var(--border); margin-bottom: 6px; line-height: 1.4; }
 .dropdown-item {
@@ -621,7 +621,7 @@ html[data-mode="light"] select { color-scheme: light; }
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--chrome-solid, var(--surface));
   box-shadow: 0 20px 48px -18px rgb(var(--ink) / .65), 0 4px 14px -8px rgb(var(--ink) / .35);
-  z-index: 150; scrollbar-width: thin;
+  z-index: 150; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent;
   opacity: 0; visibility: hidden; pointer-events: none;
   transform: translateY(-6px) scale(.99); transform-origin: top right;
   transition: opacity .16s ease, transform .18s cubic-bezier(.22,.8,.25,1), visibility .16s;
@@ -632,7 +632,7 @@ html[data-mode="light"] select { color-scheme: light; }
   transform: translateY(0) scale(1);
 }
 .cs-list::-webkit-scrollbar { width: 6px; }
-.cs-list::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+.cs-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 28%, transparent); border-radius: 99px; }
 .cs-opt {
   display: flex; align-items: center; gap: 8px;
   width: 100%; min-height: 38px; padding: 8px 12px;

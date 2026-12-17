@@ -45,3 +45,6 @@ Thumbs.db
 # Trae 本地临时文件（HTML 分享/部署包）
 /.trae-html-share-packages/
 /_deploy/
+
+# WorkBuddy 会话画布数据（含截图引用，非站点文件）
+*.miora
