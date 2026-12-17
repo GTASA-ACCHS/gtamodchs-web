@@ -439,11 +439,30 @@ class CreatorController
             $params
         );
 
+        // P1#8 状态统计（草稿胶囊用）
+        $st = DB::one(
+            "SELECT COUNT(*) AS total,
+                    COALESCE(SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END), 0) AS published,
+                    COALESCE(SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END), 0) AS draft,
+                    COALESCE(SUM(CASE WHEN status = 'hidden' THEN 1 ELSE 0 END), 0) AS hidden,
+                    COALESCE(SUM(CASE WHEN status IN ('pending','rejected') THEN 1 ELSE 0 END), 0) AS moderating
+             FROM resources WHERE user_id = ?",
+            [$uid]
+        ) ?: [];
+
         json_out([
             'total' => $total,
             'page' => $page,
             'size' => $size,
             'list' => $rows,
+            // P1#8
+            'stats' => [
+                'total' => (int) ($st['total'] ?? 0),
+                'published' => (int) ($st['published'] ?? 0),
+                'draft' => (int) ($st['draft'] ?? 0),
+                'hidden' => (int) ($st['hidden'] ?? 0),
+                'moderating' => (int) ($st['moderating'] ?? 0),
+            ],
         ]);
     }
 
@@ -472,11 +491,30 @@ class CreatorController
             $params
         );
 
+        // P1#8 状态统计
+        $st = DB::one(
+            "SELECT COUNT(*) AS total,
+                    COALESCE(SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END), 0) AS published,
+                    COALESCE(SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END), 0) AS draft,
+                    COALESCE(SUM(CASE WHEN status = 'hidden' THEN 1 ELSE 0 END), 0) AS hidden,
+                    COALESCE(SUM(CASE WHEN status IN ('pending','rejected') THEN 1 ELSE 0 END), 0) AS moderating
+             FROM topics WHERE user_id = ?",
+            [$uid]
+        ) ?: [];
+
         json_out([
             'total' => $total,
             'page' => $page,
             'size' => $size,
             'list' => $rows,
+            // P1#8
+            'stats' => [
+                'total' => (int) ($st['total'] ?? 0),
+                'published' => (int) ($st['published'] ?? 0),
+                'draft' => (int) ($st['draft'] ?? 0),
+                'hidden' => (int) ($st['hidden'] ?? 0),
+                'moderating' => (int) ($st['moderating'] ?? 0),
+            ],
         ]);
     }
 
@@ -513,5 +551,88 @@ class CreatorController
             'size' => $size,
             'list' => $rows,
         ]);
+    }
+
+    /* ============================================================
+       P1#7 批量操作
+       POST creator/batch  { ctype, ids:[], action }
+         ctype: work | resource | topic
+         action: delete | hide | publish | draft
+       ============================================================ */
+    public static function batch(array $p = []): void
+    {
+        $u = require_login();
+        $uid = (int) $u['id'];
+        $ctype = trim((string) inp('ctype', ''));
+        $ids = inp('ids', null);
+        $action = trim((string) inp('action', ''));
+
+        if (!in_array($ctype, ['work', 'resource', 'topic'], true)) fail('无效内容类型', 400);
+        if (!in_array($action, ['delete', 'hide', 'publish', 'draft'], true)) fail('无效操作', 400);
+        if (!is_array($ids) || !$ids) fail('请选择要操作的内容', 400);
+
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) fail('请选择要操作的内容', 400);
+        if (count($ids) > 50) fail('单次最多操作 50 条', 400);
+
+        self::ensureSchema();
+
+        $tableMap = [
+            'work'     => 'creator_works',
+            'resource' => 'resources',
+            'topic'    => 'topics',
+        ];
+        $table = $tableMap[$ctype];
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        // 先过滤出属于当前用户的 id（防篡改）
+        $ownerCol = 'user_id';
+        $owned = DB::all(
+            "SELECT id FROM $table WHERE $ownerCol = ? AND id IN ($placeholders)",
+            array_merge([$uid], $ids)
+        );
+        $ownedIds = array_column($owned, 'id');
+        if (!$ownedIds) fail('没有可操作的内容', 404);
+
+        $ph = implode(',', array_fill(0, count($ownedIds), '?'));
+        $affected = 0;
+
+        switch ($action) {
+            case 'delete':
+                if ($ctype === 'work') {
+                    foreach ($ownedIds as $id) ViewStats::purge('work', (int) $id);
+                }
+                DB::exec("DELETE FROM $table WHERE id IN ($ph)", $ownedIds);
+                $affected = count($ownedIds);
+                break;
+
+            case 'hide':
+                DB::exec("UPDATE $table SET status = 'hidden', updated_at = ? WHERE id IN ($ph)",
+                    array_merge([now_str()], $ownedIds));
+                $affected = count($ownedIds);
+                break;
+
+            case 'publish':
+                if ($ctype === 'work') {
+                    // 发布作品：published_at 若空则设现在
+                    $now = now_str();
+                    DB::exec("UPDATE $table SET status = 'published', published_at = COALESCE(published_at, ?), updated_at = ? WHERE id IN ($ph)",
+                        array_merge([$now, $now], $ownedIds));
+                } else {
+                    DB::exec("UPDATE $table SET status = 'published', updated_at = ? WHERE id IN ($ph)",
+                        array_merge([now_str()], $ownedIds));
+                }
+                $affected = count($ownedIds);
+                break;
+
+            case 'draft':
+                DB::exec("UPDATE $table SET status = 'draft', published_at = NULL, updated_at = ? WHERE id IN ($ph)",
+                    array_merge([now_str()], $ownedIds));
+                $affected = count($ownedIds);
+                break;
+        }
+
+        audit_log("creator.batch.$action", $ctype . ':' . implode(',', $ownedIds), count($ownedIds) . ' items');
+        json_out(['ok' => true, 'affected' => $affected]);
     }
 }

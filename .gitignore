@@ -41,3 +41,7 @@ Thumbs.db
 !/.trae/rules/
 /.workbuddy
 轻度视觉美化组织主页.miora
+
+# Trae 本地临时文件（HTML 分享/部署包）
+/.trae-html-share-packages/
+/_deploy/

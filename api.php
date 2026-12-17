@@ -143,6 +143,8 @@ Router::get('creator/works/{id}', 'CreatorController::show');
 Router::patch('creator/works/{id}', 'CreatorController::update');
 Router::delete('creator/works/{id}', 'CreatorController::destroy');
 Router::get('creator/user/works', 'CreatorController::userWorks');
+/* P1#7 批量操作（work/resource/topic × delete/hide/publish/draft） */
+Router::post('creator/batch', 'CreatorController::batch');
 
 /* ---------------- 创作中心工作台 ---------------- */
 Router::get('creator/dashboard/overview', 'CreatorDashboardController::overview');

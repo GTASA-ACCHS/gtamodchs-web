@@ -74,7 +74,26 @@ class CreatorDashboardController
 
         $resFavs  = (int) DB::val('SELECT COUNT(*) FROM favorites f JOIN resources r ON r.id = f.resource_id WHERE r.user_id = ?', [$uid]);
 
+        // P1#11 Top 5 浏览最多
+        $topRes = DB::all(
+            'SELECT id, title, view_count FROM resources WHERE user_id = ? ORDER BY view_count DESC, id DESC LIMIT 5',
+            [$uid]
+        );
+        $topTopic = DB::all(
+            'SELECT id, title, views AS view_count FROM topics WHERE user_id = ? ORDER BY views DESC, id DESC LIMIT 5',
+            [$uid]
+        );
+        $topWork = DB::all(
+            'SELECT id, title, view_count FROM creator_works WHERE user_id = ? ORDER BY view_count DESC, id DESC LIMIT 5',
+            [$uid]
+        );
+
         $level = self::calcLevel((int) ($u['points'] ?? 0));
+
+        $mapTop = fn($rows, $kind) => array_map(
+            fn($r) => ['id' => (int) $r['id'], 'title' => $r['title'], 'views' => (int) ($r['view_count'] ?? 0), 'kind' => $kind],
+            $rows
+        );
 
         json_out([
             'followers' => $followers,
@@ -100,6 +119,12 @@ class CreatorDashboardController
                 'topics'    => (int) ($topicAgg['total'] ?? 0),
                 'works'     => (int) ($worksAgg['total'] ?? 0),
                 'total'     => (int) ($resAgg['total'] ?? 0) + (int) ($topicAgg['total'] ?? 0) + (int) ($worksAgg['total'] ?? 0),
+            ],
+            // P1#11 Top 5 浏览最多
+            'top' => [
+                'resources' => $mapTop($topRes, 'resource'),
+                'topics'    => $mapTop($topTopic, 'topic'),
+                'works'     => $mapTop($topWork, 'work'),
             ],
             'level'  => $level,
             'points' => (int) ($u['points'] ?? 0),
