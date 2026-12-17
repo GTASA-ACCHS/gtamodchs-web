@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=3ff0ba4d';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=3ff0ba4d';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=3ff0ba4d';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=68974a6d';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=68974a6d';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=68974a6d';
 
 const $ = (s) => document.querySelector(s);
 
@@ -11,7 +11,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=3ff0ba4d')
+import('./mode-toggle.js?v=68974a6d')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);

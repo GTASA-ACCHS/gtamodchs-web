@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=3ff0ba4d';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=68974a6d';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=3ff0ba4d').catch((e) => {
+    themeModPromise = import('./theme.js?v=68974a6d').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -946,19 +946,19 @@ export async function initLayout(active = '') {
             <span class="brand-mark">${brandMark()}</span>
             <span>${brandHTML}</span>
           </a>
-          <nav class="nav-links">
+          <nav class="nav-links" aria-label="主导航">
             ${LINKS.map(([k, href, label]) => `<a class="nav-link ${active === k ? 'active' : ''}" href="${href}">${label}</a>`).join('')}
           </nav>
-          <form class="nav-search" id="nav-search">
-            ${icon('search', 15).replace('<svg', '<svg class="icon"')}
-            <input type="search" name="q" placeholder="搜索资源、帖子…" autocomplete="off">
-            <kbd>/</kbd>
+          <form class="nav-search" id="nav-search" role="search" aria-label="全站搜索">
+            ${icon('search', 15).replace('<svg', '<svg class="icon" aria-hidden="true"')}
+            <input type="search" name="q" placeholder="搜索资源、帖子…" autocomplete="off" aria-label="搜索资源、帖子">
+            <kbd aria-hidden="true">/</kbd>
           </form>
           <div class="nav-actions" id="nav-actions"></div>
-          <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="菜单">${icon('menu', 20)}</button>
+          <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="菜单" aria-expanded="false" aria-controls="mobile-nav">${icon('menu', 20)}</button>
         </div>
       </header>
-      <div class="mobile-nav" id="mobile-nav">
+      <div class="mobile-nav" id="mobile-nav" role="navigation" aria-label="移动端导航">
         ${LINKS.map(([k, href, label]) => `<a class="${active === k ? 'active' : ''}" href="${href}">${label}</a>`).join('')}
         <a href="publish.html">发布资源</a>
         <div id="mobile-actions" style="margin-top:6px;display:flex;gap:8px"></div>
@@ -967,7 +967,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=3ff0ba4d')
+    import('./mode-toggle.js?v=68974a6d')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -987,8 +987,10 @@ export async function initLayout(active = '') {
     const mt = document.getElementById('menu-toggle');
     const mn = document.getElementById('mobile-nav');
     mt?.addEventListener('click', () => {
-      mn.classList.toggle('open');
-      mt.innerHTML = mn.classList.contains('open') ? icon('close', 20) : icon('menu', 20);
+      const open = mn.classList.toggle('open');
+      mt.setAttribute('aria-expanded', open ? 'true' : 'false');
+      mt.setAttribute('aria-label', open ? '关闭菜单' : '菜单');
+      mt.innerHTML = open ? icon('close', 20) : icon('menu', 20);
     });
   }
 
@@ -1064,7 +1066,7 @@ function renderActions(me) {
       <a class="icon-btn nav-bell" href="messages.html" title="消息中心" id="nav-bell" aria-label="消息中心"><span class="icon-btn-ico nav-bell-ico" aria-hidden="true">${icon('bell', 18)}<span class="dot hidden" id="nav-bell-dot"></span></span></a>
       <a class="icon-btn nav-dm" href="dm.html" title="私信" id="nav-dm" aria-label="私信"><span class="icon-btn-ico nav-dm-ico" aria-hidden="true">${icon('chat', 18)}<span class="dot hidden" id="nav-dm-dot"></span></span></a>
       <div class="user-menu">
-        <button class="user-menu-btn" id="user-menu-btn">
+        <button class="user-menu-btn" id="user-menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="user-dropdown">
           ${avatarHtml(me, 'sm')}
           <span style="font-size:13px;font-weight:600;max-width:90px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(me.username)}</span>
           ${icon('down', 14)}
@@ -1086,8 +1088,15 @@ function renderActions(me) {
       </div>`;
     const btn = document.getElementById('user-menu-btn');
     const dd = document.getElementById('user-dropdown');
-    btn?.addEventListener('click', (e) => { e.stopPropagation(); dd.classList.toggle('open'); });
-    document.addEventListener('click', () => dd?.classList.remove('open'));
+    btn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = dd.classList.toggle('open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', () => {
+      dd?.classList.remove('open');
+      btn?.setAttribute('aria-expanded', 'false');
+    });
     dd?.addEventListener('click', (e) => e.stopPropagation());
     document.getElementById('logout-btn')?.addEventListener('click', async () => {
       await api('/api/auth/logout', { method: 'POST' }).catch(() => {});

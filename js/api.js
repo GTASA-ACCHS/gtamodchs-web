@@ -108,6 +108,10 @@ export function toast(message, type = 'info', ms = 3200) {
   if (!box) {
     box = document.createElement('div');
     box.className = 'toasts';
+    // 屏幕阅读器播报容器：普通提示用 polite，错误用 assertive
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    box.setAttribute('aria-atomic', 'false');
     document.body.appendChild(box);
   }
   const icons = {
@@ -117,7 +121,8 @@ export function toast(message, type = 'info', ms = 3200) {
   };
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = `<span class="ico">${icons[type] || icons.info}</span><div>${escapeHtml(message)}</div>`;
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  el.innerHTML = `<span class="ico" aria-hidden="true">${icons[type] || icons.info}</span><div>${escapeHtml(message)}</div>`;
   box.appendChild(el);
   const kill = () => {
     el.classList.add('out');
@@ -643,9 +648,17 @@ export function fieldError(el, msg) {
     if (!tip) {
       tip = document.createElement('div');
       tip.className = 'field-error';
+      tip.id = 'err-' + (el.id || Math.random().toString(36).slice(2, 9));
+      // 错误信息实时播报，并把输入框与本提示关联，读屏可读出
+      tip.setAttribute('role', 'alert');
       box.appendChild(tip);
     }
     tip.textContent = msg;
+    // 合并已有的 aria-describedby，避免覆盖 hint 等描述
+    const prev = el.getAttribute('aria-describedby');
+    const ids = prev ? prev.split(/\s+/).filter(Boolean) : [];
+    if (!ids.includes(tip.id)) ids.push(tip.id);
+    el.setAttribute('aria-describedby', ids.join(' '));
   }
   try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
   try { el.focus({ preventScroll: true }); } catch (_) {}
@@ -656,5 +669,14 @@ export function clearFieldError(el) {
   el.classList.remove('is-invalid');
   el.removeAttribute('aria-invalid');
   const box = el.closest('.field') || el.parentElement;
-  if (box) box.querySelectorAll('.field-error').forEach((n) => n.remove());
+  if (box) {
+    box.querySelectorAll('.field-error').forEach((n) => n.remove());
+    // 仅移除错误提示 id，保留 hint 等其他 describedby
+    const prev = el.getAttribute('aria-describedby');
+    if (prev) {
+      const ids = prev.split(/\s+/).filter((id) => id && !/^err-/.test(id));
+      if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+      else el.removeAttribute('aria-describedby');
+    }
+  }
 }

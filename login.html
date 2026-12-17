@@ -8,13 +8,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>登录 — GTAmod中文组</title>
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/pages.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/handmade.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/mobile.css?v=3ff0ba4d">
+<link rel="stylesheet" href="css/base.css?v=68974a6d">
+<link rel="stylesheet" href="css/pages.css?v=68974a6d">
+<link rel="stylesheet" href="css/handmade.css?v=68974a6d">
+<link rel="stylesheet" href="css/mobile.css?v=68974a6d">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
-<body data-page="login">
+<body data-page="login"><a class="skip-link" href="#main-content">跳转到主内容</a>
 <div class="auth-wrap">
   <aside class="auth-visual">
     <a class="brand" href="index.html" style="position:relative;z-index:1">
@@ -35,7 +35,7 @@
     <div class="text-3" style="font-size:12px;position:relative;z-index:1">© 2026 GTAmod中文组</div>
   </aside>
 
-  <main class="auth-panel">
+  <main id="main-content" class="auth-panel" tabindex="-1">
     <div class="auth-card">
       <h1 class="auth-title">登录账号</h1>
       <p class="auth-sub">使用用户名或邮箱登录 GTAmod中文组</p>
@@ -50,7 +50,7 @@
           <input class="input input-lg" id="f-pwd" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" required>
         </div>
         <div class="row between">
-          <label class="checkbox"><input type="checkbox" checked> 7 天内免登录</label>
+          <label class="checkbox"><input type="checkbox" checked aria-label="记住登录状态"> 7 天内免登录</label>
           <a href="help.html" style="font-size:12.5px;color:var(--text-3)">忘记密码？</a>
         </div>
         <button class="btn btn-primary btn-lg btn-block" type="submit" id="submit-btn">登录</button>
@@ -64,6 +64,6 @@
     </div>
   </main>
 </div>
-<script type="module" src="js/auth.js?v=3ff0ba4d"></script>
+<script type="module" src="js/auth.js?v=68974a6d"></script>
 </body>
 </html>

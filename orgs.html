@@ -9,19 +9,19 @@
 <title>组织 — GTAmod中文组</title>
 <meta name="description" content="浏览站点里的组织账号：工作室、团队、社区与媒体，看看他们的资源与合作方式。">
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/pages.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/refine.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/handmade.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/tone.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/org.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/mobile.css?v=3ff0ba4d">
+<link rel="stylesheet" href="css/base.css?v=68974a6d">
+<link rel="stylesheet" href="css/pages.css?v=68974a6d">
+<link rel="stylesheet" href="css/refine.css?v=68974a6d">
+<link rel="stylesheet" href="css/handmade.css?v=68974a6d">
+<link rel="stylesheet" href="css/tone.css?v=68974a6d">
+<link rel="stylesheet" href="css/org.css?v=68974a6d">
+<link rel="stylesheet" href="css/mobile.css?v=68974a6d">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
-<body>
+<body><a class="skip-link" href="#main-content">跳转到主内容</a>
 <div id="site-nav"></div>
 
-<main class="page org-page">
+<main id="main-content" class="page org-page" tabindex="-1">
   <div class="container">
     <div class="page-head between" style="gap:20px;flex-wrap:wrap">
       <div>
@@ -42,10 +42,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="org-q" type="search" placeholder="搜索组织名称、简介或领域…" autocomplete="off">
       </div>
-      <select class="input" id="org-kind" style="width:132px;flex:0 0 auto">
+      <select class="input" id="org-kind" aria-label="按组织类型筛选" style="width:132px;flex:0 0 auto">
         <option value="">全部类型</option>
       </select>
-      <select class="input" id="org-sort" style="width:132px;flex:0 0 auto">
+      <select class="input" id="org-sort" aria-label="组织排序方式" style="width:132px;flex:0 0 auto">
         <option value="newest">最新成立</option>
         <option value="members">成员最多</option>
         <option value="resources">资源最多</option>
@@ -58,6 +58,6 @@
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/orgs.js?v=3ff0ba4d"></script>
+<script type="module" src="js/orgs.js?v=68974a6d"></script>
 </body>
 </html>

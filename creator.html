@@ -9,19 +9,20 @@
 <title>创作中心 — GTAmod中文组</title>
 <meta name="description" content="创作中心：管理你发布的资源与帖子，查看数据概览、评论互动与创作等级。">
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/pages.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/refine.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/handmade.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/tone.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/creator.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/mobile.css?v=3ff0ba4d">
+<link rel="stylesheet" href="css/base.css?v=68974a6d">
+<link rel="stylesheet" href="css/pages.css?v=68974a6d">
+<link rel="stylesheet" href="css/refine.css?v=68974a6d">
+<link rel="stylesheet" href="css/handmade.css?v=68974a6d">
+<link rel="stylesheet" href="css/tone.css?v=68974a6d">
+<link rel="stylesheet" href="css/creator.css?v=68974a6d">
+<link rel="stylesheet" href="css/mobile.css?v=68974a6d">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
-<body>
+<body><a class="skip-link" href="#main-content">跳转到主内容</a>
 <div id="site-nav"></div>
 
-<main class="page creator-page">
+<main id="main-content" class="page creator-page" tabindex="-1">
+<h1 class="sr-only">创作中心</h1>
   <div class="container creator-wrap">
 
     <!-- 移动端抽屉遮罩 -->
@@ -149,7 +150,7 @@
 
         <!-- P1#7 批量操作入口 -->
         <div class="cd-select-all-bar">
-          <label><input type="checkbox" id="cd-select-all" class="cd-batch-check"> 全选当前页</label>
+          <label><input type="checkbox" id="cd-select-all" class="cd-batch-check" aria-label="全选本页内容"> 全选当前页</label>
           <button type="button" class="cd-batch-toggle" id="cd-batch-mode-toggle">进入批量</button>
         </div>
         <div class="cd-batch-bar" id="cd-batch-bar">
@@ -213,6 +214,6 @@
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/creator.js?v=3ff0ba4d"></script>
+<script type="module" src="js/creator.js?v=68974a6d"></script>
 </body>
 </html>

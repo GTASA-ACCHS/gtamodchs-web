@@ -8,13 +8,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>注册 — GTAmod中文组</title>
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/pages.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/handmade.css?v=3ff0ba4d">
-<link rel="stylesheet" href="css/mobile.css?v=3ff0ba4d">
+<link rel="stylesheet" href="css/base.css?v=68974a6d">
+<link rel="stylesheet" href="css/pages.css?v=68974a6d">
+<link rel="stylesheet" href="css/handmade.css?v=68974a6d">
+<link rel="stylesheet" href="css/mobile.css?v=68974a6d">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
-<body data-page="register">
+<body data-page="register"><a class="skip-link" href="#main-content">跳转到主内容</a>
 <div class="auth-wrap">
   <aside class="auth-visual">
     <a class="brand" href="index.html" style="position:relative;z-index:1">
@@ -35,7 +35,7 @@
     <div class="text-3" style="font-size:12px;position:relative;z-index:1">© 2026 GTAmod中文组</div>
   </aside>
 
-  <main class="auth-panel">
+  <main id="main-content" class="auth-panel" tabindex="-1">
     <div class="auth-card">
       <h1 class="auth-title">创建账号</h1>
       <p class="auth-sub">30 秒完成注册，立即开始探索</p>
@@ -58,7 +58,7 @@
           <label class="label" for="f-pwd2">确认密码 <span class="req">*</span></label>
           <input class="input input-lg" id="f-pwd2" name="password2" type="password" placeholder="再次输入密码" autocomplete="new-password" required>
         </div>
-        <label class="checkbox"><input type="checkbox" id="agree" checked> 我已阅读并同意 <a href="help.html" style="color:#c4b5fd">社区规则</a></label>
+        <label class="checkbox"><input type="checkbox" id="agree" checked aria-label="我已阅读并同意用户协议"> 我已阅读并同意 <a href="help.html" style="color:#c4b5fd">社区规则</a></label>
         <button class="btn btn-primary btn-lg btn-block" type="submit" id="submit-btn">注册并登录</button>
       </form>
 
@@ -66,6 +66,6 @@
     </div>
   </main>
 </div>
-<script type="module" src="js/auth.js?v=3ff0ba4d"></script>
+<script type="module" src="js/auth.js?v=68974a6d"></script>
 </body>
 </html>
