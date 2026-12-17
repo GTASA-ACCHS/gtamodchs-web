@@ -1,7 +1,7 @@
-import { get, post, patch, toast, escapeHtml, qs, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=9e01f4b1';
-import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=9e01f4b1';
-import { attachMention } from './mention.js?v=9e01f4b1';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=9e01f4b1';
+import { get, post, patch, toast, escapeHtml, qs, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=57f83653';
+import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=57f83653';
+import { attachMention } from './mention.js?v=57f83653';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=57f83653';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('forum');
