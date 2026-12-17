@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=4fd1ed54';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=4fd1ed54';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=4fd1ed54';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=f3daf599';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=f3daf599';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=f3daf599';
 
 const $ = (s) => document.querySelector(s);
 
@@ -9,9 +9,22 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
   el.innerHTML = icon(el.dataset.icon, 16);
 });
 const main = $('#admin-main');
+// 各视图会用 innerHTML 重绘 main，重绘后自动恢复页面 h1，保证标题层级始终从 h1 开始
+if (main) {
+  const ensureAdminHeading = () => {
+    if (!main.querySelector('h1')) {
+      const h = document.createElement('h1');
+      h.className = 'sr-only';
+      h.textContent = '管理后台';
+      main.prepend(h);
+    }
+  };
+  new MutationObserver(ensureAdminHeading).observe(main, { childList: true });
+  ensureAdminHeading();
+}
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=4fd1ed54')
+import('./mode-toggle.js?v=f3daf599')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -72,7 +85,12 @@ function syncNav() {
   const v = currentView();
   // 旧的资源/帖子地址统一高亮「内容管理」
   const activeNav = (v === 'resources' || v === 'topics') ? 'content' : v;
-  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === activeNav));
+  document.querySelectorAll('[data-nav]').forEach((a) => {
+    const on = a.dataset.nav === activeNav;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
 }
 
 async function route() {
@@ -125,6 +143,14 @@ function initBatch(scope, type, actions, reload) {
   if (!bar) return;
 
   const boxes = () => Array.from(scope.querySelectorAll('[data-check-row]'));
+  // 表格行复选框补可访问名（取自该行标题/名称）
+  boxes().forEach((b, i) => {
+    if (b.getAttribute('aria-label')) return;
+    const row = b.closest('tr');
+    const title = row?.querySelector('a, .link-btn, strong')?.textContent.trim() || '';
+    b.setAttribute('aria-label', title ? `选择：${title}` : `选择第 ${i + 1} 项`);
+  });
+  if (all && !all.getAttribute('aria-label')) all.setAttribute('aria-label', '全选本页');
   const selected = () => boxes().filter((b) => b.checked).map((b) => Number(b.dataset.checkRow));
 
   function sync() {
@@ -224,7 +250,7 @@ async function renderOverview() {
   main.innerHTML = `
     <div class="admin-head">
       <div>
-        <div class="admin-title">数据概览</div>
+        <h2 class="admin-title">数据概览</h2>
         <div class="admin-sub">${fmtDate(new Date().toISOString())} · 全站运行正常</div>
       </div>
       <div class="row gap-8">
@@ -244,7 +270,7 @@ async function renderOverview() {
     <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-top:16px" class="ov-grid">
       <div class="admin-section">
         <div class="row between" style="margin-bottom:6px">
-          <div class="admin-card-title" style="margin:0"><span class="bar"></span>最近 7 天趋势</div>
+          <h3 class="admin-card-title" style="margin:0"><span class="bar"></span>最近 7 天趋势</h3>
           <div class="chart-legend">
             <span><b style="background:#a78bfa"></b>注册</span>
             <span><b style="background:#67e8f9"></b>下载</span>
@@ -265,7 +291,7 @@ async function renderOverview() {
       </div>
 
       <div class="admin-section">
-        <div class="admin-card-title"><span class="bar"></span>分类分布</div>
+        <h3 class="admin-card-title"><span class="bar"></span>分类分布</h3>
         <div class="stack gap-12">
           ${d.categories.map((c) => `
             <div>
@@ -282,7 +308,7 @@ async function renderOverview() {
     <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px" class="ov-grid">
       <div class="admin-section">
         <div class="row between" style="margin-bottom:14px">
-          <div class="admin-card-title" style="margin:0"><span class="bar"></span>待审核资源</div>
+          <h3 class="admin-card-title" style="margin:0"><span class="bar"></span>待审核资源</h3>
           <a class="more-link" href="#resources">全部 →</a>
         </div>
         ${d.pendingList.length ? d.pendingList.map((r) => `
@@ -297,7 +323,7 @@ async function renderOverview() {
 
       <div class="admin-section">
         <div class="row between" style="margin-bottom:14px">
-          <div class="admin-card-title" style="margin:0"><span class="bar"></span>最近注册</div>
+          <h3 class="admin-card-title" style="margin:0"><span class="bar"></span>最近注册</h3>
           <a class="more-link" href="#users">全部 →</a>
         </div>
         ${d.recentUsers.map((u) => `
@@ -366,7 +392,7 @@ async function renderAnalytics() {
   main.innerHTML = `
     <div class="admin-head">
       <div>
-        <div class="admin-title">运营看板</div>
+        <h2 class="admin-title">运营看板</h2>
         <div class="admin-sub">${escapeHtml(d.range.start)} ~ ${escapeHtml(d.range.end)} · 近 ${d.days} 天（对比上一周期）</div>
       </div>
       <div class="row gap-6 an-range">
@@ -387,7 +413,7 @@ async function renderAnalytics() {
 
     <div class="admin-section" style="margin-top:16px">
       <div class="row between" style="margin-bottom:10px;flex-wrap:wrap;gap:10px">
-        <div class="admin-card-title" style="margin:0"><span class="bar"></span>每日趋势</div>
+        <h3 class="admin-card-title" style="margin:0"><span class="bar"></span>每日趋势</h3>
         <div class="row gap-6 an-metrics">
           ${AN_METRICS.map((m) => `<button type="button" class="mini-btn ${analyticsMetric === m.key ? 'active' : ''}" data-an-metric="${m.key}">${m.label}</button>`).join('')}
         </div>
@@ -401,7 +427,7 @@ async function renderAnalytics() {
 
     <div class="an-grid" style="margin-top:16px">
       <div class="admin-section">
-        <div class="admin-card-title"><span class="bar"></span>热门资源 TOP 10 <span class="text-3" style="font-size:11.5px;font-weight:400">· 期间浏览</span></div>
+        <h3 class="admin-card-title"><span class="bar"></span>热门资源 TOP 10 <span class="text-3" style="font-size:11.5px;font-weight:400">· 期间浏览</span></h3>
         ${(d.topResources || []).length ? d.topResources.map((r, i) => `
           <a class="an-rank" href="resource.html?id=${r.id}" target="_blank">
             <span class="an-rank-no ${i < 3 ? 'top' : ''}">${i + 1}</span>
@@ -414,7 +440,7 @@ async function renderAnalytics() {
       </div>
 
       <div class="admin-section">
-        <div class="admin-card-title"><span class="bar"></span>热门帖子 TOP 10 <span class="text-3" style="font-size:11.5px;font-weight:400">· 期间浏览</span></div>
+        <h3 class="admin-card-title"><span class="bar"></span>热门帖子 TOP 10 <span class="text-3" style="font-size:11.5px;font-weight:400">· 期间浏览</span></h3>
         ${(d.topTopics || []).length ? d.topTopics.map((x, i) => `
           <a class="an-rank" href="post.html?id=${x.id}" target="_blank">
             <span class="an-rank-no ${i < 3 ? 'top' : ''}">${i + 1}</span>
@@ -427,7 +453,7 @@ async function renderAnalytics() {
       </div>
 
       <div class="admin-section">
-        <div class="admin-card-title"><span class="bar"></span>板块活跃排行 <span class="text-3" style="font-size:11.5px;font-weight:400">· 新帖 + 新回复</span></div>
+        <h3 class="admin-card-title"><span class="bar"></span>板块活跃排行 <span class="text-3" style="font-size:11.5px;font-weight:400">· 新帖 + 新回复</span></h3>
         ${(d.topBoards || []).length ? d.topBoards.map((b, i) => `
           <div class="an-rank" style="cursor:default">
             <span class="an-rank-no ${i < 3 ? 'top' : ''}">${i + 1}</span>
@@ -586,27 +612,41 @@ async function renderContent(forceTab) {
 
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">内容管理</div><div class="admin-sub">帖子与资源的创建、编辑、筛选与清理</div></div>
+      <div><h2 class="admin-title">内容管理</h2><div class="admin-sub">帖子与资源的创建、编辑、筛选与清理</div></div>
     </div>
     <div class="admin-tabs" id="content-tabs" role="tablist" aria-label="内容类型">
-      <button role="tab" data-tab="topics" aria-selected="false">${icon('chat', 15)} 帖子</button>
-      <button role="tab" data-tab="resources" aria-selected="false">${icon('layers', 15)} 资源 <span class="tab-count hidden" id="content-pending">0</span></button>
+      <button type="button" role="tab" id="content-tab-topics" data-tab="topics" aria-controls="content-panel" aria-selected="false" tabindex="-1">${icon('chat', 15)} 帖子</button>
+      <button type="button" role="tab" id="content-tab-resources" data-tab="resources" aria-controls="content-panel" aria-selected="false" tabindex="-1">${icon('layers', 15)} 资源 <span class="tab-count hidden" id="content-pending">0</span></button>
     </div>
-    <div id="content-panel"></div>`;
+    <div id="content-panel" role="tabpanel" tabindex="0" aria-labelledby="content-tab-topics"></div>`;
 
   const sync = () => {
     document.querySelectorAll('#content-tabs button').forEach((b) => {
       const on = b.dataset.tab === contentTab;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
     });
+    document.getElementById('content-panel')?.setAttribute('aria-labelledby', 'content-tab-' + contentTab);
   };
   sync();
-  document.querySelectorAll('#content-tabs button').forEach((b) => b.addEventListener('click', () => {
+  const contentTabs = [...document.querySelectorAll('#content-tabs button')];
+  contentTabs.forEach((b) => b.addEventListener('click', () => {
     contentTab = b.dataset.tab;
     sessionStorage.setItem('adminContentTab', contentTab);
     sync();
     loadPanel();
+  }));
+  contentTabs.forEach((b, i) => b.addEventListener('keydown', (e) => {
+    let j = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (i + 1) % contentTabs.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = (i - 1 + contentTabs.length) % contentTabs.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = contentTabs.length - 1;
+    if (j < 0) return;
+    e.preventDefault();
+    contentTabs[j].focus();
+    contentTabs[j].click();
   }));
   const panel = $('#content-panel');
   const loadPanel = () => contentTab === 'resources' ? renderResources(panel) : renderTopics(panel);
@@ -625,19 +665,19 @@ async function renderResources(host = main) {
   host.innerHTML = `
     <div class="admin-toolbar">
       <div class="row gap-8 wrap">
-        <div class="pill-select" id="status-tabs">
+        <div class="pill-select" id="status-tabs" role="group" aria-label="按审核状态筛选">
           <button data-s="pending">待审核</button>
           <button data-s="approved">已通过</button>
           <button data-s="rejected">未通过</button>
           <button data-s="hidden">已隐藏</button>
           <button data-s="all">全部</button>
         </div>
-        <input class="input" id="res-q" placeholder="搜索标题 / 作者" style="height:34px;width:170px;font-size:12.5px">
-        <select class="input" id="res-cat" style="height:34px;width:120px;font-size:12.5px"><option value="0">全部分类</option>${catOpts}</select>
-        <select class="input" id="res-featured" style="height:34px;width:104px;font-size:12.5px">
+        <input class="input" id="res-q" placeholder="搜索标题 / 作者" aria-label="搜索资源标题或作者" style="height:34px;width:170px;font-size:12.5px">
+        <select class="input" id="res-cat" aria-label="按分类筛选" style="height:34px;width:120px;font-size:12.5px"><option value="0">全部分类</option>${catOpts}</select>
+        <select class="input" id="res-featured" aria-label="按精选状态筛选" style="height:34px;width:104px;font-size:12.5px">
           <option value="">精选状态</option><option value="1">仅精选</option><option value="0">非精选</option>
         </select>
-        <select class="input" id="res-sort" style="height:34px;width:120px;font-size:12.5px">
+        <select class="input" id="res-sort" aria-label="资源排序方式" style="height:34px;width:120px;font-size:12.5px">
           <option value="newest">最新优先</option><option value="oldest">最早优先</option><option value="downloads">下载最多</option><option value="views">浏览最多</option>
         </select>
       </div>
@@ -927,29 +967,29 @@ async function renderUsers() {
 
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">用户管理</div><div class="admin-sub">基础资料、账号状态、角色权限、发布记录与活跃信息</div></div>
+      <div><h2 class="admin-title">用户管理</h2><div class="admin-sub">基础资料、账号状态、角色权限、发布记录与活跃信息</div></div>
       ${isAdmin ? `<button class="btn btn-primary btn-sm" id="u-add">添加账号</button>` : ''}
     </div>
     <div class="admin-toolbar admin-toolbar-multi ilc-toolbar">
       <div class="row gap-8 wrap">
-        <input class="input" id="u-q" placeholder="用户名 / 邮箱 / ID" style="height:34px;width:170px;font-size:12.5px">
-        <select class="input" id="u-role" style="height:34px;width:104px;font-size:12.5px">
+        <input class="input" id="u-q" placeholder="用户名 / 邮箱 / ID" aria-label="搜索用户名、邮箱或 ID" style="height:34px;width:170px;font-size:12.5px">
+        <select class="input" id="u-role" aria-label="按角色筛选" style="height:34px;width:104px;font-size:12.5px">
           <option value="">全部角色</option><option value="user">用户</option><option value="moderator">版主</option><option value="admin">管理员</option>
         </select>
-        <select class="input" id="u-status" style="height:34px;width:104px;font-size:12.5px">
+        <select class="input" id="u-status" aria-label="按账号状态筛选" style="height:34px;width:104px;font-size:12.5px">
           <option value="">全部状态</option><option value="active">正常</option><option value="banned">封禁</option>
         </select>
-        <select class="input" id="u-active" style="height:34px;width:118px;font-size:12.5px">
+        <select class="input" id="u-active" aria-label="按活跃度筛选" style="height:34px;width:118px;font-size:12.5px">
           <option value="">活跃度</option><option value="7d">近 7 天登录</option><option value="30d">近 30 天登录</option><option value="never">从未登录</option>
         </select>
-        <select class="input" id="u-registered" style="height:34px;width:118px;font-size:12.5px">
+        <select class="input" id="u-registered" aria-label="按注册时间筛选" style="height:34px;width:118px;font-size:12.5px">
           <option value="">注册时间</option><option value="7d">近 7 天</option><option value="30d">近 30 天</option><option value="90d">近 90 天</option>
         </select>
-        <select class="input" id="u-content" style="height:34px;width:112px;font-size:12.5px">
+        <select class="input" id="u-content" aria-label="按发布情况筛选" style="height:34px;width:112px;font-size:12.5px">
           <option value="">发布情况</option><option value="resource">有资源</option><option value="topic">有帖子</option><option value="none">无发布</option>
         </select>
-        <input class="input" id="u-minpoints" type="number" placeholder="最低积分" style="height:34px;width:96px;font-size:12.5px">
-        <select class="input" id="u-sort" style="height:34px;width:120px;font-size:12.5px">
+        <input class="input" id="u-minpoints" type="number" placeholder="最低积分" aria-label="最低积分" style="height:34px;width:96px;font-size:12.5px">
+        <select class="input" id="u-sort" aria-label="用户排序方式" style="height:34px;width:120px;font-size:12.5px">
           <option value="newest">最新注册</option><option value="oldest">最早注册</option><option value="points">积分最高</option><option value="resources">资源最多</option><option value="topics">帖子最多</option><option value="active">最近活跃</option>
         </select>
         <button class="mini-btn" id="u-reset">重置筛选</button>
@@ -1047,7 +1087,7 @@ async function renderUsers() {
 
   function roleSelect(u) {
     if (!canRole) return `<span class="tag">${u.role === 'admin' ? '管理员' : u.role === 'moderator' ? '版主' : '用户'}</span>`;
-    return `<select class="input" data-role="${u.id}" style="height:28px;padding:2px 24px 2px 8px;font-size:11.5px;width:88px">
+    return `<select class="input" data-role="${u.id}" aria-label="角色权限：${escapeHtml(u.username)}" style="height:28px;padding:2px 24px 2px 8px;font-size:11.5px;width:88px">
       <option value="user" ${u.role === 'user' ? 'selected' : ''}>用户</option>
       <option value="moderator" ${u.role === 'moderator' ? 'selected' : ''}>版主</option>
       <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>管理员</option>
@@ -1171,28 +1211,46 @@ async function renderOrgs() {
 
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">组织管理</div>
+      <div><h2 class="admin-title">组织管理</h2>
         <div class="admin-sub">组织账号的审核与状态；通过后成员即可用组织名义发布内容</div></div>
       <a class="btn btn-ghost btn-sm" href="orgs.html" target="_blank">查看组织目录 ↗</a>
     </div>
     <div class="admin-tabs" id="org-tabs" role="tablist" aria-label="组织状态">
-      ${TABS.map(([k, label]) => `<button role="tab" data-tab="${k}" aria-selected="false">${label} <span class="tab-count hidden" data-count="${k}">0</span></button>`).join('')}
+      ${TABS.map(([k, label]) => `<button type="button" role="tab" id="org-tab-${k}" data-tab="${k}" aria-controls="org-panel" aria-selected="false" tabindex="-1">${label} <span class="tab-count hidden" data-count="${k}">0</span></button>`).join('')}
     </div>
-    <div class="admin-toolbar ilc-toolbar">
-      <div class="row gap-8 wrap">
-        <input class="input" id="org-q" placeholder="组织名 / 标识 / 负责人" style="height:34px;width:220px;font-size:12.5px">
-        <button class="mini-btn" id="org-reload">刷新</button>
+    <div id="org-panel" role="tabpanel" tabindex="0" aria-labelledby="org-tab-${status}">
+      <div class="admin-toolbar ilc-toolbar">
+        <div class="row gap-8 wrap">
+          <input class="input" id="org-q" placeholder="组织名 / 标识 / 负责人" aria-label="搜索组织名称、标识或负责人" style="height:34px;width:220px;font-size:12.5px">
+          <button class="mini-btn" id="org-reload">刷新</button>
+        </div>
       </div>
-    </div>
-    <div id="org-table"></div>
-    <div class="pagination" id="org-pager"></div>`;
+      <div id="org-table"></div>
+      <div class="pagination" id="org-pager"></div>
+    </div>`;
 
-  const tabEls = main.querySelectorAll('#org-tabs [data-tab]');
-  const syncTabs = () => tabEls.forEach((b) => {
-    b.classList.toggle('active', b.dataset.tab === status);
-    b.setAttribute('aria-selected', b.dataset.tab === status ? 'true' : 'false');
-  });
+  const tabEls = [...main.querySelectorAll('#org-tabs [data-tab]')];
+  const syncTabs = () => {
+    tabEls.forEach((b) => {
+      const on = b.dataset.tab === status;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    main.querySelector('#org-panel')?.setAttribute('aria-labelledby', 'org-tab-' + status);
+  };
   tabEls.forEach((b) => b.addEventListener('click', () => { status = b.dataset.tab; page = 1; syncTabs(); load(); }));
+  tabEls.forEach((b, i) => b.addEventListener('keydown', (e) => {
+    let j = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (i + 1) % tabEls.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = (i - 1 + tabEls.length) % tabEls.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = tabEls.length - 1;
+    if (j < 0) return;
+    e.preventDefault();
+    tabEls[j].focus();
+    tabEls[j].click();
+  }));
 
   let timer;
   main.querySelector('#org-q').addEventListener('input', (e) => {
@@ -1535,15 +1593,15 @@ async function renderTopics(host = main) {
   host.innerHTML = `
     <div class="admin-toolbar">
       <div class="row gap-8 wrap">
-        <input class="input" id="t-q" placeholder="搜索标题 / 作者" style="height:34px;width:160px;font-size:12.5px">
-        <select class="input" id="t-board" style="height:34px;width:120px;font-size:12.5px"><option value="0">全部板块</option>${boardOpts}</select>
-        <select class="input" id="t-status" style="height:34px;width:110px;font-size:12.5px">
+        <input class="input" id="t-q" placeholder="搜索标题 / 作者" aria-label="搜索帖子标题或作者" style="height:34px;width:160px;font-size:12.5px">
+        <select class="input" id="t-board" aria-label="按板块筛选" style="height:34px;width:120px;font-size:12.5px"><option value="0">全部板块</option>${boardOpts}</select>
+        <select class="input" id="t-status" aria-label="按帖子状态筛选" style="height:34px;width:110px;font-size:12.5px">
           <option value="">全部状态</option><option value="published">已发布</option><option value="hidden">已隐藏</option>
         </select>
-        <select class="input" id="t-marker" style="height:34px;width:110px;font-size:12.5px">
+        <select class="input" id="t-marker" aria-label="按标记筛选" style="height:34px;width:110px;font-size:12.5px">
           <option value="">全部标记</option><option value="pinned">置顶</option><option value="digest">精华</option><option value="locked">锁定</option>
         </select>
-        <select class="input" id="t-sort" style="height:34px;width:120px;font-size:12.5px">
+        <select class="input" id="t-sort" aria-label="帖子排序方式" style="height:34px;width:120px;font-size:12.5px">
           <option value="newest">最新优先</option><option value="oldest">最早优先</option><option value="replies">回复最多</option><option value="views">浏览最多</option>
         </select>
       </div>
@@ -1626,6 +1684,13 @@ async function renderTopics(host = main) {
     }));
     host.querySelectorAll('[data-edit-topic]').forEach((b) => b.addEventListener('click', () => openTopicEditor(Number(b.dataset.editTopic), load)));
 
+    initBatch(host, 'topics', [
+      { action: 'delete', label: '批量删除', cls: 'danger', confirm: '帖子及其回复将被删除，不可恢复。' },
+      { action: 'pin', label: '置顶', cls: 'ok' },
+      { action: 'unpin', label: '取消置顶' },
+      { action: 'digest', label: '加精', cls: 'ok' },
+      { action: 'lock', label: '锁定' },
+    ], load);
     renderPager(d, host.querySelector('#t-pager'), (pg) => { page = pg; load(); });
   }
 
@@ -1857,11 +1922,11 @@ async function renderCategories() {
   const d = await get('/api/admin/categories');
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">资源分类</div><div class="admin-sub">资源库分类结构管理，访客投稿时选择</div></div>
+      <div><h2 class="admin-title">资源分类</h2><div class="admin-sub">资源库分类结构管理，访客投稿时选择</div></div>
       ${isAdmin ? `<button class="btn btn-primary btn-sm" id="add-cat">新增资源分类</button>` : ''}
     </div>
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>全部分类 (${d.categories.length})</div>
+      <h3 class="admin-card-title"><span class="bar"></span>全部分类 (${d.categories.length})</h3>
       <div class="table-wrap" style="border:none">
         <table class="table">
           <thead><tr><th>分类</th><th>标识</th><th>说明</th><th>资源</th><th>排序</th><th style="text-align:right">操作</th></tr></thead>
@@ -1898,11 +1963,11 @@ async function renderBoards() {
   const d = await get('/api/admin/categories');
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">论坛板块</div><div class="admin-sub">论坛发帖分区；版规文案在「站点设置 → 论坛」里改</div></div>
+      <div><h2 class="admin-title">论坛板块</h2><div class="admin-sub">论坛发帖分区；版规文案在「站点设置 → 论坛」里改</div></div>
       ${isAdmin ? `<button class="btn btn-primary btn-sm" id="add-board">新增论坛板块</button>` : ''}
     </div>
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>全部板块 (${d.boards.length})</div>
+      <h3 class="admin-card-title"><span class="bar"></span>全部板块 (${d.boards.length})</h3>
       <div class="table-wrap" style="border:none">
         <table class="table">
           <thead><tr><th>板块</th><th>标识</th><th>介绍</th><th>主题 / 发言</th><th>排序</th><th style="text-align:right">操作</th></tr></thead>
@@ -2012,7 +2077,7 @@ async function renderIcons(host = main) {
   host.innerHTML = `
     ${host === main ? `<div class="admin-head">
       <div>
-        <div class="admin-title">素材库</div>
+        <h2 class="admin-title">素材库</h2>
         <div class="admin-sub">背景包与图标统一在这里管；资源分类、论坛板块从这里取素材</div>
       </div>
       ${isAdmin ? `<button class="btn btn-primary btn-sm" id="add-icon">新增图标</button>` : ''}
@@ -2024,11 +2089,11 @@ async function renderIcons(host = main) {
       <div><span>已停用</span><b>${offCount}</b></div>
     </div>
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>图标一览 <em class="ilc-count" id="icon-count"></em></div>
+      <h3 class="admin-card-title"><span class="bar"></span>图标一览 <em class="ilc-count" id="icon-count"></em></h3>
       <div class="admin-toolbar admin-toolbar-multi ilc-toolbar">
-        <input class="input" id="icon-q" type="search" placeholder="搜索名称、标识或关键词" value="${escapeHtml(iconFilters.q)}" style="min-width:220px;flex:1">
-        <select class="input" id="icon-source">${ICON_SOURCES.map(([v, t]) => `<option value="${v}"${iconFilters.source === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
-        <select class="input" id="icon-kind">${ICON_KINDS.map(([v, t]) => `<option value="${v}"${iconFilters.kind === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+        <input class="input" id="icon-q" type="search" placeholder="搜索名称、标识或关键词" aria-label="搜索图标名称、标识或关键词" value="${escapeHtml(iconFilters.q)}" style="min-width:220px;flex:1">
+        <select class="input" id="icon-source" aria-label="按来源筛选图标">${ICON_SOURCES.map(([v, t]) => `<option value="${v}"${iconFilters.source === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+        <select class="input" id="icon-kind" aria-label="按类型筛选图标">${ICON_KINDS.map(([v, t]) => `<option value="${v}"${iconFilters.kind === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
       </div>
       <div class="icon-lib-grid" id="icon-lib-grid"></div>
       <div class="field-hint" style="margin-top:12px">图标标识会存进分类 / 板块的 icon 字段；改标识等于换图标，已经用了旧标识的地方要重新选一次。</div>
@@ -2112,16 +2177,16 @@ function openIconForm(item = null) {
         </div>
         <div class="field">
           <label class="label">图形</label>
-          <div class="ilc-kind" role="tablist">
-            <button type="button" data-kind="svg">SVG 线条</button>
-            <button type="button" data-kind="image">上传图片</button>
-            <button type="button" data-kind="emoji">Emoji</button>
+          <div class="ilc-kind" role="tablist" aria-label="图标类型">
+            <button type="button" role="tab" id="ilc-kind-svg" data-kind="svg" aria-controls="ilc-pane-svg" aria-selected="false" tabindex="-1">SVG 线条</button>
+            <button type="button" role="tab" id="ilc-kind-image" data-kind="image" aria-controls="ilc-pane-image" aria-selected="false" tabindex="-1">上传图片</button>
+            <button type="button" role="tab" id="ilc-kind-emoji" data-kind="emoji" aria-controls="ilc-pane-emoji" aria-selected="false" tabindex="-1">Emoji</button>
           </div>
-          <div data-pane="svg">
-            <textarea class="textarea mono" data-f="svg" rows="5" spellcheck="false" placeholder='&lt;path d="M4 7h16M4 12h10M4 17h13"/&gt;'>${escapeHtml(item?.kind === 'svg' ? (item.payload || '') : '')}</textarea>
+          <div data-pane="svg" id="ilc-pane-svg" role="tabpanel" aria-labelledby="ilc-kind-svg">
+            <textarea class="textarea mono" data-f="svg" aria-label="SVG 图形代码" rows="5" spellcheck="false" placeholder='&lt;path d="M4 7h16M4 12h10M4 17h13"/&gt;'>${escapeHtml(item?.kind === 'svg' ? (item.payload || '') : '')}</textarea>
             <div class="field-hint">24×24 视口内的 path / circle / rect 等图形；颜色跟随主题描边</div>
           </div>
-          <div data-pane="image" hidden>
+          <div data-pane="image" id="ilc-pane-image" role="tabpanel" aria-labelledby="ilc-kind-image" hidden>
             <input type="hidden" data-f="image" value="${escapeHtml(item?.kind === 'image' ? (item.payload || '') : '')}">
             <div class="ilc-upload">
               <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" data-icon-file hidden>
@@ -2129,8 +2194,8 @@ function openIconForm(item = null) {
               <span data-icon-filename>${item?.kind === 'image' ? '已上传，可重新选择' : 'PNG / JPG / WEBP / GIF / SVG，512KB 以内'}</span>
             </div>
           </div>
-          <div data-pane="emoji" hidden>
-            <input class="input" data-f="emoji" maxlength="4" value="${escapeHtml(item?.kind === 'emoji' ? (item.payload || '') : '')}" placeholder="🖥️">
+          <div data-pane="emoji" id="ilc-pane-emoji" role="tabpanel" aria-labelledby="ilc-kind-emoji" hidden>
+            <input class="input" data-f="emoji" aria-label="Emoji 字符" maxlength="4" value="${escapeHtml(item?.kind === 'emoji' ? (item.payload || '') : '')}" placeholder="🖥️">
             <div class="field-hint">单个 Emoji，最多 4 个字符</div>
           </div>
         </div>
@@ -2184,12 +2249,29 @@ function openIconForm(item = null) {
 
   const setKind = (k) => {
     activeKind = k;
-    mask.querySelectorAll('[data-kind]').forEach((b) => b.classList.toggle('is-active', b.dataset.kind === k));
+    mask.querySelectorAll('[data-kind]').forEach((b) => {
+      const on = b.dataset.kind === k;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
     mask.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== k; });
     paintPreview();
   };
 
-  mask.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => setKind(b.dataset.kind)));
+  const kindTabs = [...mask.querySelectorAll('[data-kind]')];
+  kindTabs.forEach((b) => b.addEventListener('click', () => setKind(b.dataset.kind)));
+  kindTabs.forEach((b, i) => b.addEventListener('keydown', (e) => {
+    let j = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (i + 1) % kindTabs.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = (i - 1 + kindTabs.length) % kindTabs.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = kindTabs.length - 1;
+    if (j < 0) return;
+    e.preventDefault();
+    kindTabs[j].focus();
+    setKind(kindTabs[j].dataset.kind);
+  }));
   mask.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('input', paintPreview));
   mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
 
@@ -2268,23 +2350,30 @@ async function renderAssets(forceTab) {
   main.innerHTML = `
     <div class="admin-head">
       <div>
-        <div class="admin-title">素材库</div>
+        <h2 class="admin-title">素材库</h2>
         <div class="admin-sub">卡片背景包、图标与表情包放在一起管；表情包可在论坛发帖 / 回复、资源评论与私信里插入</div>
       </div>
       ${isAdmin ? `<button class="btn btn-primary btn-sm" id="assets-add"></button>` : ''}
     </div>
-    <div class="as-tabs" role="tablist">
-      <button type="button" class="as-tab" data-atab="packs">背景包</button>
-      <button type="button" class="as-tab" data-atab="icons">图标库</button>
-      <button type="button" class="as-tab" data-atab="stickers">表情包</button>
+    <div class="as-tabs" role="tablist" aria-label="素材类型">
+      <button type="button" role="tab" id="assets-tab-packs" class="as-tab" data-atab="packs" aria-controls="assets-pane" aria-selected="true" tabindex="0">背景包</button>
+      <button type="button" role="tab" id="assets-tab-icons" class="as-tab" data-atab="icons" aria-controls="assets-pane" aria-selected="false" tabindex="-1">图标库</button>
+      <button type="button" role="tab" id="assets-tab-stickers" class="as-tab" data-atab="stickers" aria-controls="assets-pane" aria-selected="false" tabindex="-1">表情包</button>
     </div>
-    <div id="assets-pane"></div>`;
+    <div id="assets-pane" role="tabpanel" tabindex="0" aria-labelledby="assets-tab-${assetsTab}"></div>`;
 
   assetsPane = $('#assets-pane');
   const add = $('#assets-add');
 
   const sync = () => {
-    document.querySelectorAll('[data-atab]').forEach((b) => b.classList.toggle('is-on', b.dataset.atab === assetsTab));
+    document.querySelectorAll('[data-atab]').forEach((b) => {
+      const on = b.dataset.atab === assetsTab;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    const pane = document.getElementById('assets-pane');
+    if (pane) pane.setAttribute('aria-labelledby', 'assets-tab-' + assetsTab);
     if (add) {
       if (assetsTab === 'icons') { add.textContent = '新增图标'; add.onclick = () => openIconForm(); }
       else if (assetsTab === 'stickers') { add.textContent = '导入表情包'; add.onclick = () => openStickerImport(); }
@@ -2293,11 +2382,23 @@ async function renderAssets(forceTab) {
     try { sessionStorage.setItem('adminAssetsTab', assetsTab); } catch (_) {}
   };
 
-  document.querySelectorAll('[data-atab]').forEach((b) => b.addEventListener('click', async () => {
+  const atabs = [...document.querySelectorAll('[data-atab]')];
+  atabs.forEach((b) => b.addEventListener('click', async () => {
     if (assetsTab === b.dataset.atab) return;
     assetsTab = b.dataset.atab;
     sync();
     try { await repaintAssets(); } catch (e) { toast(e.message, 'error'); }
+  }));
+  atabs.forEach((b, i) => b.addEventListener('keydown', (e) => {
+    let j = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (i + 1) % atabs.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = (i - 1 + atabs.length) % atabs.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = atabs.length - 1;
+    if (j < 0) return;
+    e.preventDefault();
+    atabs[j].focus();
+    atabs[j].click();
   }));
 
   sync();
@@ -2325,10 +2426,10 @@ async function renderStickers(host = main) {
       <div><span>分组</span><b>${Number(st.groups ?? groups.length)}</b></div>
     </div>
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>表情包一览<em class="ilc-count" id="stk-count"></em></div>
+      <h3 class="admin-card-title"><span class="bar"></span>表情包一览<em class="ilc-count" id="stk-count"></em></h3>
       <div class="stk-toolbar">
-        <input class="input" type="search" id="stk-q" placeholder="搜索显示名称、标识或关键词…" value="${escapeHtml(stickerFilters.q)}" autocomplete="off">
-        <select class="input" id="stk-group">
+        <input class="input" type="search" id="stk-q" placeholder="搜索显示名称、标识或关键词…" aria-label="搜索表情包显示名称、标识或关键词" value="${escapeHtml(stickerFilters.q)}" autocomplete="off">
+        <select class="input" id="stk-group" aria-label="按分组筛选表情包">
           <option value="all">全部分组</option>
           ${groups.map((g) => `<option value="${escapeHtml(g)}"${g === stickerFilters.group ? ' selected' : ''}>${escapeHtml(g)}</option>`).join('')}
         </select>
@@ -2632,7 +2733,7 @@ async function renderPacks(host = main) {
       <div><span>带人物层</span><b>${withCut}</b></div>
     </div>
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>背景包一览<em class="ilc-count">${packLib.length}</em></div>
+      <h3 class="admin-card-title"><span class="bar"></span>背景包一览<em class="ilc-count">${packLib.length}</em></h3>
       <div class="bgc-grid">
         ${packLib.length ? packLib.map(packAdminCard).join('') : `<div class="empty" style="grid-column:1/-1;padding:34px 12px"><div class="empty-title">还没有背景包</div><div class="text-3" style="font-size:12px">把素材放进 assets/backs/&lt;标识&gt;/，或点右上角上传一套自己的</div></div>`}
       </div>
@@ -3157,7 +3258,7 @@ async function renderAnnouncements() {
   const d = await get('/api/admin/announcements');
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">公告管理</div><div class="admin-sub">首页与站内展示的公告</div></div>
+      <div><h2 class="admin-title">公告管理</h2><div class="admin-sub">首页与站内展示的公告</div></div>
       <button class="btn btn-primary btn-sm" id="add-ann">发布公告</button>
     </div>
     ${d.items.length ? `<div class="stack gap-12">${d.items.map((a) => `
@@ -3221,16 +3322,16 @@ async function renderPages() {
 
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">页面管理</div><div class="admin-sub">创建独立页面，绑定二级域名（xxx.${escapeHtml(cfg.rootDomain)}）</div></div>
+      <div><h2 class="admin-title">页面管理</h2><div class="admin-sub">创建独立页面，绑定二级域名（xxx.${escapeHtml(cfg.rootDomain)}）</div></div>
       <button class="btn btn-primary btn-sm" id="page-new">+ 新建页面</button>
     </div>
 
     <div class="admin-section" style="margin-bottom:16px">
-      <div class="admin-card-title"><span class="bar"></span>主域名设置</div>
+      <h3 class="admin-card-title"><span class="bar"></span>主域名设置</h3>
       <div class="row gap-8 wrap" style="align-items:flex-end">
         <div class="field" style="flex:1;min-width:220px">
           <label class="label">主域名（不带 https:// 与 www）</label>
-          <input class="input" id="root-domain" value="${escapeHtml(cfg.rootDomain)}" placeholder="例如 gtamod.com">
+          <input class="input" id="root-domain" value="${escapeHtml(cfg.rootDomain)}" placeholder="例如 gtamod.com" aria-label="主域名（不带 https:// 与 www）">
         </div>
         <button class="btn btn-soft btn-sm" id="root-save" style="margin-bottom:2px">保存域名</button>
       </div>
@@ -3244,8 +3345,8 @@ async function renderPages() {
     <div class="admin-section">
       <div class="row between gap-12 wrap" style="margin-bottom:12px">
         <div class="row gap-8 wrap">
-          <input class="input" id="page-q" placeholder="搜索标题 / 子域名" value="${escapeHtml(pagesState.q)}" style="width:200px">
-          <select class="input" id="page-status" style="width:130px">
+          <input class="input" id="page-q" placeholder="搜索标题 / 子域名" aria-label="搜索页面标题或子域名" value="${escapeHtml(pagesState.q)}" style="width:200px">
+          <select class="input" id="page-status" aria-label="按页面状态筛选" style="width:130px">
             <option value="">全部状态</option>
             <option value="published" ${pagesState.status === 'published' ? 'selected' : ''}>已发布</option>
             <option value="draft" ${pagesState.status === 'draft' ? 'selected' : ''}>草稿/下线</option>
@@ -3331,13 +3432,13 @@ function openPageEditor(pg) {
   let contentFormat = (p.content_format || 'markdown') === 'html' ? 'html' : 'markdown';
   main.innerHTML = `
     <div class="admin-head">
-      <div><div class="admin-title">${isNew ? '新建页面' : '编辑页面 · ' + escapeHtml(p.title)}</div>
+      <div><h2 class="admin-title">${isNew ? '新建页面' : '编辑页面 · ' + escapeHtml(p.title)}</h2>
         <div class="admin-sub">${isNew ? '创建一个绑定二级域名的独立页面' : escapeHtml(p.url || '')}</div></div>
       <button class="btn btn-ghost btn-sm" id="page-back">← 返回列表</button>
     </div>
     <form id="page-form" class="stack gap-16">
       <div class="admin-section">
-        <div class="admin-card-title"><span class="bar"></span>基本信息</div>
+        <h3 class="admin-card-title"><span class="bar"></span>基本信息</h3>
         <div class="form-grid-2">
           <div class="field"><label class="label">页面标题 *</label><input class="input" name="title" value="${escapeHtml(p.title)}" placeholder="例如：帮助中心" required></div>
           <div class="field">
@@ -3351,7 +3452,7 @@ function openPageEditor(pg) {
 
       <div class="admin-section">
         <div class="row between gap-12 wrap" style="margin-bottom:10px">
-          <div class="admin-card-title" style="margin:0"><span class="bar"></span><span id="content-title">正文内容（${contentFormat === 'html' ? 'HTML' : 'Markdown'}）</span></div>
+          <h3 class="admin-card-title" style="margin:0"><span class="bar"></span><span id="content-title">正文内容（${contentFormat === 'html' ? 'HTML' : 'Markdown'}）</span></h3>
           <div class="row gap-6 wrap">
             <div class="format-switch" role="group" aria-label="内容格式">
               <button type="button" data-format="markdown" class="${contentFormat === 'markdown' ? 'active' : ''}">Markdown</button>
@@ -3371,26 +3472,26 @@ function openPageEditor(pg) {
             <span class="sep"></span>
             <button type="button" id="md-preview-btn" title="切换预览"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>预览</span></button>
           </div>
-          <textarea name="content" id="page-content-input" class="md-input" rows="14" placeholder="${contentFormat === 'html' ? '粘贴 HTML 代码，支持完整文档（含 head/body）或 HTML 片段…' : '用 Markdown 编写页面正文，支持标题、列表、代码块、表格等…'}">${escapeHtml(p.content || '')}</textarea>
+          <textarea name="content" id="page-content-input" class="md-input" rows="14" aria-labelledby="content-title" aria-describedby="format-hint" placeholder="${contentFormat === 'html' ? '粘贴 HTML 代码，支持完整文档（含 head/body）或 HTML 片段…' : '用 Markdown 编写页面正文，支持标题、列表、代码块、表格等…'}">${escapeHtml(p.content || '')}</textarea>
           <div class="md-preview md-body" id="md-preview" style="display:none;padding:16px;min-height:240px"></div>
           <iframe id="html-preview" title="HTML 预览" sandbox="allow-scripts" style="display:none;width:100%;height:420px;border:0;background:#fff"></iframe>
         </div>
       </div>
 
       <div class="admin-section">
-        <div class="admin-card-title"><span class="bar"></span>SEO 设置 <span class="text-3" style="font-weight:400;font-size:11px">（留空则使用标题与摘要）</span></div>
+        <h3 class="admin-card-title"><span class="bar"></span>SEO 设置 <span class="text-3" style="font-weight:400;font-size:11px">（留空则使用标题与摘要）</span></h3>
         <div class="field"><label class="label">SEO 标题</label><input class="input" name="seo_title" value="${escapeHtml(p.seo_title || '')}" placeholder="浏览器标签与搜索结果标题"></div>
         <div class="field" style="margin-top:12px"><label class="label">SEO 描述</label><input class="input" name="seo_description" value="${escapeHtml(p.seo_description || '')}" placeholder="搜索结果摘要，建议 60-120 字"></div>
         <div class="field" style="margin-top:12px"><label class="label">SEO 关键词</label><input class="input" name="seo_keywords" value="${escapeHtml(p.seo_keywords || '')}" placeholder="多个关键词用逗号分隔"></div>
       </div>
 
       <div class="admin-section">
-        <div class="admin-card-title"><span class="bar"></span>自定义样式 <span class="text-3" style="font-weight:400;font-size:11px">（只作用于本页面的 CSS）</span></div>
-        <textarea name="custom_css" class="textarea mono" rows="5" placeholder="例如：h1 { color: #fff; }">${escapeHtml(p.custom_css || '')}</textarea>
+        <h3 class="admin-card-title"><span class="bar"></span>自定义样式 <span class="text-3" style="font-weight:400;font-size:11px">（只作用于本页面的 CSS）</span></h3>
+        <textarea name="custom_css" class="textarea mono" rows="5" aria-label="自定义 CSS（只作用于本页面）" placeholder="例如：h1 { color: #fff; }">${escapeHtml(p.custom_css || '')}</textarea>
       </div>
 
       <div class="admin-section">
-        <div class="admin-card-title"><span class="bar"></span>发布控制</div>
+        <h3 class="admin-card-title"><span class="bar"></span>发布控制</h3>
         <div class="form-grid-2">
           <div class="field">
             <label class="label">状态</label>
@@ -3531,12 +3632,12 @@ async function renderReports() {
   let reportCache = [];
 
   main.innerHTML = `
-    <div class="admin-head"><div><div class="admin-title">举报与审核</div><div class="admin-sub">处理前台用户提交的内容举报，支持忽略、隐藏或删除被举报内容</div></div></div>
+    <div class="admin-head"><div><h2 class="admin-title">举报与审核</h2><div class="admin-sub">处理前台用户提交的内容举报，支持忽略、隐藏或删除被举报内容</div></div></div>
     <div class="report-toolbar">
-      <div class="report-tabs" id="report-tabs">
+      <div class="report-tabs" id="report-tabs" role="group" aria-label="举报处理状态">
         ${TABS.map(([k, l]) => `<button type="button" data-rs="${k}" class="${k === state.status ? 'is-on' : ''}">${l}<span class="rc" data-rc="${k}"></span></button>`).join('')}
       </div>
-      <select class="input" id="report-type">
+      <select class="input" id="report-type" aria-label="按举报类型筛选">
         <option value="">全部类型</option>
         ${TYPE_OPTIONS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}
       </select>
@@ -3767,8 +3868,8 @@ async function renderLogs() {
   let sub = 'audit';
 
   main.innerHTML = `
-    <div class="admin-head"><div><div class="admin-title">日志与审计</div><div class="admin-sub">查询后台操作审计记录，查看 PHP 错误日志</div></div></div>
-    <div class="log-tabs" id="log-tabs">
+    <div class="admin-head"><div><h2 class="admin-title">日志与审计</h2><div class="admin-sub">查询后台操作审计记录，查看 PHP 错误日志</div></div></div>
+    <div class="log-tabs" id="log-tabs" role="group" aria-label="日志类型">
       <button type="button" data-lt="audit" class="is-on">操作审计</button>
       <button type="button" data-lt="php">PHP 错误日志</button>
     </div>
@@ -3787,11 +3888,11 @@ async function renderLogs() {
   function renderAudit() {
     view().innerHTML = `
       <div class="log-filters">
-        <input class="input" id="lf-q" placeholder="关键词：动作 / 对象 / 详情" maxlength="100" value="${escapeHtml(auditState.q)}">
-        <select class="input" id="lf-action">${AUDIT_ACTIONS.map(([v, l]) => `<option value="${v}" ${auditState.action === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>
-        <input class="input" id="lf-admin" placeholder="操作者用户名" maxlength="50" value="${escapeHtml(auditState.admin)}">
-        <label class="log-date"><span>从</span><input class="input" type="date" id="lf-from" value="${escapeHtml(auditState.from)}"></label>
-        <label class="log-date"><span>到</span><input class="input" type="date" id="lf-to" value="${escapeHtml(auditState.to)}"></label>
+        <input class="input" id="lf-q" placeholder="关键词：动作 / 对象 / 详情" aria-label="搜索日志关键词" maxlength="100" value="${escapeHtml(auditState.q)}">
+        <select class="input" id="lf-action" aria-label="按动作类型筛选">${AUDIT_ACTIONS.map(([v, l]) => `<option value="${v}" ${auditState.action === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>
+        <input class="input" id="lf-admin" placeholder="操作者用户名" aria-label="按操作者用户名筛选" maxlength="50" value="${escapeHtml(auditState.admin)}">
+        <label class="log-date"><span>从</span><input class="input" type="date" id="lf-from" aria-label="开始日期" value="${escapeHtml(auditState.from)}"></label>
+        <label class="log-date"><span>到</span><input class="input" type="date" id="lf-to" aria-label="结束日期" value="${escapeHtml(auditState.to)}"></label>
         <button type="button" class="btn btn-primary btn-sm" id="lf-search">筛选</button>
         <button type="button" class="btn btn-ghost btn-sm" id="lf-reset">重置</button>
       </div>
@@ -3928,7 +4029,7 @@ function promptModal({ title, label, placeholder = '', value = '', type = 'text'
       <div class="modal" style="max-width:420px">
         <div class="modal-title">${escapeHtml(title)}</div>
         <div class="modal-sub">${escapeHtml(label)}</div>
-        <input class="input input-lg" id="pm-input" type="${type}" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(String(value))}">
+        <input class="input input-lg" id="pm-input" type="${type}" aria-label="${escapeHtml(label || title)}" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(String(value))}">
         <div class="modal-actions">
           <button class="btn btn-ghost" data-x>取消</button>
           <button class="btn btn-primary" data-ok>确认</button>
@@ -3966,7 +4067,7 @@ function userPickerField(name, selected = {}, attr = 'data-f') {
       </button>
       <div class="user-picker-panel" data-user-picker-panel hidden>
         <div data-user-picker-search-view>
-          <input class="input" type="search" data-user-picker-q placeholder="搜索用户名 / 邮箱 / ID / 组织名" autocomplete="off">
+          <input class="input" type="search" data-user-picker-q aria-label="搜索用户名、邮箱、ID 或组织名" placeholder="搜索用户名 / 邮箱 / ID / 组织名" autocomplete="off">
           <div class="user-picker-list" data-user-picker-list></div>
         </div>
         <div data-user-picker-member-view hidden>
@@ -4267,7 +4368,7 @@ async function renderThemes() {
   main.innerHTML = `
     <div class="admin-head">
       <div>
-        <div class="admin-title">主题与素材</div>
+        <h2 class="admin-title">主题与素材</h2>
         <div class="admin-sub">主题决定排版与配色；素材是站点自己的品牌图，换主题时不会丢</div>
       </div>
       <div class="row gap-8">
@@ -4276,7 +4377,7 @@ async function renderThemes() {
     </div>
 
     <div class="admin-section" style="margin-bottom:18px">
-      <div class="admin-card-title"><span class="bar"></span>当前主题与明暗</div>
+      <h3 class="admin-card-title"><span class="bar"></span>当前主题与明暗</h3>
       <div class="theme-current">
         <div>
           <div class="theme-cur-name">${escapeHtml(curTheme.name || cur.theme || '—')}
@@ -4296,7 +4397,7 @@ async function renderThemes() {
     </div>
 
     <div class="admin-section" style="margin-bottom:18px">
-      <div class="admin-card-title"><span class="bar"></span>已安装主题（${items.length}）</div>
+      <h3 class="admin-card-title"><span class="bar"></span>已安装主题（${items.length}）</h3>
       <div class="theme-grid">
         ${items.map((t) => `
           <div class="theme-card ${t.active ? 'active' : ''}">
@@ -4327,7 +4428,7 @@ async function renderThemes() {
     </div>
 
     <div class="admin-section" style="margin-bottom:18px">
-      <div class="admin-card-title"><span class="bar"></span>站点素材（你自己的图片）</div>
+      <h3 class="admin-card-title"><span class="bar"></span>站点素材（你自己的图片）</h3>
       <div class="asset-grid">
         ${slots.map(([key, label, hint, size]) => {
           const a = assets[key];
@@ -4357,8 +4458,8 @@ async function renderThemes() {
     </div>
 
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>安装新主题</div>
-      <div class="theme-upload" id="theme-drop">
+      <h3 class="admin-card-title"><span class="bar"></span>安装新主题</h3>
+      <div class="theme-upload" id="theme-drop" role="button" tabindex="0" aria-label="上传主题压缩包，点击选择或拖入 .zip 文件">
         <div class="dz-ico">${icon('upload', 20)}</div>
         <div style="font-size:13.5px;font-weight:600">拖入主题压缩包，或点击选择</div>
         <div class="text-3" style="font-size:11.5px;margin-top:4px">.zip · 内含 theme.json 与 theme.css · 不超过 20MB</div>
@@ -4476,6 +4577,9 @@ async function renderThemes() {
     }
   };
   drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+  });
   fileInput.addEventListener('change', () => uploadTheme(fileInput.files[0]));
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('drag'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
@@ -4610,6 +4714,7 @@ const SETTING_TABS = [
 function settingRow(f, values) {
   const [kind, key, label, hint, extra] = f;
   const val = values[key] ?? '';
+  const fid = 'set-' + String(key).replace(/[^a-zA-Z0-9_-]/g, '-');
 
   if (kind === 'divider') {
     return `<div class="set-divider"><span>${escapeHtml(key)}</span>${label ? `<em>${escapeHtml(label)}</em>` : ''}</div>`;
@@ -4638,8 +4743,8 @@ function settingRow(f, values) {
       `<option value="${v}" ${String(val) === String(v) ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
     return `
       <div class="set-row">
-        <label>${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
-        <select class="input" data-key="${key}">${opts}</select>
+        <label for="${fid}">${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
+        <select class="input" id="${fid}" data-key="${key}">${opts}</select>
       </div>`;
   }
 
@@ -4647,24 +4752,24 @@ function settingRow(f, values) {
     const rows = extra || 3;
     return `
       <div class="set-row">
-        <label>${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
-        <textarea class="textarea" data-key="${key}" rows="${rows}">${escapeHtml(val)}</textarea>
+        <label for="${fid}">${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
+        <textarea class="textarea" id="${fid}" data-key="${key}" rows="${rows}">${escapeHtml(val)}</textarea>
       </div>`;
   }
 
   if (kind === 'num') {
     return `
       <div class="set-row compact">
-        <label>${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
-        <input class="input" type="number" data-key="${key}" value="${escapeHtml(val)}" min="0">
+        <label for="${fid}">${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
+        <input class="input" type="number" id="${fid}" data-key="${key}" value="${escapeHtml(val)}" min="0">
       </div>`;
   }
 
   const type = kind === 'password' ? 'password' : 'text';
   return `
     <div class="set-row">
-      <label>${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
-      <input class="input" type="${type}" data-key="${key}" value="${escapeHtml(val)}" autocomplete="off">
+      <label for="${fid}">${escapeHtml(label)}${hint ? `<em>${escapeHtml(hint)}</em>` : ''}</label>
+      <input class="input" type="${type}" id="${fid}" data-key="${key}" value="${escapeHtml(val)}" autocomplete="off">
     </div>`;
 }
 
@@ -4678,7 +4783,7 @@ async function renderSettings() {
   main.innerHTML = `
     <div class="admin-head">
       <div>
-        <div class="admin-title">站点设置</div>
+        <h2 class="admin-title">站点设置</h2>
         <div class="admin-sub">站点名、SEO、运营开关、积分与邮件 —— 改完点保存即时生效</div>
       </div>
       <div class="row gap-8">
@@ -4686,7 +4791,7 @@ async function renderSettings() {
       </div>
     </div>
 
-    <div class="set-tabs" id="set-tabs">
+    <div class="set-tabs" id="set-tabs" role="group" aria-label="设置分类">
       ${SETTING_TABS.map((t, i) => `
         <button class="set-tab ${i === 0 ? 'active' : ''}" data-tab="${t.id}">${icon(t.icon, 14)} ${t.name}</button>
       `).join('')}
@@ -4721,7 +4826,7 @@ async function renderSettings() {
     </div>
 
     <div class="admin-section" style="margin-top:18px">
-      <div class="admin-card-title"><span class="bar"></span>环境检测</div>
+      <h3 class="admin-card-title"><span class="bar"></span>环境检测</h3>
       <div class="env-grid">
         <div class="env-item ${env.zip ? 'ok' : 'warn'}">
           <b>ZipArchive</b><span>${env.zip ? '可用 · 支持主题包与备份' : '未开启 · 主题上传与备份不可用'}</span>
@@ -4736,7 +4841,7 @@ async function renderSettings() {
     </div>
 
     <div class="admin-section" style="margin-top:18px">
-      <div class="admin-card-title"><span class="bar"></span>存储连通性</div>
+      <h3 class="admin-card-title"><span class="bar"></span>存储连通性</h3>
       <div class="row gap-12 wrap" style="align-items:center;justify-content:space-between">
         <div style="max-width:520px;font-size:13px;color:var(--text-2);line-height:1.8">
           保存上面的存储配置后，点这里实际写一个探针文件再删掉，验证 Key、Bucket 与权限是否可用。
@@ -4747,7 +4852,7 @@ async function renderSettings() {
     </div>
 
     <div class="admin-section" style="margin-top:18px">
-      <div class="admin-card-title"><span class="bar"></span>数据备份</div>
+      <h3 class="admin-card-title"><span class="bar"></span>数据备份</h3>
       <div class="row gap-12 wrap" style="align-items:center;justify-content:space-between">
         <div style="max-width:520px">
           <div style="font-size:13px;color:var(--text-2);line-height:1.8">
@@ -4761,7 +4866,7 @@ async function renderSettings() {
     </div>
 
     <div class="admin-section" style="margin-top:18px" id="restore-box">
-      <div class="admin-card-title"><span class="bar"></span>导入备份（恢复数据）</div>
+      <h3 class="admin-card-title"><span class="bar"></span>导入备份（恢复数据）</h3>
       <div class="text-3" style="font-size:12.5px;line-height:1.8;color:var(--text-2)">
         用本站导出的备份 zip 恢复数据。<b style="color:var(--text-amber)">这会覆盖当前全部数据与上传文件</b>，
         导入前系统会自动为当前数据留一份快照。仅站长可操作。
@@ -4777,9 +4882,9 @@ async function renderSettings() {
     </div>
 
     <div class="admin-section" style="margin-top:18px" id="mail-test-box">
-      <div class="admin-card-title"><span class="bar"></span>测试发信</div>
+      <h3 class="admin-card-title"><span class="bar"></span>测试发信</h3>
       <div class="row gap-8" style="flex-wrap:wrap">
-        <input class="input" id="test-mail-to" placeholder="收件邮箱，留空发给当前账号" style="max-width:320px">
+        <input class="input" id="test-mail-to" placeholder="收件邮箱，留空发给当前账号" aria-label="测试邮件收件邮箱" style="max-width:320px">
         <button class="btn btn-soft btn-sm" id="test-mail-btn">发送测试邮件</button>
         <span class="text-3" style="font-size:12px">先把上面的 SMTP 配置保存，再点这里验证</span>
       </div>
@@ -5308,7 +5413,7 @@ async function renderDeploy() {
   main.innerHTML = `
     <div class="admin-head">
       <div>
-        <div class="admin-title">代码部署</div>
+        <h2 class="admin-title">代码部署</h2>
         <div class="admin-sub">把代码放 Git 仓库，改动推上去后自动更新到本站</div>
       </div>
       <div class="row gap-8">
@@ -5337,7 +5442,7 @@ async function renderDeploy() {
     </div>
 
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>运行环境</div>
+      <h3 class="admin-card-title"><span class="bar"></span>运行环境</h3>
       <div class="row gap-12 wrap">
         ${envBadge(env.zip, 'ZipArchive 可用', '缺 ZipArchive，无法解压代码包')}
         ${envBadge(env.canExec, '可执行命令（用 git pull）', '不能执行命令，将走压缩包下载')}
@@ -5351,7 +5456,7 @@ async function renderDeploy() {
     </div>
 
     <div class="admin-section" style="margin-top:18px">
-      <div class="admin-card-title"><span class="bar"></span>部署通道</div>
+      <h3 class="admin-card-title"><span class="bar"></span>部署通道</h3>
       ${d.remote === null ? `
         <div class="text-3" style="font-size:12.5px;line-height:1.85">
           ${secret ? 'deploy.php 没有响应（连接超时或被防火墙丢弃）。' : '还没有部署密钥，deploy.php 暂时无法自检。'}
@@ -5378,10 +5483,10 @@ async function renderDeploy() {
     </div>
 
     <div class="admin-section" style="margin-top:18px">
-      <div class="admin-card-title"><span class="bar"></span>代码仓库</div>
+      <h3 class="admin-card-title"><span class="bar"></span>代码仓库</h3>
       <div class="set-row">
         <label>平台</label>
-        <select class="input" data-k="repo.provider">
+        <select class="input" data-k="repo.provider" aria-label="代码托管平台">
           <option value="gitee" ${c.provider === 'gitee' ? 'selected' : ''}>Gitee（国内服务器推荐）</option>
           <option value="github" ${c.provider === 'github' ? 'selected' : ''}>GitHub</option>
         </select>
@@ -5389,18 +5494,18 @@ async function renderDeploy() {
       <div class="set-row">
         <label>仓库路径</label>
         <div class="row gap-8">
-          <input class="input" data-k="repo.owner" value="${escapeHtml(c.owner || '')}" placeholder="用户名 / 组织名" style="flex:1">
+          <input class="input" data-k="repo.owner" aria-label="仓库所有者或组织名" value="${escapeHtml(c.owner || '')}" placeholder="用户名 / 组织名" style="flex:1">
           <span class="text-3">/</span>
-          <input class="input" data-k="repo.name" value="${escapeHtml(c.name || '')}" placeholder="仓库名" style="flex:1">
+          <input class="input" data-k="repo.name" aria-label="仓库名称" value="${escapeHtml(c.name || '')}" placeholder="仓库名" style="flex:1">
         </div>
       </div>
       <div class="set-row">
         <label>分支</label>
-        <input class="input" data-k="repo.branch" value="${escapeHtml(c.branch || 'main')}" placeholder="main">
+        <input class="input" data-k="repo.branch" aria-label="分支名称" value="${escapeHtml(c.branch || 'main')}" placeholder="main">
       </div>
       <div class="set-row">
         <label>访问令牌<em>私有仓库必填，公开仓库可留空</em></label>
-        <input class="input" type="password" data-k="repo.token"
+        <input class="input" type="password" data-k="repo.token" aria-label="访问令牌"
                value="${c.hasToken ? '******' : ''}" placeholder="AccessToken / Personal Access Token" autocomplete="off">
       </div>
       <div class="text-3" style="font-size:12px;margin-top:8px">
@@ -5412,10 +5517,10 @@ async function renderDeploy() {
     </div>
 
     <div class="admin-section" style="margin-top:18px">
-      <div class="admin-card-title"><span class="bar"></span>Webhook 地址</div>
+      <h3 class="admin-card-title"><span class="bar"></span>Webhook 地址</h3>
       ${secret ? `
         <div class="row gap-8" style="align-items:center;flex-wrap:wrap">
-          <input class="input" id="dp-webhook" value="${escapeHtml(d.webhook)}" readonly style="flex:1;min-width:320px;font-family:var(--mono);font-size:11.5px">
+          <input class="input" id="dp-webhook" aria-label="Webhook 地址" value="${escapeHtml(d.webhook)}" readonly style="flex:1;min-width:min(320px,100%);font-family:var(--mono);font-size:11.5px">
           <button class="btn btn-soft btn-sm" id="dp-copy">复制</button>
           <button class="btn btn-ghost btn-sm" id="dp-newsecret">重置密钥</button>
         </div>
@@ -5435,7 +5540,7 @@ async function renderDeploy() {
 
     ${last ? `
     <div class="admin-section" style="margin-top:18px">
-      <div class="admin-card-title"><span class="bar"></span>最近一次部署</div>
+      <h3 class="admin-card-title"><span class="bar"></span>最近一次部署</h3>
       <div class="row gap-12 wrap" style="align-items:center">
         <span class="tag ${last.ok ? 'tag-green' : 'tag-red'}">${last.ok ? '成功' : '失败'}</span>
         <span style="font-size:13px">${escapeHtml(last.message || '')}</span>
@@ -5444,7 +5549,7 @@ async function renderDeploy() {
     </div>` : ''}
 
     <div class="admin-section" style="margin-top:18px">
-      <div class="admin-card-title"><span class="bar"></span>可回滚的备份</div>
+      <h3 class="admin-card-title"><span class="bar"></span>可回滚的备份</h3>
       ${(d.backups || []).length ? `
         <div class="table-wrap"><table class="table">
           <thead><tr><th>备份时间</th><th style="text-align:right">操作</th></tr></thead>
@@ -5459,7 +5564,7 @@ async function renderDeploy() {
     </div>
 
     <div class="admin-section" style="margin-top:18px">
-      <div class="admin-card-title"><span class="bar"></span>部署记录</div>
+      <h3 class="admin-card-title"><span class="bar"></span>部署记录</h3>
       ${(d.history || []).length ? `
         <div class="table-wrap"><table class="table">
           <thead><tr><th>时间</th><th>结果</th><th>说明</th><th>IP</th></tr></thead>
@@ -5607,7 +5712,7 @@ async function renderFiles() {
   main.innerHTML = `
     <div class="admin-head">
       <div>
-        <div class="admin-title">文件编辑</div>
+        <h2 class="admin-title">文件编辑</h2>
         <div class="admin-sub">直接改代码与外观；每次保存前自动备份，PHP 会先做语法检查</div>
       </div>
       <div class="row gap-8 wrap">
@@ -5626,7 +5731,7 @@ async function renderFiles() {
           <span class="mono" id="fe-path">未选择文件</span>
           <span class="text-3" id="fe-meta"></span>
         </div>
-        <textarea class="editor-area" id="fe-code" spellcheck="false" disabled
+        <textarea class="editor-area" id="fe-code" spellcheck="false" disabled aria-label="文件内容编辑器"
           placeholder="从左侧选择要编辑的文件"></textarea>
         <div class="editor-foot">
           <span class="text-3" id="fe-hist"></span>
@@ -5656,11 +5761,11 @@ async function renderFiles() {
         return;
       }
       list.innerHTML = d.items.map((it) => `
-        <div class="editor-item ${it.type}" data-path="${escapeHtml(it.path)}" data-type="${it.type}">
+        <button type="button" class="editor-item ${it.type}" data-path="${escapeHtml(it.path)}" data-type="${it.type}">
           <span class="ico">${it.type === 'dir' ? icon('grid', 14) : (it.ext === 'php' ? icon('code', 14) : it.ext === 'css' ? icon('palette', 14) : icon('file', 14))}</span>
           <span class="nm">${escapeHtml(it.name)}</span>
           ${it.type === 'file' ? `<span class="sz">${(it.size / 1024).toFixed(1)}K</span>` : ''}
-        </div>`).join('');
+        </button>`).join('');
 
       list.querySelectorAll('.editor-item').forEach((el) => {
         el.addEventListener('click', () => {
@@ -5808,7 +5913,7 @@ async function renderAppearance() {
   main.innerHTML = `
     <div class="admin-head">
       <div>
-        <div class="admin-title">外观设计</div>
+        <h2 class="admin-title">外观设计</h2>
         <div class="admin-sub">改配色、文案、首页模块，右侧实时预览</div>
       </div>
       <div class="row gap-8">
@@ -5829,7 +5934,7 @@ async function renderAppearance() {
           <div class="ap-colors" id="ap-colors"></div>
           <div class="ap-row">
             <label>圆角 <b id="ap-radius-val">${cfg.colors.radius}px</b></label>
-            <input type="range" min="0" max="28" step="1" data-c="radius" value="${cfg.colors.radius}">
+            <input type="range" min="0" max="28" step="1" data-c="radius" aria-label="圆角大小（像素）" value="${cfg.colors.radius}">
           </div>
         </div>
 
@@ -5885,7 +5990,7 @@ async function renderAppearance() {
           </div>
           <div class="ap-row">
             <label>遮罩深浅 <b id="ap-veil-val">${cfg.hero.veil}%</b></label>
-            <input type="range" min="0" max="90" step="5" data-h="veil" value="${cfg.hero.veil}">
+            <input type="range" min="0" max="90" step="5" data-h="veil" aria-label="首页背景遮罩深浅百分比" value="${cfg.hero.veil}">
           </div>
         </div>
 
@@ -5896,7 +6001,7 @@ async function renderAppearance() {
 
         <div class="ap-group">
           <div class="ap-group-title">自定义 CSS<em>进阶</em></div>
-          <textarea class="input ap-css" data-x="customCss" rows="6"
+          <textarea class="input ap-css" data-x="customCss" rows="6" aria-label="自定义 CSS"
             placeholder=".selector { color: red; }">${escapeHtml(cfg.customCss || '')}</textarea>
         </div>
       </aside>
@@ -5945,7 +6050,7 @@ async function renderAppearance() {
   function renderColors() {
     $('#ap-colors').innerHTML = colorFields.map(([k, label, hint]) => `
       <div class="ap-color">
-        <input type="color" data-c="${k}" value="${cfg.colors[k] || '#000000'}">
+        <input type="color" data-c="${k}" aria-label="${label}颜色${hint ? '（' + hint + '）' : ''}" value="${cfg.colors[k] || '#000000'}">
         <div class="ap-color-txt">
           <span>${label}</span>
           ${hint ? `<em>${hint}</em>` : ''}
@@ -6123,8 +6228,9 @@ async function renderVcs(host = main) {
   const items = d.items || [];
 
   host.innerHTML = `
+    <h2 class="sr-only">周年庆典包</h2>
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>上传新资源</div>
+      <h3 class="admin-card-title"><span class="bar"></span>上传新资源</h3>
       <div class="admin-card" style="padding:18px">
         <div class="row gap-12">
           <div class="field" style="flex:1">
@@ -6143,7 +6249,7 @@ async function renderVcs(host = main) {
       </div>
     </div>
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>资源列表<em class="ilc-count">${items.length}</em></div>
+      <h3 class="admin-card-title"><span class="bar"></span>资源列表<em class="ilc-count">${items.length}</em></h3>
       <div class="table-wrap" style="border:none">
         <table class="table">
           <thead><tr><th>资源</th><th>对象键</th><th>大小</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
@@ -6245,16 +6351,17 @@ async function renderDownloadStats(host = main) {
   const num = (n) => fmtNum(n || 0);
 
   host.innerHTML = `
+    <h2 class="sr-only">下载统计</h2>
     <div class="admin-section">
       <div class="row gap-12" style="align-items:center;flex-wrap:wrap">
-        <div class="admin-card-title" style="margin:0"><span class="bar"></span>下载统计</div>
+        <h3 class="admin-card-title" style="margin:0"><span class="bar"></span>下载统计</h3>
         <button class="btn btn-ghost btn-sm" id="dl-refresh">${icon('trend', 14)} 刷新数据</button>
       </div>
       <div class="field-hint" style="margin-top:8px">统计口径：同一登录用户（未登录按 IP）每天对同一文件只计 1 次。打开或刷新本页获取的就是最新数据。</div>
       <div class="field-hint" style="margin-top:4px">数据时间：${escapeHtml(d.generatedAt || '')}</div>
     </div>
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>主站资源文件<em class="ilc-count">${res.length}</em><span class="text-3" style="margin-left:12px;font-size:12px">累计下载 <b>${num(sum.resourceDownloads)}</b> 次</span></div>
+      <h3 class="admin-card-title"><span class="bar"></span>主站资源文件<em class="ilc-count">${res.length}</em><span class="text-3" style="margin-left:12px;font-size:12px">累计下载 <b>${num(sum.resourceDownloads)}</b> 次</span></h3>
       <div class="table-wrap" style="border:none">
         <table class="table">
           <thead><tr><th>资源 / 文件</th><th>大小</th><th>状态</th><th style="text-align:right">累计下载次数</th></tr></thead>
@@ -6268,7 +6375,7 @@ async function renderDownloadStats(host = main) {
       </div>
     </div>
     <div class="admin-section">
-      <div class="admin-card-title"><span class="bar"></span>VCS 庆典包<em class="ilc-count">${vcs.length}</em><span class="text-3" style="margin-left:12px;font-size:12px">累计下载 <b>${num(sum.vcsDownloads)}</b> 次</span></div>
+      <h3 class="admin-card-title"><span class="bar"></span>VCS 庆典包<em class="ilc-count">${vcs.length}</em><span class="text-3" style="margin-left:12px;font-size:12px">累计下载 <b>${num(sum.vcsDownloads)}</b> 次</span></h3>
       <div class="table-wrap" style="border:none">
         <table class="table">
           <thead><tr><th>资源 / 文件</th><th>大小</th><th>状态</th><th style="text-align:right">累计下载次数</th></tr></thead>

@@ -1,6 +1,6 @@
-import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=4fd1ed54';
-import { initLayout, pagination, icon, userAvatarLink, siteName, refreshNavUnread } from './ui.js?v=4fd1ed54';
-import { loadStickers, renderStickerText } from './stickers.js?v=4fd1ed54';
+import { get, post, qs, escapeHtml, timeAgo, toast } from './api.js?v=f3daf599';
+import { initLayout, pagination, icon, userAvatarLink, siteName, refreshNavUnread } from './ui.js?v=f3daf599';
+import { loadStickers, renderStickerText } from './stickers.js?v=f3daf599';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');

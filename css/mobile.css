@@ -153,3 +153,13 @@
   .pagination { gap: 6px; }
   .page-btn { min-width: 36px; height: 36px; }
 }
+
+/* ================= 9. 后台窄屏：图表与指标筛选换行，消除 320px 页面级横向溢出 ================= */
+@media (max-width: 640px) {
+  .admin-section { padding: 14px; }
+  .chart-bars { gap: 4px; }
+  .chart-stack i { width: 7px; }
+  .chart-day { font-size: 10px; }
+  .chart-legend { flex-wrap: wrap; gap: 8px; }
+  .theme-upload { padding: 18px 12px; }
+}

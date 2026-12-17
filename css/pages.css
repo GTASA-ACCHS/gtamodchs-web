@@ -868,7 +868,7 @@ textarea.is-dragover {
 }
 .admin-main { padding: 26px 30px 60px; min-width: 0; }
 .admin-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
-.admin-title { font-size: 24px; font-weight: 750; letter-spacing: -.03em; }
+.admin-title { font-size: 24px; font-weight: 750; letter-spacing: -.03em; margin: 0; line-height: 1.25; }
 .admin-sub { font-size: 13.5px; color: var(--text-3); margin-top: 3px; }
 
 /* 日志与审计 */
@@ -1090,7 +1090,7 @@ textarea.is-dragover {
 .kpi-sub { font-size: 12px; color: var(--text-3); margin-top: 4px; }
 
 .chart-bars { display: flex; align-items: flex-end; gap: 9px; height: 150px; margin-top: 8px; }
-.chart-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 100%; }
+.chart-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 100%; }
 .chart-stack { display: flex; gap: 2px; align-items: flex-end; width: 100%; justify-content: center; height: 100%; }
 .chart-stack i { width: 11px; border-radius: 4px 4px 0 0; min-height: 4px; transition: height .5s; }
 .chart-stack i.b1 { background: linear-gradient(180deg, #a78bfa, rgb(var(--brand-rgb) / .35)); }
@@ -1101,7 +1101,7 @@ textarea.is-dragover {
 .chart-legend b { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; }
 
 .admin-section { padding: 20px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
-.admin-card-title { font-size: 14.5px; font-weight: 650; display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.admin-card-title { font-size: 14.5px; font-weight: 650; display: flex; align-items: center; gap: 8px; margin-bottom: 16px; margin-top: 0; }
 .admin-card-title .bar { width: 3px; height: 14px; border-radius: 2px; background: linear-gradient(180deg, var(--brand), var(--cyan)); }
 
 .pill-select { display: flex; gap: 4px; padding: 3px; background: rgb(var(--white) / .04); border: 1px solid var(--border); border-radius: 9px; }
@@ -1644,7 +1644,7 @@ textarea.is-dragover {
 
 .tbl-check { width: 40px; }
 .tbl-check input[type="checkbox"] {
-  width: 15px; height: 15px; accent-color: var(--brand); cursor: pointer;
+  width: 18px; height: 18px; accent-color: var(--brand); cursor: pointer;
 }
 
 /* 发布页：文件超出上限时的提示态 */
@@ -1705,7 +1705,7 @@ textarea.is-dragover {
 .editor-crumbs a:hover { color: var(--brand); }
 .editor-crumbs .sep { margin: 0 4px; opacity: .5; }
 .editor-list { overflow-y: auto; flex: 1; padding: 6px; }
-.editor-item {
+.editor-item { width: 100%; border: 0; background: transparent; font: inherit; text-align: left;
   display: flex; align-items: center; gap: 8px;
   padding: 7px 9px; border-radius: 8px; cursor: pointer;
   font-size: 13.5px; color: var(--text-2);
@@ -2330,3 +2330,10 @@ textarea.is-dragover {
 .is-invalid { border-color: var(--danger, #e74c3c) !important; box-shadow: 0 0 0 3px rgba(231, 76, 60, .13) !important; }
 .field-error { margin-top: 6px; font-size: 12.5px; line-height: 1.4; color: var(--danger, #e74c3c); display: flex; align-items: center; gap: 4px; }
 .field-error::before { content: '!'; display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--danger, #e74c3c); color: #fff; font-size: 10px; font-weight: 700; flex: none; }
+
+/* ---------------- 后台无障碍与 320px 重排补丁（WCAG 2.2） ---------------- */
+.an-metrics { flex-wrap: wrap; }
+.dl-note code, .admin-section code { overflow-wrap: anywhere; word-break: break-word; }
+.admin-main .mini-btn { min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+.admin-main .link-btn { min-height: 24px; display: inline-flex; align-items: center; }
+.stk-ops .mini-btn { min-height: 24px; }

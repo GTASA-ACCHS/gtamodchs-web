@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=4fd1ed54';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=f3daf599';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=4fd1ed54').catch((e) => {
+    themeModPromise = import('./theme.js?v=f3daf599').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -967,7 +967,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=4fd1ed54')
+    import('./mode-toggle.js?v=f3daf599')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1368,17 +1368,37 @@ export function initA11yRuntime() {
   const associateLabels = (root) => {
     const scope = root && root.querySelectorAll ? root : document;
     const labels = [];
-    if (scope.matches?.('label.label:not([for])')) labels.push(scope);
-    scope.querySelectorAll('label.label:not([for])').forEach((l) => labels.push(l));
+    if (scope.matches?.('label:not([for])')) labels.push(scope);
+    scope.querySelectorAll('label:not([for])').forEach((l) => labels.push(l));
     for (const lab of labels) {
       if (lab.querySelector('input,select,textarea')) continue; // 包裹式 label 本身有效
-      const box = lab.closest('.field') || lab.parentElement;
+      // 覆盖表单常见容器：.field（前台/弹窗）、.set-row（站点设置/部署）、.ap-field / .ap-row（外观设计）
+      const box = lab.closest('.field, .set-row, .ap-field, .ap-row');
       if (!box) continue;
-      const ctrl = [...box.querySelectorAll('input:not([type="hidden"]):not([type="file"]), select, textarea')]
+      const ctrl = [...box.querySelectorAll('input:not([type="hidden"]), select, textarea')]
         .find((c) => !c.labels?.length && !c.hasAttribute('aria-label') && !c.hasAttribute('aria-labelledby'));
       if (!ctrl) continue;
       if (!ctrl.id) ctrl.id = 'auto-field-' + (++seq);
       lab.htmlFor = ctrl.id;
+    }
+    // 富文本编辑器（contenteditable）无原生 label 关联能力，从所在字段的 label 文本补可访问名
+    const editables = [];
+    if (scope.matches?.('[contenteditable="true"]')) editables.push(scope);
+    scope.querySelectorAll?.('[contenteditable="true"]').forEach((el) => editables.push(el));
+    for (const el of editables) {
+      if (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) continue;
+      const lab = el.closest('.field, .set-row, .ap-field')?.querySelector('label');
+      const name = lab ? lab.textContent.trim().replace(/\s+/g, ' ') : '';
+      if (name) el.setAttribute('aria-label', name);
+    }
+    // 外观设计的颜色输入：由紧邻的色板名称命名
+    const colors = [];
+    if (scope.matches?.('.ap-color input[type="color"]')) colors.push(scope);
+    scope.querySelectorAll?.('.ap-color input[type="color"]').forEach((el) => colors.push(el));
+    for (const el of colors) {
+      if (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) continue;
+      const name = el.closest('.ap-color')?.querySelector('.ap-color-txt span')?.textContent.trim();
+      if (name) el.setAttribute('aria-label', name + '颜色');
     }
   };
 
