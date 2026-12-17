@@ -1,7 +1,8 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=dd143fdc';
-import { initLayout, isStaff, icon } from './ui.js?v=dd143fdc';
-import { attachMention } from './mention.js?v=dd143fdc';
-import { sha256File } from './sha256.js?v=dd143fdc';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=1d6e0ae2';
+import { initLayout, isStaff, icon } from './ui.js?v=1d6e0ae2';
+import { attachMention } from './mention.js?v=1d6e0ae2';
+import { sha256File } from './sha256.js?v=1d6e0ae2';
+import { compressImage } from './image-compress.js?v=1d6e0ae2';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');
@@ -76,7 +77,9 @@ imgInput.accept = 'image/png,image/jpeg,image/webp,image/gif,image/avif';
 imgInput.className = 'hidden';
 document.body.appendChild(imgInput);
 
-async function uploadImage(file) {
+async function uploadImage(file, maxDim = 1600) {
+  // 上传前压缩：缩放长边并优先转 WebP
+  file = await compressImage(file, { maxDim, quality: 0.82 }).catch(() => file);
   const sign = await post('/api/upload/sign', { filename: file.name, size: file.size, scope: 'image' });
   await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -304,7 +307,7 @@ function bindImagePicker(kind) {
     }
     status.textContent = '上传中…';
     try {
-      const sign = await uploadImage(f);
+      const sign = await uploadImage(f, kind === 'cover' ? 1200 : 1920);
       show(sign.objectKey, sign.publicUrl || URL.createObjectURL(f));
       status.textContent = '✓ 已上传';
     } catch (e) {

@@ -1,7 +1,8 @@
-import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=dd143fdc';
-import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=dd143fdc';
-import { openReportDialog } from './report.js?v=dd143fdc';
-import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=dd143fdc';
+import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=1d6e0ae2';
+import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=1d6e0ae2';
+import { openReportDialog } from './report.js?v=1d6e0ae2';
+import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=1d6e0ae2';
+import { compressImage } from './image-compress.js?v=1d6e0ae2';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -1014,6 +1015,8 @@ async function sendMessage() {
 }
 
 async function uploadDmImage(file) {
+  // 上传前压缩：缩放长边并优先转 WebP
+  file = await compressImage(file, { maxDim: 1600, quality: 0.82 }).catch(() => file);
   const sign = await post('/api/upload/sign', { filename: file.name, size: file.size, scope: 'image' });
   if (sign.driver !== 's3' || !sign.uploadUrl) throw new Error('当前存储模式暂不支持私信图片');
   await new Promise((resolve, reject) => {

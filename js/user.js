@@ -1,5 +1,6 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=dd143fdc';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=dd143fdc';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=1d6e0ae2';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=1d6e0ae2';
+import { compressImage } from './image-compress.js?v=1d6e0ae2';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -481,8 +482,10 @@ async function uploadAvatar(e) {
   const file = e.target.files?.[0];
   if (!file) return;
   if (file.size > 60 * 1024 * 1024) return toast('头像不能超过 60MB', 'error');
+  // 头像压缩到 512px 长边，减小体积
+  const out = await compressImage(file, { maxDim: 512, quality: 0.85 }).catch(() => file);
   const fd = new FormData();
-  fd.append('avatar', file);
+  fd.append('avatar', out, out.name || file.name);
   try {
     const r = await api('/api/users/me/avatar', { method: 'POST', form: fd });
     profile.avatar = r.avatar;

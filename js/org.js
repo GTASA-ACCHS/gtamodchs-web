@@ -3,8 +3,9 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=dd143fdc';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=dd143fdc';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=1d6e0ae2';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=1d6e0ae2';
+import { compressImage } from './image-compress.js?v=1d6e0ae2';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -197,12 +198,14 @@ async function toggleOrgFollow(btn) {
 }
 
 async function uploadImage(kind, input) {
-  const file = input.files?.[0];
+  let file = input.files?.[0];
   if (!file) return;
   const limit = 60;
   if (file.size > limit * 1024 * 1024) return toast(`图片不能超过 ${limit}MB`, 'error');
+  // 上传前压缩：头像 512px、头图 1600px
+  file = await compressImage(file, { maxDim: kind === 'avatar' ? 512 : 1600, quality: 0.84 }).catch(() => file);
   const fd = new FormData();
-  fd.append(kind, file);
+  fd.append(kind, file, file.name || 'image');
   try {
     const r = await api(`/api/orgs/${encodeURIComponent(slug)}/${kind}`, { method: 'POST', form: fd });
     if (kind === 'avatar') org.avatar = r.avatar;
