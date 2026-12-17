@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=762fe8d6';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=762fe8d6';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=762fe8d6';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=3ff0ba4d';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=3ff0ba4d';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=3ff0ba4d';
 
 const $ = (s) => document.querySelector(s);
 
@@ -11,7 +11,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=762fe8d6')
+import('./mode-toggle.js?v=3ff0ba4d')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -37,6 +37,7 @@ const canRole = isAdmin;
 /* ---------------- 路由 ---------------- */
 const VIEWS = {
   overview: renderOverview,
+  analytics: renderAnalytics,
   content: renderContent,
   reports: renderReports,
   // 旧链接兼容：统一落到内容管理的对应标签
@@ -320,12 +321,258 @@ async function renderOverview() {
   }));
 }
 
-function kpi(label, num, sub, color, ico) {
+function kpi(label, num, sub, color, ico, extra = '') {
   return `<div class="kpi" style="--kc:${color}">
     <div class="kpi-label"><span style="color:${color}">${ico}</span>${label}</div>
     <div class="kpi-num">${num}</div>
-    <div class="kpi-sub">${sub}</div>
+    <div class="kpi-sub">${sub}${extra}</div>
   </div>`;
+}
+
+/* ---------------- 运营看板 ---------------- */
+let analyticsDays = 7;
+let analyticsMetric = 'views';
+let analyticsData = null;
+let analyticsPts = [];
+
+const AN_METRICS = [
+  { key: 'views',     label: '浏览量',   color: '#a78bfa', ico: icon('eye', 14) },
+  { key: 'visitors',  label: '独立访客', color: '#f472b6', ico: icon('users', 14) },
+  { key: 'downloads', label: '有效下载', color: '#22d3ee', ico: icon('download', 14) },
+  { key: 'users',     label: '新增用户', color: '#34d399', ico: icon('user', 14) },
+  { key: 'topics',    label: '新增帖子', color: '#fbbf24', ico: icon('chat', 14) },
+  { key: 'replies',   label: '新增回复', color: '#60a5fa', ico: icon('chat', 14) },
+  { key: 'resources', label: '新增资源', color: '#fb923c', ico: icon('layers', 14) },
+];
+
+function anDelta(cur, old) {
+  cur = Number(cur) || 0;
+  old = Number(old) || 0;
+  if (!old) return cur > 0 ? '<span class="an-delta up">新增</span>' : '<span class="an-delta zero">—</span>';
+  const pct = ((cur - old) / old) * 100;
+  if (Math.abs(pct) < 0.05) return '<span class="an-delta zero">持平</span>';
+  const abs = Math.abs(pct);
+  const txt = (pct > 0 ? '↑ ' : '↓ ') + (abs >= 100 ? abs.toFixed(0) : abs.toFixed(1)) + '%';
+  return `<span class="an-delta ${pct > 0 ? 'up' : 'down'}">${txt}</span>`;
+}
+
+async function renderAnalytics() {
+  analyticsData = await get(`/api/admin/analytics?days=${analyticsDays}`);
+  const d = analyticsData;
+  const t = d.totals;
+  const p = d.prev || {};
+  if (!AN_METRICS.some((m) => m.key === analyticsMetric)) analyticsMetric = 'views';
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <div class="admin-title">运营看板</div>
+        <div class="admin-sub">${escapeHtml(d.range.start)} ~ ${escapeHtml(d.range.end)} · 近 ${d.days} 天（对比上一周期）</div>
+      </div>
+      <div class="row gap-6 an-range">
+        ${[7, 30, 90].map((n) => `<button type="button" class="mini-btn ${analyticsDays === n ? 'active' : ''}" data-an-days="${n}">近 ${n} 天</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="kpi-grid an-kpis">
+      ${AN_METRICS.map((m) => kpi(
+        m.label,
+        fmtNum(t[m.key] ?? 0),
+        `<span class="text-3">上期 ${fmtNum(p[m.key] ?? 0)}</span>`,
+        m.color,
+        m.ico,
+        anDelta(t[m.key] ?? 0, p[m.key] ?? 0)
+      )).join('')}
+    </div>
+
+    <div class="admin-section" style="margin-top:16px">
+      <div class="row between" style="margin-bottom:10px;flex-wrap:wrap;gap:10px">
+        <div class="admin-card-title" style="margin:0"><span class="bar"></span>每日趋势</div>
+        <div class="row gap-6 an-metrics">
+          ${AN_METRICS.map((m) => `<button type="button" class="mini-btn ${analyticsMetric === m.key ? 'active' : ''}" data-an-metric="${m.key}">${m.label}</button>`).join('')}
+        </div>
+      </div>
+      <div class="an-chart-wrap" id="an-chart-wrap">
+        <svg id="an-chart" class="an-chart" viewBox="0 0 900 240" role="img" aria-label="每日趋势图"></svg>
+        <div class="an-tip" id="an-tip"></div>
+      </div>
+      <div class="an-foot" id="an-foot"></div>
+    </div>
+
+    <div class="an-grid" style="margin-top:16px">
+      <div class="admin-section">
+        <div class="admin-card-title"><span class="bar"></span>热门资源 TOP 10 <span class="text-3" style="font-size:11.5px;font-weight:400">· 期间浏览</span></div>
+        ${(d.topResources || []).length ? d.topResources.map((r, i) => `
+          <a class="an-rank" href="resource.html?id=${r.id}" target="_blank">
+            <span class="an-rank-no ${i < 3 ? 'top' : ''}">${i + 1}</span>
+            <span class="an-rank-main">
+              <span class="an-rank-title">${escapeHtml(r.title)}</span>
+              <span class="an-rank-sub">@${escapeHtml(r.author)} · 累计下载 ${fmtNum(r.downloads)}</span>
+            </span>
+            <span class="an-rank-val">${fmtNum(r.views)}<i>浏览</i></span>
+          </a>`).join('') : '<div class="text-3" style="font-size:12.5px">该时间段暂无浏览数据</div>'}
+      </div>
+
+      <div class="admin-section">
+        <div class="admin-card-title"><span class="bar"></span>热门帖子 TOP 10 <span class="text-3" style="font-size:11.5px;font-weight:400">· 期间浏览</span></div>
+        ${(d.topTopics || []).length ? d.topTopics.map((x, i) => `
+          <a class="an-rank" href="post.html?id=${x.id}" target="_blank">
+            <span class="an-rank-no ${i < 3 ? 'top' : ''}">${i + 1}</span>
+            <span class="an-rank-main">
+              <span class="an-rank-title">${escapeHtml(x.title)}</span>
+              <span class="an-rank-sub">${escapeHtml(x.board || '')} · @${escapeHtml(x.author)} · ${fmtNum(x.replies)} 回复</span>
+            </span>
+            <span class="an-rank-val">${fmtNum(x.views)}<i>浏览</i></span>
+          </a>`).join('') : '<div class="text-3" style="font-size:12.5px">该时间段暂无浏览数据</div>'}
+      </div>
+
+      <div class="admin-section">
+        <div class="admin-card-title"><span class="bar"></span>板块活跃排行 <span class="text-3" style="font-size:11.5px;font-weight:400">· 新帖 + 新回复</span></div>
+        ${(d.topBoards || []).length ? d.topBoards.map((b, i) => `
+          <div class="an-rank" style="cursor:default">
+            <span class="an-rank-no ${i < 3 ? 'top' : ''}">${i + 1}</span>
+            <span class="an-rank-main">
+              <span class="an-rank-title">${boardIcon(b, 14)} ${escapeHtml(b.name)}</span>
+              <span class="an-rank-sub">新帖 ${fmtNum(b.topics)} · 新回复 ${fmtNum(b.replies)}</span>
+            </span>
+            <span class="an-rank-val">${fmtNum(b.activity)}<i>活跃</i></span>
+          </div>`).join('') : '<div class="text-3" style="font-size:12.5px">该时间段暂无板块动态</div>'}
+      </div>
+    </div>
+
+    <style>@media(max-width:1100px){.an-grid{grid-template-columns:1fr !important}}</style>`;
+
+  bindAnalyticsEvents();
+  drawAnalyticsChart();
+}
+
+function bindAnalyticsEvents() {
+  main.querySelectorAll('[data-an-days]').forEach((b) => b.addEventListener('click', async () => {
+    const n = Number(b.dataset.anDays) || 7;
+    if (n === analyticsDays) return;
+    analyticsDays = n;
+    try {
+      await renderAnalytics();
+    } catch (e) { toast(e.message, 'error'); }
+  }));
+  main.querySelectorAll('[data-an-metric]').forEach((b) => b.addEventListener('click', () => {
+    analyticsMetric = b.dataset.anMetric || 'views';
+    main.querySelectorAll('[data-an-metric]').forEach((x) => x.classList.toggle('active', x === b));
+    drawAnalyticsChart();
+  }));
+}
+
+function drawAnalyticsChart() {
+  const svg = $('#an-chart');
+  const tip = $('#an-tip');
+  const foot = $('#an-foot');
+  if (!svg || !analyticsData) return;
+  const metric = AN_METRICS.find((m) => m.key === analyticsMetric) || AN_METRICS[0];
+  const rows = analyticsData.series || [];
+  const pts = rows.map((r) => ({ day: r.day, label: r.date || r.day, value: Number(r[metric.key]) || 0 }));
+  analyticsPts = pts;
+
+  const total = pts.reduce((a, x) => a + x.value, 0);
+  const avg = pts.length ? total / pts.length : 0;
+  // 环比：上一周期
+  const prev = Number((analyticsData.prev || {})[metric.key]) || 0;
+  let cmp = '';
+  if (prev > 0) {
+    const pct = ((total - prev) / prev) * 100;
+    const abs = Math.abs(pct);
+    const txt = (pct >= 0 ? '↑ ' : '↓ ') + (abs >= 100 ? abs.toFixed(0) : abs.toFixed(1)) + '%';
+    cmp = `<span class="an-delta ${pct >= 0 ? 'up' : 'down'}">较上期 ${txt}</span>`;
+  } else if (total > 0) {
+    cmp = '<span class="an-delta up">上期无数据</span>';
+  }
+  if (foot) {
+    foot.innerHTML = `<span>${metric.label}合计 <b>${fmtNum(total)}</b></span><span>日均 <b>${fmtNum(Math.round(avg * 10) / 10)}</b></span>${cmp}`;
+  }
+
+  if (!pts.length || total === 0) {
+    svg.innerHTML = '';
+    tip.classList.remove('show');
+    if (foot) foot.innerHTML = `<span class="text-3">该时间段暂无${metric.label}数据</span>`;
+    return;
+  }
+
+  const W = 900, H = 240, PAD_L = 46, PAD_R = 16, PAD_T = 16, PAD_B = 30;
+  const innerW = W - PAD_L - PAD_R;
+  const innerH = H - PAD_T - PAD_B;
+  const maxV = Math.max(1, ...pts.map((x) => x.value));
+  const stepX = pts.length > 1 ? innerW / (pts.length - 1) : innerW / 2;
+
+  const xy = pts.map((x, i) => ({
+    ...x,
+    x: PAD_L + (pts.length > 1 ? i * stepX : innerW / 2),
+    y: H - PAD_B - (x.value / maxV) * innerH,
+  }));
+
+  // Y 轴网格 + 刻度
+  let grid = '';
+  for (let i = 0; i <= 3; i++) {
+    const y = PAD_T + (innerH * i) / 3;
+    const val = Math.round((maxV * (3 - i)) / 3);
+    grid += `<line class="an-grid-line" x1="${PAD_L}" y1="${y}" x2="${W - PAD_R}" y2="${y}"/>`;
+    grid += `<text class="an-label" x="${PAD_L - 8}" y="${y + 4}" text-anchor="end">${fmtNum(val)}</text>`;
+  }
+  // X 轴标签（最多约 7 个）
+  let xLabels = '';
+  const every = Math.max(1, Math.ceil(pts.length / 7));
+  xy.forEach((p, i) => {
+    if (i % every !== 0 && i !== xy.length - 1) return;
+    xLabels += `<text class="an-label" x="${p.x}" y="${H - PAD_B + 16}" text-anchor="middle">${escapeHtml(p.day)}</text>`;
+  });
+
+  const line = xy.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
+  const area = line + ` L${xy[xy.length - 1].x.toFixed(1)},${H - PAD_B} L${xy[0].x.toFixed(1)},${H - PAD_B} Z`;
+  const dots = xy.map((p, i) => `<circle class="an-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${pts.length > 31 ? 1.6 : 2.4}" fill="${metric.color}" data-idx="${i}"/>`).join('');
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="an-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${metric.color}" stop-opacity=".26"/>
+        <stop offset="100%" stop-color="${metric.color}" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <line class="an-axis" x1="${PAD_L}" y1="${PAD_T}" x2="${PAD_L}" y2="${H - PAD_B}"/>
+    <line class="an-axis" x1="${PAD_L}" y1="${H - PAD_B}" x2="${W - PAD_R}" y2="${H - PAD_B}"/>
+    ${grid}${xLabels}
+    <path d="${area}" fill="url(#an-grad)"/>
+    <path class="an-line" d="${line}" stroke="${metric.color}"/>
+    ${dots}
+    <line id="an-guide" x1="0" y1="${PAD_T}" x2="0" y2="${H - PAD_B}" stroke="rgb(255 255 255 / .22)" stroke-dasharray="3 3" visibility="hidden"/>
+    <circle id="an-focus" r="4.5" fill="${metric.color}" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`;
+
+  const guide = svg.querySelector('#an-guide');
+  const focus = svg.querySelector('#an-focus');
+
+  svg.addEventListener('mousemove', (ev) => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const relX = ((ev.clientX - rect.left) / rect.width) * W;
+    // 找最近的点
+    let best = xy[0], bi = 0, bd = Infinity;
+    for (let i = 0; i < xy.length; i++) {
+      const dist = Math.abs(xy[i].x - relX);
+      if (dist < bd) { bd = dist; best = xy[i]; bi = i; }
+    }
+    guide.setAttribute('x1', best.x); guide.setAttribute('x2', best.x); guide.setAttribute('visibility', 'visible');
+    focus.setAttribute('cx', best.x); focus.setAttribute('cy', best.y); focus.setAttribute('visibility', 'visible');
+
+    tip.textContent = `${best.label} · ${metric.label} ${fmtNum(best.value)}`;
+    tip.classList.add('show');
+    const px = (best.x / W) * rect.width;
+    const py = (best.y / H) * rect.height;
+    const wrap = svg.parentElement.getBoundingClientRect();
+    tip.style.left = Math.min(Math.max(px, 60), wrap.width - 60) + 'px';
+    tip.style.top = Math.max(py - 38, 0) + 'px';
+  });
+  svg.addEventListener('mouseleave', () => {
+    guide.setAttribute('visibility', 'hidden');
+    focus.setAttribute('visibility', 'hidden');
+    tip.classList.remove('show');
+  });
 }
 
 /* ---------------- 资源审核 ---------------- */

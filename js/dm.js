@@ -1,8 +1,8 @@
-import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=762fe8d6';
-import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=762fe8d6';
-import { openReportDialog } from './report.js?v=762fe8d6';
-import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=762fe8d6';
-import { compressImage } from './image-compress.js?v=762fe8d6';
+import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=3ff0ba4d';
+import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=3ff0ba4d';
+import { openReportDialog } from './report.js?v=3ff0ba4d';
+import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=3ff0ba4d';
+import { compressImage } from './image-compress.js?v=3ff0ba4d';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');

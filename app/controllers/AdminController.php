@@ -70,6 +70,205 @@ class AdminController
         ]);
     }
 
+    /* ---------------- 运营看板 ---------------- */
+    /**
+     * 运营数据看板：按天趋势（浏览/下载/新增用户/帖子/回复/资源）、环比、热门排行
+     * GET admin/analytics?days=7|30|90
+     */
+    public static function analytics(array $p): void
+    {
+        require_staff();
+        $days = (int) i_inp('days', 7);
+        if (!in_array($days, [7, 30, 90], true)) $days = 7;
+
+        $today = date('Y-m-d');
+        $start = date('Y-m-d', strtotime('-' . ($days - 1) . ' days'));
+        $startTs = $start . ' 00:00:00';
+        $endTs = date('Y-m-d 00:00:00', strtotime('+1 day'));
+
+        // 上一周期（等长，用于环比）
+        $prevStart = date('Y-m-d', strtotime($start . ' -' . $days . ' days'));
+        $prevStartTs = $prevStart . ' 00:00:00';
+        $prevEndTs = $startTs;
+
+        ViewStats::ensureTable();
+
+        // 逐天桶
+        $series = [];
+        for ($t = strtotime($start); $t <= strtotime($today); $t += 86400) {
+            $d = date('Y-m-d', $t);
+            $series[$d] = [
+                'day'       => substr($d, 5),
+                'date'      => $d,
+                'views'     => 0,
+                'visitors'  => 0,
+                'downloads' => 0,
+                'users'     => 0,
+                'topics'    => 0,
+                'replies'   => 0,
+                'resources' => 0,
+            ];
+        }
+        $fill = function (array $rows, string $col) use (&$series) {
+            foreach ($rows as $r) {
+                $d = (string) ($r['day'] ?? '');
+                if (isset($series[$d])) $series[$d][$col] = (int) ($r['c'] ?? 0);
+            }
+        };
+
+        // 浏览（view_stats 已按 访客+内容+天 去重）
+        $vrows = DB::all(
+            'SELECT day, COUNT(*) AS c, COUNT(DISTINCT visitor) AS uv FROM view_stats WHERE day >= ? AND day <= ? GROUP BY day',
+            [$start, $today]
+        );
+        foreach ($vrows as $r) {
+            $d = (string) ($r['day'] ?? '');
+            if (!isset($series[$d])) continue;
+            $series[$d]['views'] = (int) ($r['c'] ?? 0);
+            $series[$d]['visitors'] = (int) ($r['uv'] ?? 0);
+        }
+
+        $fill(DB::all('SELECT DATE(created_at) AS day, COUNT(*) AS c FROM downloads WHERE created_at >= ? AND created_at < ? GROUP BY DATE(created_at)', [$startTs, $endTs]), 'downloads');
+        $fill(DB::all('SELECT DATE(created_at) AS day, COUNT(*) AS c FROM users WHERE created_at >= ? AND created_at < ? GROUP BY DATE(created_at)', [$startTs, $endTs]), 'users');
+        $fill(DB::all('SELECT DATE(created_at) AS day, COUNT(*) AS c FROM topics WHERE created_at >= ? AND created_at < ? GROUP BY DATE(created_at)', [$startTs, $endTs]), 'topics');
+        $fill(DB::all("SELECT DATE(created_at) AS day, COUNT(*) AS c FROM replies WHERE status = 'visible' AND created_at >= ? AND created_at < ? GROUP BY DATE(created_at)", [$startTs, $endTs]), 'replies');
+        $fill(DB::all('SELECT DATE(created_at) AS day, COUNT(*) AS c FROM resources WHERE created_at >= ? AND created_at < ? GROUP BY DATE(created_at)', [$startTs, $endTs]), 'resources');
+
+        $sum = function (string $col) use ($series): int {
+            $s = 0;
+            foreach ($series as $d) $s += (int) $d[$col];
+            return $s;
+        };
+        $rangeVisitors = (int) DB::val('SELECT COUNT(DISTINCT visitor) FROM view_stats WHERE day >= ? AND day <= ?', [$start, $today]);
+
+        $totals = [
+            'views'     => $sum('views'),
+            'visitors'  => $rangeVisitors,
+            'downloads' => $sum('downloads'),
+            'users'     => $sum('users'),
+            'topics'    => $sum('topics'),
+            'replies'   => $sum('replies'),
+            'resources' => $sum('resources'),
+        ];
+
+        $prev = [
+            'views'     => (int) DB::val('SELECT COUNT(*) FROM view_stats WHERE day >= ? AND day < ?', [$prevStart, $start]),
+            'visitors'  => (int) DB::val('SELECT COUNT(DISTINCT visitor) FROM view_stats WHERE day >= ? AND day < ?', [$prevStart, $start]),
+            'downloads' => (int) DB::val('SELECT COUNT(*) FROM downloads WHERE created_at >= ? AND created_at < ?', [$prevStartTs, $prevEndTs]),
+            'users'     => (int) DB::val('SELECT COUNT(*) FROM users WHERE created_at >= ? AND created_at < ?', [$prevStartTs, $prevEndTs]),
+            'topics'    => (int) DB::val('SELECT COUNT(*) FROM topics WHERE created_at >= ? AND created_at < ?', [$prevStartTs, $prevEndTs]),
+            'replies'   => (int) DB::val("SELECT COUNT(*) FROM replies WHERE status = 'visible' AND created_at >= ? AND created_at < ?", [$prevStartTs, $prevEndTs]),
+            'resources' => (int) DB::val('SELECT COUNT(*) FROM resources WHERE created_at >= ? AND created_at < ?', [$prevStartTs, $prevEndTs]),
+        ];
+
+        // 热门资源 TOP 10（期间浏览量）
+        $topResources = [];
+        $tRows = DB::all(
+            "SELECT v.target_id AS id, COUNT(*) AS views
+             FROM view_stats v
+             WHERE v.target_type = 'resource' AND v.day >= ? AND v.day <= ?
+             GROUP BY v.target_id ORDER BY views DESC LIMIT 10",
+            [$start, $today]
+        );
+        if ($tRows) {
+            $ids = array_map(fn($r) => (int) $r['id'], $tRows);
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $info = DB::all(
+                "SELECT r.id, r.title, r.download_count, u.username AS author
+                 FROM resources r LEFT JOIN users u ON u.id = r.user_id WHERE r.id IN ($in)",
+                $ids
+            );
+            $byId = [];
+            foreach ($info as $x) $byId[(int) $x['id']] = $x;
+            foreach ($tRows as $r) {
+                $x = $byId[(int) $r['id']] ?? null;
+                if (!$x) continue;
+                $topResources[] = [
+                    'id'        => (int) $x['id'],
+                    'title'     => (string) $x['title'],
+                    'views'     => (int) $r['views'],
+                    'downloads' => (int) ($x['download_count'] ?? 0),
+                    'author'    => (string) ($x['author'] ?? '已注销'),
+                ];
+            }
+        }
+
+        // 热门帖子 TOP 10（期间浏览量）
+        $topTopics = [];
+        $pRows = DB::all(
+            "SELECT v.target_id AS id, COUNT(*) AS views
+             FROM view_stats v
+             WHERE v.target_type = 'topic' AND v.day >= ? AND v.day <= ?
+             GROUP BY v.target_id ORDER BY views DESC LIMIT 10",
+            [$start, $today]
+        );
+        if ($pRows) {
+            $ids = array_map(fn($r) => (int) $r['id'], $pRows);
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $info = DB::all(
+                "SELECT t.id, t.title, t.views AS total_views, t.reply_count, b.name AS board, u.username AS author
+                 FROM topics t
+                 LEFT JOIN boards b ON b.id = t.board_id
+                 LEFT JOIN users u ON u.id = t.user_id
+                 WHERE t.id IN ($in)",
+                $ids
+            );
+            $byId = [];
+            foreach ($info as $x) $byId[(int) $x['id']] = $x;
+            foreach ($pRows as $r) {
+                $x = $byId[(int) $r['id']] ?? null;
+                if (!$x) continue;
+                $topTopics[] = [
+                    'id'      => (int) $x['id'],
+                    'title'   => (string) $x['title'],
+                    'views'   => (int) $r['views'],
+                    'replies' => (int) ($x['reply_count'] ?? 0),
+                    'board'   => (string) ($x['board'] ?? ''),
+                    'author'  => (string) ($x['author'] ?? '已注销'),
+                ];
+            }
+        }
+
+        // 板块活跃排行（期间：新帖 + 新回复）
+        $topicCnt = [];
+        foreach (DB::all('SELECT board_id, COUNT(*) AS c FROM topics WHERE created_at >= ? AND created_at < ? GROUP BY board_id', [$startTs, $endTs]) as $r) {
+            $topicCnt[(int) $r['board_id']] = (int) $r['c'];
+        }
+        $replyCnt = [];
+        foreach (DB::all("SELECT t.board_id AS board_id, COUNT(*) AS c FROM replies r JOIN topics t ON t.id = r.topic_id WHERE r.status = 'visible' AND r.created_at >= ? AND r.created_at < ? GROUP BY t.board_id", [$startTs, $endTs]) as $r) {
+            $replyCnt[(int) $r['board_id']] = (int) $r['c'];
+        }
+        $topBoards = [];
+        foreach (DB::all('SELECT id, name, icon, color FROM boards ORDER BY sort ASC, id ASC') as $b) {
+            $bid = (int) $b['id'];
+            $tp = $topicCnt[$bid] ?? 0;
+            $rp = $replyCnt[$bid] ?? 0;
+            if ($tp + $rp <= 0) continue;
+            $topBoards[] = [
+                'id'       => $bid,
+                'name'     => (string) $b['name'],
+                'icon'     => (string) $b['icon'],
+                'color'    => (string) $b['color'],
+                'topics'   => $tp,
+                'replies'  => $rp,
+                'activity' => $tp + $rp,
+            ];
+        }
+        usort($topBoards, fn($a, $b) => ($b['activity'] <=> $a['activity']) ?: ($a['id'] <=> $b['id']));
+        $topBoards = array_slice($topBoards, 0, 8);
+
+        json_out([
+            'days'         => $days,
+            'range'        => ['start' => $start, 'end' => $today],
+            'series'       => array_values($series),
+            'totals'       => $totals,
+            'prev'         => $prev,
+            'topResources' => $topResources,
+            'topTopics'    => $topTopics,
+            'topBoards'    => $topBoards,
+        ]);
+    }
+
     /* ---------------- 用户 ---------------- */
     public static function users(array $p): void
     {
