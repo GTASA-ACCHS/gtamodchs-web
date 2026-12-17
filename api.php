@@ -77,6 +77,7 @@ if (Settings::bool('maintenance.enabled')) {
         || str_starts_with($path, 'vcs/')
         || str_starts_with($path, 'auth/')
         || str_starts_with($path, 'admin/')
+        || str_starts_with($path, 'creator/')
         || str_starts_with($path, 'install/');
     if (!$allowPath) {
         $viewer = current_user();
