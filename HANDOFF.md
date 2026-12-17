@@ -11,7 +11,7 @@
 - 域名：主站 `https://gtamodchs.cn`；VCS 子站 `https://vcs.gtamodchs.cn`；后台 `https://gtamodchs.cn/admin.html`
 - 资源存储：Cloudflare R2 私有桶（S3 兼容）：浏览器拿预签名 URL 后**直接 PUT** 到 R2，不经过本站；下载走 PHP 600 秒预签名
 - 部署方式：本地 `git push` → 后台点「立即部署」（`deploy.php` 从 GitHub 拉取）。部署会自动跑 `app/AssetStamp.php` 更新所有 css/js 引用的 `?v=` 资源指纹；上线后建议清一次 CDN 缓存
-- 本地没有 PHP CLI（改完 PHP 只能靠线上验证或人工审查）；JS 语法检查：`node --input-type=module --check < js/xxx.js`
+- 本地 PHP CLI（2026-12-17 安装）：`C:\Users\Administrator\.workbuddy\binaries\php\php.exe`（PHP 8.2.36 NTS x64，已写入用户 PATH 并映射到 Git Bash 的 `php`，启用 curl/fileinfo/gd/intl/mbstring/openssl/exif/pdo_mysql/pdo_sqlite/sqlite3/zip/sodium 扩展），可直接跑 `php -l`、`php app/AssetStamp.php`；未装 composer；JS 语法检查：`node --input-type=module --check < js/xxx.js`
 
 ## 2. 当前线上状态（2026-12-17 13:30 复核）
 
@@ -183,7 +183,7 @@
 - 改 `css/*.css`、`js/*.js` 后要更新 HTML/JS 内的 `?v=` 版本。线上部署会自动跑 `php app/AssetStamp.php`；本地无 PHP CLI 时可用 Python 复刻算法（收集 `css/*.css`、`js/*.js`、`appearance.php`，按 basename + 去 `?v=` 后内容 md5 汇总，取 8 位 hex，再替换 HTML 的 href/src 与 JS 的本地模块 import）
 - `app/AssetStamp.php` 的写回会保留原文件 CRLF/LF 行尾；编辑本仓库文件时注意别把整个文件行尾翻掉造成大 diff
 - 改完 HTML/JS 上线后记得清 CDN 缓存，否则访客仍拿旧版本
-- **本机 PHP CLI**：`C:\Users\Lzh10\.workbuddy\binaries\php\php.exe`（不在 PATH），可直接跑 `php app/AssetStamp.php` / `php tools/wcag-audit.php`
+- **本机 PHP CLI**（2026-12-17 安装）：`C:\Users\Administrator\.workbuddy\binaries\php\php.exe`（PHP 8.2.36 NTS x64，已加入用户 PATH 与 Git Bash，直接 `php` 即可），可直接跑 `php -l`、`php app/AssetStamp.php` / `php tools/wcag-audit.php`
 - **自定义下拉组件**：`js/select.js` 由 `js/ui.js` 静态 import 并自动初始化，全站原生 select 渐进增强；新增/改动该文件后照常跑 AssetStamp 刷新版本号即可（import 里的 `?v=` 会自动更新），页面 JS 无需任何改动。个别 select 若要保留原生弹层，加 `data-native-select` 或 `class="native-select"`；`dm-identity-select`、`mini-select` 已内置排除
 
 ### 发帖敏感词
@@ -212,7 +212,7 @@
 
 ## 7. 本机环境备忘
 
-- 本机没有 PHP CLI / composer；PHP 语法只能靠线上或人工核对；JS 用 `node --input-type=module --check < js/file.js` 可查语法
+- 本机 PHP 8.2.36 CLI 已可用（见第 1 节）；未装 composer；JS 用 `node --input-type=module --check < js/file.js` 可查语法
 - 本机 Chrome 在 `C:\Program Files\Google\Chrome\Application\chrome.exe`，可无头截图静态页验证排版
 - Git 推送如报 `schannel: CRYPT_E_NO_REVOCATION_CHECK`，用 `GIT_SSL_NO_VERIFY=true git push origin main`（本次已验证可用）；GitHub 访问需直连或正确代理
 - 历史对话环境变量里出现过一些本地代理/MCP token，不要写进文件，也不要复述
