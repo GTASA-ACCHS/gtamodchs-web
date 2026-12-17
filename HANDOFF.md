@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-17 17:32（`2f5e4eb` 全站 WCAG 2.1 AA 无障碍改造已推送，待站长部署；本地新增 post-commit 自动推送 hook 与 WCAG 审计脚本）
+> 最后更新：2026-12-17 18:40（`66ca4db` WCAG 2.2 AA 改造已推送，待站长部署；资源版本 `4fd1ed54`）
 
 ## 1. 项目速览
 
@@ -37,6 +37,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `66ca4db` | **WCAG 2.2 AA 改造**（56 文件，资源版本 `68974a6d`→`4fd1ed54`）：①**1.4.10 Reflow / 1.4.4 缩放**：`mobile.css` ≤380px 品牌名视觉隐藏（保留读屏）给操作图标让位，修复顶栏菜单按钮在 320px 被挤出视口；`pages.css` `.admin-shell`、`messages.css` `.msg-shell` 媒体查询改 `minmax(0,1fr)`+子项 `min-width:0`，消除 320px 页面级横向滚动（320px≈1280px 宽 400% 缩放）；全部 27 页 640px/320px 无页面级溢出；②**2.4.11 焦点不被遮挡**：`base.css` `html` 加 `scroll-padding-top: calc(var(--nav-h) + 16px)`，`.nav-search .icon` `pointer-events:none`；固定导航下 80 个可聚焦元素 0 遮挡；③**2.5.7 拖拽替代 / 2.1.1 键盘**：`js/slide-verify.js` 滑块验证新增键盘（←→↑↓、Shift 10px 步进、Home/End、Enter/Space 提交）、点击轨道定位+「确认验证」，`role=slider`+`aria-valuenow/valuetext`、`role=dialog`+`aria-labelledby/describedby`、`aria-live` 状态；键盘与点击路径均端到端通过后端轨迹校验；④**1.3.1/3.3.2/4.1.2 表单标注**：forgot/reset/publish/org-apply 静态 label `for`+控件 `id`；首页/search/orgs 搜索框 `aria-label`；admin 人物对齐输入 `aria-label`；`js/ui.js` 新增 `initA11yRuntime()` 运行时给动态模板「`label.label` 无 `for`」自动配对（`auto-field-N`），并给横向溢出的 `.table-wrap` 设 `tabindex=0 role=region aria-label`；⑤**4.1.2 模态框**：`initModalA11y` 用 `.modal-title/.sv-title` 自动生成 `aria-labelledby`；⑥**4.1.3 状态消息**：`#s-desc` / `#total-text` / `#t-total` 加 `role=status aria-live=polite`；⑦**1.4.12 文本间距 / 2.5.8 目标尺寸**：`.rf-ann-d` 去掉 line-clamp 硬裁切，`.more-link`/`.dash-more`/`.crumbs a`/`.detail-author-name`/`.comment-actions button` 最小 24px | 已推送，**待站长部署**（静态审计 0 项；无头 Edge 验证 320px 无页面级横向溢出、焦点 0 遮挡、滑块键盘/点击通过） |
 | `2f5e4eb` | **全站 WCAG 2.1 AA 无障碍改造**（54 文件）：①语义结构：27 个页面 body 后注入 `.skip-link`（跳主内容，键盘聚焦滑入），`<main>` 补 `id="main-content" tabindex="-1"`（admin 用 `#admin-main`）；404/maintenance/pack-preview 顶层容器改 `<main>`，forgot/reset 的 `.auth-panel` 改 `<main>` 且 `.auth-title` 改 `<h1>`，notifications 补内联 sr-only h1；admin/creator/org/user 补 sr-only h1（post/resource 的 h1 由 JS 渲染已有）。②焦点：`css/base.css` 新增 `.skip-link/.sr-only`、全局 `:where(...):focus-visible` 外框兜底、`prefers-reduced-motion` 全局降级。③键盘/ARIA：`js/ui.js` 导航加 `role=search`/`aria-label`、搜索框 aria-label、菜单按钮与用户下拉补 `aria-expanded/aria-controls` 并同步切换。④表单/错误：`js/api.js` toast 容器 `role=status`+`aria-live=polite`、错误 toast `role=alert`、图标 `aria-hidden`；`fieldError()` 生成 `role=alert` 提示并用 `aria-describedby` 关联、`clearFieldError()` 精确清理。⑤表单标注：creator/dm/login/register/org-apply/orgs/publish 等缺标注控件补 aria-label。⑥本地工具：`tools/wcag-audit.php`（可重复运行的静态审计，0 项）、`tools/wcag-fix.php`（幂等批量修复）。资源版本 `3ff0ba4d`→`68974a6d` | 已推送，**待站长部署**（本地审计 0 项 + 无头 Edge 运行时核验通过） |
 | `06881c3` | 后台新增「运营看板」（侧栏总览组 `#analytics`）：①新接口 `GET admin/analytics?days=7\|30\|90`（`AdminController::analytics`），返回逐天序列（views / visitors / downloads / users / topics / replies / resources）、区间合计、上一周期合计（环比）、热门资源 TOP10、热门帖子 TOP10、板块活跃排行（新帖+新回复）；浏览统计取自 `view_stats`（`ViewStats::ensureTable()` 幂等建表）；②`admin.html` 新增导航项，`js/admin.js` 新增 `renderAnalytics()`：6+1 张 KPI 卡（含环比 ↑↓ 百分比）、SVG 折线/面积趋势图（7 个指标切换、hover 参考线 + 圆点 + 提示气泡、合计/日均/较上期）、三列 TOP 排行（点击跳详情）；③`css/pages.css` 新增 `.an-*` 样式与 `.mini-btn.active`；资源版本 `3ff0ba4d` | 已推送，**已线上部署**（12-17 13:30 核验） |
 | `27922ae` | 修复消息通知与消息中心：①回复/引用回复/点赞回复/资源评论通知链接带 `#floor-N` / `#comment-ID` 锚点，`resource.js` 新增 hash 滚动定位+高亮评论（帖子页沿用 `handleHashJump`）；②`notify_mentions` 增加场景参数（帖子/回复/资源/资源评论），标题改为「在{场景}中 @ 了你」（不再重复用户名）；回复/点赞/关注通知标题与正文去重（如「帖子《标题》有新回复」「帖子《标题》中有人回复了你」「你的回复收到点赞」只留回复摘要、关注通知去掉副文案、点赞主题/资源正文只留《标题》）；③`notify()` 不再把 `[sticker:xxx]` 转成 `[表情]`，`messages.js` 引入 `renderStickerText` 渲染表情图，并兼容旧通知去重用户名前缀；④修复 `css/messages.css` `.msg-quote` 缺 `display:block` 导致引用块与副标题文字重叠遮挡；资源版本 `762fe8d6` | 已推送，**已线上部署**（12-17 13:30 核验 `js/messages.js`、`js/resource.js`） |
@@ -99,6 +100,7 @@
 5. **WCAG 改造待部署与验收（站长操作）**：`2f5e4eb` 已推送，到后台「立即部署」并清 CDN 缓存。上线后建议用 axe DevTools / 键盘 Tab 复验：Tab 首项应为「跳转到主内容」、焦点框清晰、toast 可被读屏播报、表单错误有 role=alert。
 6. **本地自动推送 hook 已启用**（`.git/hooks/post-commit`，不入库）：每次在 `main` 上 `git commit` 后自动 `git push origin main`（强制走 127.0.0.1:7890 代理 + `GIT_SSL_NO_VERIFY`），日志 `.git/auto-push.log`；非 main 分支只记录不推送；推送失败会记日志需手动处理。**注意：hook 不入库，换机需重装**。
 7. **WCAG 本地工具（tools/，不入库）**：`php tools/wcag-audit.php` 静态审计（当前 0 项，`--json` 输出结构化）；`php tools/wcag-fix.php --dry-run` 预览批量修复、`php tools/wcag-fix.php` 实际写入（幂等、保持 CRLF）。改样式后仍需跑 `app/AssetStamp.php` 刷指纹。
+8. **WCAG 2.2 待人工/辅助工具复核项**：部署后建议用 axe DevTools、NVDA/VoiceOver 复核：屏幕阅读器播报（dialog 名称、滑块 `aria-valuenow`、状态消息）、完整键盘走查（Tab/Shift+Tab、Esc 关窗、方向键）、1.4.11 非文本对比度（输入框边框、浅色主题/自定义主题下的对比度）、浏览器 200%/400% 缩放、移动端触控目标；本地 `.workbuddy/tools/wcag22-audit.mjs` 可复测 320px 重排/目标尺寸/焦点遮挡。
 
 ## 5. 关键实现与坑
 
