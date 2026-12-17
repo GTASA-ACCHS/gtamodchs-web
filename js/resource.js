@@ -1,12 +1,12 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=31744827';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=31744827';
-import { slideVerify } from './slide-verify.js?v=31744827';
-import { attachMention } from './mention.js?v=31744827';
-import { openReportDialog } from './report.js?v=31744827';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=31744827';
-import { attachCommentImages } from './comment-images.js?v=31744827';
-import { recordView } from './history.js?v=31744827';
-import { bindImageViewer } from './image-viewer.js?v=31744827';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=f249d87c';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=f249d87c';
+import { slideVerify } from './slide-verify.js?v=f249d87c';
+import { attachMention } from './mention.js?v=f249d87c';
+import { openReportDialog } from './report.js?v=f249d87c';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=f249d87c';
+import { attachCommentImages } from './comment-images.js?v=f249d87c';
+import { recordView } from './history.js?v=f249d87c';
+import { bindImageViewer } from './image-viewer.js?v=f249d87c';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);

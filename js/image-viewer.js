@@ -25,7 +25,8 @@ const ICONS = {
   actual: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="m7.5 10.2 1.6-1.2v6"/><path d="M12 10.4h.01M12 13.6h.01"/><path d="m14.9 10.2 1.6-1.2v6"/></svg>',
   rotateLeft: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4 5 8l4 4M5 8h7a7 7 0 1 1-6.4 10"/></svg>',
   rotateRight: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m15 4 4 4-4 4M19 8h-7a7 7 0 1 0 6.4 10"/></svg>',
-  reset: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 5v5h5"/></svg>',
+  // 重置：逆时针圆环（缺口在左上）+ 顶部向左的箭头，箭头与圆环留出缺口、不压到圆弧
+  reset: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4a8 8 0 1 1-8 8"/><path d="M15.2 1 11.2 4 15.2 7"/></svg>',
 };
 
 const MIN_SCALE = 0.05;
