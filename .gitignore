@@ -5,6 +5,10 @@
 # 数据库配置（含数据库账号密码）
 /config/config.php
 
+# 私信正文加密私钥（站点本地自动生成，绝不入库；丢失会导致旧私信无法解密，备份时务必一起备份）
+/storage/*.key
+/storage/*.lock
+
 # 数据库本体与运行时数据
 /storage/*.db
 /storage/*.db-wal

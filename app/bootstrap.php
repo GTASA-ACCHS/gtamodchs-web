@@ -33,6 +33,7 @@ require_once ROOT . '/app/Seo.php';
 require_once ROOT . '/app/FileSniffer.php';
 require_once ROOT . '/app/UploadInventory.php';
 require_once ROOT . '/app/RateLimit.php';
+require_once ROOT . '/app/DmCrypto.php';
 
 // ---------- 配置 ----------
 $configFile = ROOT . '/config/config.php';

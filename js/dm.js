@@ -1,9 +1,9 @@
-import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=9c555a8a';
-import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=9c555a8a';
-import { openReportDialog } from './report.js?v=9c555a8a';
-import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=9c555a8a';
-import { compressImage } from './image-compress.js?v=9c555a8a';
-import { bindImageViewer } from './image-viewer.js?v=9c555a8a';
+import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=ffe8a292';
+import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=ffe8a292';
+import { openReportDialog } from './report.js?v=ffe8a292';
+import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=ffe8a292';
+import { compressImage } from './image-compress.js?v=ffe8a292';
+import { bindImageViewer } from './image-viewer.js?v=ffe8a292';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -988,6 +988,56 @@ function syncComposerState() {
     : (state.blocked ? '你已拉黑对方，取消拉黑后才能继续发送消息' : '对方已拉黑你，无法发送消息');
 }
 
+/* ============= 私信正文加密（站点公钥，Web Crypto） =============
+   发送前用站点公钥（RSA-OAEP SHA-1，与 PHP openssl 的 OAEP 默认值一致）包裹随机 AES-256 密钥，
+   正文用 AES-256-GCM 加密，输出 enc:v1: 密文；服务端解密校验后重新加密入库。
+   非安全上下文或加密失败时回退明文，由服务端加密后入库（数据库同样只存密文）。 */
+const DM_ENC_PREFIX = 'enc:v1:';
+let dmPubKeyPromise = null;
+
+function bufToB64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function b64ToBuf(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function loadDmPublicKey() {
+  if (!dmPubKeyPromise) {
+    dmPubKeyPromise = get('/api/dm/crypto').then((d) => {
+      if (!d || !d.publicKey) throw new Error('缺少私信公钥');
+      return crypto.subtle.importKey('spki', b64ToBuf(d.publicKey), { name: 'RSA-OAEP', hash: 'SHA-1' }, false, ['encrypt']);
+    }).catch((e) => {
+      dmPubKeyPromise = null;
+      throw e;
+    });
+  }
+  return dmPubKeyPromise;
+}
+
+async function encryptDmText(text) {
+  if (!window.crypto || !window.crypto.subtle) return text;
+  try {
+    const pub = await loadDmPublicKey();
+    const aes = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aes, new TextEncoder().encode(text));
+    const raw = await crypto.subtle.exportKey('raw', aes);
+    const wrapped = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, pub, raw);
+    const box = { k: bufToB64(wrapped), iv: bufToB64(iv), c: bufToB64(ct) };
+    return DM_ENC_PREFIX + btoa(JSON.stringify(box));
+  } catch (e) {
+    return text;
+  }
+}
+
 async function sendMessage() {
   if (!state.active) return;
   if (state.blocked || state.blockedByOther) {
@@ -1003,7 +1053,8 @@ async function sendMessage() {
   btn.disabled = true;
 
   try {
-    await post('/api/dm/send', withAsBody({ receiver: state.active, content: ta.value }));
+    const payload = await encryptDmText(ta.value);
+    await post('/api/dm/send', withAsBody({ receiver: state.active, content: payload }));
     ta.value = '';
     updateCount();
     await reloadLatestMessages();

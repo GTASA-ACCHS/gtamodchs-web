@@ -120,6 +120,7 @@ class ReportController
         require_installed();
         self::ensureSchema();
         $u = require_login();
+        $me = $u; // 下面 dm_account / dm_message 分支的权限判断用 $me，之前漏定义会直接 500
         $uid = (int) $u['id'];
         if (!RateLimit::hit("report:{$uid}", 30, 'hour')) fail('举报太频繁，请稍后再试', 429);
 
@@ -584,7 +585,7 @@ class ReportController
                 if ($status === 'recalled') $text = '[消息已撤回]';
                 elseif ($status === 'hidden') $text = '[消息已隐藏]';
                 elseif (($m['msg_type'] ?? 'text') === 'image') $text = '[图片]';
-                else $text = mb_substr((string) ($m['content'] ?? ''), 0, 80, 'UTF-8');
+                else $text = mb_substr(DmCrypto::decryptOrRaw((string) ($m['content'] ?? '')), 0, 80, 'UTF-8');
                 $out[] = [
                     'fromMe' => $isMe,
                     'text'   => $text,
@@ -820,7 +821,7 @@ class ReportController
                     if ($status === 'recalled') $excerpt = '消息已撤回';
                     elseif ($status === 'hidden') $excerpt = '消息已隐藏';
                     elseif ($msgType === 'image') $excerpt = '[图片消息]';
-                    else $excerpt = plain_text((string) ($x['content'] ?? ''), 160, true);
+                    else $excerpt = plain_text(DmCrypto::decryptOrRaw((string) ($x['content'] ?? '')), 160, true);
                     $notifyId = (int) ($x['actor_id'] ?? 0);
                     if ($notifyId <= 0 && $senderType === 'user') $notifyId = (int) $x['sender_id'];
                     $out['dm_message:' . (int) $x['id']] = [

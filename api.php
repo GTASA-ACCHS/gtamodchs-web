@@ -159,6 +159,7 @@ Router::post('users/me/messages/read', 'UserController::readMessages');
 
 /* ---------------- 私信 ---------------- */
 Router::post('dm/send', 'DmController::send');
+Router::get('dm/crypto', 'DmController::crypto');
 Router::get('dm/accounts', 'DmController::accounts');
 Router::get('dm/search', 'DmController::searchAccounts');
 Router::get('dm/conversations', 'DmController::conversations');

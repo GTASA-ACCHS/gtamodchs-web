@@ -81,7 +81,7 @@ class AdminDmController
         if ($st === 'recalled') return '[已撤回]';
         if ($st === 'hidden' || $st === 'deleted') return '[已隐藏]';
         if (($m['msg_type'] ?? 'text') === 'image') return '[图片]';
-        $text = trim((string) ($m['content'] ?? ''));
+        $text = trim(DmCrypto::decryptOrRaw((string) ($m['content'] ?? '')));
         if ($text === '') return '[空消息]';
         return mb_strlen($text, 'UTF-8') > 70 ? mb_substr($text, 0, 70, 'UTF-8') . '…' : $text;
     }
@@ -118,15 +118,24 @@ class AdminDmController
         if ($q !== '') {
             $like = self::like($q);
             $matchedPairs = [];
-            $pairRows = DB::all(
-                "SELECT DISTINCT {$sql['a_type']} AS a_type, {$sql['a_id']} AS a_id,
-                                 {$sql['b_type']} AS b_type, {$sql['b_id']} AS b_id
-                 FROM messages m
-                 WHERE m.content LIKE ? ESCAPE '!' OR m.image_key LIKE ? ESCAPE '!'",
-                [$like, $like]
+            // 正文已加密存储，无法用 SQL LIKE 直接检索内容：取出候选项在 PHP 里解密后匹配
+            // （图片消息仍按 image_key / 文件名匹配，与原来一致）
+            $scan = DB::all(
+                "SELECT {$sql['a_type']} AS a_type, {$sql['a_id']} AS a_id,
+                        {$sql['b_type']} AS b_type, {$sql['b_id']} AS b_id,
+                        m.content, m.msg_type, m.image_key
+                 FROM messages m"
             );
-            foreach ($pairRows as $r) {
-                $matchedPairs[$r['a_type'] . ':' . $r['a_id'] . '|' . $r['b_type'] . ':' . $r['b_id']] = true;
+            $needle = mb_strtolower($q, 'UTF-8');
+            foreach ($scan as $r) {
+                $hit = false;
+                $imageKey = (string) ($r['image_key'] ?? '');
+                if ($imageKey !== '' && mb_stripos($imageKey, $q, 0, 'UTF-8') !== false) $hit = true;
+                if (!$hit && ($r['msg_type'] ?? 'text') !== 'image') {
+                    $text = DmCrypto::decryptOrRaw((string) ($r['content'] ?? ''));
+                    if ($text !== '' && mb_stripos($text, $needle, 0, 'UTF-8') !== false) $hit = true;
+                }
+                if ($hit) $matchedPairs[$r['a_type'] . ':' . $r['a_id'] . '|' . $r['b_type'] . ':' . $r['b_id']] = true;
             }
 
             $matchedAccounts = [];
@@ -274,7 +283,7 @@ class AdminDmController
                 'receiverKey'=> $receiver['key'],
                 'sender'     => $sender,
                 'receiver'   => $receiver,
-                'content'    => (string) ($m['content'] ?? ''),
+                'content'    => DmCrypto::decryptOrRaw((string) ($m['content'] ?? '')),
                 'msgType'    => $msgType,
                 'imageKey'   => $imageKey,
                 'imageUrl'   => $imageUrl,

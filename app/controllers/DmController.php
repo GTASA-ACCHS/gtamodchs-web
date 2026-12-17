@@ -87,6 +87,8 @@ class DmController
             self::ensureColumn('image_key', $driver === 'sqlite' ? 'TEXT' : 'VARCHAR(255) DEFAULT NULL');
             self::ensureColumn('status', $driver === 'sqlite' ? "TEXT NOT NULL DEFAULT 'visible'" : "VARCHAR(16) NOT NULL DEFAULT 'visible'");
             self::ensureColumn('recalled_at', $driver === 'sqlite' ? 'TEXT' : 'DATETIME DEFAULT NULL');
+            // 私信正文加密：把旧明文消息逐条加密（迁移完成后只读一次设置缓存）
+            DmCrypto::migrateLegacy();
         } catch (Throwable $t) {
             app_log('dm schema ensure failed: ' . $t->getMessage());
         }
@@ -108,6 +110,20 @@ class DmController
         } catch (Throwable $t) {
             app_log("dm alter messages.{$column} failed: " . $t->getMessage());
         }
+    }
+
+    /* ---------- 前端加密公钥（Web Crypto 用） ---------- */
+
+    public static function crypto(array $p): void
+    {
+        self::ensureSchema();
+        $pub = DmCrypto::publicKeyB64();
+        if ($pub === null) fail('私信加密暂不可用，请稍后重试', 503);
+        json_out([
+            'v'         => 1,
+            'alg'       => 'RSA-OAEP-SHA1+A256GCM',
+            'publicKey' => $pub,
+        ]);
     }
 
     /* ---------- 身份解析 ---------- */
@@ -161,7 +177,7 @@ class DmController
         $from = self::identity($me, trim((string) ($d['as'] ?? '')));
         $receiverRef = trim((string) ($d['receiver'] ?? ''));
         $msgType = (($d['type'] ?? 'text') === 'image') ? 'image' : 'text';
-        $content = trim((string) ($d['content'] ?? ''));
+        $rawContent = trim((string) ($d['content'] ?? ''));
         $imageKey = trim((string) ($d['image'] ?? ''));
 
         if ($receiverRef === '') fail('收件人不能为空');
@@ -174,6 +190,10 @@ class DmController
             }
             $content = '';
         } else {
+            // 新客户端发来 enc:v1: 密文：先解密成明文再做长度 / 敏感词校验，入库前统一重新加密
+            $content = DmCrypto::isEncrypted($rawContent) ? DmCrypto::decrypt($rawContent) : $rawContent;
+            if ($content === null) fail('消息解密失败，请刷新页面后重试', 400);
+            $content = trim($content);
             if ($content === '') fail('收件人和内容都不能为空');
             if (mb_strlen($content) > 500) fail('私信内容不能超过 500 字');
 
@@ -188,6 +208,19 @@ class DmController
             $content = str_replace(["\r\n", "\r"], "\n", $content);
             if (trim($content) === '') fail('内容不能为空');
             $imageKey = '';
+        }
+
+        // 数据库只存密文：文字消息在这里统一加密（图片消息正文为空串不加密）
+        $storedContent = '';
+        if ($msgType !== 'image') {
+            $enc = DmCrypto::encrypt($content);
+            if ($enc === null) {
+                // 极少数未启用 openssl 扩展的主机：降级为明文入库，保证私信仍可用；可用但加密失败则直接报错
+                if (DmCrypto::available()) fail('消息加密失败，请稍后重试', 500);
+                $storedContent = $content;
+            } else {
+                $storedContent = $enc;
+            }
         }
 
         $to = Accounts::requireAccount($receiverRef);
@@ -210,7 +243,7 @@ class DmController
             'receiver_type' => $to['type'],
             'receiver_id'   => (int) $to['id'],
             'actor_id'      => $uid,
-            'content'       => $content,
+            'content'       => $storedContent,
             'msg_type'      => $msgType,
             'image_key'     => $msgType === 'image' ? $imageKey : null,
             'status'        => 'visible',
@@ -226,7 +259,7 @@ class DmController
             'sender_id'     => (int) $from['id'],
             'receiver_type' => $to['type'],
             'receiver_id'   => (int) $to['id'],
-            'content'       => $content,
+            'content'       => $storedContent,
             'msg_type'      => $msgType,
             'image_key'     => $msgType === 'image' ? $imageKey : null,
             'status'        => 'visible',
@@ -711,7 +744,7 @@ class DmController
             'receiverId'   => (int) ($receiver['id'] ?? 0),
             'receiverRef'  => (string) ($receiver['ref'] ?? ''),
             'receiverKey'  => (string) ($receiver['key'] ?? ''),
-            'content'      => $hidden ? '' : (string) ($m['content'] ?? ''),
+            'content'      => $hidden ? '' : DmCrypto::decryptOrRaw((string) ($m['content'] ?? '')),
             'msgType'      => $msgType,
             'imageUrl'     => (!$hidden && $msgType === 'image' && $imageKey !== '') ? UploadController::imageUrl($imageKey) : '',
             'status'       => $status,

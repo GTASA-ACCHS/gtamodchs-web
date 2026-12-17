@@ -391,7 +391,8 @@ function sensitive_filter(string $text): string
     if ($raw === '') return $text;
 
     $words = [];
-    foreach (preg_split('/[\r\n,，、|]+/', $raw) as $w) {
+    // 必须带 /u：否则字符类里的全角标点按单字节匹配，会把含相同字节的中文词从中间切开（如「禁」末尾 0x81 命中「、」的字节）
+    foreach (preg_split('/[\r\n,，、|]+/u', $raw) ?: [] as $w) {
         $w = trim($w);
         // 跳过非 UTF-8 的坏词：字节级替换会切断多字节字符，产生乱码入库
         if ($w !== '' && mb_check_encoding($w, 'UTF-8')) $words[] = $w;
