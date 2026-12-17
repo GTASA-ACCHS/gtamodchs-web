@@ -42,7 +42,6 @@ class CreatorDashboardController
     {
         $u = self::requireMe();
         $uid = (int) $u['id'];
-        $driver = DB::driver();
 
         $followers = (int) DB::val('SELECT COUNT(*) FROM follows WHERE followee_id = ?', [$uid]);
 
@@ -75,19 +74,6 @@ class CreatorDashboardController
 
         $resFavs  = (int) DB::val('SELECT COUNT(*) FROM favorites f JOIN resources r ON r.id = f.resource_id WHERE r.user_id = ?', [$uid]);
 
-        $resLikes = (int) DB::val(
-            $driver === 'sqlite'
-                ? 'SELECT COUNT(*) FROM likes WHERE target_type = "resource" AND target_id IN (SELECT id FROM resources WHERE user_id = ?)'
-                : 'SELECT COUNT(*) FROM likes WHERE target_type = ? AND target_id IN (SELECT id FROM resources WHERE user_id = ?)',
-            $driver === 'sqlite' ? [$uid] : ['resource', $uid]
-        );
-        $topicLikes = (int) DB::val(
-            $driver === 'sqlite'
-                ? 'SELECT COUNT(*) FROM likes WHERE target_type = "topic" AND target_id IN (SELECT id FROM topics WHERE user_id = ?)'
-                : 'SELECT COUNT(*) FROM likes WHERE target_type = ? AND target_id IN (SELECT id FROM topics WHERE user_id = ?)',
-            $driver === 'sqlite' ? [$uid] : ['topic', $uid]
-        );
-
         $level = self::calcLevel((int) ($u['points'] ?? 0));
 
         json_out([
@@ -98,11 +84,12 @@ class CreatorDashboardController
                 'works'     => (int) ($worksAgg['views'] ?? 0),
                 'total'     => (int) ($resAgg['views'] ?? 0) + (int) ($topicAgg['views'] ?? 0) + (int) ($worksAgg['views'] ?? 0),
             ],
+            // 资源/帖子的 like_count 与点赞接口同步维护，直接聚合即可（不再叠加 likes 表避免重复计数）
             'likes' => [
-                'resources' => (int) ($resAgg['likes'] ?? 0) + $resLikes,
-                'topics'    => (int) ($topicAgg['likes'] ?? 0) + $topicLikes,
-                'works'     => (int) ($worksAgg['likes'] ?? 0),
-                'total'     => (int) ($resAgg['likes'] ?? 0) + (int) ($topicAgg['likes'] ?? 0) + (int) ($worksAgg['likes'] ?? 0) + $resLikes + $topicLikes,
+                'resources' => (int) ($resAgg['likes'] ?? 0),
+                'topics'    => (int) ($topicAgg['likes'] ?? 0),
+                'works'     => 0,
+                'total'     => (int) ($resAgg['likes'] ?? 0) + (int) ($topicAgg['likes'] ?? 0),
             ],
             'favorites'  => $resFavs,
             'downloads'  => (int) ($resAgg['downloads'] ?? 0),

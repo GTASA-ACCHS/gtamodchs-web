@@ -9,6 +9,7 @@ const me = await initLayout('resources');
 if (!me) {
   location.replace('login.html?next=' + encodeURIComponent('/publish.html'));
 }
+const editId = Number(qs('edit') || 0);
 
 /* 分类 */
 let cats = [];
@@ -262,6 +263,7 @@ function setFile(f) {
 }
 
 /* 封面图 / 横幅图上传（两种图都独立走 images/ 前缀直传） */
+const imgSetters = {};
 function bindImagePicker(kind) {
   const wrap = document.querySelector(`.img-picker[data-kind="${kind}"]`);
   if (!wrap) return;
@@ -287,6 +289,8 @@ function bindImagePicker(kind) {
       keyInput.value = '';
     }
   }
+
+  imgSetters[kind] = show;
 
   fileInput.addEventListener('change', async () => {
     const f = fileInput.files[0];
@@ -318,6 +322,54 @@ function bindImagePicker(kind) {
 bindImagePicker('cover');
 bindImagePicker('banner');
 
+/* ---------- 编辑模式（?edit=ID） ---------- */
+if (editId) {
+  try {
+    const d = await get('/api/resources/' + editId);
+    const r = d.resource || {};
+    document.querySelector('[name="title"]').value = r.title || '';
+    document.querySelector('[name="summary"]').value = r.summary || '';
+    input.value = r.content || '';
+    const catSel = $('#cat-select');
+    if (catSel && r.category?.id) catSel.value = String(r.category.id);
+    document.querySelector('[name="points"]').value = r.points ?? 0;
+    const tagsVal = Array.isArray(r.tags) ? r.tags.join(',') : (r.tags || '');
+    document.querySelector('[name="tags"]').value = tagsVal;
+    document.querySelector('[name="version"]').value = r.version || '';
+    document.querySelector('[name="license"]').value = r.license || '';
+    document.querySelector('[name="changelog"]').value = r.changelog || '';
+    const mirrorVal = Array.isArray(r.mirrorUrls) ? r.mirrorUrls.join('\n') : (r.mirrorUrls || '');
+    document.querySelector('[name="mirrorUrls"]').value = mirrorVal;
+    const extEl = document.querySelector('[name="externalUrl"]');
+    if (extEl) extEl.value = r.externalUrl || '';
+    if (imgSetters.cover) imgSetters.cover(r.coverImageKey || '', r.coverImage || '');
+    if (imgSetters.banner) imgSetters.banner(r.bannerImageKey || '', r.bannerImage || '');
+
+    // 编辑模式不支持替换文件：隐藏上传区并提示
+    const dz = $('#dropzone');
+    if (dz) {
+      const note = document.createElement('div');
+      note.className = 'hint';
+      note.style.marginBottom = '8px';
+      note.textContent = '编辑模式下保留原有资源文件（如需更换文件请删除后重新发布）。';
+      dz.parentNode.insertBefore(note, dz);
+      dz.classList.add('hidden');
+    }
+    $('#file-status')?.classList.add('hidden');
+    $('#org-select') && ($('#org-select').disabled = true);
+
+    const titleEl = document.querySelector('.page-title');
+    if (titleEl) titleEl.textContent = '编辑资源';
+    const descEl = document.querySelector('.page-desc');
+    if (descEl) descEl.textContent = '修改资源信息后保存。';
+    const btn = $('#submit-btn');
+    if (btn) btn.textContent = '保存修改';
+  } catch (e) {
+    toast('加载资源失败：' + (e.message || e), 'error');
+    setTimeout(() => (location.href = 'user.html#resources'), 1200);
+  }
+}
+
 /* 提交 */
 $('#publish-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -330,7 +382,7 @@ $('#publish-form').addEventListener('submit', async (e) => {
   if (title.length < 4) return toast('标题至少 4 个字', 'error');
   if (summary.length < 10) return toast('简介至少 10 个字', 'error');
   if (content.length < 20) return toast('详细说明至少 20 个字', 'error');
-  if (!selectedFile && !externalUrl) {
+  if (!editId && !selectedFile && !externalUrl) {
     const overLimit = dropzone.classList.contains('over-limit');
     dropzone.scrollIntoView({ behavior: 'smooth', block: 'center' });
     dropzone.classList.add('need-attention');
@@ -343,6 +395,37 @@ $('#publish-form').addEventListener('submit', async (e) => {
     return toast(overLimit
       ? '文件超出大小上限，没有被选中。请压缩后重新选择'
       : '还没有选中文件，请看上方虚线上传区', 'error', 5000);
+  }
+
+  const btnEdit = $('#submit-btn');
+  if (editId) {
+    btnEdit.disabled = true;
+    btnEdit.textContent = '保存中…';
+    try {
+      await api('/api/resources/' + editId, {
+        method: 'PATCH',
+        body: {
+          title, summary, content,
+          categoryId: Number(fd.get('categoryId') || 0),
+          points: Number(fd.get('points') || 0),
+          tags: fd.get('tags') || '',
+          version: fd.get('version') || '',
+          license: fd.get('license') || '',
+          changelog: fd.get('changelog') || '',
+          mirrorUrls: fd.get('mirrorUrls') || '',
+          externalUrl,
+          coverImage: fd.get('coverImage') || '',
+          bannerImage: fd.get('bannerImage') || '',
+        },
+      });
+      toast('已保存修改', 'success');
+      setTimeout(() => (location.href = 'resource.html?id=' + editId), 800);
+    } catch (err) {
+      toast(err.message, 'error', 4000);
+      btnEdit.disabled = false;
+      btnEdit.textContent = '保存修改';
+    }
+    return;
   }
 
   const payload = new FormData();

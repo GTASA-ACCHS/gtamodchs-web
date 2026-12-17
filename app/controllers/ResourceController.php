@@ -675,6 +675,11 @@ class ResourceController
         $bannerImage = inp('bannerImage') !== null
             ? self::normalizeImage((string) inp('bannerImage'), '横幅图')
             : (string) ($r['banner_image'] ?? '');
+        $version = inp('version') !== null ? s_inp('version', 50) : (string) ($r['version'] ?? '');
+        $license = inp('license') !== null ? s_inp('license', 80) : (string) ($r['license'] ?? '');
+        $externalUrl = inp('externalUrl') !== null
+            ? trim(s_inp('externalUrl', 500))
+            : (string) ($r['external_url'] ?? '');
 
         if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
 
@@ -687,6 +692,9 @@ class ResourceController
             'points'      => $points,
             'category_id' => $categoryId,
             'tags'        => $tags,
+            'version'     => $version !== '' ? $version : null,
+            'license'     => $license !== '' ? $license : null,
+            'external_url' => $externalUrl !== '' ? $externalUrl : null,
             'updated_at'  => now_str(),
         ];
         if (inp('changelog') !== null) {

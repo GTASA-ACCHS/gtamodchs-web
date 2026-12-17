@@ -37,6 +37,11 @@ $$('.cd-nav-item').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (currentPane === btn.dataset.key) return;
     currentPane = btn.dataset.key;
+    try {
+      const u = new URL(location.href);
+      u.searchParams.set('pane', currentPane);
+      history.replaceState(null, '', u);
+    } catch (_) {}
     showPane(currentPane);
   });
 });
@@ -60,6 +65,23 @@ function showPane(key) {
 }
 
 showPane(currentPane);
+refreshCommentsBadge();
+
+/* 侧栏「评论/回复」未读角标：展示最近收到的评论/回复数量 */
+async function refreshCommentsBadge() {
+  const badge = $('#cd-comments-badge');
+  if (!badge) return;
+  try {
+    const data = await api('/api/creator/dashboard/recent-comments?limit=50');
+    const n = (data.list || []).length;
+    if (n > 0) {
+      badge.textContent = n > 99 ? '99+' : String(n);
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+  } catch (_) { /* 角标失败不影响页面 */ }
+}
 
 /* ========== 概览 ========== */
 let overviewData = null;
@@ -321,7 +343,7 @@ function renderContentList(data) {
         viewUrl = `post.html?id=${it.id}`;
         break;
       default:
-        stats = `👁 ${fmtNum(it.view_count)}  ·  ❤ ${fmtNum(it.like_count)}`;
+        stats = `👁 ${fmtNum(it.view_count)}`;
         editUrl = `creator-edit.html?id=${it.id}`;
         viewUrl = `work.html?id=${it.id}`;
     }
@@ -401,7 +423,7 @@ function renderPlaza(data) {
       <div class="cw-card-title">${escapeHtml(w.title)}</div>
       <div class="cw-card-meta">
         <span class="cw-card-cat">${escapeHtml(w.category || '其他')}</span>
-        <span class="cw-card-stats">👁 ${fmtNum(w.view_count)}  ·  ❤ ${fmtNum(w.like_count)}</span>
+        <span class="cw-card-stats">👁 ${fmtNum(w.view_count)}</span>
         <span class="cw-card-time">${w.published_at ? timeAgo(w.published_at) : timeAgo(w.created_at)}</span>
       </div>
       ${w.summary ? `<div class="cw-card-summary">${escapeHtml(w.summary)}</div>` : ''}

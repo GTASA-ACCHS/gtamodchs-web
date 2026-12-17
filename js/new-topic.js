@@ -1,4 +1,4 @@
-import { get, post, toast, escapeHtml, qs, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=eaa94e04';
+import { get, post, patch, toast, escapeHtml, qs, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=eaa94e04';
 import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=eaa94e04';
 import { attachMention } from './mention.js?v=eaa94e04';
 import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=eaa94e04';
@@ -6,6 +6,7 @@ import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stick
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('forum');
 if (!me) location.replace('login.html?next=' + encodeURIComponent('/new-topic.html'));
+const editId = Number(qs('edit') || 0);
 
 const boards = await get('/api/forum/boards').then((d) => d.items).catch(() => []);
 const preset = qs('board') || '';
@@ -103,6 +104,34 @@ attachMention(contentInput);
 await loadStickers();
 attachStickerPicker({ input: contentInput, button: $('#topic-sticker-btn') });
 
+/* ---------- 编辑模式（?edit=ID） ---------- */
+if (editId) {
+  try {
+    const d = await get('/api/forum/topics/' + editId);
+    const t = d.topic || {};
+    titleInput.value = t.title || '';
+    contentInput.value = t.content || '';
+    const bid = String(t.board?.id || '');
+    if (bid) {
+      const radio = document.querySelector(`#board-picker input[value="${bid}"]`);
+      if (radio) { radio.checked = true; syncPicker(); }
+    }
+    // 编辑不支持更换板块 / 发布身份
+    document.querySelectorAll('#board-picker input').forEach((i) => { i.disabled = true; });
+    $('#identity-field')?.classList.add('hidden');
+    syncCounters();
+    const titleEl = document.querySelector('.page-title');
+    if (titleEl) titleEl.textContent = '编辑主题';
+    const descEl = document.querySelector('.page-desc');
+    if (descEl) descEl.textContent = '修改标题或正文后保存。';
+    const btn = $('#submit-btn');
+    if (btn) btn.textContent = '保存修改';
+  } catch (e) {
+    toast('加载帖子失败：' + (e.message || e), 'error');
+    setTimeout(() => (location.href = 'forum.html'), 1200);
+  }
+}
+
 /* ---------- 草稿自动保存（按账号分键，保留 7 天） ---------- */
 const DRAFT_KEY = `nebula.draft.topic.${me?.username || 'guest'}`;
 const DRAFT_TTL = 7 * 86400 * 1000;
@@ -124,7 +153,7 @@ function clearDraft() {
   try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
 }
 function saveDraft() {
-  if (published) return;
+  if (published || editId) return;
   const title = titleInput.value;
   const content = contentInput.value;
   if (!title.trim() && !content.trim()) { clearDraft(); return; }
@@ -143,7 +172,7 @@ function scheduleDraftSave() {
   draftTimer = setTimeout(saveDraft, 400);
 }
 
-const draft = readDraft();
+const draft = editId ? null : readDraft();
 if (draft) {
   if (draft.title) titleInput.value = String(draft.title);
   if (draft.content) contentInput.value = String(draft.content);
@@ -196,9 +225,27 @@ $('#topic-form').addEventListener('submit', async (e) => {
   const title = (fd.get('title') || '').toString().trim();
   const content = (fd.get('content') || '').toString().trim();
 
-  if (!boardId) return toast('请选择板块', 'error');
+  if (!boardId && !editId) return toast('请选择板块', 'error');
   if (title.length < 6) return toast('标题至少 6 个字', 'error');
   if (content.length < 10) return toast('正文至少 10 个字', 'error');
+
+  if (editId) {
+    const btnEdit = $('#submit-btn');
+    btnEdit.disabled = true;
+    btnEdit.textContent = '保存中…';
+    try {
+      await patch('/api/forum/topics/' + editId, { title, content });
+      published = true;
+      clearDraft();
+      toast('已保存修改', 'success');
+      setTimeout(() => (location.href = 'post.html?id=' + editId), 600);
+    } catch (err) {
+      toast(err.message, 'error');
+      btnEdit.disabled = false;
+      btnEdit.textContent = '保存修改';
+    }
+    return;
+  }
 
   const btn = $('#submit-btn');
   btn.disabled = true;
