@@ -37,6 +37,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `26e4f38` | 全站体验优化：搜索页增加搜索历史（localStorage）、热门搜索词、关键词高亮、结果类型分组 Tab；排行榜无数据空状态；发布资源 / 发帖字段级错误提示（输入框标红 + 红字提示 + 滚动定位 + 修改后自动清除，`api.js` 新增 `fieldError/clearFieldError`）；资源统一版本 `dd143fdc` | 已推送，**待线上部署** |
 | `f7757ca` | 创作中心工作台 P1：快捷发布去掉「作品」按钮；整体调大字号（侧栏/导航/标题/列表/评论/Top 排行等 +1px）；含 P1 前置提交 `8a066c9`（移动端抽屉+顶部 Tab、草稿/已发布状态胶囊、批量操作 `POST creator/batch`、趋势图 hover 气泡+月环比、概览 Top 5 排行、丰富空状态、评论跳转楼层/删除）；资源统一版本 `de3c6343` | 已推送，**待线上部署** |
 | `dc68f64` | **创作中心模块**：后端新增 `app/controllers/CreatorController.php`（`creator/meta`、`creator/works` 列表/详情/新增/编辑（PATCH）/删除、`creator/mine`；新表 `creator_works` 由 `CreatorController::ensureSchema()` 幂等建表并同步 sqlite/mysql schema；本人或管理员/版主可管理，草稿仅作者与管理员可见；标题/摘要/标签/正文校验 + 敏感词过滤；浏览量接入 `ViewStats`（新增 `work` 类型，按访客每日去重）；`Seo.php` sitemap 收录已发布作品；`AdminController` 删除用户时清理其作品）；前端新增 `creator.html`（我的创作：统计/状态筛选/搜索/发布/撤回/删除；作品广场：分类筛选/关键词搜索/最新最热排序/分页）、`creator-edit.html`（标题/分类/标签/摘要/Markdown 正文，工具栏、实时预览、表情包、@ 提及、本地草稿 7 天恢复）、`work.html`（作品展示页 + 作者卡片 + SEO meta）；`js/creator.js`、`js/creator-edit.js`、`js/work.js`、`css/creator.css`；`js/ui.js` 顶栏/用户菜单/移动端/页脚新增创作中心入口；`css/base.css` 窄屏导航收紧与收起搜索框；本地测试数据已清理；`f8d54cd` 刷新资源指纹至 `63ade74d`；**上线后首次请求自动建表，无需手动 SQL** | 已推送，**待线上部署** |
 | `7742b09` | 表情包分组改名：`Stickers::ensureTable()` 首次运行一次性将 `stickers.group_name` 为 `gta_trilogy_stickers` 的记录迁移为 `GTA三巨头`（写标记 `stickers.rename_gta_trilogy`）；`Stickers::normalizeGroup()` 同时映射该历史分组名，后续重新导入同一素材包也会归入 `GTA三巨头`；纯 PHP 改动，资源版本不变（`8bc0d690`） | 已推送，**待线上部署** |
