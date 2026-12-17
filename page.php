@@ -42,7 +42,7 @@ function page_vcs_enhance(string $content, string $slug): string
 <style id="vcs-minimal">
 /* VCS 极简下载页：网页背景黑色，横幅图保持比例放在上方，下载按钮位于下方 */
 html, body { background: #000 !important; }
-header.nav, footer.footer, #toTop, #confettiLayer,
+header.nav, footer.footer, #toTop, #confettiLayer, #miniPlayer, #bgm,
 main > *:not(.hero), .marquee,
 .hero::before, .hero > *:not(.hero-content),
 #vcs-res, .vcs-res { display: none !important; }
@@ -68,16 +68,17 @@ main > *:not(.hero), .marquee,
   min-height: 46px; padding: 0 34px; gap: 8px; font-size: 14px; letter-spacing: .14em;
   font-weight: 900; color: #fff; border: 0; border-radius: 0;
   background: #ff9ec4;
-  -webkit-clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 16px 100%);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 16px 100%);
+  /* 手工感四边形：默认取第 1 套，加载后由 vcs-minimal-js 随机换一套（6 套预制形状） */
+  -webkit-clip-path: var(--vcs-btn-clip, polygon(0 0, 100% 0, calc(100% - 16px) 100%, 16px 100%));
+  clip-path: var(--vcs-btn-clip, polygon(0 0, 100% 0, calc(100% - 16px) 100%, 16px 100%));
   box-shadow: none;
   transition: transform .25s, filter .25s;
 }
 .hero #celebrateBtn.vcs-download-btn::before {
   content: ""; position: absolute; z-index: -1; inset: 2px;
   background: #ff4f87;
-  -webkit-clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 15px 100%);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 15px 100%);
+  -webkit-clip-path: var(--vcs-btn-clip-in, polygon(0 0, 100% 0, calc(100% - 15px) 100%, 15px 100%));
+  clip-path: var(--vcs-btn-clip-in, polygon(0 0, 100% 0, calc(100% - 15px) 100%, 15px 100%));
   transition: background .25s;
 }
 .hero #celebrateBtn.vcs-download-btn:hover {
@@ -255,8 +256,24 @@ HTML;
     $script = <<<'HTML'
 <script id="vcs-minimal-js">
 (function () {
+  // 6 套预制手工四边形：加载时随机选一套，避免所有站点按钮形状一致（减少“AI 味”）。
+  // 每套四角轻微不对称、倾角各异；裁切控制在边缘 ~15px 内，不碰到“立即下载”文字。
+  var VCS_BTN_SHAPES = [
+    { o: 'polygon(2px 0, 100% 3px, calc(100% - 15px) 100%, 0 calc(100% - 2px))',
+      i: 'polygon(2px 0, 100% 3px, calc(100% - 14px) 100%, 0 calc(100% - 2px))' },
+    { o: 'polygon(0 4px, calc(100% - 3px) 0, 100% 100%, 13px calc(100% - 2px))',
+      i: 'polygon(0 4px, calc(100% - 3px) 0, 100% 100%, 12px calc(100% - 2px))' },
+    { o: 'polygon(6px 2px, 100% 0, calc(100% - 2px) calc(100% - 5px), 0 100%)',
+      i: 'polygon(6px 2px, 100% 0, calc(100% - 2px) calc(100% - 5px), 0 100%)' },
+    { o: 'polygon(0 0, 100% 6px, calc(100% - 11px) calc(100% - 3px), 3px 100%)',
+      i: 'polygon(0 0, 100% 6px, calc(100% - 10px) calc(100% - 3px), 3px 100%)' },
+    { o: 'polygon(10px 3px, calc(100% - 2px) 0, 100% calc(100% - 6px), 0 100%)',
+      i: 'polygon(10px 3px, calc(100% - 2px) 0, 100% calc(100% - 6px), 0 100%)' },
+    { o: 'polygon(0 5px, 100% 0, calc(100% - 13px) 100%, 4px calc(100% - 4px))',
+      i: 'polygon(0 5px, 100% 0, calc(100% - 12px) 100%, 4px calc(100% - 4px))' }
+  ];
   try {
-    document.querySelectorAll('header.nav, footer.footer, #toTop, #confettiLayer, main > *:not(.hero), #vcs-res, .vcs-res').forEach(function (el) { el.remove(); });
+    document.querySelectorAll('header.nav, footer.footer, #toTop, #confettiLayer, main > *:not(.hero), #vcs-res, .vcs-res, #miniPlayer, #bgm, audio').forEach(function (el) { el.remove(); });
     var hero = document.querySelector('.hero');
     if (hero) {
       hero.querySelectorAll('.seal, .hero-bottom, .hero-lead').forEach(function (el) { el.remove(); });
@@ -269,6 +286,11 @@ HTML;
     }
     var btn = document.getElementById('celebrateBtn');
     if (btn) {
+      // 随机选一套手工四边形，写入按钮 CSS 变量（::before 内层同步）
+      var pick = VCS_BTN_SHAPES[Math.floor(Math.random() * VCS_BTN_SHAPES.length)];
+      btn.style.setProperty('--vcs-btn-clip', pick.o);
+      btn.style.setProperty('--vcs-btn-clip-in', pick.i);
+      // clone 去掉原按钮绑定的旧事件
       var clean = btn.cloneNode(true);
       btn.parentNode.replaceChild(clean, btn);
     }
