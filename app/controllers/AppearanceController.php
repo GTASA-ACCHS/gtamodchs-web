@@ -6,6 +6,7 @@
  * admin/appearance     后台读写
  * admin/appearance/presets  预设列表
  * admin/appearance/cursor   上传自定义鼠标指针（file=成品 PNG，src=原始图）
+ * admin/appearance/cursor-zip 上传 ZIP 压缩包导入指针（按文件名自动识别箭头/手型）
  */
 class AppearanceController
 {
@@ -150,5 +151,123 @@ class AppearanceController
             'path' => 'uploads/appearance/cursor-' . $type . '.png?t=' . time(),
             'src'  => $srcRel,
         ]);
+    }
+
+    /** 从 ZIP 压缩包导入指针：按文件名识别箭头/手型，解压保存为源图（成品由前端按当前尺寸缩放后调 uploadCursor） */
+    public static function uploadZipCursor(array $p): void
+    {
+        require_admin();
+
+        if (!class_exists('ZipArchive')) fail('服务器未启用 ZipArchive 扩展，暂不支持压缩包导入，请改用单图上传');
+        if (empty($_FILES['file']) || !is_array($_FILES['file'])) fail('请选择要上传的 ZIP 压缩包');
+        $f = $_FILES['file'];
+        if (($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) fail('上传失败（错误码 ' . ($f['error'] ?? '?') . '）');
+        if ((int) ($f['size'] ?? 0) > 5 * 1024 * 1024) fail('压缩包不要超过 5MB');
+        $name = (string) ($f['name'] ?? '');
+        if (strtolower((string) pathinfo($name, PATHINFO_EXTENSION)) !== 'zip') fail('请上传 .zip 压缩包');
+        $tmp = (string) ($f['tmp_name'] ?? '');
+        if ($tmp === '' || !is_file($tmp)) fail('上传文件无效');
+
+        $zip = new ZipArchive();
+        if ($zip->open($tmp) !== true) fail('无法打开 ZIP，请确认压缩包没有损坏或加密');
+        if ($zip->numFiles > 200) {
+            $zip->close();
+            fail('压缩包内文件过多（最多 200 项）');
+        }
+
+        $found = ['default' => [], 'pointer' => []];
+        $totalBytes = 0;
+        $tooBig = false;
+        try {
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $stat = $zip->statIndex($i);
+                if (!$stat || empty($stat['name'])) continue;
+                $entry = str_replace('\\', '/', (string) $stat['name']);
+                if (str_ends_with($entry, '/')) continue;                       // 目录
+                $base = basename($entry);
+                if ($base === '' || $base[0] === '.' || str_starts_with($base, '._')) continue; // 隐藏文件 / macOS 资源叉
+                if (str_contains($entry, '__MACOSX/')) continue;
+                $ext = strtolower((string) pathinfo($base, PATHINFO_EXTENSION));
+                if (!in_array($ext, ['png', 'jpg', 'jpeg', 'webp'], true)) continue;            // 说明.txt 等忽略
+                $size = (int) ($stat['size'] ?? 0);
+                if ($size <= 0 || $size > 2 * 1024 * 1024) continue;            // 单张超过 2MB 忽略
+                $totalBytes += $size;
+                if ($totalBytes > 10 * 1024 * 1024) { $tooBig = true; break; }
+
+                $type = self::detectCursorType($base);
+                if ($type === '') continue;
+                $bytes = $zip->getFromIndex($i);
+                if ($bytes === false) continue;
+                $info = @getimagesizefromstring($bytes);
+                $map = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
+                if (!$info || !isset($map[$info[2] ?? 0])) continue;
+                $w = (int) $info[0];
+                $h = (int) $info[1];
+                if ($w < 16 || $h < 16 || $w > 1024 || $h > 1024) continue;
+                $found[$type][] = [
+                    'name'  => $entry,
+                    'base'  => $base,
+                    'bytes' => $bytes,
+                    'ext'   => $map[$info[2]],
+                    'w'     => $w,
+                    'h'     => $h,
+                ];
+            }
+        } finally {
+            $zip->close();
+        }
+        if ($tooBig) fail('压缩包内图片总大小超过 10MB，请压缩后再上传');
+
+        $labels = ['default' => '箭头', 'pointer' => '手型'];
+        $hints  = [
+            'default' => 'default / arrow / normal / cursor / 箭头 / 默认',
+            'pointer' => 'pointer / hand / link / click / 手型 / 点击',
+        ];
+        foreach ($labels as $t => $label) {
+            $n = count($found[$t]);
+            if ($n === 0) {
+                fail('压缩包里没有识别到「' . $label . '」图片：文件名需包含 ' . $hints[$t] . ' 关键词（示例：my-' . $t . '.png）');
+            }
+            if ($n > 1) {
+                $names = array_map(static fn(array $x): string => $x['base'], array_slice($found[$t], 0, 4));
+                fail('压缩包里有 ' . $n . ' 张图片被识别为「' . $label . '」：' . implode('、', $names) . '，请只保留一张');
+            }
+        }
+
+        $dir = ROOT . '/uploads/appearance';
+        if (!is_dir($dir)) @mkdir($dir, 0755, true);
+        $out = [];
+        foreach (['default', 'pointer'] as $t) {
+            $item = $found[$t][0];
+            foreach (['png', 'jpg', 'jpeg', 'webp'] as $oldExt) {
+                $old = $dir . '/cursor-' . $t . '-src.' . $oldExt;
+                if (is_file($old) && $old !== $dir . '/cursor-' . $t . '-src.' . $item['ext']) @unlink($old);
+            }
+            $srcName = 'cursor-' . $t . '-src.' . $item['ext'];
+            if (@file_put_contents($dir . '/' . $srcName, $item['bytes']) === false) fail('保存失败，请检查 uploads 目录权限');
+            @chmod($dir . '/' . $srcName, 0644);
+            $out[$t] = [
+                'src'  => 'uploads/appearance/' . $srcName,
+                'name' => $item['base'],
+                'w'    => $item['w'],
+                'h'    => $item['h'],
+            ];
+        }
+
+        audit_log('appearance.cursor', '', '压缩包导入指针：' . $out['default']['name'] . ' / ' . $out['pointer']['name']);
+        json_out(['ok' => true, 'sources' => $out]);
+    }
+
+    /** 按文件名关键词判断指针类型：pointer 类优先，其次 default 类；无法判断返回空串 */
+    private static function detectCursorType(string $filename): string
+    {
+        $stem = strtolower((string) pathinfo($filename, PATHINFO_FILENAME));
+        if (preg_match('/(?<![a-z])(pointer|hand|link|click)(?![a-z])/', $stem) || str_contains($stem, '手型') || str_contains($stem, '点击')) {
+            return 'pointer';
+        }
+        if (preg_match('/(?<![a-z])(default|arrow|normal|cursor)(?![a-z])/', $stem) || str_contains($stem, '箭头') || str_contains($stem, '默认')) {
+            return 'default';
+        }
+        return '';
     }
 }

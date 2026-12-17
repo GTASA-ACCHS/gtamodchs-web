@@ -1938,6 +1938,10 @@ textarea.is-dragover {
 .ap-cursor-uinfo span { font-size: 11px; color: var(--text-3); }
 .ap-cursor-tip { margin-top: 8px; font-size: 11.5px; line-height: 1.7; color: var(--text-3); }
 
+.ap-cursor-zip { border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 2px; align-items: flex-start; }
+.ap-cursor-zip .ap-cursor-uinfo b { font-size: 12.5px; }
+.ap-cursor-zip .ap-cursor-uinfo span { line-height: 1.55; }
+
 /* 预览区 */
 .ap-preview {
   display: flex; flex-direction: column; min-height: 0;

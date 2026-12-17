@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=a9167c03';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=a9167c03';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=a9167c03';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=356d1bbd';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=356d1bbd';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=356d1bbd';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=a9167c03')
+import('./mode-toggle.js?v=356d1bbd')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -6738,7 +6738,12 @@ async function renderAppearance() {
               <button class="btn btn-soft btn-sm" type="button" id="ap-cur-ptr-btn">上传</button>
               <input type="file" id="ap-cur-ptr-file" accept="image/png,image/webp,image/jpeg" class="hidden">
             </div>
-            <div class="field-hint">上传后按所选尺寸自动缩放；热点按 32 网格比例计算（箭头左上、手型指尖）。</div>
+            <div class="ap-cursor-up ap-cursor-zip">
+              <div class="ap-cursor-uinfo"><b>上传压缩包（zip）</b><span>内含箭头与手型两张图，文件名含 default/arrow 与 pointer/hand 自动识别，≤ 5MB</span></div>
+              <button class="btn btn-soft btn-sm" type="button" id="ap-cur-zip-btn">选择 zip</button>
+              <input type="file" id="ap-cur-zip-file" accept=".zip,application/zip" class="hidden">
+            </div>
+            <div class="field-hint">单张上传会按所选尺寸自动缩放；压缩包导入后同样按当前尺寸生成成品；热点按 32 网格比例计算（箭头左上、手型指尖）。</div>
           </div>
           <div class="ap-cursor-tip">修改会立即在本页与右侧实时预览生效；点「保存并发布」后全站生效（清 CDN 后）。</div>
         </div>
@@ -7013,6 +7018,7 @@ async function renderAppearance() {
     if (pSrc) { pImg.src = pSrc; pImg.style.visibility = 'visible'; } else { pImg.removeAttribute('src'); pImg.style.visibility = 'hidden'; }
     $('#ap-cur-def-btn').disabled = !cu.enabled;
     $('#ap-cur-ptr-btn').disabled = !cu.enabled;
+    $('#ap-cur-zip-btn').disabled = !cu.enabled;
     applyCursorLive();
     update();
   }
@@ -7054,7 +7060,7 @@ async function renderAppearance() {
     fd.append('type', type);
     fd.append('file', png, 'cursor.png');
     fd.append('src', file, file.name || 'source');
-    const r = await post('/api/admin/appearance/cursor', fd);
+    const r = await postForm('/api/admin/appearance/cursor', fd);
     if (!r.src) throw new Error('原始图片未能保存（请换一张 JPG / PNG / WebP）');
     if (type === 'default') cfg.cursor.customDefault = r.src; else cfg.cursor.customPointer = r.src;
     curStamp = Date.now();
@@ -7071,9 +7077,35 @@ async function renderAppearance() {
       const fd = new FormData();
       fd.append('type', type);
       fd.append('file', png, 'cursor.png');
-      await post('/api/admin/appearance/cursor', fd);
+      await postForm('/api/admin/appearance/cursor', fd);
     }
     curStamp = Date.now();
+  }
+
+  async function importCursorZip(file) {
+    if (!file) return null;
+    if (file.size > 5 * 1024 * 1024) throw new Error('压缩包不要超过 5MB');
+    const fd = new FormData();
+    fd.append('file', file, file.name || 'cursors.zip');
+    const r = await postForm('/api/admin/appearance/cursor-zip', fd);
+    const sources = r && r.sources;
+    if (!sources || !sources.default || !sources.pointer) throw new Error('压缩包里没有识别到指针图片');
+    const size = Number(cfg.cursor.size) || 24;
+    for (const type of ['default', 'pointer']) {
+      const info = sources[type];
+      const img = await loadImage('/' + String(info.src || '').replace(/^\/+/, '') + '?t=' + Date.now());
+      const png = await resizeToSquarePng(img, size);
+      const fd2 = new FormData();
+      fd2.append('type', type);
+      fd2.append('file', png, 'cursor.png');
+      await postForm('/api/admin/appearance/cursor', fd2);
+    }
+    cfg.cursor.customDefault = sources.default.src;
+    cfg.cursor.customPointer = sources.pointer.src;
+    cfg.cursor.style = 'custom';
+    curStamp = Date.now();
+    renderCursorUI();
+    return sources;
   }
 
   $('#ap-cur-enabled').addEventListener('change', (e) => {
@@ -7112,6 +7144,16 @@ async function renderAppearance() {
     if (!f) return;
     try { await uploadCustomCursor('pointer', f); renderCursorUI(); toast('手型指针已上传，保存后生效', 'success'); }
     catch (err) { toast(err.message, 'error'); }
+  });
+  $('#ap-cur-zip-btn').addEventListener('click', () => $('#ap-cur-zip-file').click());
+  $('#ap-cur-zip-file').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const src = await importCursorZip(f);
+      toast(`已导入压缩包：箭头「${src.default.name}」/ 手型「${src.pointer.name}」，保存后生效`, 'success');
+    } catch (err) { toast('导入压缩包失败：' + err.message, 'error'); }
   });
 
   renderCursorUI();
