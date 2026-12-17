@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-17 13:30（北京时间）；原待办已由站长确认完成，待办清单已清理
+> 最后更新：2026-12-17（新增后台「运营看板」`06881c3`，待线上部署）
 
 ## 1. 项目速览
 
@@ -21,7 +21,7 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）；**之后新增 `7b97e7d` 表情包功能、`6fe680a` 引用/举报修复、`00f855e` 通知/私信红点分离、`7742b09` 表情包分组改名、`dc68f64` 创作中心模块、`8a066c9`/`f7757ca` 创作中心 P1 体验优化、`26e4f38` 全站体验优化、`9941bfb` 图片上传前端压缩、`542eee7` 移除「作品」内容类型（全站仅保留资源与帖子；创作中心保留资源/帖子工作台与 P1 能力，`creator_works` 表与作品页面/接口/样式已删除）、`a6e6a8e` 创作中心确认弹窗/批量分页/转回草稿修复、`7b384d6` 帖子收藏与浏览历史、`27922ae` 消息通知修复，待线上部署（本地资源版本 `762fe8d6`）**
+- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）；**之后新增 `7b97e7d` 表情包功能、`6fe680a` 引用/举报修复、`00f855e` 通知/私信红点分离、`7742b09` 表情包分组改名、`dc68f64` 创作中心模块、`8a066c9`/`f7757ca` 创作中心 P1 体验优化、`26e4f38` 全站体验优化、`9941bfb` 图片上传前端压缩、`542eee7` 移除「作品」内容类型（全站仅保留资源与帖子；创作中心保留资源/帖子工作台与 P1 能力，`creator_works` 表与作品页面/接口/样式已删除）、`a6e6a8e` 创作中心确认弹窗/批量分页/转回草稿修复、`7b384d6` 帖子收藏与浏览历史、`27922ae` 消息通知修复、`06881c3` 后台运营看板，待线上部署（本地资源版本 `3ff0ba4d`）**
   - `7b97e7d` 带数据库迁移：`stickers` 新表（`Stickers::ensureTable()` 幂等建表 + schema 文件已同步）；表情图片存本地 `uploads/stickers/`（需目录可写、静态可访问，`.htaccess` 只拦 `uploads/files` 不拦此处）；上线后到后台「素材库 → 表情包」批量导入图片或 ZIP；SVG 上传会经过白名单清洗（允许基础图形/渐变/裁剪，去掉脚本与外链）
   - 线上首页资源版本（12-16 22:56 核验）：**`fbc43f08`**（这是服务器部署时 `app/AssetStamp.php` 重新计算的结果，与本地 Python stamp 的 `16f3ecfc` 不同，属正常；判断是否已部署以线上脚本内容为准）
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为）
@@ -37,6 +37,7 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `06881c3` | 后台新增「运营看板」（侧栏总览组 `#analytics`）：①新接口 `GET admin/analytics?days=7\|30\|90`（`AdminController::analytics`），返回逐天序列（views / visitors / downloads / users / topics / replies / resources）、区间合计、上一周期合计（环比）、热门资源 TOP10、热门帖子 TOP10、板块活跃排行（新帖+新回复）；浏览统计取自 `view_stats`（`ViewStats::ensureTable()` 幂等建表）；②`admin.html` 新增导航项，`js/admin.js` 新增 `renderAnalytics()`：6+1 张 KPI 卡（含环比 ↑↓ 百分比）、SVG 折线/面积趋势图（7 个指标切换、hover 参考线 + 圆点 + 提示气泡、合计/日均/较上期）、三列 TOP 排行（点击跳详情）；③`css/pages.css` 新增 `.an-*` 样式与 `.mini-btn.active`；资源版本 `3ff0ba4d` | 已推送，**待线上部署** |
 | `27922ae` | 修复消息通知与消息中心：①回复/引用回复/点赞回复/资源评论通知链接带 `#floor-N` / `#comment-ID` 锚点，`resource.js` 新增 hash 滚动定位+高亮评论（帖子页沿用 `handleHashJump`）；②`notify_mentions` 增加场景参数（帖子/回复/资源/资源评论），标题改为「在{场景}中 @ 了你」（不再重复用户名）；回复/点赞/关注通知标题与正文去重（如「帖子《标题》有新回复」「帖子《标题》中有人回复了你」「你的回复收到点赞」只留回复摘要、关注通知去掉副文案、点赞主题/资源正文只留《标题》）；③`notify()` 不再把 `[sticker:xxx]` 转成 `[表情]`，`messages.js` 引入 `renderStickerText` 渲染表情图，并兼容旧通知去重用户名前缀；④修复 `css/messages.css` `.msg-quote` 缺 `display:block` 导致引用块与副标题文字重叠遮挡；资源版本 `762fe8d6` | 已推送，**待线上部署** |
 | `7b384d6` | 帖子收藏 + 本地浏览历史：新增 `topic_favorites` 表（`ForumController::ensureTopicFavorites()` 幂等建表 + mysql/sqlite schema 同步）；新增 `POST forum/topics/{id}/favorite`（`ForumController::favorite`）；`ForumController::show` 与 `mapTopic` 输出 `favorited`；`GET users/me/favorites?type=topic` 返回收藏帖子列表；`post.js` 帖子操作栏新增「收藏」按钮；`user.js` 个人中心「收藏」拆为「收藏的资源 / 收藏的帖子」子标签，新增「浏览历史」标签（`js/history.js`，localStorage 记录看过的资源/帖子，最多 30 条，含清空/单条移除）；`resource.js`/`post.js` 详情加载时记录浏览；资源版本 `eb580a7a` | 已推送，**待线上部署** |
 | `a6e6a8e` | 修复创作中心三个问题：①`js/creator.js` 两处 `confirmDialog` 改传 `{ title, message, confirmText, danger }` 对象，评论删除与批量操作弹窗恢复标题/正文；②内容管理缓存接口真实 `total`（`lastTotal`），批量模式重绘列表时分页不再用估算值导致页数偏少；③批量操作栏新增「转回草稿」按钮（`#cd-batch-draft`）并绑定 `runBatch('draft')`；资源版本 `ea12369b` | 已推送，**待线上部署** |
