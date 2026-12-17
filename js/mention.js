@@ -1,6 +1,6 @@
 /* @ 提及自动补全：在 textarea 中输入 @前缀 时搜索站内用户，支持鼠标与键盘选择 */
-import { get, escapeHtml } from './api.js?v=3dd4af29';
-import { avatarHtml } from './ui.js?v=3dd4af29';
+import { get, escapeHtml } from './api.js?v=e7c9f68c';
+import { avatarHtml } from './ui.js?v=e7c9f68c';
 
 const CACHE_MAX = 40;
 const DEBOUNCE_MS = 160;

@@ -3,8 +3,8 @@
  * 限制：单条最多 9 张、单张 ≤10MB，格式 PNG / JPG / WebP / GIF / AVIF。
  * 对象存储模式走 /api/upload/sign 预签名直传；本地存储走 /api/upload/image。
  */
-import { post, api, escapeHtml, toast } from './api.js?v=3dd4af29';
-import { compressImage } from './image-compress.js?v=3dd4af29';
+import { post, api, escapeHtml, toast } from './api.js?v=e7c9f68c';
+import { compressImage } from './image-compress.js?v=e7c9f68c';
 
 const MAX_COUNT = 9;
 const MAX_BYTES = 60 * 1024 * 1024;

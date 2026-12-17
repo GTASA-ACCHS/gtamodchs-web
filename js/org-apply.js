@@ -2,8 +2,8 @@
  * 申请创建组织
  * 已提交过申请的用户直接看到进度卡片，避免重复提交
  */
-import { get, post, patch, api, escapeHtml, fmtDate, toast } from './api.js?v=3dd4af29';
-import { initLayout, icon } from './ui.js?v=3dd4af29';
+import { get, post, patch, api, escapeHtml, fmtDate, toast } from './api.js?v=e7c9f68c';
+import { initLayout, icon } from './ui.js?v=e7c9f68c';
 
 const me = await initLayout('orgs');
 if (!me) location.replace('login.html?next=' + encodeURIComponent('/org-apply.html'));
