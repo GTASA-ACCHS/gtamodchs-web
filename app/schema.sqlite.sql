@@ -155,6 +155,13 @@ CREATE TABLE IF NOT EXISTS favorites (
   PRIMARY KEY (user_id, resource_id)
 );
 
+CREATE TABLE IF NOT EXISTS topic_favorites (
+  user_id    INTEGER NOT NULL,
+  topic_id   INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  PRIMARY KEY (user_id, topic_id)
+);
+
 CREATE TABLE IF NOT EXISTS topics (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   board_id      INTEGER NOT NULL,

@@ -128,6 +128,7 @@ Router::patch('forum/topics/{id}', 'ForumController::update');
 Router::delete('forum/topics/{id}', 'ForumController::destroy');
 Router::post('forum/topics/{id}/replies', 'ForumController::reply');
 Router::post('forum/topics/{id}/like', 'ForumController::likeTopic');
+Router::post('forum/topics/{id}/favorite', 'ForumController::favorite');
 Router::post('forum/replies/{id}/like', 'ForumController::likeReply');
 Router::delete('forum/replies/{id}', 'ForumController::destroyReply');
 

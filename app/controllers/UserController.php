@@ -372,6 +372,49 @@ class UserController
         $u = require_login();
         [$page, $size, $offset] = page_params(12, 60);
         $uid = (int) $u['id'];
+
+        // type=topic：收藏的帖子；默认：收藏的资源
+        if (s_inp('type', 10) === 'topic') {
+            ForumController::ensureTopicFavorites();
+            $total = (int) DB::val(
+                "SELECT COUNT(*) FROM topic_favorites f JOIN topics t ON t.id = f.topic_id WHERE f.user_id = ? AND t.status = 'published'",
+                [$uid]
+            );
+            $rows = DB::all(
+                "SELECT t.*, b.name AS board_name, b.slug AS board_slug, b.icon AS board_icon, b.color AS board_color,
+                        u.username AS author_username, u.avatar AS author_avatar, f.created_at AS fav_at
+                 FROM topic_favorites f
+                 JOIN topics t ON t.id = f.topic_id
+                 LEFT JOIN boards b ON b.id = t.board_id
+                 LEFT JOIN users u ON u.id = t.user_id
+                 WHERE f.user_id = ? AND t.status = 'published'
+                 ORDER BY f.created_at DESC LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
+                [$uid]
+            );
+            $items = [];
+            foreach ($rows as $t) {
+                $items[] = [
+                    'id'          => (int) $t['id'],
+                    'title'       => $t['title'],
+                    'excerpt'     => plain_text($t['content'], 120),
+                    'views'       => (int) $t['views'],
+                    'likes'       => (int) $t['like_count'],
+                    'replies'     => (int) $t['reply_count'],
+                    'createdAt'   => $t['created_at'],
+                    'favoritedAt' => $t['fav_at'],
+                    'board'       => [
+                        'id'    => (int) $t['board_id'],
+                        'name'  => $t['board_name'] ?? '',
+                        'slug'  => $t['board_slug'] ?? '',
+                        'icon'  => $t['board_icon'] ?? 'chat',
+                        'color' => $t['board_color'] ?? '#22d3ee',
+                    ],
+                    'author'      => ['username' => $t['author_username'] ?? '已注销', 'avatar' => $t['author_avatar'] ?? null],
+                ];
+            }
+            json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+        }
+
         $total = (int) DB::val(
             "SELECT COUNT(*) FROM favorites f JOIN resources r ON r.id = f.resource_id WHERE f.user_id = ? AND r.status = 'approved'",
             [$uid]

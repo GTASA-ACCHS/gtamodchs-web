@@ -182,6 +182,14 @@ CREATE TABLE IF NOT EXISTS favorites (
   PRIMARY KEY (user_id, resource_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS topic_favorites (
+  user_id    INT UNSIGNED NOT NULL,
+  topic_id   INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, topic_id),
+  KEY idx_topic_fav_topic (topic_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS topics (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
   board_id      INT UNSIGNED NOT NULL,

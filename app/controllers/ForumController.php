@@ -64,6 +64,7 @@ class ForumController
         ];
         if ($withContent) $out['content'] = $t['content'];
         if ($viewer && isset($t['liked'])) $out['liked'] = (bool) $t['liked'];
+        if ($viewer && isset($t['favorited'])) $out['favorited'] = (bool) $t['favorited'];
         return $out;
     }
 
@@ -204,6 +205,8 @@ class ForumController
         }
         if ($uid) {
             $t['liked'] = (bool) DB::val("SELECT 1 FROM likes WHERE user_id = ? AND target_type = 'topic' AND target_id = ?", [$uid, $id]);
+            self::ensureTopicFavorites();
+            $t['favorited'] = (bool) DB::val('SELECT 1 FROM topic_favorites WHERE user_id = ? AND topic_id = ?', [$uid, $id]);
         }
         $t['tags'] = topic_tags_read($id);
 
@@ -503,5 +506,58 @@ class ForumController
         }
         DB::exec('UPDATE users SET reply_count = CASE WHEN reply_count > 0 THEN reply_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['user_id']]);
         json_out(['ok' => true]);
+    }
+
+    /** 收藏主题 */
+    public static function favorite(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $uid = (int) $u['id'];
+        $id = (int) ($p['id'] ?? 0);
+        self::ensureTopicFavorites();
+        $t = DB::one('SELECT id, status FROM topics WHERE id = ?', [$id]);
+        if (!$t) fail('帖子不存在', 404);
+        if ($t['status'] !== 'published') fail('帖子不可用', 404);
+
+        $exists = DB::val('SELECT 1 FROM topic_favorites WHERE user_id = ? AND topic_id = ?', [$uid, $id]);
+        if ($exists) {
+            DB::exec('DELETE FROM topic_favorites WHERE user_id = ? AND topic_id = ?', [$uid, $id]);
+            json_out(['favorited' => false]);
+        }
+        DB::insert('topic_favorites', ['user_id' => $uid, 'topic_id' => $id, 'created_at' => now_str()]);
+        json_out(['favorited' => true]);
+    }
+
+    /** 老库补表：topic_favorites（帖子收藏） */
+    public static function ensureTopicFavorites(): void
+    {
+        static $done = false;
+        if ($done) return;
+        $done = true;
+        try {
+            if (DB::driver() === 'sqlite') {
+                DB::conn()->exec(
+                    "CREATE TABLE IF NOT EXISTS topic_favorites (
+                        user_id    INTEGER NOT NULL,
+                        topic_id   INTEGER NOT NULL,
+                        created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+                        PRIMARY KEY (user_id, topic_id)
+                    )"
+                );
+            } else {
+                DB::conn()->exec(
+                    "CREATE TABLE IF NOT EXISTS topic_favorites (
+                        user_id    INT UNSIGNED NOT NULL,
+                        topic_id   INT UNSIGNED NOT NULL,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (user_id, topic_id),
+                        KEY idx_topic_fav_topic (topic_id)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+                );
+            }
+        } catch (Throwable $e) {
+            app_log('ensure_topic_favorites failed: ' . $e->getMessage());
+        }
     }
 }

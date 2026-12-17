@@ -1,9 +1,10 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=ea12369b';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=ea12369b';
-import { attachMention } from './mention.js?v=ea12369b';
-import { openReportDialog } from './report.js?v=ea12369b';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=ea12369b';
-import { attachCommentImages } from './comment-images.js?v=ea12369b';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=eb580a7a';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=eb580a7a';
+import { attachMention } from './mention.js?v=eb580a7a';
+import { openReportDialog } from './report.js?v=eb580a7a';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=eb580a7a';
+import { attachCommentImages } from './comment-images.js?v=eb580a7a';
+import { recordView } from './history.js?v=eb580a7a';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -26,6 +27,7 @@ try {
   await loadStickers();
   data = await get('/api/forum/topics/' + id);
   render(data);
+  recordView('topic', { id: data.topic.id, title: data.topic.title, sub: data.topic.board?.name || '' });
   handleHashJump();
 } catch (e) {
   $('#post-root').innerHTML = `<div class="empty"><div class="empty-ico">${icon('ban', 22)}</div><div class="empty-title">${escapeHtml(e.message)}</div><div><a href="forum.html">返回论坛</a></div></div>`;
@@ -83,6 +85,9 @@ function render(d) {
           <div class="rf-actions">
             <button class="rf-act ${t.liked ? 'is-on' : ''}" id="like-topic">
               ${icon('heart', 15)} <span id="like-count">${fmtNum(t.likes)}</span> 赞
+            </button>
+            <button class="rf-act ${t.favorited ? 'is-on' : ''}" id="fav-topic">
+              ${icon('star', 15)} <span id="fav-label">${t.favorited ? '已收藏' : '收藏'}</span>
             </button>
             <a class="rf-act" href="#replies">${icon('reply', 14)} 跳到回复</a>
             <button class="rf-act" id="copy-link" title="复制主题链接">${icon('link', 14)} 复制链接</button>
@@ -422,6 +427,20 @@ function bindTopicActions(t) {
       btn.classList.toggle('is-on', r.liked);
       $('#like-count').textContent = fmtNum(r.count);
     } catch (e) { toast(e.message, 'error'); }
+  });
+
+  $('#fav-topic')?.addEventListener('click', async () => {
+    if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
+    const btn = $('#fav-topic');
+    btn.disabled = true;
+    try {
+      const r = await post(`/api/forum/topics/${t.id}/favorite`, {});
+      btn.classList.toggle('is-on', r.favorited);
+      const label = $('#fav-label');
+      if (label) label.textContent = r.favorited ? '已收藏' : '收藏';
+      toast(r.favorited ? '已收藏帖子' : '已取消收藏', 'info', 1500);
+    } catch (e) { toast(e.message, 'error'); }
+    finally { btn.disabled = false; }
   });
 
   $('#copy-link')?.addEventListener('click', async () => {

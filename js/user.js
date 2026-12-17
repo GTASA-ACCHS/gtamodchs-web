@@ -1,6 +1,7 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=ea12369b';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=ea12369b';
-import { compressImage } from './image-compress.js?v=ea12369b';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=eb580a7a';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=eb580a7a';
+import { compressImage } from './image-compress.js?v=eb580a7a';
+import { getHistory, removeHistory, clearHistory } from './history.js?v=eb580a7a';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -102,6 +103,7 @@ function renderShell() {
       ${isSelf ? `
         <button class="tab" data-tab="followers">粉丝 / 关注</button>
         <button class="tab" data-tab="favorites">收藏</button>
+        <button class="tab" data-tab="history">浏览历史</button>
         <button class="tab" data-tab="downloads">下载记录</button>
         <button class="tab" data-tab="points">积分明细</button>
         <button class="tab" data-tab="orgs">我的组织</button>
@@ -165,7 +167,7 @@ async function loadTab(tab) {
   const host = $('#tab-content');
   host.innerHTML = `<div class="card card-pad"><div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div><div class="skeleton" style="height:12px;width:80%"></div></div>`;
 
-  if (!['resources', 'topics', 'followers', 'favorites', 'downloads', 'points', 'orgs', 'settings'].includes(tab)) tab = 'resources';
+  if (!['resources', 'topics', 'followers', 'favorites', 'history', 'downloads', 'points', 'orgs', 'settings'].includes(tab)) tab = 'resources';
   if (!isSelf && !['resources', 'topics'].includes(tab)) tab = 'resources';
 
   try {
@@ -223,12 +225,82 @@ async function loadTab(tab) {
     }
 
     if (tab === 'favorites') {
-      const d = await get('/api/users/me/favorites?pageSize=12');
-      if (!d.items.length) return empty(host, '还没有收藏', '看到喜欢的资源点个收藏', '/resources.html');
-      host.innerHTML = `<div class="res-grid">${d.items.map((r) => resCard({
-        id: r.id, title: r.title, summary: r.summary, points: r.points, downloadCount: r.downloads,
-        rating: r.rating, tags: [], category: r.category, author: r.author,
-      })).join('')}</div>`;
+      host.innerHTML = `
+        <div class="row gap-6 mb-16" id="fav-switch">
+          <button type="button" class="search-tab active" data-ft="resource">收藏的资源</button>
+          <button type="button" class="search-tab" data-ft="topic">收藏的帖子</button>
+        </div>
+        <div id="fav-body"></div>`;
+      const body = $('#fav-body');
+      const loadFav = async (ft) => {
+        body.innerHTML = `<div class="card card-pad"><div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div><div class="skeleton" style="height:12px;width:80%"></div></div>`;
+        try {
+          if (ft === 'topic') {
+            const d = await get('/api/users/me/favorites?type=topic&pageSize=30');
+            if (!d.items.length) return empty(body, '还没有收藏帖子', '在帖子页点「收藏」就能在这里找到', '/forum.html');
+            body.innerHTML = `<div class="card" style="padding:4px 18px"><div class="topic-list">${d.items.map((t) => `
+              <a class="topic-row" href="post.html?id=${t.id}">
+                <div class="grow" style="min-width:0">
+                  <div class="topic-title">${boardIcon(t.board || {}, 14)} ${escapeHtml(t.title)}</div>
+                  <div class="topic-meta">
+                    <span>${escapeHtml(t.board?.name || '')}</span><span>·</span>
+                    <span>${escapeHtml(t.author?.username || '')}</span><span>·</span>
+                    <span>${fmtNum(t.replies)} 回复</span><span>·</span>
+                    <span>收藏于 ${fmtDate(t.favoritedAt, true)}</span>
+                  </div>
+                </div>
+                <div class="topic-stats"><b>${fmtNum(t.views)}</b><span>浏览</span></div>
+              </a>`).join('')}</div></div>`;
+            return;
+          }
+          const d = await get('/api/users/me/favorites?pageSize=12');
+          if (!d.items.length) return empty(body, '还没有收藏资源', '看到喜欢的资源点个收藏', '/resources.html');
+          body.innerHTML = `<div class="res-grid">${d.items.map((r) => resCard({
+            id: r.id, title: r.title, summary: r.summary, points: r.points, downloadCount: r.downloads,
+            rating: r.rating, tags: [], category: r.category, author: r.author,
+          })).join('')}</div>`;
+        } catch (e) {
+          body.innerHTML = `<div class="text-3" style="padding:20px 0">${escapeHtml(e.message || '加载失败')}</div>`;
+        }
+      };
+      $('#fav-switch').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ft]');
+        if (!b) return;
+        $('#fav-switch').querySelectorAll('.search-tab').forEach((x) => x.classList.toggle('active', x === b));
+        loadFav(b.dataset.ft);
+      });
+      return loadFav('resource');
+    }
+
+    if (tab === 'history') {
+      const list = getHistory();
+      if (!list.length) return empty(host, '还没有浏览记录', '看过的资源与帖子会记录在这里（仅保存在本机浏览器）', '/resources.html');
+      host.innerHTML = `
+        <div class="row gap-8 mb-16" style="align-items:center">
+          <span class="text-3" style="font-size:12.5px">最近浏览 ${list.length} 条 · 仅保存在本机浏览器</span>
+          <span class="grow"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="hist-clear">清空历史</button>
+        </div>
+        <div class="card" style="padding:4px 18px"><div class="topic-list">
+          ${list.map((it) => `
+            <div class="topic-row" style="cursor:default">
+              <a class="grow" style="min-width:0" href="${it.type === 'topic' ? 'post.html?id=' : 'resource.html?id='}${it.id}">
+                <div class="topic-title">${it.type === 'topic' ? boardIcon({}, 14) : icon('file', 14)} ${escapeHtml(it.title || '未命名')}</div>
+                <div class="topic-meta">
+                  <span>${it.type === 'topic' ? '帖子' : '资源'}</span>
+                  ${it.sub ? `<span>·</span><span>${escapeHtml(it.sub)}</span>` : ''}
+                  <span>·</span><span>${timeAgo(new Date(it.at).toISOString())}</span>
+                </div>
+              </a>
+              <button type="button" class="rf-mini" data-hist-rm="${it.type}:${it.id}" title="从历史中移除" aria-label="移除记录">×</button>
+            </div>`).join('')}
+        </div></div>`;
+      $('#hist-clear')?.addEventListener('click', () => { clearHistory(); loadTab('history'); });
+      host.querySelectorAll('[data-hist-rm]').forEach((b) => b.addEventListener('click', () => {
+        const [ty, hid] = String(b.dataset.histRm || '').split(':');
+        removeHistory(ty, Number(hid));
+        loadTab('history');
+      }));
       return;
     }
 

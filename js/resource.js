@@ -1,10 +1,11 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=ea12369b';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=ea12369b';
-import { slideVerify } from './slide-verify.js?v=ea12369b';
-import { attachMention } from './mention.js?v=ea12369b';
-import { openReportDialog } from './report.js?v=ea12369b';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=ea12369b';
-import { attachCommentImages } from './comment-images.js?v=ea12369b';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=eb580a7a';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=eb580a7a';
+import { slideVerify } from './slide-verify.js?v=eb580a7a';
+import { attachMention } from './mention.js?v=eb580a7a';
+import { openReportDialog } from './report.js?v=eb580a7a';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=eb580a7a';
+import { attachCommentImages } from './comment-images.js?v=eb580a7a';
+import { recordView } from './history.js?v=eb580a7a';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
@@ -24,6 +25,7 @@ try {
   await loadStickers();
   data = await get('/api/resources/' + id);
   render(data);
+  recordView('resource', { id: data.resource.id, title: data.resource.title, sub: data.resource.category?.name || '' });
 } catch (e) {
   $('#detail-root').innerHTML = `<div class="empty"><div class="empty-ico">${icon('ban', 22)}</div><div class="empty-title">${escapeHtml(e.message)}</div><div><a href="resources.html">返回资源库</a></div></div>`;
 }
