@@ -1,4 +1,4 @@
-import { get, patch, del, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=eaa94e04';
+import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js';
 import { initLayout, pagination } from './ui.js?v=eaa94e04';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -57,7 +57,7 @@ showPane(currentPane);
 let overviewData = null;
 async function loadOverview() {
   try {
-    overviewData = await get('/api/creator/dashboard/overview');
+    overviewData = await api('/api/creator/dashboard/overview');
   } catch (e) {
     console.error(e);
     toast('概览加载失败：' + (e.message || e), 'error');
@@ -102,7 +102,7 @@ $$('.cd-trend-tab').forEach((t) => {
 
 async function loadTrend(days) {
   try {
-    const data = await get(`/api/creator/dashboard/trend?days=${days}`);
+    const data = await api(`/api/creator/dashboard/trend?days=${days}`);
     drawChart(data.series || []);
   } catch (e) {
     console.error(e);
@@ -190,7 +190,7 @@ async function loadLevel() {
     return;
   }
   try {
-    const data = await get('/api/creator/dashboard/overview');
+    const data = await api('/api/creator/dashboard/overview');
     renderLevel(data.level, data.points);
   } catch (e) {
     toast('等级加载失败', 'error');
@@ -204,7 +204,7 @@ async function loadComments() {
   listEl.innerHTML = '<div class="skeleton" style="height:80px;border-radius:12px"></div>'.repeat(2);
   emptyEl.classList.add('hidden');
   try {
-    const data = await get('/api/creator/dashboard/recent-comments?limit=20');
+    const data = await api('/api/creator/dashboard/recent-comments?limit=20');
     const list = data.list || [];
     if (!list.length) {
       listEl.innerHTML = '';
@@ -281,7 +281,7 @@ async function loadContent() {
   }
 
   try {
-    const data = await get(url);
+    const data = await api(url);
     renderContentList(data);
   } catch (e) {
     listEl.innerHTML = '<div class="cd-empty">加载失败：' + escapeHtml(e.message || e) + '</div>';
@@ -372,7 +372,7 @@ async function loadPlaza() {
   try {
     let url = `/api/creator/works?tab=all&sort=${plazaState.sort}&page=${plazaState.page}&size=20`;
     if (plazaState.q) url += `&q=${encodeURIComponent(plazaState.q)}`;
-    const data = await get(url);
+    const data = await api(url);
     renderPlaza(data);
   } catch (e) {
     listEl.innerHTML = '<div class="cd-empty">加载失败：' + escapeHtml(e.message || e) + '</div>';
