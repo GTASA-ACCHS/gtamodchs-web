@@ -16,7 +16,7 @@ $__controllers = [
     'SettingsController', 'UploadController', 'DeployController', 'FileController',
     'AppearanceController', 'PageController', 'IconController', 'OrgController',
     'BackgroundsController', 'VcsController', 'DmController', 'ReportController',
-    'StickerController', 'CreatorController',
+    'StickerController', 'CreatorController', 'CreatorDashboardController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
