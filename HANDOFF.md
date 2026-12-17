@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-17（原待办已由站长确认完成，待办清单已清理）
+> 最后更新：2026-12-17 13:30（北京时间）；原待办已由站长确认完成，待办清单已清理
 
 ## 1. 项目速览
 
@@ -21,7 +21,7 @@
   - 注册已关闭（`flags.register=false`）
 - 线上 PHP：8.2.36（fpm-fcgi）；`upload_max_filesize=50M`、`post_max_size=50M`、`max_execution_time=300s`、`memory_limit=128M`（决定**不改** php.ini；大文件只走 R2 直传）
 - 站点目录：`/www/wwwroot/gtamodchs.cn`（来自线上 ping.php）
-- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）；**之后新增 `7b97e7d` 表情包功能、`6fe680a` 引用/举报修复、`00f855e` 通知/私信红点分离、`7742b09` 表情包分组改名、`dc68f64` 创作中心模块（含 `creator_works` 新表，自动建表迁移），待线上部署（本地资源版本 `63ade74d`）**
+- 全部批次已部署（站长 12-16 确认部署完成；线上 `js/ui.js` 已含 `applyPageMeta`、`js/report.js` 已上线，含 `ca7d2d7` 起的私信改造、`36ae7e8` 草稿/@、`b200ef0`、`23d1709` C 批、`5c338da` G 批、`1ffc4f0` 邀请搜索、`f7bcdf5` D 批、`1f10d2d` F 批、`c82e0f5` E 批）；**之后新增 `7b97e7d` 表情包功能、`6fe680a` 引用/举报修复、`00f855e` 通知/私信红点分离、`7742b09` 表情包分组改名、`dc68f64` 创作中心模块、`8a066c9`/`f7757ca` 创作中心 P1 体验优化、`26e4f38` 全站体验优化、`9941bfb` 图片上传前端压缩、`542eee7` 移除「作品」内容类型（全站仅保留资源与帖子；创作中心保留资源/帖子工作台与 P1 能力，`creator_works` 表与作品页面/接口/样式已删除）、`a6e6a8e` 创作中心确认弹窗/批量分页/转回草稿修复，待线上部署（本地资源版本 `ea12369b`）**
   - `7b97e7d` 带数据库迁移：`stickers` 新表（`Stickers::ensureTable()` 幂等建表 + schema 文件已同步）；表情图片存本地 `uploads/stickers/`（需目录可写、静态可访问，`.htaccess` 只拦 `uploads/files` 不拦此处）；上线后到后台「素材库 → 表情包」批量导入图片或 ZIP；SVG 上传会经过白名单清洗（允许基础图形/渐变/裁剪，去掉脚本与外链）
   - 线上首页资源版本（12-16 22:56 核验）：**`fbc43f08`**（这是服务器部署时 `app/AssetStamp.php` 重新计算的结果，与本地 Python stamp 的 `16f3ecfc` 不同，属正常；判断是否已部署以线上脚本内容为准）
   - `266aae2` 带数据库迁移：`org_follows` 新表（`Orgs::ensureSchema` 自动建表）与 `messages` 新列 `sender_type/receiver_type/actor_id`（`DmController::ensureSchema` 用 `ALTER TABLE` 自动加列；老库 MySQL 若无 ALTER 权限则相关功能回退旧行为）
@@ -37,6 +37,8 @@
 
 | 提交 | 内容 | 状态 |
 |---|---|---|
+| `a6e6a8e` | 修复创作中心三个问题：①`js/creator.js` 两处 `confirmDialog` 改传 `{ title, message, confirmText, danger }` 对象，评论删除与批量操作弹窗恢复标题/正文；②内容管理缓存接口真实 `total`（`lastTotal`），批量模式重绘列表时分页不再用估算值导致页数偏少；③批量操作栏新增「转回草稿」按钮（`#cd-batch-draft`）并绑定 `runBatch('draft')`；资源版本 `ea12369b` | 已推送，**待线上部署** |
+| `542eee7` | **移除「作品」内容类型，全站内容仅保留资源与帖子**：删除 `creator-edit.html`、`work.html`、`js/creator-edit.js`、`js/work.js`；`CreatorController` 仅保留 `creator/mine/resources`、`creator/mine/topics` 与 `creator/batch`（仅 `resource/topic`，并修复批量转草稿误写不存在的 `published_at`）；移除 `creator/meta`、`creator/mine`、`creator/works` 系列、`creator/user/works` 与 `ensureSchema`；`CreatorDashboardController` 概览/趋势/Top 5 去掉作品；`ViewStats` 去掉 `work`；`Seo.php` sitemap 不再收录 `work.html`；`AdminController` 删除用户不再清理 `creator_works`；两份 schema 删除 `creator_works`；保留上游 P1、体验优化与图片压缩改动；`creator.html`/`js/creator.js` 默认内容 Tab 改为资源并修复首屏/游客态状态初始化顺序；`css/creator.css` 仅保留工作台与 P1 样式；`js/user.js` 移除个人主页「作品」Tab（保留头像压缩）；清理全站作品文案；资源版本 `ea12369b`。若线上曾部署旧版需手动执行 `DROP TABLE IF EXISTS creator_works; DELETE FROM view_stats WHERE target_type='work';` | 已推送，**待线上部署** |
 | `9941bfb` | 图片上传前浏览器端压缩：新增 `js/image-compress.js`（按最长边缩放并优先转 WebP，GIF/SVG/小图原样返回），接入评论图片、发布页封面(1200)/横幅(1920)/正文图(1600)、私信图片、用户头像(512)、组织头像(512)/头图(1600)；资源统一版本 `1d6e0ae2` | 已推送，**待线上部署** |
 | `26e4f38` | 全站体验优化：搜索页增加搜索历史（localStorage）、热门搜索词、关键词高亮、结果类型分组 Tab；排行榜无数据空状态；发布资源 / 发帖字段级错误提示（输入框标红 + 红字提示 + 滚动定位 + 修改后自动清除，`api.js` 新增 `fieldError/clearFieldError`）；资源统一版本 `dd143fdc` | 已推送，**待线上部署** |
 | `f7757ca` | 创作中心工作台 P1：快捷发布去掉「作品」按钮；整体调大字号（侧栏/导航/标题/列表/评论/Top 排行等 +1px）；含 P1 前置提交 `8a066c9`（移动端抽屉+顶部 Tab、草稿/已发布状态胶囊、批量操作 `POST creator/batch`、趋势图 hover 气泡+月环比、概览 Top 5 排行、丰富空状态、评论跳转楼层/删除）；资源统一版本 `de3c6343` | 已推送，**待线上部署** |
