@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=337f2a97';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=337f2a97';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=337f2a97';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=740d1204';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=740d1204';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=740d1204';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=337f2a97')
+import('./mode-toggle.js?v=740d1204')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -582,7 +582,7 @@ async function renderAnalytics() {
       <div class="admin-section">
         <h3 class="admin-card-title"><span class="bar"></span>板块活跃排行 <span class="text-3" style="font-size:11.5px;font-weight:400">· 新帖 + 新回复</span></h3>
         ${(d.topBoards || []).length ? d.topBoards.map((b, i) => `
-          <div class="an-rank" style="cursor:default">
+          <div class="an-rank" style="cursor:var(--cursor-default,default)">
             <span class="an-rank-no ${i < 3 ? 'top' : ''}">${i + 1}</span>
             <span class="an-rank-main">
               <span class="an-rank-title">${boardIcon(b, 14)} ${escapeHtml(b.name)}</span>
@@ -5205,7 +5205,7 @@ async function renderThemes() {
               <div class="asset-size">建议 ${escapeHtml(size)}</div>
             </div>
             <div class="row gap-8" style="margin-top:10px">
-              <label class="mini-btn ok" style="cursor:pointer">
+              <label class="mini-btn ok" style="cursor:var(--cursor-pointer,pointer)">
                 上传
                 <input type="file" data-upload="${key}" accept="image/*" style="display:none">
               </label>

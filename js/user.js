@@ -1,7 +1,7 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=337f2a97';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=337f2a97';
-import { compressImage } from './image-compress.js?v=337f2a97';
-import { getHistory, removeHistory, clearHistory } from './history.js?v=337f2a97';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=740d1204';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=740d1204';
+import { compressImage } from './image-compress.js?v=740d1204';
+import { getHistory, removeHistory, clearHistory } from './history.js?v=740d1204';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -283,7 +283,7 @@ async function loadTab(tab) {
         </div>
         <div class="card" style="padding:4px 18px"><div class="topic-list">
           ${list.map((it) => `
-            <div class="topic-row" style="cursor:default">
+            <div class="topic-row" style="cursor:var(--cursor-default,default)">
               <a class="grow" style="min-width:0" href="${it.type === 'topic' ? 'post.html?id=' : 'resource.html?id='}${it.id}">
                 <div class="topic-title">${it.type === 'topic' ? boardIcon({}, 14) : icon('file', 14)} ${escapeHtml(it.title || '未命名')}</div>
                 <div class="topic-meta">

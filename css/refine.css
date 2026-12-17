@@ -138,7 +138,7 @@
   align-items: start;
   padding: 14px 16px;
   border-bottom: 1px solid rgb(var(--white) / 0.06);
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: background .16s;
 }
 .rf-topic:last-child { border-bottom: none; }
@@ -390,7 +390,7 @@
   font: 600 11.5px/1 var(--mono); color: var(--text-3);
   padding: 4px 6px; border-radius: 5px;
   background: var(--surface-2); border: 1px solid var(--border);
-  text-decoration: none; cursor: pointer;
+  text-decoration: none; cursor: var(--cursor-pointer,pointer);
   transition: color .15s, border-color .15s, background .15s;
 }
 .rf-reply-floor:hover { color: var(--text-brand); border-color: rgb(var(--brand-rgb) / .35); background: rgb(var(--brand-rgb) / .08); }
@@ -464,7 +464,7 @@
   border-radius: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: border-color .16s, background .16s, box-shadow .16s;
 }
 .rf-picker-item:hover { border-color: var(--border-strong); background: var(--surface-2); }

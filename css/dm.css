@@ -96,7 +96,7 @@
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   appearance: none;
   -webkit-appearance: none;
 }
@@ -187,7 +187,7 @@
   border: 1px solid transparent;
   background: transparent;
   color: var(--dm-muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
 }
 .dm-search-clear:hover {
@@ -260,7 +260,7 @@
   color: var(--text);
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 .dm-conv-item:hover { background: var(--surface-2); }
@@ -483,7 +483,7 @@
   color: var(--text);
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 .dm-user-item:hover { background: var(--surface-2); }
@@ -686,7 +686,7 @@
   border: 1px solid var(--dm-line);
   background: transparent;
   color: var(--text-2);
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 .dm-head-back:hover { color: var(--brand); border-color: color-mix(in srgb, var(--brand) 40%, var(--dm-line)); background: var(--dm-accent-soft); }
@@ -980,7 +980,7 @@
   color: var(--dm-muted);
   font-size: 12px;
   font-weight: 600;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 .dm-head-act:hover { color: var(--text); border-color: var(--dm-line-strong); background: var(--dm-accent-soft); }
@@ -996,11 +996,11 @@
   background: var(--surface);
   color: var(--dm-muted);
   font-size: 12px;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 .dm-load-more:hover:not(:disabled) { color: var(--brand); border-color: color-mix(in srgb, var(--brand) 35%, var(--dm-line)); background: var(--dm-accent-soft); }
-.dm-load-more:disabled { opacity: 0.65; cursor: default; }
+.dm-load-more:disabled { opacity: 0.65; cursor: var(--cursor-default,default); }
 
 .dm-block-banner {
   align-self: stretch;
@@ -1023,7 +1023,7 @@
   color: var(--brand);
   font: inherit;
   font-weight: 650;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   text-decoration: underline;
 }
 
@@ -1033,7 +1033,7 @@
   padding: 0 2px;
   border: 0;
   background: none;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   font-size: 11px;
   line-height: 1.4;
   color: var(--dm-muted);
@@ -1072,15 +1072,15 @@
   border-radius: 8px;
   background: var(--surface);
   color: var(--dm-muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 .dm-img-btn:hover:not(:disabled) { color: var(--brand); border-color: color-mix(in srgb, var(--brand) 35%, var(--dm-line)); background: var(--dm-accent-soft); }
-.dm-img-btn:disabled { opacity: 0.55; cursor: default; }
+.dm-img-btn:disabled { opacity: 0.55; cursor: var(--cursor-default,default); }
 .dm-img-btn.is-loading { opacity: 0.6; pointer-events: none; }
 
 #dm-input:disabled { opacity: 0.68; cursor: not-allowed; }
-.dm-send-btn:disabled { opacity: 0.55; cursor: default; }
+.dm-send-btn:disabled { opacity: 0.55; cursor: var(--cursor-default,default); }
 
 /* ============================================================
    响应式

@@ -44,7 +44,7 @@
   font: inherit;
   font-size: 13px;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: background .18s ease, color .18s ease, border-color .18s ease;
 }
 .msg-nav-item:hover { background: var(--surface-2); color: var(--text); }
@@ -141,7 +141,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: background .18s ease;
 }
 .msg-row:last-child { border-bottom: 0; }

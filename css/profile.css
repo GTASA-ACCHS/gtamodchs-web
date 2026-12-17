@@ -58,7 +58,7 @@
   border: 5px solid var(--surface);
   box-shadow: 0 0 0 1px var(--ink-line-strong);
 }
-.user-page .avatar-edit { position: relative; cursor: pointer; }
+.user-page .avatar-edit { position: relative; cursor: var(--cursor-pointer,pointer); }
 .user-page .avatar-edit .edit-mask {
   position: absolute;
   inset: 5px;

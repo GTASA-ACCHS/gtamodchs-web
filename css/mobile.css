@@ -138,7 +138,7 @@
     display: grid; place-items: center;
     border-radius: 12px; border: 1px solid var(--border);
     background: var(--surface-2); color: var(--text);
-    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    cursor: var(--cursor-pointer,pointer); -webkit-tap-highlight-color: transparent;
   }
   .admin-mbar-btn:active { transform: scale(.96); }
   .admin-mbar-brand { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; color: var(--text); text-decoration: none; }
@@ -185,7 +185,7 @@
     display: grid; place-items: center;
     position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: 12px; z-index: 1;
     width: 34px; height: 34px; border-radius: 10px;
-    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); cursor: var(--cursor-pointer,pointer);
   }
   .admin-scrim {
     display: block; position: fixed; inset: 0; z-index: 75;
@@ -277,7 +277,7 @@
     display: block !important; width: 22px !important; height: 22px; padding: 0 !important; z-index: 1;
   }
   .table-wrap.m-cards td.m-check input[type="checkbox"] {
-    display: block; width: 22px; height: 22px; margin: 0; padding: 0; cursor: pointer;
+    display: block; width: 22px; height: 22px; margin: 0; padding: 0; cursor: var(--cursor-pointer,pointer);
     -webkit-appearance: none; appearance: none;
     border: 1.5px solid var(--border-strong); border-radius: 7px;
     background: var(--surface);

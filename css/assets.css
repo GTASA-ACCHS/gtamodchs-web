@@ -27,7 +27,7 @@
   color: var(--text-3);
   font-size: 13px;
   font-weight: 560;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: background .16s, color .16s;
 }
 .as-tab:hover { color: var(--text); }
@@ -196,7 +196,7 @@ html[data-mode="dark"] .bgc-warn { color: #e5b25d; }
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer,pointer);
   transition: border-color .16s, background .16s;
 }
 .bg-opt:hover { background: var(--surface); }

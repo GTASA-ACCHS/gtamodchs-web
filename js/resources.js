@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, debounce, toast } from './api.js?v=337f2a97';
-import { initLayout, resCard, pagination, observeReveal, skeletonCards, icon, catIcon, siteName } from './ui.js?v=337f2a97';
+import { get, escapeHtml, fmtNum, debounce, toast } from './api.js?v=740d1204';
+import { initLayout, resCard, pagination, observeReveal, skeletonCards, icon, catIcon, siteName } from './ui.js?v=740d1204';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('resources');
@@ -95,7 +95,7 @@ async function load() {
     document.title = (state.q ? `${state.q} 的搜索结果` : cat ? cat.name : '资源库') + ' — ' + siteName();
 
     $('#active-filter').innerHTML = state.tag
-      ? `<span class="tag tag-brand"># ${escapeHtml(state.tag)} <button style="background:none;border:none;color:inherit;cursor:pointer;padding:0;margin-left:4px;display:inline-flex" id="clear-tag" title="清除标签">${icon('close', 11)}</button></span>`
+      ? `<span class="tag tag-brand"># ${escapeHtml(state.tag)} <button style="background:none;border:none;color:inherit;cursor:var(--cursor-pointer,pointer);padding:0;margin-left:4px;display:inline-flex" id="clear-tag" title="清除标签">${icon('close', 11)}</button></span>`
       : '';
     $('#clear-tag')?.addEventListener('click', () => { state.tag = ''; state.page = 1; load(); });
 

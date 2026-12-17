@@ -179,7 +179,7 @@ main > *:not(.hero), .marquee,
 .sv-handle:active { cursor:grabbing; }
 .sv-track-text { position:absolute; left:0; right:0; top:0; bottom:0; display:flex; align-items:center; justify-content:center; font-size:12px; color:rgba(255,255,255,.55); pointer-events:none; }
 .sv-actions { display:flex; justify-content:flex-end; margin-top:14px; }
-.slide-verify-box .sv-cancel { background:transparent; border:1px solid rgba(255,255,255,.2); color:rgba(255,255,255,.75); border-radius:8px; padding:6px 14px; font-size:12px; cursor:pointer; }
+.slide-verify-box .sv-cancel { background:transparent; border:1px solid rgba(255,255,255,.2); color:rgba(255,255,255,.75); border-radius:8px; padding:6px 14px; font-size:12px; cursor:var(--cursor-pointer,pointer); }
 .slide-verify-box .sv-cancel:hover { color:#fff; border-color:rgba(255,255,255,.45); }
 </style>
 HTML;
@@ -378,7 +378,7 @@ hr{border:none;border-top:1px solid var(--line);margin:30px 0}
 .gate p{color:var(--muted);font-size:13px;margin:0 0 22px}
 .gate input{width:100%;padding:12px 14px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:14px;outline:none;margin-bottom:12px}
 .gate input:focus{border-color:var(--brand);box-shadow:0 0 0 2px rgba(167,139,250,.25)}
-.gate button{width:100%;padding:12px;border:1px solid var(--line);background:var(--brand);color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+.gate button{width:100%;padding:12px;border:1px solid var(--line);background:var(--brand);color:#fff;font-weight:600;font-size:14px;cursor:var(--cursor-pointer,pointer)}
 .err{text-align:center;padding:80px 20px;color:var(--muted)}
 .err .big{font-size:52px;margin-bottom:16px}
 .err h1{color:var(--text);font-size:22px;margin:0 0 10px}

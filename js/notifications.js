@@ -1,5 +1,5 @@
-import { get, post, escapeHtml, timeAgo, toast } from './api.js?v=337f2a97';
-import { initLayout, pagination, icon, refreshNavUnread } from './ui.js?v=337f2a97';
+import { get, post, escapeHtml, timeAgo, toast } from './api.js?v=740d1204';
+import { initLayout, pagination, icon, refreshNavUnread } from './ui.js?v=740d1204';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -19,7 +19,7 @@ async function load() {
       return;
     }
     $('#noti-list').innerHTML = d.items.map((n) => `
-      <div class="noti ${n.read ? '' : 'unread'}" data-id="${n.id}" style="cursor:pointer">
+      <div class="noti ${n.read ? '' : 'unread'}" data-id="${n.id}" style="cursor:var(--cursor-pointer,pointer)">
         <div class="noti-ico">${icon(ICONS[n.type] || 'bell', 17)}</div>
         <div style="flex:1;min-width:0">
           <div class="noti-title">${escapeHtml(n.title)}</div>
