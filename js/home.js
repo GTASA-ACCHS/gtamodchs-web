@@ -1,6 +1,6 @@
-import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=1947180d';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=1947180d';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=1947180d';
+import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=3dd4af29';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=3dd4af29';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=3dd4af29';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */

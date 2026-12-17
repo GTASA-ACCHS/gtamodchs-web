@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=1947180d';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=1947180d';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=1947180d';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=3dd4af29';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=3dd4af29';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=3dd4af29';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=1947180d')
+import('./mode-toggle.js?v=3dd4af29')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);

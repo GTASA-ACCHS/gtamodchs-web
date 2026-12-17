@@ -1,11 +1,13 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=1947180d';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=1947180d';
-import { attachMention } from './mention.js?v=1947180d';
-import { openReportDialog } from './report.js?v=1947180d';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=1947180d';
-import { attachCommentImages } from './comment-images.js?v=1947180d';
-import { recordView } from './history.js?v=1947180d';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=3dd4af29';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=3dd4af29';
+import { attachMention } from './mention.js?v=3dd4af29';
+import { openReportDialog } from './report.js?v=3dd4af29';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=3dd4af29';
+import { attachCommentImages } from './comment-images.js?v=3dd4af29';
+import { recordView } from './history.js?v=3dd4af29';
+import { bindImageViewer } from './image-viewer.js?v=3dd4af29';
 
+bindImageViewer();
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
 const me = await initLayout('forum');
@@ -294,7 +296,7 @@ function renderReplies() {
           <span class="q"><a class="mention-link" href="user.html?u=${encodeURIComponent(quoted.user.username)}">@${escapeHtml(quoted.user.username)}</a>：${quoted.content ? renderStickersInHtml(linkifyMentions(quoted.content.slice(0, 120))) : '[图片]'}</span>
         </div>` : ''}
         ${r.content ? `<div class="rf-reply-content">${renderStickersInHtml(linkifyMentions(r.content))}</div>` : ''}
-        ${(r.images && r.images.length) ? `<div class="rf-reply-images">${r.images.map((img) => `<a class="rf-reply-img" href="${escapeHtml(img.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(img.url)}" alt="回复图片" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
+        ${(r.images && r.images.length) ? `<div class="rf-reply-images" data-iv-group>${r.images.map((img) => `<a class="rf-reply-img" href="${escapeHtml(img.url)}" target="_blank" rel="noopener" data-iv><img src="${escapeHtml(img.url)}" alt="回复图片" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
         <div class="rf-reply-actions">
           <button class="rf-mini like-reply ${r.liked ? 'is-on' : ''}" data-rid="${r.id}" title="点赞">
             ${icon('heart', 12)} <span>${r.likes}</span>

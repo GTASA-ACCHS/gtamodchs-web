@@ -1049,18 +1049,34 @@
   font-style: italic;
   font-size: 12.5px;
 }
-.dm-msg-bubble.dm-msg-image { padding: 3px; line-height: 0; background: var(--surface); }
-.dm-msg.mine .dm-msg-bubble.dm-msg-image { background: var(--dm-accent); }
-.dm-msg-bubble.dm-msg-image a { display: block; line-height: 0; }
+/* 图片消息：不套气泡，只显示一张圆角图片（自己发的也不带强调色底） */
+.dm-msg-bubble.dm-msg-image,
+.dm-msg.mine .dm-msg-bubble.dm-msg-image {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  line-height: 0;
+}
+.dm-msg-bubble.dm-msg-image a {
+  display: block;
+  line-height: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: var(--cursor-pointer, pointer);
+}
 .dm-msg-bubble.dm-msg-image img {
   display: block;
   max-width: min(240px, 100%);
   max-height: 280px;
   width: auto;
   height: auto;
-  border-radius: 10px;
+  border-radius: 12px;
   object-fit: contain;
+  transition: filter .15s ease;
 }
+.dm-msg-bubble.dm-msg-image a:hover img { filter: brightness(1.06); }
 
 .dm-img-btn {
   display: inline-grid;

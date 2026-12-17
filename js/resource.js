@@ -1,12 +1,14 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=1947180d';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=1947180d';
-import { slideVerify } from './slide-verify.js?v=1947180d';
-import { attachMention } from './mention.js?v=1947180d';
-import { openReportDialog } from './report.js?v=1947180d';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=1947180d';
-import { attachCommentImages } from './comment-images.js?v=1947180d';
-import { recordView } from './history.js?v=1947180d';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=3dd4af29';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=3dd4af29';
+import { slideVerify } from './slide-verify.js?v=3dd4af29';
+import { attachMention } from './mention.js?v=3dd4af29';
+import { openReportDialog } from './report.js?v=3dd4af29';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=3dd4af29';
+import { attachCommentImages } from './comment-images.js?v=3dd4af29';
+import { recordView } from './history.js?v=3dd4af29';
+import { bindImageViewer } from './image-viewer.js?v=3dd4af29';
 
+bindImageViewer();
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
 const me = await initLayout('resources');
@@ -346,7 +348,7 @@ function renderComments(list) {
           <span class="comment-time">${timeAgo(c.createdAt)}</span>
         </div>
         ${c.content ? `<div class="comment-body" style="white-space:pre-wrap">${renderStickersInHtml(linkifyMentions(c.content))}</div>` : ''}
-        ${(c.images && c.images.length) ? `<div class="comment-images">${c.images.map((img) => `<a class="comment-img" href="${escapeHtml(img.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(img.url)}" alt="评论图片" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
+        ${(c.images && c.images.length) ? `<div class="comment-images" data-iv-group>${c.images.map((img) => `<a class="comment-img" href="${escapeHtml(img.url)}" target="_blank" rel="noopener" data-iv><img src="${escapeHtml(img.url)}" alt="评论图片" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
         <div class="comment-actions">
           ${!c.mine ? `<button data-report="${c.id}">举报</button>` : ''}
           ${(me && (c.mine || isStaff(me))) ? `<button data-del="${c.id}">删除</button>` : ''}

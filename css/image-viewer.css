@@ -1,0 +1,131 @@
+/* ============================================================
+   图片预览弹窗（评论 / 回复 / 私信图片点击看大图）
+   独立文件：只在 post.html / resource.html / dm.html 引入
+   ============================================================ */
+.iv-mask {
+  position: fixed; inset: 0; z-index: 290;
+  display: flex; flex-direction: column;
+  background: rgba(6, 8, 12, .9);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  animation: ivFade .18s ease;
+}
+html.iv-lock { overflow: hidden; }
+
+.iv-stage {
+  flex: 1; min-height: 0;
+  display: flex;
+  padding: 56px 68px 46px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, .35) transparent;
+}
+.iv-canvas { margin: auto; display: flex; align-items: center; justify-content: center; }
+.iv-img {
+  display: block;
+  max-width: calc(100vw - 136px);
+  max-height: calc(100vh - 112px);
+  max-height: calc(100dvh - 112px);
+  width: auto; height: auto;
+  border-radius: 8px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .55);
+  background: transparent;
+  cursor: zoom-in;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: ivIn .2s ease;
+}
+.iv-img.is-zoomed {
+  max-width: none;
+  max-height: none;
+  border-radius: 4px;
+  cursor: zoom-out;
+}
+.iv-canvas.is-error .iv-img { display: none; }
+.iv-canvas.is-error::after {
+  content: '图片加载失败，可能已被删除或网络异常';
+  padding: 20px 24px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, .72);
+  text-align: center;
+}
+
+.iv-btn {
+  position: fixed; z-index: 2;
+  display: grid; place-items: center;
+  width: 40px; height: 40px; padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(22, 24, 32, .78);
+  color: #fff;
+  cursor: var(--cursor-pointer, pointer);
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+.iv-btn:hover { background: rgba(44, 48, 64, .92); border-color: rgba(255, 255, 255, .38); }
+.iv-btn:active { transform: scale(.94); }
+.iv-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.iv-close {
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+}
+.iv-count {
+  position: fixed; z-index: 2;
+  top: calc(env(safe-area-inset-top, 0px) + 16px);
+  left: 50%; transform: translateX(-50%);
+  padding: 5px 12px; border-radius: 99px;
+  background: rgba(22, 24, 32, .72);
+  font-size: 12.5px; line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, .85);
+  pointer-events: none;
+}
+.iv-prev, .iv-next { top: 50%; transform: translateY(-50%); }
+.iv-prev { left: calc(env(safe-area-inset-left, 0px) + 14px); }
+.iv-next { right: calc(env(safe-area-inset-right, 0px) + 14px); }
+.iv-prev:active, .iv-next:active { transform: translateY(-50%) scale(.94); }
+
+.iv-mask.is-single .iv-prev,
+.iv-mask.is-single .iv-next,
+.iv-mask.is-single .iv-count { display: none; }
+
+.iv-hint {
+  position: fixed; z-index: 2;
+  left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  transform: translateX(-50%);
+  padding: 4px 11px; border-radius: 99px;
+  background: rgba(10, 12, 18, .55);
+  font-size: 11.5px; line-height: 1.5;
+  color: rgba(255, 255, 255, .6);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@keyframes ivFade { from { opacity: 0; } }
+@keyframes ivIn { from { opacity: 0; transform: scale(.985); } }
+@media (prefers-reduced-motion: reduce) {
+  .iv-mask, .iv-img { animation: none; }
+  .iv-btn { transition: none; }
+}
+
+@media (max-width: 640px) {
+  .iv-stage { padding: 56px 12px 96px; }
+  .iv-img {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 156px);
+    max-height: calc(100dvh - 156px);
+  }
+  .iv-prev, .iv-next {
+    width: 38px; height: 38px;
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 48px);
+    transform: none;
+  }
+  .iv-prev:active, .iv-next:active { transform: scale(.94); }
+  .iv-prev { left: 14px; }
+  .iv-next { right: 14px; }
+  .iv-hint { font-size: 11px; }
+}

@@ -1,9 +1,11 @@
-import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=1947180d';
-import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=1947180d';
-import { openReportDialog } from './report.js?v=1947180d';
-import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=1947180d';
-import { compressImage } from './image-compress.js?v=1947180d';
+import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=3dd4af29';
+import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=3dd4af29';
+import { openReportDialog } from './report.js?v=3dd4af29';
+import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=3dd4af29';
+import { compressImage } from './image-compress.js?v=3dd4af29';
+import { bindImageViewer } from './image-viewer.js?v=3dd4af29';
 
+bindImageViewer();
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
 if (!me) location.replace('login.html?next=' + encodeURIComponent('/dm.html'));
@@ -932,7 +934,7 @@ function renderMessages(options = {}) {
     } else if (status === 'hidden') {
       bubbleHtml = '<div class="dm-msg-bubble dm-msg-system">该消息因违规已被隐藏</div>';
     } else if (m.msgType === 'image' && m.imageUrl) {
-      bubbleHtml = `<div class="dm-msg-bubble dm-msg-image"><a href="${escapeHtml(m.imageUrl)}" target="_blank" rel="noopener"><img src="${escapeHtml(m.imageUrl)}" alt="图片消息" loading="lazy" decoding="async"></a></div>`;
+      bubbleHtml = `<div class="dm-msg-bubble dm-msg-image"><a href="${escapeHtml(m.imageUrl)}" target="_blank" rel="noopener" data-iv><img src="${escapeHtml(m.imageUrl)}" alt="图片消息" loading="lazy" decoding="async"></a></div>`;
     } else {
       bubbleHtml = `<div class="dm-msg-bubble">${renderStickerText(m.content || '')}</div>`;
     }
