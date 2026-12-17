@@ -124,7 +124,8 @@
 }
 * { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+/* scroll-padding-top：键盘聚焦/锚点跳转时给固定导航留出空间，避免焦点被遮挡（WCAG 2.4.11） */
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--nav-h) + 16px); }
 
 body {
   margin: 0;
@@ -279,7 +280,7 @@ button { cursor: pointer; }
 }
 .nav-search input::placeholder { color: var(--text-3); }
 .nav-search input:focus { border-color: rgb(var(--brand-rgb) / 0.6); background: rgb(var(--white) / 0.06); }
-.nav-search .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-3); }
+.nav-search .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
 .nav-search kbd {
   position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
   font: 500 11px/1 var(--mono); color: var(--text-3);
@@ -504,7 +505,7 @@ button { cursor: pointer; }
 .section-title { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 9px; }
 .section-title .bar { width: 3px; height: 17px; border-radius: 2px; background: linear-gradient(180deg, var(--brand), var(--cyan)); }
 .section-sub { color: var(--text-3); font-size: 14px; margin-top: 4px; }
-.more-link { color: var(--text-3); font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
+.more-link { color: var(--text-3); font-size: 14px; display: inline-flex; align-items: center; gap: 4px; min-height: 24px; }
 .more-link:hover { color: var(--brand-2); }
 
 /* 徽章 / 标签 */

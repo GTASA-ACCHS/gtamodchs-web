@@ -8,10 +8,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>发布资源 — GTAmod中文组</title>
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=68974a6d">
-<link rel="stylesheet" href="css/pages.css?v=68974a6d">
-<link rel="stylesheet" href="css/handmade.css?v=68974a6d">
-<link rel="stylesheet" href="css/mobile.css?v=68974a6d">
+<link rel="stylesheet" href="css/base.css?v=4fd1ed54">
+<link rel="stylesheet" href="css/pages.css?v=4fd1ed54">
+<link rel="stylesheet" href="css/handmade.css?v=4fd1ed54">
+<link rel="stylesheet" href="css/mobile.css?v=4fd1ed54">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
 <body><a class="skip-link" href="#main-content">跳转到主内容</a>
@@ -32,8 +32,8 @@
       <form class="card form-card" id="publish-form" novalidate>
         <div class="stack gap-16">
           <div class="field">
-            <label class="label">资源标题 <span class="req">*</span></label>
-            <input class="input input-lg" name="title" maxlength="100" placeholder="例如：Nebula UI Kit — 双主题组件库 v2.4" required>
+            <label class="label" for="pub-title">资源标题 <span class="req">*</span></label>
+            <input class="input input-lg" id="pub-title" name="title" maxlength="100" placeholder="例如：Nebula UI Kit — 双主题组件库 v2.4" required>
           </div>
 
           <div class="field hidden" id="identity-field">
@@ -55,8 +55,8 @@
           </div>
 
           <div class="field">
-            <label class="label">一句话简介 <span class="req">*</span></label>
-            <input class="input" name="summary" maxlength="300" placeholder="下载者第一眼会看到的内容，说明它是什么、适合谁" required>
+            <label class="label" for="pub-summary">一句话简介 <span class="req">*</span></label>
+            <input class="input" id="pub-summary" name="summary" maxlength="300" placeholder="下载者第一眼会看到的内容，说明它是什么、适合谁" required>
           </div>
 
           <div class="form-grid-2">
@@ -89,7 +89,7 @@
           </div>
 
           <div class="field">
-            <label class="label">详细说明（支持 Markdown）<span class="req">*</span></label>
+            <label class="label" for="md-input">详细说明（支持 Markdown）<span class="req">*</span></label>
             <div class="md-editor">
               <div class="editor-bar">
                 <button type="button" data-md="h2" title="二级标题">
@@ -135,27 +135,27 @@
 
           <div class="form-grid-2">
             <div class="field">
-              <label class="label">标签</label>
-              <input class="input" name="tags" placeholder="用逗号分隔，如：Figma,组件库,UI">
+              <label class="label" for="pub-tags">标签</label>
+              <input class="input" id="pub-tags" name="tags" placeholder="用逗号分隔，如：Figma,组件库,UI">
             </div>
             <div class="field">
-              <label class="label">版本 / 许可</label>
+              <label class="label" for="pub-version">版本 / 许可</label>
               <div class="row gap-8">
-                <input class="input" name="version" placeholder="v1.0">
-                <input class="input" name="license" placeholder="MIT / CC BY 4.0">
+                <input class="input" id="pub-version" name="version" placeholder="v1.0" aria-label="版本号">
+                <input class="input" name="license" placeholder="MIT / CC BY 4.0" aria-label="许可证">
               </div>
             </div>
           </div>
 
           <div class="form-grid-2">
             <div class="field">
-              <label class="label">更新日志 <span class="text-3" style="font-weight:400;font-size:12px">（可选）</span></label>
-              <textarea class="textarea" name="changelog" rows="4" placeholder="v1.0：首次发布&#10;v1.1：修复…（支持 Markdown）"></textarea>
+              <label class="label" for="pub-changelog">更新日志 <span class="text-3" style="font-weight:400;font-size:12px">（可选）</span></label>
+              <textarea class="textarea" id="pub-changelog" name="changelog" rows="4" placeholder="v1.0：首次发布&#10;v1.1：修复…（支持 Markdown）"></textarea>
               <div class="hint">会显示在资源详情页「更新日志」区块，方便用户了解每次改了什么</div>
             </div>
             <div class="field">
-              <label class="label">备用下载链接 <span class="text-3" style="font-weight:400;font-size:12px">（可选）</span></label>
-              <textarea class="textarea" name="mirrorUrls" rows="4" placeholder="每行一个 http(s):// 链接，最多 5 条"></textarea>
+              <label class="label" for="pub-mirrors">备用下载链接 <span class="text-3" style="font-weight:400;font-size:12px">（可选）</span></label>
+              <textarea class="textarea" id="pub-mirrors" name="mirrorUrls" rows="4" placeholder="每行一个 http(s):// 链接，最多 5 条"></textarea>
               <div class="hint">网盘 / 镜像站备用地址，主文件失效时供用户下载</div>
             </div>
           </div>
@@ -174,7 +174,7 @@
             <div class="file-status hidden" id="file-status"></div>
             <div class="row gap-8 mt-8" style="font-size:12px;color:var(--text-3)">
               <span>或者提供外链：</span>
-              <input class="input" name="externalUrl" placeholder="https://…（可选，网盘直链）" style="height:34px;font-size:12.5px">
+              <input class="input" name="externalUrl" placeholder="https://…（可选，网盘直链）" aria-label="外部下载链接（可选）" style="height:34px;font-size:12.5px">
             </div>
           </div>
 
@@ -194,6 +194,6 @@
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/publish.js?v=68974a6d"></script>
+<script type="module" src="js/publish.js?v=4fd1ed54"></script>
 </body>
 </html>

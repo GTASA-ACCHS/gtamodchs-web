@@ -9,13 +9,13 @@
 <title>申请创建组织 — GTAmod中文组</title>
 <meta name="description" content="申请一个组织账号：审核通过后，成员可以以组织名义协作发布内容。">
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=68974a6d">
-<link rel="stylesheet" href="css/pages.css?v=68974a6d">
-<link rel="stylesheet" href="css/refine.css?v=68974a6d">
-<link rel="stylesheet" href="css/handmade.css?v=68974a6d">
-<link rel="stylesheet" href="css/tone.css?v=68974a6d">
-<link rel="stylesheet" href="css/org.css?v=68974a6d">
-<link rel="stylesheet" href="css/mobile.css?v=68974a6d">
+<link rel="stylesheet" href="css/base.css?v=4fd1ed54">
+<link rel="stylesheet" href="css/pages.css?v=4fd1ed54">
+<link rel="stylesheet" href="css/refine.css?v=4fd1ed54">
+<link rel="stylesheet" href="css/handmade.css?v=4fd1ed54">
+<link rel="stylesheet" href="css/tone.css?v=4fd1ed54">
+<link rel="stylesheet" href="css/org.css?v=4fd1ed54">
+<link rel="stylesheet" href="css/mobile.css?v=4fd1ed54">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
 <body><a class="skip-link" href="#main-content">跳转到主内容</a>
@@ -36,13 +36,13 @@
         <div class="stack gap-16">
           <div class="form-grid-2">
             <div class="field">
-              <label class="label">组织名称 <span class="req">*</span></label>
-              <input class="input input-lg" name="name" maxlength="60" placeholder="例如：星河演示工作室" required>
+              <label class="label" for="oa-name">组织名称 <span class="req">*</span></label>
+              <input class="input input-lg" id="oa-name" name="name" maxlength="60" placeholder="例如：星河演示工作室" required>
               <span class="hint">通过后不可与已有组织重名</span>
             </div>
             <div class="field">
-              <label class="label">组织标识 <span class="req">*</span></label>
-              <input class="input input-lg" name="slug" maxlength="40" placeholder="例如：xinghe-studio" required>
+              <label class="label" for="oa-slug">组织标识 <span class="req">*</span></label>
+              <input class="input input-lg" id="oa-slug" name="slug" maxlength="40" placeholder="例如：xinghe-studio" required>
               <span class="hint">主页地址：org.html?o=组织标识</span>
             </div>
           </div>
@@ -66,13 +66,13 @@
           </div>
 
           <div class="field">
-            <label class="label">一句话简介 <span class="req">*</span></label>
-            <input class="input" name="intro" maxlength="255" placeholder="用一句话说清你们是谁、做什么" required>
+            <label class="label" for="oa-intro">一句话简介 <span class="req">*</span></label>
+            <input class="input" id="oa-intro" name="intro" maxlength="255" placeholder="用一句话说清你们是谁、做什么" required>
             <span class="hint">至少 10 个字，会显示在组织列表与主页顶部</span>
           </div>
 
           <div class="field">
-            <label class="label">组织头图（可选）</label>
+            <label class="label" for="apply-cover-url">组织头图（可选）</label>
             <div class="org-cover-editor" id="apply-cover">
               <div class="org-cover-prev is-empty" id="apply-cover-prev" style="--oc:#7c5cff;--oc-pos:center"></div>
               <div class="row gap-8 wrap" style="margin-top:10px;align-items:center">
@@ -95,35 +95,35 @@
           </div>
 
           <div class="field">
-            <label class="label">详细介绍</label>
-            <textarea class="textarea" name="about" rows="6" maxlength="4000" placeholder="团队构成、擅长的方向、过往成果、合作方式…"></textarea>
+            <label class="label" for="oa-about">详细介绍</label>
+            <textarea class="textarea" id="oa-about" name="about" rows="6" maxlength="4000" placeholder="团队构成、擅长的方向、过往成果、合作方式…"></textarea>
           </div>
 
           <div class="form-grid-2">
             <div class="field">
-              <label class="label">所在地</label>
-              <input class="input" name="location" maxlength="100" placeholder="例如：深圳 / 线上">
+              <label class="label" for="oa-location">所在地</label>
+              <input class="input" id="oa-location" name="location" maxlength="100" placeholder="例如：深圳 / 线上">
             </div>
             <div class="field">
-              <label class="label">成立年份</label>
-              <input class="input" name="founded" maxlength="10" placeholder="例如：2021">
+              <label class="label" for="oa-founded">成立年份</label>
+              <input class="input" id="oa-founded" name="founded" maxlength="10" placeholder="例如：2021">
             </div>
           </div>
 
           <div class="form-grid-2">
             <div class="field">
-              <label class="label">官网</label>
-              <input class="input" name="website" maxlength="255" placeholder="example.com">
+              <label class="label" for="oa-website">官网</label>
+              <input class="input" id="oa-website" name="website" maxlength="255" placeholder="example.com">
             </div>
             <div class="field">
-              <label class="label">联系方式</label>
-              <input class="input" name="contact" maxlength="120" placeholder="合作邮箱 / 群号">
+              <label class="label" for="oa-contact">联系方式</label>
+              <input class="input" id="oa-contact" name="contact" maxlength="120" placeholder="合作邮箱 / 群号">
             </div>
           </div>
 
           <div class="field">
-            <label class="label">领域标签</label>
-            <input class="input" name="tags" maxlength="255" placeholder="例如：前端,工具,汉化（逗号分隔，最多 6 个）">
+            <label class="label" for="oa-tags">领域标签</label>
+            <input class="input" id="oa-tags" name="tags" maxlength="255" placeholder="例如：前端,工具,汉化（逗号分隔，最多 6 个）">
           </div>
 
           <div class="divider"></div>
@@ -158,6 +158,6 @@
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/org-apply.js?v=68974a6d"></script>
+<script type="module" src="js/org-apply.js?v=4fd1ed54"></script>
 </body>
 </html>

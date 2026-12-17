@@ -324,7 +324,7 @@ html.is-member .dash {
 .dash-card-head h2 svg { color: var(--brand); }
 .dash-more {
   flex: none; display: inline-flex; align-items: center; gap: 4px;
-  font-size: 13px; color: var(--text-3);
+  min-height: 24px; font-size: 13px; color: var(--text-3);
 }
 .dash-more:hover { color: var(--brand); }
 .dash-tag {

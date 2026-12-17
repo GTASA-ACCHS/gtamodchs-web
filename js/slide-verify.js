@@ -1,5 +1,10 @@
-/* 滑块拼图人机验证（纯前端 Canvas 出图 + 后端轨迹校验，无第三方依赖） */
-import { get, post } from './api.js?v=68974a6d';
+/* 滑块拼图人机验证（纯前端 Canvas 出图 + 后端轨迹校验，无第三方依赖）
+ * 无障碍（WCAG 2.1.1 / 2.5.7）：除拖拽外，支持
+ *   ① 聚焦滑块后用 ←/→/↑/↓（Shift 加速）、Home/End 调整，Enter/Space 提交；
+ *   ② 直接点击轨道任意位置平滑移动滑块，再点「确认验证」；
+ *   ③ 两种方式都会生成带缓动的采样轨迹并通过后端校验，不降低原拖拽检查强度。
+ */
+import { get, post } from './api.js?v=4fd1ed54';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -55,27 +60,33 @@ export function slideVerify(opts = {}) {
     const gapX = 60 + Math.floor(Math.random() * (W - PW - 90));
     const gapY = 34 + Math.floor(Math.random() * (H - PH - 34));
     const seed = (Math.random() * 0xffffffff) >>> 0;
+    const maxX = W - PW;
 
     const mask = document.createElement('div');
     mask.className = 'slide-verify-mask';
     mask.innerHTML = `
-      <div class="slide-verify-box">
-        <div class="sv-title">安全验证</div>
-        <div class="sv-sub">拖动滑块，将拼图填入缺口</div>
+      <div class="slide-verify-box" role="dialog" aria-modal="true" aria-labelledby="svTitle" aria-describedby="svDesc">
+        <div class="sv-title" id="svTitle">安全验证</div>
+        <div class="sv-sub" id="svDesc">拖动滑块，或用方向键/点击轨道，将拼图对齐缺口后按回车或点「确认验证」</div>
         <div class="sv-picture" style="width:${W}px;height:${H}px">
-          <canvas class="sv-bg" width="${W}" height="${H}"></canvas>
-          <canvas class="sv-gap" width="${W}" height="${H}"></canvas>
-          <canvas class="sv-piece" width="${PW}" height="${PH}"></canvas>
-          <div class="sv-hint">请按住下方滑块拖动</div>
+          <canvas class="sv-bg" width="${W}" height="${H}" aria-hidden="true"></canvas>
+          <canvas class="sv-gap" width="${W}" height="${H}" aria-hidden="true"></canvas>
+          <canvas class="sv-piece" width="${PW}" height="${PH}" aria-hidden="true"></canvas>
+          <div class="sv-hint" aria-live="polite">请按住滑块拖动，或用方向键/点击轨道定位</div>
         </div>
         <div class="sv-track">
-          <div class="sv-fill"></div>
-          <div class="sv-handle">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg>
+          <div class="sv-fill" aria-hidden="true"></div>
+          <div class="sv-handle" role="slider" tabindex="0"
+               aria-label="拼图位置" aria-orientation="horizontal"
+               aria-valuemin="0" aria-valuemax="${maxX}" aria-valuenow="0" aria-valuetext="当前位置 0">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg>
           </div>
-          <span class="sv-track-text">向右拖动完成验证</span>
+          <span class="sv-track-text" aria-live="polite">向右拖动完成验证，或点击轨道定位</span>
         </div>
-        <div class="sv-actions"><button type="button" class="btn btn-ghost btn-sm sv-cancel">取消</button></div>
+        <div class="sv-actions" style="gap:8px">
+          <button type="button" class="btn btn-ghost btn-sm sv-cancel">取消</button>
+          <button type="button" class="btn btn-primary btn-sm sv-confirm">确认验证</button>
+        </div>
       </div>`;
     document.body.appendChild(mask);
 
@@ -113,30 +124,67 @@ export function slideVerify(opts = {}) {
     piece.style.boxShadow = '0 3px 12px rgba(0,0,0,.5)';
     piece.style.borderRadius = '4px';
 
-    const maxX = W - PW;
     let dragging = false, startX = 0, startLeft = 0, offset = 0;
-    let points = [], startTime = 0, done = false;
+    let points = [], startTime = 0, done = false, submitting = false;
+    let animId = 0, lastDragEnd = 0;
 
-    function onMove(clientX) {
-      offset = clamp(startLeft + (clientX - startX), 0, maxX);
+    function updateAria() {
+      handle.setAttribute('aria-valuenow', String(Math.round(offset)));
+      handle.setAttribute('aria-valuetext', `当前位置 ${Math.round(offset)}`);
+    }
+
+    function setOffset(v, record = false) {
+      offset = clamp(v, 0, maxX);
       handle.style.transform = `translateX(${offset}px)`;
       fill.style.width = (offset + 18) + 'px';
       piece.style.left = offset + 'px';
-      points.push(offset);
+      updateAria();
+      if (record) points.push(+offset.toFixed(2));
     }
 
-    async function onEnd() {
-      if (!dragging || done) return;
-      dragging = false;
-      const duration = Date.now() - startTime;
-      hint.textContent = '验证中…';
+    /** 非拖拽路径：用缓动补间生成自然采样轨迹（满足后端轨迹变化校验） */
+    function tweenTo(target) {
+      if (done) return;
+      cancelAnimationFrame(animId);
+      const from = offset;
+      const to = clamp(target, 0, maxX);
+      const t0 = performance.now();
+      const dur = 240;
+      const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const step = (now) => {
+        if (done) return;
+        const p = Math.min(1, (now - t0) / dur);
+        setOffset(from + (to - from) * ease(p), true);
+        if (p < 1) animId = requestAnimationFrame(step);
+        else { cancelAnimationFrame(animId); setOffset(to, true); }
+      };
+      animId = requestAnimationFrame(step);
+    }
 
-      // 前端先判对齐（容差 ±9px），再交后端校验轨迹
+    function fail(msg) {
+      cancelAnimationFrame(animId);
+      dragging = false; submitting = false; startTime = 0; points = [];
+      offset = 0;
+      handle.style.transform = 'translateX(0)';
+      fill.style.width = '0px';
+      piece.style.left = '0px';
+      updateAria();
+      trackText.textContent = msg;
+      hint.textContent = msg;
+      // 挑战失效，重新取一个
+      get(challengePath).then((c) => { if (c && c.token) challenge.token = c.token; }).catch(() => {});
+    }
+
+    async function submit() {
+      if (done || submitting) return;
+      cancelAnimationFrame(animId);
+      const duration = startTime ? (Date.now() - startTime) : 0;
       const aligned = Math.abs(offset - gapX) <= 9;
-      if (!aligned || points.length < 6 || duration < 300) {
-        fail('拼图未对齐，再试一次');
-        return;
-      }
+      if (!aligned) { fail('拼图未对齐，再试一次'); return; }
+      if (points.length < 6 || duration < 300) { fail('操作过快，请调整后稍候再确认'); return; }
+      submitting = true;
+      hint.textContent = '验证中…';
+      trackText.textContent = '验证中…';
       try {
         const res = await post(checkPath, {
           token: challenge.token,
@@ -158,31 +206,70 @@ export function slideVerify(opts = {}) {
       }
     }
 
-    function fail(msg) {
-      handle.style.transform = 'translateX(0)';
-      fill.style.width = '0px';
-      piece.style.left = '0px';
-      offset = 0; points = [];
-      trackText.textContent = msg;
-      hint.textContent = '请按住下方滑块拖动';
-      // 挑战失效，重新取一个
-      get(challengePath).then((c) => { if (c && c.token) challenge.token = c.token; }).catch(() => {});
-    }
-
+    /* ---------- 拖拽（原有主路径） ---------- */
     handle.addEventListener('pointerdown', (e) => {
       if (done) return;
+      cancelAnimationFrame(animId);
       dragging = true;
       startX = e.clientX;
       startLeft = offset;
       startTime = Date.now();
       points = [offset];
-      handle.setPointerCapture(e.pointerId);
+      try { handle.setPointerCapture(e.pointerId); } catch (_) { /* 忽略 */ }
+      try { handle.focus({ preventScroll: true }); } catch (_) { /* 忽略 */ }
       e.preventDefault();
     });
-    handle.addEventListener('pointermove', (e) => { if (dragging) onMove(e.clientX); });
-    handle.addEventListener('pointerup', onEnd);
-    handle.addEventListener('pointercancel', onEnd);
-    mask.querySelector('.sv-cancel').addEventListener('click', () => { mask.remove(); resolve(false); });
-    mask.addEventListener('click', (e) => { if (e.target === mask) { mask.remove(); resolve(false); } });
+    handle.addEventListener('pointermove', (e) => {
+      if (dragging) setOffset(startLeft + (e.clientX - startX), true);
+    });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      lastDragEnd = Date.now();
+      submit();
+    };
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', endDrag);
+
+    /* ---------- 键盘（2.1.1）：方向键移动，Enter/Space 提交 ---------- */
+    handle.addEventListener('keydown', (e) => {
+      if (done) return;
+      const step = e.shiftKey ? 10 : 2;
+      const move = (t) => {
+        e.preventDefault();
+        if (!startTime) startTime = Date.now();
+        tweenTo(t);
+      };
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') move(offset + step);
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') move(offset - step);
+      else if (e.key === 'Home') move(0);
+      else if (e.key === 'End') move(maxX);
+      else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        submit();
+      }
+    });
+
+    /* ---------- 点击轨道定位（2.5.7 单指针不拖拽替代） ---------- */
+    track.addEventListener('click', (e) => {
+      if (done || dragging || e.target.closest('.sv-handle')) return;
+      if (Date.now() - lastDragEnd < 350) return;
+      const r = track.getBoundingClientRect();
+      if (!startTime) startTime = Date.now();
+      // 滑块左侧 2px + 滑块半宽 19px
+      tweenTo(e.clientX - r.left - 21);
+    });
+
+    mask.querySelector('.sv-confirm').addEventListener('click', () => { submit(); });
+    mask.querySelector('.sv-cancel').addEventListener('click', () => {
+      cancelAnimationFrame(animId);
+      mask.remove();
+      resolve(false);
+    });
+    mask.addEventListener('click', (e) => {
+      if (e.target === mask) { cancelAnimationFrame(animId); mask.remove(); resolve(false); }
+    });
+
+    updateAria();
   });
 }

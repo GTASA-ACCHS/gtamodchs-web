@@ -1,4 +1,4 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=68974a6d';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=4fd1ed54';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -6,7 +6,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=68974a6d').catch((e) => {
+    themeModPromise = import('./theme.js?v=4fd1ed54').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -967,7 +967,7 @@ export async function initLayout(active = '') {
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=68974a6d')
+    import('./mode-toggle.js?v=4fd1ed54')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1293,6 +1293,13 @@ export function initModalA11y() {
     if (!modal.hasAttribute('role')) modal.setAttribute('role', 'dialog');
     if (!modal.hasAttribute('aria-modal')) modal.setAttribute('aria-modal', 'true');
     if (!modal.hasAttribute('tabindex')) modal.setAttribute('tabindex', '-1');
+    if (!modal.hasAttribute('aria-label') && !modal.hasAttribute('aria-labelledby')) {
+      const titleEl = modal.querySelector('.modal-title, .sv-title, h1, h2');
+      if (titleEl) {
+        if (!titleEl.id) titleEl.id = 'modal-title-' + Math.random().toString(36).slice(2, 8);
+        modal.setAttribute('aria-labelledby', titleEl.id);
+      }
+    }
     setTimeout(() => {
       if (!mask.isConnected) return;
       if (mask.contains(document.activeElement) && document.activeElement !== mask) return;
@@ -1349,6 +1356,81 @@ export function initModalA11y() {
   });
 }
 initModalA11y();
+
+/* ---------------- 运行时无障碍增强：表单标签关联 / 滚动区域键盘可达 ----------------
+   WCAG 1.3.1 / 3.3.2 / 4.1.2：动态模板里常见的「label 无 for、控件无 id」自动配对；
+   WCAG 2.1.1：横向滚动的表格容器在真正出现溢出时变成可聚焦 region，可用方向键滚动。 */
+export function initA11yRuntime() {
+  if (window.__a11yRuntimeReady) return;
+  window.__a11yRuntimeReady = true;
+  let seq = 0;
+
+  const associateLabels = (root) => {
+    const scope = root && root.querySelectorAll ? root : document;
+    const labels = [];
+    if (scope.matches?.('label.label:not([for])')) labels.push(scope);
+    scope.querySelectorAll('label.label:not([for])').forEach((l) => labels.push(l));
+    for (const lab of labels) {
+      if (lab.querySelector('input,select,textarea')) continue; // 包裹式 label 本身有效
+      const box = lab.closest('.field') || lab.parentElement;
+      if (!box) continue;
+      const ctrl = [...box.querySelectorAll('input:not([type="hidden"]):not([type="file"]), select, textarea')]
+        .find((c) => !c.labels?.length && !c.hasAttribute('aria-label') && !c.hasAttribute('aria-labelledby'));
+      if (!ctrl) continue;
+      if (!ctrl.id) ctrl.id = 'auto-field-' + (++seq);
+      lab.htmlFor = ctrl.id;
+    }
+  };
+
+  const markScrollRegion = (root) => {
+    const scope = root && root.querySelectorAll ? root : document;
+    const wraps = [];
+    if (scope.matches?.('.table-wrap')) wraps.push(scope);
+    scope.querySelectorAll('.table-wrap').forEach((w) => wraps.push(w));
+    for (const el of wraps) {
+      if (el.scrollWidth > el.clientWidth + 1) {
+        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+        if (!el.hasAttribute('role')) el.setAttribute('role', 'region');
+        if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', '数据表格，可用方向键横向滚动');
+        el.dataset.scrollRegion = '1';
+      } else if (el.dataset.scrollRegion === '1') {
+        el.removeAttribute('tabindex');
+        el.removeAttribute('role');
+        el.removeAttribute('aria-label');
+        delete el.dataset.scrollRegion;
+      }
+    }
+  };
+
+  let scheduled = false;
+  const run = (root) => {
+    associateLabels(root);
+    markScrollRegion(root);
+  };
+  const schedule = (root) => {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      run(root || document);
+    });
+  };
+  run(document);
+  window.addEventListener('resize', () => schedule(document), { passive: true });
+  if (document.body) {
+    new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n.nodeType !== 1) continue;
+          associateLabels(n);
+          const wrap = n.closest?.('.table-wrap') || n;
+          markScrollRegion(wrap);
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+}
+initA11yRuntime();
 
 export function timeAgoText(t) { return timeAgo(t); }
 

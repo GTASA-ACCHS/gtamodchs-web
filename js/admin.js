@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=68974a6d';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=68974a6d';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=68974a6d';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=4fd1ed54';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=4fd1ed54';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=4fd1ed54';
 
 const $ = (s) => document.querySelector(s);
 
@@ -11,7 +11,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=68974a6d')
+import('./mode-toggle.js?v=4fd1ed54')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -2921,9 +2921,9 @@ function openPackForm(item = null) {
             <div class="field-hint">透明底 PNG / WEBP；与整图里的人物姿势一致，才能被完整盖住</div>
           </div>
           <div class="row gap-12">
-            <div class="field" style="flex:1"><label class="label">left %</label><input class="input mono" type="number" step="0.1" data-f="left" value="${item?.left ?? 50}"></div>
-            <div class="field" style="flex:1"><label class="label">top %</label><input class="input mono" type="number" step="0.1" data-f="top" value="${item?.top ?? 0}"></div>
-            <div class="field" style="flex:1"><label class="label">height %</label><input class="input mono" type="number" step="0.1" data-f="height" value="${item?.height ?? 100}"></div>
+            <div class="field" style="flex:1"><label class="label">left %</label><input class="input mono" type="number" step="0.1" data-f="left" value="${item?.left ?? 50}" aria-label="人物水平位置 left 百分比"></div>
+            <div class="field" style="flex:1"><label class="label">top %</label><input class="input mono" type="number" step="0.1" data-f="top" value="${item?.top ?? 0}" aria-label="人物垂直位置 top 百分比"></div>
+            <div class="field" style="flex:1"><label class="label">height %</label><input class="input mono" type="number" step="0.1" data-f="height" value="${item?.height ?? 100}" aria-label="人物缩放高度百分比"></div>
           </div>
           <div class="row gap-8 wrap" style="align-items:center;margin-top:-2px">
             <button type="button" class="btn btn-primary btn-sm" data-align="auto">自动对齐人物</button>
