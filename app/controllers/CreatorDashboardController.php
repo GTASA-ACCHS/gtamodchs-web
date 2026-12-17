@@ -12,7 +12,7 @@
  * 计数策略：尽量使用已聚合字段（resources.view_count / topics.views），避免全表聚合大表 view_stats。
  */
 
-class CreatorDashboardController extends BaseController
+class CreatorDashboardController
 {
     /** 等级阈值：累计积分，包含 0 底 */
     private const LEVEL_THRESHOLDS = [0, 100, 500, 2000, 5000, 15000];
