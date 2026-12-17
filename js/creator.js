@@ -296,10 +296,7 @@ function renderContentList(data) {
   const items = data.list || [];
   if (!items.length) {
     listEl.innerHTML = '<div class="cd-empty">暂无内容～</div>';
-    pagination('#cd-content-pager', 0, contentState.page, contentState.size, () => {
-      contentState.page = 1;
-      loadContent();
-    });
+    $('#cd-content-pager').innerHTML = '';
     return;
   }
 
@@ -340,10 +337,14 @@ function renderContentList(data) {
   });
   listEl.innerHTML = html;
 
-  pagination('#cd-content-pager', data.total, contentState.page, contentState.size, (p) => {
-    contentState.page = p;
-    loadContent();
-  });
+  pagination(
+    $('#cd-content-pager'),
+    { page: contentState.page, pages: Math.ceil((data.total || 0) / contentState.size) },
+    (p) => {
+      contentState.page = p;
+      loadContent();
+    }
+  );
 }
 
 /* ========== 作品广场（保留旧功能） ========== */
@@ -387,7 +388,7 @@ function renderPlaza(data) {
   const items = data.list || [];
   if (!items.length) {
     listEl.innerHTML = '<div class="cd-empty">没有作品～</div>';
-    pagination('#cd-plaza-pager', 0, plazaState.page, 20, () => { plazaState.page = 1; loadPlaza(); });
+    $('#cd-plaza-pager').innerHTML = '';
     return;
   }
   listEl.innerHTML = items.map((w) => `
@@ -401,10 +402,14 @@ function renderPlaza(data) {
       ${w.summary ? `<div class="cw-card-summary">${escapeHtml(w.summary)}</div>` : ''}
     </a>
   `).join('');
-  pagination('#cd-plaza-pager', data.total, plazaState.page, 20, (p) => {
-    plazaState.page = p;
-    loadPlaza();
-  });
+  pagination(
+    $('#cd-plaza-pager'),
+    { page: plazaState.page, pages: Math.ceil((data.total || 0) / 20) },
+    (p) => {
+      plazaState.page = p;
+      loadPlaza();
+    }
+  );
 }
 
 })();
