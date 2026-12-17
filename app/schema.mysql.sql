@@ -476,22 +476,3 @@ CREATE TABLE IF NOT EXISTS reports (
   KEY idx_reports_target (target_type, target_id),
   KEY idx_reports_reporter (reporter_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS creator_works (
-  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  user_id      INT UNSIGNED NOT NULL,
-  title        VARCHAR(150) NOT NULL,
-  summary      VARCHAR(500) DEFAULT NULL,
-  category     VARCHAR(40) NOT NULL DEFAULT '其他',
-  tags         VARCHAR(200) NOT NULL DEFAULT '',
-  content      LONGTEXT,
-  status       VARCHAR(16) NOT NULL DEFAULT 'draft',
-  view_count   INT UNSIGNED NOT NULL DEFAULT 0,
-  word_count   INT UNSIGNED NOT NULL DEFAULT 0,
-  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  published_at DATETIME DEFAULT NULL,
-  PRIMARY KEY (id),
-  KEY idx_creator_works_user (user_id, updated_at),
-  KEY idx_creator_works_status (status, published_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

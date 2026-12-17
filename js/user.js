@@ -1,6 +1,6 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=1d6e0ae2';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=1d6e0ae2';
-import { compressImage } from './image-compress.js?v=1d6e0ae2';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=28a75da9';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=28a75da9';
+import { compressImage } from './image-compress.js?v=28a75da9';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -99,7 +99,6 @@ function renderShell() {
     <div class="tabs mt-24" id="tabs">
       <button class="tab" data-tab="resources">资源</button>
       <button class="tab" data-tab="topics">主题</button>
-      <button class="tab" data-tab="works">作品</button>
       ${isSelf ? `
         <button class="tab" data-tab="followers">粉丝 / 关注</button>
         <button class="tab" data-tab="favorites">收藏</button>
@@ -166,8 +165,8 @@ async function loadTab(tab) {
   const host = $('#tab-content');
   host.innerHTML = `<div class="card card-pad"><div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div><div class="skeleton" style="height:12px;width:80%"></div></div>`;
 
-  if (!['resources', 'topics', 'works', 'followers', 'favorites', 'downloads', 'points', 'orgs', 'settings'].includes(tab)) tab = 'resources';
-  if (!isSelf && !['resources', 'topics', 'works'].includes(tab)) tab = 'resources';
+  if (!['resources', 'topics', 'followers', 'favorites', 'downloads', 'points', 'orgs', 'settings'].includes(tab)) tab = 'resources';
+  if (!isSelf && !['resources', 'topics'].includes(tab)) tab = 'resources';
 
   try {
     if (tab === 'resources') {
@@ -196,24 +195,6 @@ async function loadTab(tab) {
           </div>
           <div class="topic-stats"><b>${fmtNum(t.views)}</b><span>浏览</span></div>
         </a>`).join('')}</div></div>`;
-      return;
-    }
-
-    if (tab === 'works') {
-      const uid = (profile && profile.id) ? profile.id : 0;
-      const d = await get(`/api/creator/user/works?user_id=${uid}&page=1&size=24`);
-      const items = d.list || [];
-      if (!items.length) return empty(host, '还没有创作作品', isSelf ? '去写一篇' : '', isSelf ? '/creator-edit.html' : '');
-      host.innerHTML = `<div class="creator-list">${items.map((w) => `
-        <a class="cw-card" href="work.html?id=${w.id}">
-          <div class="cw-card-title">${escapeHtml(w.title)}</div>
-          <div class="cw-card-meta">
-            <span class="cw-card-cat">${escapeHtml(w.category || '其他')}</span>
-            <span class="cw-card-stats">👁 ${fmtNum(w.view_count)} · ❤ ${fmtNum(w.like_count || 0)}</span>
-            <span class="cw-card-time">${w.published_at ? timeAgo(w.published_at) : timeAgo(w.created_at)}</span>
-          </div>
-          ${w.summary ? `<div class="cw-card-summary">${escapeHtml(w.summary)}</div>` : ''}
-        </a>`).join('')}</div>`;
       return;
     }
 
@@ -389,7 +370,7 @@ async function loadOrgs(host) {
           ${app.status === 'rejected' ? '<a class="btn btn-primary btn-sm" href="org-apply.html">修改资料重新申请</a>' : ''}
         </div>` : `
         <div class="text-3" style="font-size:13px;line-height:1.8">
-          工作室、团队、社区都可以申请组织账号：审核通过后，成员能以组织名义发布内容，组织主页集中展示作品与成员。
+          工作室、团队、社区都可以申请组织账号：审核通过后，成员能以组织名义发布内容，组织主页集中展示资源、帖子与成员。
         </div>
         <a class="btn btn-primary btn-sm mt-12" href="org-apply.html">申请创建组织</a>`}
     </div></div>`;

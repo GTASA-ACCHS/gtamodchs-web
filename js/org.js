@@ -1,11 +1,11 @@
 /**
  * 组织主页
- * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与合作作品，
+ * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与协作资源，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=1d6e0ae2';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=1d6e0ae2';
-import { compressImage } from './image-compress.js?v=1d6e0ae2';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=28a75da9';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=28a75da9';
+import { compressImage } from './image-compress.js?v=28a75da9';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -295,7 +295,7 @@ async function loadOverview(host) {
         </section>
 
         <section class="org-panel is-accent-cyan">
-          <div class="org-panel-head"><span class="bar"></span>组织作品
+          <div class="org-panel-head"><span class="bar"></span>组织资源
             ${stats.resources ? '<a class="more" data-go="resources">全部资源 →</a>' : ''}</div>
           ${res.length ? `<div class="res-grid">${res.map((r) => resCard(r)).join('')}</div>` : '<div class="org-empty">这个组织还没有以组织名义发布资源</div>'}
         </section>

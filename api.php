@@ -63,7 +63,6 @@ ensure_dm_schema();
 ensure_db_indexes();
 ensure_upload_ext_exe();
 ReportController::ensureSchema();
-CreatorController::ensureSchema();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，
@@ -133,17 +132,9 @@ Router::post('forum/replies/{id}/like', 'ForumController::likeReply');
 Router::delete('forum/replies/{id}', 'ForumController::destroyReply');
 
 /* ---------------- 创作中心 ---------------- */
-Router::get('creator/meta', 'CreatorController::meta');
-Router::get('creator/mine', 'CreatorController::mine');
 Router::get('creator/mine/resources', 'CreatorController::mineResources');
 Router::get('creator/mine/topics', 'CreatorController::mineTopics');
-Router::get('creator/works', 'CreatorController::index');
-Router::post('creator/works', 'CreatorController::create');
-Router::get('creator/works/{id}', 'CreatorController::show');
-Router::patch('creator/works/{id}', 'CreatorController::update');
-Router::delete('creator/works/{id}', 'CreatorController::destroy');
-Router::get('creator/user/works', 'CreatorController::userWorks');
-/* P1#7 批量操作（work/resource/topic × delete/hide/publish/draft） */
+/* P1#7 批量操作（resource/topic × delete/hide/publish/draft） */
 Router::post('creator/batch', 'CreatorController::batch');
 
 /* ---------------- 创作中心工作台 ---------------- */

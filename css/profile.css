@@ -425,7 +425,7 @@
 .user-page .res-row > .text-3 { color: var(--text-2); font-weight: 600; }
 .user-page .res-reject { color: var(--text-red); }
 
-/* 作品卡（资源网格 / 收藏） */
+/* 资源卡（资源网格 / 收藏） */
 .user-page .res-card {
   background: var(--surface) !important;
   box-shadow: inset 0 0 0 1px var(--ink-line) !important;

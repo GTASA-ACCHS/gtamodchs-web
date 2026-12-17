@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=1d6e0ae2';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=1d6e0ae2';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=1d6e0ae2';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=28a75da9';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=28a75da9';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=28a75da9';
 
 const $ = (s) => document.querySelector(s);
 
@@ -11,7 +11,7 @@ document.querySelectorAll('.nav-ico[data-icon]').forEach((el) => {
 const main = $('#admin-main');
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=1d6e0ae2')
+import('./mode-toggle.js?v=28a75da9')
   .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -1046,7 +1046,7 @@ async function renderOrgs() {
       const reason = await promptModal({
         title: `驳回「${b.dataset.name}」`,
         label: '驳回原因（负责人会收到通知）',
-        placeholder: '例如：简介过于简单，请补充团队构成与作品',
+        placeholder: '例如：简介过于简单，请补充团队构成与成果',
       });
       if (reason === null) return;
       try {

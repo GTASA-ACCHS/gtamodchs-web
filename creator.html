@@ -7,15 +7,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>创作中心 — GTAmod中文组</title>
-<meta name="description" content="创作中心：管理你的资源、帖子、创作作品，查看数据概览与粉丝互动。">
+<meta name="description" content="创作中心：管理你发布的资源与帖子，查看数据概览、评论互动与创作等级。">
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=1d6e0ae2">
-<link rel="stylesheet" href="css/pages.css?v=1d6e0ae2">
-<link rel="stylesheet" href="css/refine.css?v=1d6e0ae2">
-<link rel="stylesheet" href="css/handmade.css?v=1d6e0ae2">
-<link rel="stylesheet" href="css/tone.css?v=1d6e0ae2">
-<link rel="stylesheet" href="css/creator.css?v=1d6e0ae2">
-<link rel="stylesheet" href="css/mobile.css?v=1d6e0ae2">
+<link rel="stylesheet" href="css/base.css?v=28a75da9">
+<link rel="stylesheet" href="css/pages.css?v=28a75da9">
+<link rel="stylesheet" href="css/refine.css?v=28a75da9">
+<link rel="stylesheet" href="css/handmade.css?v=28a75da9">
+<link rel="stylesheet" href="css/tone.css?v=28a75da9">
+<link rel="stylesheet" href="css/creator.css?v=28a75da9">
+<link rel="stylesheet" href="css/mobile.css?v=28a75da9">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
 <body>
@@ -59,10 +59,6 @@
         <button type="button" class="cd-nav-item" data-key="level">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 5 3.5 9 8 10 4.5-1 8-5 8-10V6z"/></svg>
           创作等级
-        </button>
-        <button type="button" class="cd-nav-item" data-key="plaza">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
-          作品广场
         </button>
       </nav>
 
@@ -119,10 +115,6 @@
             <div class="cd-pbar-label">帖子 <span id="pb-topic">0</span></div>
             <div class="cd-pbar-bar"><div class="cd-pbar-fill cd-pf-topic" id="pb-topic-fill" style="width:0"></div></div>
           </div>
-          <div class="cd-pbar">
-            <div class="cd-pbar-label">作品 <span id="pb-work">0</span></div>
-            <div class="cd-pbar-bar"><div class="cd-pbar-fill cd-pf-work" id="pb-work-fill" style="width:0"></div></div>
-          </div>
         </div>
 
         <!-- P1#11 Top 排行占位 -->
@@ -136,8 +128,7 @@
       <div class="cd-pane hidden" id="pane-content">
         <h2 class="cd-pane-title">内容管理</h2>
         <div class="cd-tabs" role="tablist" id="cd-content-tabs">
-          <button type="button" class="cd-tab active" data-ctype="work" role="tab" aria-selected="true">作品</button>
-          <button type="button" class="cd-tab" data-ctype="resource" role="tab" aria-selected="false">资源</button>
+          <button type="button" class="cd-tab active" data-ctype="resource" role="tab" aria-selected="true">资源</button>
           <button type="button" class="cd-tab" data-ctype="topic" role="tab" aria-selected="false">帖子</button>
         </div>
 
@@ -207,27 +198,10 @@
         <p class="cd-level-tip">等级依据 <code>users.points</code>（注册 / 签到 / 发帖 / 资源审核通过 / 点赞等均可能加分）。积分累积、行为良好即可稳步升级。</p>
       </div>
 
-      <!-- 作品广场（保留旧功能） -->
-      <div class="cd-pane hidden" id="pane-plaza">
-        <h2 class="cd-pane-title">作品广场</h2>
-        <div class="cd-plaza-tools">
-          <div class="cd-plaza-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
-            <input type="search" id="cd-plaza-search" placeholder="搜索作品…" autocomplete="off">
-          </div>
-          <div class="cw-chips">
-            <button type="button" class="cw-chip active" data-sort="latest">最新</button>
-            <button type="button" class="cw-chip" data-sort="hot">最热</button>
-          </div>
-        </div>
-        <div class="creator-list" id="cd-plaza-list"></div>
-        <div class="pagination creator-pager" id="cd-plaza-pager"></div>
-      </div>
-
       <!-- 未登录 -->
       <div class="cd-pane hidden" id="pane-guest">
         <div class="cd-guest">
-          <h2 class="cd-guest-title">登录后管理你的创作</h2>
+          <h2 class="cd-guest-title">登录后管理你的内容</h2>
           <p class="cd-guest-desc">数据概览、内容管理、评论互动、等级激励，登录即可解锁。</p>
           <a class="btn btn-primary" href="login.html">立即登录</a>
         </div>
@@ -238,6 +212,6 @@
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/creator.js?v=1d6e0ae2"></script>
+<script type="module" src="js/creator.js?v=28a75da9"></script>
 </body>
 </html>

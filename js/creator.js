@@ -1,5 +1,5 @@
-import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=1d6e0ae2';
-import { initLayout, pagination, avatarUrl, confirmDialog } from './ui.js?v=1d6e0ae2';
+import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=28a75da9';
+import { initLayout, pagination, avatarUrl, confirmDialog } from './ui.js?v=28a75da9';
 
 // 模块顶层不允许 return；用 async IIFE 包裹，未登录时才能提前 return
 (async () => {
@@ -10,24 +10,6 @@ const LEVEL_THRESHOLDS = [0, 100, 500, 2000, 5000, 15000];
 
 /* ========== 初始化 ========== */
 const me = await initLayout('creator');
-
-// 未登录：只显示广场 + 登录引导
-if (!me) {
-  showPane('guest');
-  initPlaza();
-  return;
-}
-
-// 侧栏：头像 / 用户名
-const avatarEl = $('#cd-avatar');
-const avSrc = avatarUrl(me);
-if (avSrc) {
-  avatarEl.src = avSrc;
-  avatarEl.onerror = () => avatarEl.style.visibility = 'hidden';
-} else {
-  avatarEl.style.visibility = 'hidden';
-}
-$('#cd-username').textContent = me.username || '用户';
 
 /* ========== 移动端侧栏抽屉（P1#6） ========== */
 const sidebar = $('#cd-sidebar');
@@ -61,7 +43,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawe
 
 /* ========== 侧栏 / 移动端 Tab 导航切换 ========== */
 let currentPane = qs('pane') || 'overview';
-if (!['overview', 'content', 'comments', 'level', 'plaza'].includes(currentPane)) currentPane = 'overview';
+if (!['overview', 'content', 'comments', 'level'].includes(currentPane)) currentPane = 'overview';
 
 function syncNavActive(key) {
   // 侧栏
@@ -102,7 +84,7 @@ function handleNavClick(key) {
 
 function showPane(key) {
   syncNavActive(key);
-  const panes = ['overview', 'content', 'comments', 'level', 'plaza', 'guest'];
+  const panes = ['overview', 'content', 'comments', 'level', 'guest'];
   panes.forEach((p) => {
     const el = document.getElementById('pane-' + p);
     if (!el) return;
@@ -114,9 +96,33 @@ function showPane(key) {
   if (key === 'comments') loadComments();
   if (key === 'level') loadLevel();
   if (key === 'content') loadContent();
-  if (key === 'plaza') initPlaza();
   if (key === 'guest') document.getElementById('pane-guest').classList.remove('hidden');
 }
+
+// 页面状态必须在首次 showPane 前初始化（showPane 会同步触发 loadContent/loadLevel）
+let overviewData = null;
+let contentState = { ctype: 'resource', page: 1, size: 20, status: '' };
+// P1#7 批量模式
+let batchMode = false;
+const selectedIds = new Set();
+let lastList = []; // 缓存最近一次 list，便于重新渲染 checkbox 状态
+
+// 未登录：显示登录引导
+if (!me) {
+  showPane('guest');
+  return;
+}
+
+// 侧栏：头像 / 用户名
+const avatarEl = $('#cd-avatar');
+const avSrc = avatarUrl(me);
+if (avSrc) {
+  avatarEl.src = avSrc;
+  avatarEl.onerror = () => avatarEl.style.visibility = 'hidden';
+} else {
+  avatarEl.style.visibility = 'hidden';
+}
+$('#cd-username').textContent = me.username || '用户';
 
 showPane(currentPane);
 refreshCommentsBadge();
@@ -138,7 +144,6 @@ async function refreshCommentsBadge() {
 }
 
 /* ========== 概览 ========== */
-let overviewData = null;
 async function loadOverview() {
   try {
     overviewData = await api('/api/creator/dashboard/overview');
@@ -160,14 +165,12 @@ async function loadOverview() {
   $('#ov-comments').textContent = fmtNum(overviewData.comments);
 
   // 发布分布
-  const { resources, topics, works, total } = overviewData.publish_count;
+  const { resources, topics, total } = overviewData.publish_count;
   $('#pb-resource').textContent = resources;
   $('#pb-topic').textContent = topics;
-  $('#pb-work').textContent = works;
   const denom = Math.max(1, total);
   $('#pb-resource-fill').style.width = (resources / denom * 100).toFixed(1) + '%';
   $('#pb-topic-fill').style.width   = (topics   / denom * 100).toFixed(1) + '%';
-  $('#pb-work-fill').style.width    = (works    / denom * 100).toFixed(1) + '%';
 
   // 等级（概览里也更新）
   renderLevel(overviewData.level, overviewData.points);
@@ -188,7 +191,6 @@ function renderTop(top) {
   const lists = [
     { key: 'resources', title: '资源浏览 TOP 5', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' },
     { key: 'topics',    title: '帖子浏览 TOP 5', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' },
-    { key: 'works',     title: '作品浏览 TOP 5', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>' },
   ];
 
   grid.innerHTML = lists.map(({ key, title, svg }) => {
@@ -197,7 +199,7 @@ function renderTop(top) {
     if (!items.length) {
       rows = '<div class="cd-top-empty">暂无数据～</div>';
     } else {
-      const linkMap = { resource: (id) => `resource.html?id=${id}`, topic: (id) => `post.html?id=${id}`, work: (id) => `work.html?id=${id}` };
+      const linkMap = { resource: (id) => `resource.html?id=${id}`, topic: (id) => `post.html?id=${id}` };
       rows = items.map((r, i) => `
         <div class="cd-top-item">
           <span class="cd-top-rank">${i + 1}</span>
@@ -475,43 +477,31 @@ function emptyStateHtml(type, msg) {
   const svgs = {
     content: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/><line x1="9" y1="14" x2="15" y2="14"/><line x1="9" y1="18" x2="13" y2="18"/></svg>`,
     comments: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>`,
-    works: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>`,
-    plaza: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>`,
   };
   const titles = {
-    content: '还没有内容', comments: '还没有新评论', works: '还没有作品', plaza: '广场暂无作品',
+    content: '还没有内容', comments: '还没有新评论',
   };
   const descs = {
-    content: '去发布你的第一篇资源、帖子或作品吧～',
+    content: '去发布你的第一篇资源或帖子吧～',
     comments: '有人互动后会在这里显示，多发优质内容吸引大家！',
-    works: '写点教程、评测或杂谈，记录你在 GTA 里的体验。',
-    plaza: '广场还空空的，快去发布第一篇作品吧！',
   };
   const icos = svgs[type] || svgs.content;
   const title = msg ? '加载出错了' : (titles[type] || '暂无数据');
   const desc = msg || descs[type] || '';
-  const action = type === 'content' ? '' : '';
   return `<div class="cd-empty-state">
     <div class="cd-empty-ico">${icos}</div>
     <p class="cd-empty-title">${escapeHtml(title)}</p>
     <p class="cd-empty-desc">${escapeHtml(desc)}</p>
     ${type === 'comments' ? '' : `
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-        <a class="btn btn-primary" href="creator-edit.html">写作品</a>
-        <a class="btn btn-ghost" href="publish.html">发资源</a>
+        <a class="btn btn-primary" href="publish.html">发资源</a>
         <a class="btn btn-ghost" href="new-topic.html">发帖子</a>
       </div>
     `}
   </div>`;
 }
 
-/* ========== 内容管理：作品 / 资源 / 帖子 ========== */
-let contentState = { ctype: 'work', page: 1, size: 20, status: '' };
-// P1#7 批量模式
-let batchMode = false;
-const selectedIds = new Set();
-let lastList = []; // 缓存最近一次 list，便于重新渲染 checkbox 状态
-
+/* ========== 内容管理：资源 / 帖子 ========== */
 $$('#cd-content-tabs .cd-tab').forEach((t) => {
   t.addEventListener('click', () => {
     $$('#cd-content-tabs .cd-tab').forEach((x) => x.classList.toggle('active', x === t));
@@ -537,19 +527,12 @@ async function loadContent() {
   const statusCaps = $('#cd-status-caps');
 
   let url;
-  switch (contentState.ctype) {
-    case 'resource':
-      url = `/api/creator/mine/resources?page=${contentState.page}&size=${contentState.size}`;
-      if (contentState.status) url += `&status=${encodeURIComponent(contentState.status)}`;
-      break;
-    case 'topic':
-      url = `/api/creator/mine/topics?page=${contentState.page}&size=${contentState.size}`;
-      if (contentState.status) url += `&status=${encodeURIComponent(contentState.status)}`;
-      break;
-    default: // work
-      url = `/api/creator/mine?page=${contentState.page}&size=${contentState.size}`;
-      if (contentState.status) url += `&status=${encodeURIComponent(contentState.status)}`;
+  if (contentState.ctype === 'topic') {
+    url = `/api/creator/mine/topics?page=${contentState.page}&size=${contentState.size}`;
+  } else {
+    url = `/api/creator/mine/resources?page=${contentState.page}&size=${contentState.size}`;
   }
+  if (contentState.status) url += `&status=${encodeURIComponent(contentState.status)}`;
 
   try {
     const data = await api(url);
@@ -568,7 +551,6 @@ async function loadContent() {
 function renderStatusCaps(stats) {
   const el = $('#cd-status-caps');
   if (!stats) { el.classList.add('hidden'); return; }
-  // 作品接口 stats 键名也是 total/published/draft
   const hidden = stats.hidden || 0;
   const moderating = stats.moderating || 0;
   const chips = [
@@ -600,8 +582,7 @@ function renderContentList(data) {
   const items = data.list || [];
   if (!items.length) {
     // P1#9 丰富空状态
-    const typeKey = contentState.ctype === 'work' ? 'works' : 'content';
-    listEl.innerHTML = emptyStateHtml(typeKey);
+    listEl.innerHTML = emptyStateHtml('content');
     $('#cd-content-pager').innerHTML = '';
     return;
   }
@@ -609,23 +590,18 @@ function renderContentList(data) {
   const linkMap = {
     resource: (id) => `resource.html?id=${id}`,
     topic:    (id) => `post.html?id=${id}`,
-    work:     (id) => `work.html?id=${id}`,
   };
   const editMap = {
     resource: (id) => `publish.html?edit=${id}`,
     topic:    (id) => `new-topic.html?edit=${id}`,
-    work:     (id) => `creator-edit.html?id=${id}`,
   };
 
   let html = '';
   items.forEach((it) => {
     const title = escapeHtml(it.title);
-    let stats = '';
-    switch (contentState.ctype) {
-      case 'resource': stats = `📥 ${fmtNum(it.download_count)} · 👁 ${fmtNum(it.view_count)} · ❤ ${fmtNum(it.like_count)}`; break;
-      case 'topic':    stats = `👁 ${fmtNum(it.views)} · ❤ ${fmtNum(it.like_count)} · 💬 ${fmtNum(it.reply_count)}`; break;
-      default:         stats = `👁 ${fmtNum(it.view_count)}`;
-    }
+    const stats = contentState.ctype === 'resource'
+      ? `📥 ${fmtNum(it.download_count)} · 👁 ${fmtNum(it.view_count)} · ❤ ${fmtNum(it.like_count)}`
+      : `👁 ${fmtNum(it.views)} · ❤ ${fmtNum(it.like_count)} · 💬 ${fmtNum(it.reply_count)}`;
     const statusLabel = escapeHtml(it.status || '');
     const id = it.id;
     const checked = selectedIds.has(id) ? 'checked' : '';
@@ -729,72 +705,6 @@ async function runBatch(action) {
   } catch (e) {
     toast('操作失败：' + (e.message || e), 'error');
   }
-}
-
-/* ========== 作品广场（保留旧功能） ========== */
-let plazaState = { tab: 'all', sort: 'latest', q: '', page: 1 };
-const plazaSearch = $('#cd-plaza-search');
-const plazaSortChips = $$('#pane-plaza .cw-chips .cw-chip');
-
-plazaSearch?.addEventListener('input', (e) => {
-  plazaState.q = e.target.value.trim();
-  plazaState.page = 1;
-  loadPlaza();
-});
-plazaSortChips.forEach((b) => b.addEventListener('click', () => {
-  plazaSortChips.forEach((x) => x.classList.toggle('active', x === b));
-  plazaState.sort = b.dataset.sort;
-  plazaState.page = 1;
-  loadPlaza();
-}));
-
-function initPlaza() {
-  if (!$('#pane-plaza')) return;
-  loadPlaza();
-}
-
-async function loadPlaza() {
-  const listEl = $('#cd-plaza-list');
-  if (!listEl) return;
-  listEl.innerHTML = '<div class="skeleton" style="height:92px;border-radius:14px"></div>'.repeat(3);
-  try {
-    let url = `/api/creator/works?tab=all&sort=${plazaState.sort}&page=${plazaState.page}&size=20`;
-    if (plazaState.q) url += `&q=${encodeURIComponent(plazaState.q)}`;
-    const data = await api(url);
-    renderPlaza(data);
-  } catch (e) {
-    listEl.innerHTML = emptyStateHtml('plaza', '加载失败：' + (e.message || e));
-  }
-}
-
-function renderPlaza(data) {
-  const listEl = $('#cd-plaza-list');
-  const items = data.items || data.list || [];
-  if (!items.length) {
-    listEl.innerHTML = emptyStateHtml('plaza');
-    $('#cd-plaza-pager').innerHTML = '';
-    return;
-  }
-  listEl.innerHTML = items.map((w) => `
-    <a class="cw-card" href="work.html?id=${w.id}">
-      <div class="cw-card-title">${escapeHtml(w.title)}</div>
-      <div class="cw-card-meta">
-        <span class="cw-card-cat">${escapeHtml(w.category || '其他')}</span>
-        <span class="cw-card-stats">👁 ${fmtNum(w.view_count)}</span>
-        <span class="cw-card-time">${w.published_at ? timeAgo(w.published_at) : timeAgo(w.created_at)}</span>
-      </div>
-      ${w.summary ? `<div class="cw-card-summary">${escapeHtml(w.summary)}</div>` : ''}
-    </a>
-  `).join('');
-  const total = data.total || 0;
-  pagination(
-    $('#cd-plaza-pager'),
-    { page: plazaState.page, pages: Math.ceil(total / 20) },
-    (p) => {
-      plazaState.page = p;
-      loadPlaza();
-    }
-  );
 }
 
 })();

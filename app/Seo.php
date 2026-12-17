@@ -71,18 +71,6 @@ class Seo
             }
         } catch (Throwable $e) {}
 
-        // 创作中心作品（已发布）
-        try {
-            $rows = DB::all(
-                "SELECT id, updated_at, published_at FROM creator_works
-                 WHERE status = 'published' ORDER BY id DESC LIMIT 1000"
-            );
-            foreach ($rows as $r) {
-                $lm = substr((string) (($r['updated_at'] ?? '') ?: ($r['published_at'] ?? '')), 0, 10) ?: $today;
-                $urls[] = [$base . '/work.html?id=' . (int) $r['id'], $lm, 'monthly', '0.6'];
-            }
-        } catch (Throwable $e) {}
-
         // 组织主页（已认证）
         try {
             $rows = DB::all(

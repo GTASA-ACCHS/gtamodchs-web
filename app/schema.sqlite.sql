@@ -421,22 +421,3 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status, created_at);
 CREATE INDEX IF NOT EXISTS idx_reports_target ON reports (target_type, target_id);
 CREATE INDEX IF NOT EXISTS idx_reports_reporter ON reports (reporter_id);
-
-CREATE TABLE IF NOT EXISTS creator_works (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id      INTEGER NOT NULL,
-  title        TEXT NOT NULL,
-  summary      TEXT,
-  category     TEXT NOT NULL DEFAULT '其他',
-  tags         TEXT NOT NULL DEFAULT '',
-  content      TEXT,
-  status       TEXT NOT NULL DEFAULT 'draft',
-  view_count   INTEGER NOT NULL DEFAULT 0,
-  word_count   INTEGER NOT NULL DEFAULT 0,
-  created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-  updated_at   TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-  published_at TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_creator_works_user ON creator_works (user_id, updated_at);
-CREATE INDEX IF NOT EXISTS idx_creator_works_status ON creator_works (status, published_at);

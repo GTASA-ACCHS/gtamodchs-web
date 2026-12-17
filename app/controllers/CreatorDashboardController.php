@@ -64,14 +64,6 @@ class CreatorDashboardController
             [$uid]
         ) ?: [];
 
-        // creator_works 表没有 like_count 列（作品暂不支持点赞），只统计浏览与总数
-        $worksAgg = DB::one(
-            'SELECT COALESCE(SUM(view_count), 0) AS views,
-                    COUNT(*) AS total
-             FROM creator_works WHERE user_id = ?',
-            [$uid]
-        ) ?: [];
-
         $resFavs  = (int) DB::val('SELECT COUNT(*) FROM favorites f JOIN resources r ON r.id = f.resource_id WHERE r.user_id = ?', [$uid]);
 
         // P1#11 Top 5 浏览最多
@@ -81,10 +73,6 @@ class CreatorDashboardController
         );
         $topTopic = DB::all(
             'SELECT id, title, views AS view_count FROM topics WHERE user_id = ? ORDER BY views DESC, id DESC LIMIT 5',
-            [$uid]
-        );
-        $topWork = DB::all(
-            'SELECT id, title, view_count FROM creator_works WHERE user_id = ? ORDER BY view_count DESC, id DESC LIMIT 5',
             [$uid]
         );
 
@@ -100,14 +88,12 @@ class CreatorDashboardController
             'views'     => [
                 'resources' => (int) ($resAgg['views'] ?? 0),
                 'topics'    => (int) ($topicAgg['views'] ?? 0),
-                'works'     => (int) ($worksAgg['views'] ?? 0),
-                'total'     => (int) ($resAgg['views'] ?? 0) + (int) ($topicAgg['views'] ?? 0) + (int) ($worksAgg['views'] ?? 0),
+                'total'     => (int) ($resAgg['views'] ?? 0) + (int) ($topicAgg['views'] ?? 0),
             ],
             // 资源/帖子的 like_count 与点赞接口同步维护，直接聚合即可（不再叠加 likes 表避免重复计数）
             'likes' => [
                 'resources' => (int) ($resAgg['likes'] ?? 0),
                 'topics'    => (int) ($topicAgg['likes'] ?? 0),
-                'works'     => 0,
                 'total'     => (int) ($resAgg['likes'] ?? 0) + (int) ($topicAgg['likes'] ?? 0),
             ],
             'favorites'  => $resFavs,
@@ -117,14 +103,12 @@ class CreatorDashboardController
             'publish_count' => [
                 'resources' => (int) ($resAgg['total'] ?? 0),
                 'topics'    => (int) ($topicAgg['total'] ?? 0),
-                'works'     => (int) ($worksAgg['total'] ?? 0),
-                'total'     => (int) ($resAgg['total'] ?? 0) + (int) ($topicAgg['total'] ?? 0) + (int) ($worksAgg['total'] ?? 0),
+                'total'     => (int) ($resAgg['total'] ?? 0) + (int) ($topicAgg['total'] ?? 0),
             ],
             // P1#11 Top 5 浏览最多
             'top' => [
                 'resources' => $mapTop($topRes, 'resource'),
                 'topics'    => $mapTop($topTopic, 'topic'),
-                'works'     => $mapTop($topWork, 'work'),
             ],
             'level'  => $level,
             'points' => (int) ($u['points'] ?? 0),
@@ -142,17 +126,14 @@ class CreatorDashboardController
 
         $resIds   = DB::all('SELECT id FROM resources WHERE user_id = ?', [$uid]);
         $topicIds = DB::all('SELECT id FROM topics WHERE user_id = ?', [$uid]);
-        $workIds  = DB::all('SELECT id FROM creator_works WHERE user_id = ?', [$uid]);
 
         $resIdList   = array_column($resIds, 'id');
         $topicIdList = array_column($topicIds, 'id');
-        $workIdList  = array_column($workIds, 'id');
 
         $rows = [];
         $targets = [];
         if ($resIdList)   $targets[] = ['resource', $resIdList];
         if ($topicIdList) $targets[] = ['topic',    $topicIdList];
-        if ($workIdList)  $targets[] = ['work',     $workIdList];
 
         foreach ($targets as [$type, $ids]) {
             if (!$ids) continue;
