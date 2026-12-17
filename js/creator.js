@@ -1,5 +1,5 @@
-import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=28a75da9';
-import { initLayout, pagination, avatarUrl, confirmDialog } from './ui.js?v=28a75da9';
+import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=ea12369b';
+import { initLayout, pagination, avatarUrl, confirmDialog } from './ui.js?v=ea12369b';
 
 // 模块顶层不允许 return；用 async IIFE 包裹，未登录时才能提前 return
 (async () => {
@@ -106,6 +106,7 @@ let contentState = { ctype: 'resource', page: 1, size: 20, status: '' };
 let batchMode = false;
 const selectedIds = new Set();
 let lastList = []; // 缓存最近一次 list，便于重新渲染 checkbox 状态
+let lastTotal = 0; // 缓存最近一次接口返回的总数，批量模式重绘时分页以它为准
 
 // 未登录：显示登录引导
 if (!me) {
@@ -450,7 +451,13 @@ async function handleCommentAction(btn, listRef) {
   const id = parseInt(card.dataset.id, 10);
   const kind = card.dataset.kind;
   if (action === 'delete') {
-    if (!await confirmDialog('确定删除这条评论/回复吗？此操作不可撤销。')) return;
+    const ok = await confirmDialog({
+      title: '删除评论',
+      message: '确定删除这条评论/回复吗？此操作不可撤销。',
+      confirmText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       let url, method = 'DELETE';
       if (kind === 'reply') {
@@ -537,6 +544,7 @@ async function loadContent() {
   try {
     const data = await api(url);
     lastList = data.list || [];
+    lastTotal = data.total || 0;
     renderContentList(data);
     // P1#8 状态胶囊
     renderStatusCaps(data.stats || data.stats || null);
@@ -654,6 +662,7 @@ $('#cd-batch-cancel').addEventListener('click', exitBatchMode);
 $('#cd-batch-delete').addEventListener('click', () => runBatch('delete'));
 $('#cd-batch-hide').addEventListener('click', () => runBatch('hide'));
 $('#cd-batch-publish').addEventListener('click', () => runBatch('publish'));
+$('#cd-batch-draft').addEventListener('click', () => runBatch('draft'));
 selectAllCb.addEventListener('change', (e) => {
   const checks = $$('#cd-content-list .cd-batch-check');
   checks.forEach((cb) => {
@@ -671,8 +680,8 @@ function enterBatchMode() {
   selectAllBar.classList.add('show');
   batchModeToggle.textContent = '退出批量';
   $('#cd-content-list').classList.add('batch-mode');
-  // 重新渲染当前页列表以显示 checkbox
-  renderContentList({ list: lastList, total: (lastList.length || 0) + (contentState.page - 1) * contentState.size });
+  // 重新渲染当前页列表以显示 checkbox（分页总数使用接口返回的真实 total）
+  renderContentList({ list: lastList, total: lastTotal });
   updateBatchCount();
 }
 function exitBatchMode() {
@@ -685,6 +694,7 @@ function exitBatchMode() {
   $('#cd-content-list').classList.remove('batch-mode');
   // 重渲染移除 batch-mode 类
   lastList = [];
+  lastTotal = 0;
   loadContent();
 }
 function updateBatchCount() {
@@ -693,7 +703,13 @@ function updateBatchCount() {
 async function runBatch(action) {
   if (!selectedIds.size) { toast('请先选择内容', 'error'); return; }
   const labels = { delete: '删除', hide: '隐藏', publish: '发布', draft: '转回草稿' };
-  if (!await confirmDialog(`确定要${labels[action]}选中的 ${selectedIds.size} 条内容吗？此操作不可撤销。`)) return;
+  const ok = await confirmDialog({
+    title: `批量${labels[action]}`,
+    message: `确定要${labels[action]}选中的 ${selectedIds.size} 条内容吗？此操作不可撤销。`,
+    confirmText: labels[action],
+    danger: action === 'delete',
+  });
+  if (!ok) return;
   try {
     const data = await api('/api/creator/batch', {
       method: 'POST',
