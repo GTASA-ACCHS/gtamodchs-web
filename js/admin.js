@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=a097cfa9';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=a097cfa9';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=a097cfa9';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=a886d3db';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=a886d3db';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=a886d3db';
 
 const $ = (s) => document.querySelector(s);
 
@@ -89,9 +89,9 @@ new MutationObserver((muts) => {
   }));
 }).observe(document.body, { childList: true });
 await bootTheme();
-// 后台侧栏的日间 / 夜间切换按钮
-import('./mode-toggle.js?v=a097cfa9')
-  .then((m) => m.initModeToggle([document.querySelector('.admin-logo')]))
+// 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
+import('./mode-toggle.js?v=a886d3db')
+  .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
 
@@ -102,11 +102,11 @@ if (me && !isStaff(me)) {
 }
 
 $('#admin-user').innerHTML = `
-  <a class="row gap-8" href="user.html" style="padding:4px">
+  <a class="admin-user-card" href="user.html">
     ${avatarHtml(me, 'sm')}
-    <span style="min-width:0">
-      <span style="display:block;font-size:12.5px;font-weight:600">${escapeHtml(me.username)}</span>
-      <span class="text-3" style="font-size:10.5px">${me.role === 'admin' ? '超级管理员' : '版主'}</span>
+    <span class="admin-user-meta">
+      <b>${escapeHtml(me.username)}</b>
+      <em>${me.role === 'admin' ? '超级管理员' : '版主'}</em>
     </span>
   </a>`;
 
@@ -152,8 +152,8 @@ function currentView() {
 
 function syncNav() {
   const v = currentView();
-  // 旧的资源/帖子地址统一高亮「内容管理」
-  const activeNav = (v === 'resources' || v === 'topics') ? 'content' : v;
+  // 旧地址别名统一高亮到对应入口：资源/帖子 → 内容管理，图标/表情 → 素材库
+  const activeNav = ({ resources: 'content', topics: 'content', icons: 'assets', stickers: 'assets' })[v] || v;
   let activeLabel = '';
   document.querySelectorAll('[data-nav]').forEach((a) => {
     const on = a.dataset.nav === activeNav;
@@ -187,7 +187,17 @@ function initAdminMobileNav() {
     if (mbar) mbar.inert = open;
     if (open) {
       const target = side.querySelector('.admin-nav-item.active') || side.querySelector('.admin-nav-item');
-      setTimeout(() => target?.focus({ preventScroll: true }), 60);
+      setTimeout(() => {
+        if (!target) return;
+        target.focus({ preventScroll: true });
+        // 导航区独立滚动：把当前项滚进可视范围，避免抽屉打开时停在列表中间
+        const nav = side.querySelector('.admin-nav');
+        if (!nav) return;
+        const tr = target.getBoundingClientRect();
+        const nr = nav.getBoundingClientRect();
+        if (tr.top < nr.top) nav.scrollTop -= (nr.top - tr.top) + 8;
+        else if (tr.bottom > nr.bottom) nav.scrollTop += (tr.bottom - nr.bottom) + 8;
+      }, 60);
     } else if (restoreFocus) {
       menuBtn.focus();
     }
@@ -5120,7 +5130,7 @@ async function renderThemes() {
   main.innerHTML = `
     <div class="admin-head">
       <div>
-        <h2 class="admin-title">主题与素材</h2>
+        <h2 class="admin-title">主题与品牌</h2>
         <div class="admin-sub">主题决定排版与配色；素材是站点自己的品牌图，换主题时不会丢</div>
       </div>
       <div class="row gap-8">

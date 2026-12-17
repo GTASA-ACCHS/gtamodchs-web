@@ -1,10 +1,10 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=a097cfa9';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=a097cfa9';
-import { attachMention } from './mention.js?v=a097cfa9';
-import { openReportDialog } from './report.js?v=a097cfa9';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=a097cfa9';
-import { attachCommentImages } from './comment-images.js?v=a097cfa9';
-import { recordView } from './history.js?v=a097cfa9';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=a886d3db';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=a886d3db';
+import { attachMention } from './mention.js?v=a886d3db';
+import { openReportDialog } from './report.js?v=a886d3db';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=a886d3db';
+import { attachCommentImages } from './comment-images.js?v=a886d3db';
+import { recordView } from './history.js?v=a886d3db';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;

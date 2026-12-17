@@ -8,13 +8,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>管理后台 — GTAmod中文组</title>
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=a097cfa9">
-<link rel="stylesheet" href="css/pages.css?v=a097cfa9">
-<link rel="stylesheet" href="css/handmade.css?v=a097cfa9">
-<link rel="stylesheet" href="css/mobile.css?v=a097cfa9">
-<link rel="stylesheet" href="css/assets.css?v=a097cfa9">
-<link rel="stylesheet" href="css/deploylog.css?v=a097cfa9">
-<link rel="stylesheet" href="css/admin-media.css?v=a097cfa9">
+<link rel="stylesheet" href="css/base.css?v=a886d3db">
+<link rel="stylesheet" href="css/pages.css?v=a886d3db">
+<link rel="stylesheet" href="css/handmade.css?v=a886d3db">
+<link rel="stylesheet" href="css/mobile.css?v=a886d3db">
+<link rel="stylesheet" href="css/assets.css?v=a886d3db">
+<link rel="stylesheet" href="css/deploylog.css?v=a886d3db">
+<link rel="stylesheet" href="css/admin-media.css?v=a886d3db">
 <link rel="stylesheet" href="theme-boot.php">
 </head>
 <body><a class="skip-link" href="#admin-main">跳转到主内容</a>
@@ -33,43 +33,61 @@
 <div class="admin-scrim" id="admin-scrim" hidden></div>
 <div class="admin-shell">
   <aside class="admin-side" id="admin-side" aria-label="后台导航">
-    <a class="admin-logo" href="index.html">
-      <img class="admin-logo-img" src="gta-logo.png" alt="GTAmod中文组">
-      <span class="admin-logo-text">GTAmod中文组</span>
-    </a>
-    <button type="button" class="admin-drawer-close" id="admin-drawer-close" aria-label="关闭后台导航">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
-    <div class="admin-group-title">总览</div>
-    <a class="admin-nav-item" data-nav="overview" href="#overview"><span class="nav-ico" data-icon="trend"></span><span class="nav-label">数据概览</span></a>
-    <a class="admin-nav-item" data-nav="analytics" href="#analytics"><span class="nav-ico" data-icon="eye"></span><span class="nav-label">运营看板</span></a>
-    <a class="admin-nav-item" data-nav="downloads" href="#downloads"><span class="nav-ico" data-icon="download"></span><span class="nav-label">下载统计</span></a>
-    <div class="admin-group-title">内容</div>
-    <a class="admin-nav-item" data-nav="content" href="#content"><span class="nav-ico" data-icon="layers"></span><span class="nav-label">内容管理</span><span class="n hidden" id="pending-badge">0</span></a>
-    <a class="admin-nav-item" data-nav="replies" href="#replies"><span class="nav-ico" data-icon="chat"></span><span class="nav-label">回复与评论</span></a>
-    <a class="admin-nav-item" data-nav="dm" href="#dm"><span class="nav-ico" data-icon="envelope"></span><span class="nav-label">私信管理</span></a>
-    <a class="admin-nav-item" data-nav="reports" href="#reports"><span class="nav-ico" data-icon="alert"></span><span class="nav-label">举报与审核</span><span class="n hidden" id="report-badge">0</span></a>
-    <a class="admin-nav-item" data-nav="categories" href="#categories"><span class="nav-ico" data-icon="grid"></span><span class="nav-label">资源分类</span></a>
-    <a class="admin-nav-item" data-nav="boards" href="#boards"><span class="nav-ico" data-icon="hash"></span><span class="nav-label">论坛板块</span></a>
-    <a class="admin-nav-item" data-nav="assets" href="#assets"><span class="nav-ico" data-icon="image"></span><span class="nav-label">素材库</span></a>
-    <a class="admin-nav-item" data-nav="announcements" href="#announcements"><span class="nav-ico" data-icon="megaphone"></span><span class="nav-label">公告管理</span></a>
-    <a class="admin-nav-item" data-nav="vcs" href="#vcs"><span class="nav-ico" data-icon="sparkle"></span><span class="nav-label">周年庆典包</span></a>
-    <a class="admin-nav-item" data-nav="pages" href="#pages"><span class="nav-ico" data-icon="globe"></span><span class="nav-label">页面管理</span></a>
-    <a class="admin-nav-item" data-nav="orgs" href="#orgs"><span class="nav-ico" data-icon="users"></span><span class="nav-label">组织管理</span><span class="n hidden" id="org-badge">0</span></a>
-    <div class="admin-group-title">配置</div>
-    <a class="admin-nav-item" data-nav="settings" href="#settings"><span class="nav-ico" data-icon="settings"></span><span class="nav-label">站点设置</span></a>
-    <a class="admin-nav-item" data-nav="files" href="#files"><span class="nav-ico" data-icon="file"></span><span class="nav-label">文件编辑</span></a>
-    <a class="admin-nav-item" data-nav="uploads" href="#uploads"><span class="nav-ico" data-icon="image"></span><span class="nav-label">上传文件</span></a>
-    <a class="admin-nav-item" data-nav="deploy" href="#deploy"><span class="nav-ico" data-icon="upload"></span><span class="nav-label">代码部署</span></a>
-    <div class="admin-group-title">外观</div>
-    <a class="admin-nav-item" data-nav="appearance" href="#appearance"><span class="nav-ico" data-icon="sparkle"></span><span class="nav-label">外观设计</span></a>
-    <a class="admin-nav-item" data-nav="themes" href="#themes"><span class="nav-ico" data-icon="palette"></span><span class="nav-label">主题与素材</span></a>
-    <div class="admin-group-title">系统</div>
-    <a class="admin-nav-item" data-nav="users" href="#users"><span class="nav-ico" data-icon="users"></span><span class="nav-label">用户管理</span></a>
-    <a class="admin-nav-item" data-nav="logs" href="#logs"><span class="nav-ico" data-icon="list"></span><span class="nav-label">操作日志</span></a>
-    <div style="flex:1"></div>
-    <a class="admin-nav-item" href="index.html" style="font-size:12px">← <span class="nav-label">返回站点</span></a>
-    <div id="admin-user" style="padding:10px 10px 0;border-top:1px solid var(--border);margin-top:8px"></div>
+    <div class="admin-side-head">
+      <a class="admin-logo" href="index.html" aria-label="GTAmod中文组 首页">
+        <img class="admin-logo-img" src="gta-logo.png" alt="">
+        <span class="admin-logo-text">GTAmod中文组</span>
+      </a>
+      <button type="button" class="admin-drawer-close" id="admin-drawer-close" aria-label="关闭后台导航">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <nav class="admin-nav" aria-label="后台功能">
+      <div class="admin-nav-group" role="group" aria-labelledby="nav-g-overview">
+        <div class="admin-group-title" id="nav-g-overview">概览</div>
+        <a class="admin-nav-item" data-nav="overview" href="#overview"><span class="nav-ico" aria-hidden="true" data-icon="trend"></span><span class="nav-label">数据概览</span></a>
+        <a class="admin-nav-item" data-nav="analytics" href="#analytics"><span class="nav-ico" aria-hidden="true" data-icon="eye"></span><span class="nav-label">运营看板</span></a>
+        <a class="admin-nav-item" data-nav="downloads" href="#downloads"><span class="nav-ico" aria-hidden="true" data-icon="download"></span><span class="nav-label">下载统计</span></a>
+      </div>
+      <div class="admin-nav-group" role="group" aria-labelledby="nav-g-content">
+        <div class="admin-group-title" id="nav-g-content">内容与互动</div>
+        <a class="admin-nav-item" data-nav="content" href="#content"><span class="nav-ico" aria-hidden="true" data-icon="layers"></span><span class="nav-label">内容管理</span><span class="n hidden" id="pending-badge">0</span></a>
+        <a class="admin-nav-item" data-nav="replies" href="#replies"><span class="nav-ico" aria-hidden="true" data-icon="chat"></span><span class="nav-label">回复与评论</span></a>
+        <a class="admin-nav-item" data-nav="reports" href="#reports"><span class="nav-ico" aria-hidden="true" data-icon="alert"></span><span class="nav-label">举报与审核</span><span class="n hidden" id="report-badge">0</span></a>
+        <a class="admin-nav-item" data-nav="dm" href="#dm"><span class="nav-ico" aria-hidden="true" data-icon="envelope"></span><span class="nav-label">私信管理</span></a>
+      </div>
+      <div class="admin-nav-group" role="group" aria-labelledby="nav-g-site">
+        <div class="admin-group-title" id="nav-g-site">站点内容</div>
+        <a class="admin-nav-item" data-nav="categories" href="#categories"><span class="nav-ico" aria-hidden="true" data-icon="grid"></span><span class="nav-label">资源分类</span></a>
+        <a class="admin-nav-item" data-nav="boards" href="#boards"><span class="nav-ico" aria-hidden="true" data-icon="hash"></span><span class="nav-label">论坛板块</span></a>
+        <a class="admin-nav-item" data-nav="announcements" href="#announcements"><span class="nav-ico" aria-hidden="true" data-icon="megaphone"></span><span class="nav-label">公告管理</span></a>
+        <a class="admin-nav-item" data-nav="pages" href="#pages"><span class="nav-ico" aria-hidden="true" data-icon="globe"></span><span class="nav-label">页面管理</span></a>
+        <a class="admin-nav-item" data-nav="vcs" href="#vcs"><span class="nav-ico" aria-hidden="true" data-icon="gift"></span><span class="nav-label">周年庆典包</span></a>
+      </div>
+      <div class="admin-nav-group" role="group" aria-labelledby="nav-g-users">
+        <div class="admin-group-title" id="nav-g-users">用户与组织</div>
+        <a class="admin-nav-item" data-nav="users" href="#users"><span class="nav-ico" aria-hidden="true" data-icon="user"></span><span class="nav-label">用户管理</span></a>
+        <a class="admin-nav-item" data-nav="orgs" href="#orgs"><span class="nav-ico" aria-hidden="true" data-icon="users"></span><span class="nav-label">组织管理</span><span class="n hidden" id="org-badge">0</span></a>
+      </div>
+      <div class="admin-nav-group" role="group" aria-labelledby="nav-g-appearance">
+        <div class="admin-group-title" id="nav-g-appearance">外观与素材</div>
+        <a class="admin-nav-item" data-nav="appearance" href="#appearance"><span class="nav-ico" aria-hidden="true" data-icon="palette"></span><span class="nav-label">外观设计</span></a>
+        <a class="admin-nav-item" data-nav="themes" href="#themes"><span class="nav-ico" aria-hidden="true" data-icon="sparkle"></span><span class="nav-label">主题与品牌</span></a>
+        <a class="admin-nav-item" data-nav="assets" href="#assets"><span class="nav-ico" aria-hidden="true" data-icon="image"></span><span class="nav-label">素材库</span></a>
+      </div>
+      <div class="admin-nav-group" role="group" aria-labelledby="nav-g-system">
+        <div class="admin-group-title" id="nav-g-system">系统</div>
+        <a class="admin-nav-item" data-nav="settings" href="#settings"><span class="nav-ico" aria-hidden="true" data-icon="settings"></span><span class="nav-label">站点设置</span></a>
+        <a class="admin-nav-item" data-nav="files" href="#files"><span class="nav-ico" aria-hidden="true" data-icon="file"></span><span class="nav-label">文件编辑</span></a>
+        <a class="admin-nav-item" data-nav="uploads" href="#uploads"><span class="nav-ico" aria-hidden="true" data-icon="upload"></span><span class="nav-label">上传文件</span></a>
+        <a class="admin-nav-item" data-nav="deploy" href="#deploy"><span class="nav-ico" aria-hidden="true" data-icon="server"></span><span class="nav-label">代码部署</span></a>
+        <a class="admin-nav-item" data-nav="logs" href="#logs"><span class="nav-ico" aria-hidden="true" data-icon="list"></span><span class="nav-label">日志与审计</span></a>
+      </div>
+    </nav>
+    <div class="admin-side-foot">
+      <a class="admin-nav-item admin-back-site" href="index.html"><span class="nav-ico" aria-hidden="true" data-icon="globe" aria-hidden="true"></span><span class="nav-label">返回站点</span></a>
+      <div id="admin-user"></div>
+    </div>
   </aside>
   <main class="admin-main" id="admin-main" tabindex="-1">
   <h1 class="sr-only">管理后台</h1>
@@ -77,6 +95,6 @@
     <div class="skeleton" style="height:120px"></div>
   </main>
 </div>
-<script type="module" src="js/admin.js?v=a097cfa9"></script>
+<script type="module" src="js/admin.js?v=a886d3db"></script>
 </body>
 </html>
