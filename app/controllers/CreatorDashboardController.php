@@ -5,7 +5,6 @@
  * 接口（全部需登录）：
  *   GET  creator/dashboard/overview        总览数字
  *   GET  creator/dashboard/trend           近 7 / 30 天日趋势
- *   GET  creator/dashboard/recent-comments 最近收到的回复与资源评论
  *   GET  creator/dashboard/level           单独暴露等级计算
  */
 
@@ -154,78 +153,6 @@ class CreatorDashboardController
         }
 
         json_out(['days' => $days, 'series' => $series]);
-    }
-
-    public static function recentComments(array $p = []): void
-    {
-        $u = self::requireMe();
-        $uid = (int) $u['id'];
-        $limit = max(1, min(50, (int) inp('limit', 20)));
-
-        $repliesSql = DB::driver() === 'sqlite'
-            ? "SELECT 'reply' AS kind, r.id, r.content, r.created_at,
-                      t.id AS topic_id, t.title AS topic_title,
-                      u.id AS user_id, u.username, u.avatar
-                 FROM replies r
-                 JOIN topics t ON t.id = r.topic_id
-                 JOIN users u ON u.id = r.user_id
-                WHERE t.user_id = ? AND r.user_id != ?
-                ORDER BY r.created_at DESC LIMIT $limit"
-            : "SELECT 'reply' AS kind, r.id, r.content, r.created_at,
-                      t.id AS topic_id, t.title AS topic_title,
-                      u.id AS user_id, u.username, u.avatar
-                 FROM replies r
-                 JOIN topics t ON t.id = r.topic_id
-                 JOIN users u ON u.id = r.user_id
-                WHERE t.user_id = ? AND r.user_id <> ?
-                ORDER BY r.created_at DESC LIMIT $limit";
-
-        $rcSql = DB::driver() === 'sqlite'
-            ? "SELECT 'rc' AS kind, rc.id, rc.content, rc.created_at,
-                      rs.id AS resource_id, rs.title AS resource_title,
-                      u.id AS user_id, u.username, u.avatar
-                 FROM resource_comments rc
-                 JOIN resources rs ON rs.id = rc.resource_id
-                 JOIN users u ON u.id = rc.user_id
-                WHERE rs.user_id = ? AND rc.user_id != ? AND rc.status = 'visible'
-                ORDER BY rc.created_at DESC LIMIT $limit"
-            : "SELECT 'rc' AS kind, rc.id, rc.content, rc.created_at,
-                      rs.id AS resource_id, rs.title AS resource_title,
-                      u.id AS user_id, u.username, u.avatar
-                 FROM resource_comments rc
-                 JOIN resources rs ON rs.id = rc.resource_id
-                 JOIN users u ON u.id = rc.user_id
-                WHERE rs.user_id = ? AND rc.user_id <> ? AND rc.status = 'visible'
-                ORDER BY rc.created_at DESC LIMIT $limit";
-
-        $replies = DB::all($repliesSql, [$uid, $uid]);
-        $rcs     = DB::all($rcSql, [$uid, $uid]);
-
-        $merged = [];
-        foreach ($replies as $r) {
-            $merged[] = [
-                'kind'       => 'reply',
-                'id'         => (int) $r['id'],
-                'content'    => $r['content'],
-                'created_at' => $r['created_at'],
-                'target'     => ['id' => (int) $r['topic_id'], 'title' => $r['topic_title']],
-                'user'       => ['id' => (int) $r['user_id'], 'username' => $r['username'], 'avatar' => $r['avatar'] ?? null],
-            ];
-        }
-        foreach ($rcs as $r) {
-            $merged[] = [
-                'kind'       => 'rc',
-                'id'         => (int) $r['id'],
-                'content'    => $r['content'],
-                'created_at' => $r['created_at'],
-                'target'     => ['id' => (int) $r['resource_id'], 'title' => $r['resource_title']],
-                'user'       => ['id' => (int) $r['user_id'], 'username' => $r['username'], 'avatar' => $r['avatar'] ?? null],
-            ];
-        }
-        usort($merged, fn($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']));
-        $merged = array_slice($merged, 0, $limit);
-
-        json_out(['list' => $merged]);
     }
 
     public static function level(array $p = []): void

@@ -2,7 +2,7 @@
  * 表情包：清单加载、内容里的 [sticker:标识] 渲染、输入框表情选择面板。
  * 仅使用站点素材库里启用中的表情；未知标记保留原文，不渲染任意外链。
  */
-import { get, escapeHtml } from './api.js?v=74703f67';
+import { get, escapeHtml } from './api.js?v=337f2a97';
 
 let stickerList = [];
 let stickerMap = new Map();

@@ -71,16 +71,6 @@
 .cd-nav-item svg { width: 20px; height: 20px; flex-shrink: 0; }
 .cd-nav-item:hover { background: var(--surface-hover, var(--border-subtle, rgba(127,127,127,.08))); color: var(--text); }
 .cd-nav-item.active { background: var(--brand-soft, rgba(80,130,220,.12)); color: var(--brand, #5082dc); border-color: transparent; }
-.cd-badge {
-  margin-left: auto;
-  padding: 1px 6px;
-  font-size: 12px;
-  background: var(--danger, #e74c3c);
-  color: #fff;
-  border-radius: 10px;
-  min-width: 16px;
-  text-align: center;
-}
 
 .cd-publish {
   margin-top: auto;
@@ -299,49 +289,6 @@
   font-size: 13px;
 }
 
-/* 评论列表 */
-.cd-comments { display: flex; flex-direction: column; gap: 10px; }
-.cd-comment {
-  display: flex; gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-.cd-comment-avatar {
-  width: 36px; height: 36px; border-radius: 50%;
-  background: var(--border); object-fit: cover; flex-shrink: 0;
-}
-.cd-comment-body { min-width: 0; flex: 1; }
-.cd-comment-head {
-  display: flex; align-items: center; gap: 8px;
-  font-size: 13px; color: var(--text-soft);
-  margin-bottom: 4px;
-}
-.cd-comment-user {
-  font-weight: 600; color: var(--text); font-size: 14px;
-}
-.cd-comment-kind {
-  padding: 1px 6px;
-  border-radius: 6px;
-  font-size: 11px;
-  background: var(--border-subtle, rgba(127,127,127,.1));
-}
-.cd-comment-target {
-  color: var(--brand, #5082dc); text-decoration: none;
-}
-.cd-comment-content {
-  font-size: 15px; color: var(--text);
-  margin: 0 0 4px;
-  line-height: 1.5;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.cd-comment-link {
-  font-size: 13px; color: var(--text-soft);
-  text-decoration: none;
-}
-.cd-comment-link:hover { color: var(--brand, #5082dc); }
-
 /* 等级卡 */
 .cd-level-card {
   padding: 28px;
@@ -402,7 +349,7 @@
 }
 
 /* 空 / 游客 */
-.cd-empty, .cd-guest {
+.cd-guest {
   text-align: center;
   padding: 40px 20px;
 }
@@ -720,24 +667,4 @@
 @media (max-width: 760px) {
   .cd-top-grid { grid-template-columns: 1fr; }
 }
-
-/* ---------- P1#12 评论回复增强 ---------- */
-.cd-comment-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 6px;
-  font-size: 13px;
-}
-.cd-comment-actions button {
-  padding: 2px 6px;
-  border: none;
-  background: transparent;
-  color: var(--text-soft);
-  cursor: pointer;
-  font-size: 13px;
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
-}
-.cd-comment-actions button:hover { color: var(--brand, #5082dc); }
-.cd-comment-actions button.danger:hover { color: var(--danger, #e74c3c); }
 

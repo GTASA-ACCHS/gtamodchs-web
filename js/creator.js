@@ -1,5 +1,5 @@
-import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=74703f67';
-import { initLayout, pagination, avatarUrl, confirmDialog } from './ui.js?v=74703f67';
+import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=337f2a97';
+import { initLayout, pagination, avatarUrl, confirmDialog } from './ui.js?v=337f2a97';
 
 // 模块顶层不允许 return；用 async IIFE 包裹，未登录时才能提前 return
 (async () => {
@@ -21,9 +21,6 @@ const mobileNav = $('#cd-mobile-nav');
 $$('.cd-nav-item', sidebar).forEach((btn) => {
   const clone = btn.cloneNode(true);
   clone.classList.remove('active');
-  // 清掉评论角标（JS 会同步）
-  const badge = clone.querySelector('.cd-badge');
-  if (badge) badge.classList.add('hidden');
   mobileNav.appendChild(clone);
 });
 
@@ -43,25 +40,13 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawe
 
 /* ========== 侧栏 / 移动端 Tab 导航切换 ========== */
 let currentPane = qs('pane') || 'overview';
-if (!['overview', 'content', 'comments', 'level'].includes(currentPane)) currentPane = 'overview';
+if (!['overview', 'content', 'level'].includes(currentPane)) currentPane = 'overview';
 
 function syncNavActive(key) {
   // 侧栏
   $$('.cd-nav-item', sidebar).forEach((b) => b.classList.toggle('active', b.dataset.key === key));
   // 移动端 Tab
   $$('.cd-mobile-nav .cd-nav-item').forEach((b) => b.classList.toggle('active', b.dataset.key === key));
-  // 评论角标同步
-  const mainBadge = $('#cd-comments-badge');
-  const mobileBadges = $$('.cd-mobile-nav .cd-badge');
-  const n = parseInt(mainBadge?.textContent || '0', 10);
-  mobileBadges.forEach((b) => {
-    if (n > 0 && mainBadge && !mainBadge.classList.contains('hidden')) {
-      b.textContent = mainBadge.textContent;
-      b.classList.remove('hidden');
-    } else {
-      b.classList.add('hidden');
-    }
-  });
 }
 
 $$('.cd-nav-item', sidebar).forEach((btn) => {
@@ -84,7 +69,7 @@ function handleNavClick(key) {
 
 function showPane(key) {
   syncNavActive(key);
-  const panes = ['overview', 'content', 'comments', 'level', 'guest'];
+  const panes = ['overview', 'content', 'level', 'guest'];
   panes.forEach((p) => {
     const el = document.getElementById('pane-' + p);
     if (!el) return;
@@ -93,7 +78,6 @@ function showPane(key) {
 
   // 懒加载
   if (key === 'overview') loadOverview();
-  if (key === 'comments') loadComments();
   if (key === 'level') loadLevel();
   if (key === 'content') loadContent();
   if (key === 'guest') document.getElementById('pane-guest').classList.remove('hidden');
@@ -126,23 +110,6 @@ if (avSrc) {
 $('#cd-username').textContent = me.username || '用户';
 
 showPane(currentPane);
-refreshCommentsBadge();
-
-/* 侧栏「评论/回复」未读角标 */
-async function refreshCommentsBadge() {
-  const badge = $('#cd-comments-badge');
-  if (!badge) return;
-  try {
-    const data = await api('/api/creator/dashboard/recent-comments?limit=50');
-    const n = (data.list || []).length;
-    if (n > 0) {
-      badge.textContent = n > 99 ? '99+' : String(n);
-      badge.classList.remove('hidden');
-    } else {
-      badge.classList.add('hidden');
-    }
-  } catch (_) { /* 角标失败不影响页面 */ }
-}
 
 /* ========== 概览 ========== */
 async function loadOverview() {
@@ -388,123 +355,19 @@ async function loadLevel() {
   }
 }
 
-/* ========== 评论/回复 ========== */
-async function loadComments() {
-  const listEl = $('#cd-comments');
-  const emptyEl = $('#cd-comments-empty');
-  listEl.innerHTML = '<div class="skeleton" style="height:80px;border-radius:12px"></div>'.repeat(2);
-  emptyEl.classList.add('hidden');
-  try {
-    const data = await api('/api/creator/dashboard/recent-comments?limit=20');
-    const list = data.list || [];
-    if (!list.length) {
-      // P1#9 空状态
-      listEl.innerHTML = emptyStateHtml('comments');
-      emptyEl.classList.add('hidden');
-      return;
-    }
-    listEl.innerHTML = list.map((c) => renderCommentCard(c)).join('');
-    // P1#12 评论操作按钮事件
-    listEl.querySelectorAll('[data-comment-action]').forEach((btn) => {
-      btn.addEventListener('click', () => handleCommentAction(btn, list));
-    });
-  } catch (e) {
-    listEl.innerHTML = emptyStateHtml('comments', '加载失败：' + (e.message || e));
-    emptyEl.classList.add('hidden');
-  }
-}
-
-function renderCommentCard(c) {
-  // P1#12 hash 定位
-  const kind = c.kind === 'reply' ? 'reply' : 'rc';
-  const hashPart = kind === 'reply' ? `#floor-${c.id}` : `#comment-${c.id}`;
-  const url = c.kind === 'reply'
-    ? `post.html?id=${c.target.id}${hashPart}`
-    : `resource.html?id=${c.target.id}${hashPart}`;
-  const kindLabel = c.kind === 'reply' ? '帖子回复' : '资源评论';
-  const myReply = me && c.user.id === me.id; // 我自己发的，可以删
-  const canDelete = !myReply; // 作者可以删别人的评论/回复（后端校验）
-
-  return `
-    <div class="cd-comment" data-kind="${c.kind}" data-id="${c.id}">
-      <img class="cd-comment-avatar" src="${escapeHtml(avatarUrl(c.user))}" alt="" onerror="this.style.display='none'">
-      <div class="cd-comment-body">
-        <div class="cd-comment-head">
-          <span class="cd-comment-user">${escapeHtml(c.user.username)}</span>
-          <span class="cd-comment-kind">${kindLabel}</span>
-          <a class="cd-comment-target" href="${url}">《${escapeHtml(c.target.title)}》</a>
-          <span class="cd-comment-time" title="${escapeHtml(c.created_at)}">${timeAgo(c.created_at)}</span>
-        </div>
-        <p class="cd-comment-content">${escapeHtml(c.content)}</p>
-        <div class="cd-comment-actions">
-          <a href="${url}" class="cd-comment-link" style="padding:2px 6px">跳转到楼层</a>
-          ${canDelete ? `<button type="button" data-comment-action="delete" class="danger">删除此评论</button>` : ''}
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-async function handleCommentAction(btn, listRef) {
-  const action = btn.dataset.commentAction;
-  const card = btn.closest('.cd-comment');
-  const id = parseInt(card.dataset.id, 10);
-  const kind = card.dataset.kind;
-  if (action === 'delete') {
-    const ok = await confirmDialog({
-      title: '删除评论',
-      message: '确定删除这条评论/回复吗？此操作不可撤销。',
-      confirmText: '删除',
-      danger: true,
-    });
-    if (!ok) return;
-    try {
-      let url, method = 'DELETE';
-      if (kind === 'reply') {
-        url = `/api/forum/replies/${id}`;
-      } else {
-        // rc → resource_comments，需要 resource id
-        const item = (listRef || []).find((x) => x.id === id && x.kind === 'rc');
-        const resId = item?.target?.id;
-        if (!resId) { toast('无法定位资源', 'error'); return; }
-        url = `/api/resources/${resId}/comments/${id}`;
-      }
-      await api(url, { method });
-      card.remove();
-      toast('已删除');
-      refreshCommentsBadge();
-    } catch (e) {
-      toast('删除失败：' + (e.message || e), 'error');
-    }
-  }
-}
-
 /* ========== P1#9 丰富空状态 ========== */
-function emptyStateHtml(type, msg) {
-  const svgs = {
-    content: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/><line x1="9" y1="14" x2="15" y2="14"/><line x1="9" y1="18" x2="13" y2="18"/></svg>`,
-    comments: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>`,
-  };
-  const titles = {
-    content: '还没有内容', comments: '还没有新评论',
-  };
-  const descs = {
-    content: '去发布你的第一篇资源或帖子吧～',
-    comments: '有人互动后会在这里显示，多发优质内容吸引大家！',
-  };
-  const icos = svgs[type] || svgs.content;
-  const title = msg ? '加载出错了' : (titles[type] || '暂无数据');
-  const desc = msg || descs[type] || '';
+function emptyStateHtml(msg) {
+  const icos = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/><line x1="9" y1="14" x2="15" y2="14"/><line x1="9" y1="18" x2="13" y2="18"/></svg>`;
+  const title = msg ? '加载出错了' : '还没有内容';
+  const desc = msg || '去发布你的第一篇资源或帖子吧～';
   return `<div class="cd-empty-state">
     <div class="cd-empty-ico">${icos}</div>
     <p class="cd-empty-title">${escapeHtml(title)}</p>
     <p class="cd-empty-desc">${escapeHtml(desc)}</p>
-    ${type === 'comments' ? '' : `
-      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-        <a class="btn btn-primary" href="publish.html">发资源</a>
-        <a class="btn btn-ghost" href="new-topic.html">发帖子</a>
-      </div>
-    `}
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <a class="btn btn-primary" href="publish.html">发资源</a>
+      <a class="btn btn-ghost" href="new-topic.html">发帖子</a>
+    </div>
   </div>`;
 }
 
@@ -549,7 +412,7 @@ async function loadContent() {
     // P1#8 状态胶囊
     renderStatusCaps(data.stats || data.stats || null);
   } catch (e) {
-    listEl.innerHTML = emptyStateHtml('content', '加载失败：' + (e.message || e));
+    listEl.innerHTML = emptyStateHtml('加载失败：' + (e.message || e));
     $('#cd-content-pager').innerHTML = '';
     statusCaps.classList.add('hidden');
   }
@@ -590,7 +453,7 @@ function renderContentList(data) {
   const items = data.list || [];
   if (!items.length) {
     // P1#9 丰富空状态
-    listEl.innerHTML = emptyStateHtml('content');
+    listEl.innerHTML = emptyStateHtml();
     $('#cd-content-pager').innerHTML = '';
     return;
   }

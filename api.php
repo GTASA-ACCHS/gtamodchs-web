@@ -142,7 +142,6 @@ Router::post('creator/batch', 'CreatorController::batch');
 /* ---------------- 创作中心工作台 ---------------- */
 Router::get('creator/dashboard/overview', 'CreatorDashboardController::overview');
 Router::get('creator/dashboard/trend', 'CreatorDashboardController::trend');
-Router::get('creator/dashboard/recent-comments', 'CreatorDashboardController::recentComments');
 Router::get('creator/dashboard/level', 'CreatorDashboardController::level');
 
 /* ---------------- 举报 ---------------- */
