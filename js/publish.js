@@ -1,7 +1,7 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml } from './api.js?v=de3c6343';
-import { initLayout, isStaff, icon } from './ui.js?v=de3c6343';
-import { attachMention } from './mention.js?v=de3c6343';
-import { sha256File } from './sha256.js?v=de3c6343';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=dd143fdc';
+import { initLayout, isStaff, icon } from './ui.js?v=dd143fdc';
+import { attachMention } from './mention.js?v=dd143fdc';
+import { sha256File } from './sha256.js?v=dd143fdc';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');
@@ -379,9 +379,18 @@ $('#publish-form').addEventListener('submit', async (e) => {
   const content = (fd.get('content') || '').toString().trim();
   const externalUrl = (fd.get('externalUrl') || '').toString().trim();
 
-  if (title.length < 4) return toast('标题至少 4 个字', 'error');
-  if (summary.length < 10) return toast('简介至少 10 个字', 'error');
-  if (content.length < 20) return toast('详细说明至少 20 个字', 'error');
+  if (title.length < 4) {
+    fieldError($('#publish-form [name="title"]'), '标题至少 4 个字');
+    return;
+  }
+  if (summary.length < 10) {
+    fieldError($('#publish-form [name="summary"]'), '简介至少 10 个字');
+    return;
+  }
+  if (content.length < 20) {
+    fieldError($('#publish-form [name="content"]'), '详细说明至少 20 个字');
+    return;
+  }
   if (!editId && !selectedFile && !externalUrl) {
     const overLimit = dropzone.classList.contains('over-limit');
     dropzone.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -483,6 +492,11 @@ $('#publish-form').addEventListener('submit', async (e) => {
     btn.disabled = false;
     $('#upload-progress').classList.add('hidden');
   }
+});
+
+/* 字段级错误提示：用户修改输入后自动清除 */
+$('#publish-form').addEventListener('input', (e) => {
+  if (e.target.classList && e.target.classList.contains('is-invalid')) clearFieldError(e.target);
 });
 
 function uploadWithProgress(url, formData, onProgress) {

@@ -1,6 +1,6 @@
-import { get, escapeHtml, fmtNum, fmtDate, qs, md, linkifyMentionsHtml, plainText } from './api.js?v=de3c6343';
-import { initLayout, icon, userAvatarLink, siteName, applyPageMeta } from './ui.js?v=de3c6343';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=de3c6343';
+import { get, escapeHtml, fmtNum, fmtDate, qs, md, linkifyMentionsHtml, plainText } from './api.js?v=dd143fdc';
+import { initLayout, icon, userAvatarLink, siteName, applyPageMeta } from './ui.js?v=dd143fdc';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=dd143fdc';
 
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;

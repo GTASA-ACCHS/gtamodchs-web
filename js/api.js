@@ -631,3 +631,30 @@ export function excerpt(mdText, len = 120) {
     .trim();
   return t.length > len ? t.slice(0, len) + '…' : t;
 }
+
+/* ---------------- 字段级表单错误提示 ---------------- */
+export function fieldError(el, msg) {
+  if (!el) return;
+  el.classList.add('is-invalid');
+  el.setAttribute('aria-invalid', 'true');
+  const box = el.closest('.field') || el.parentElement;
+  if (box) {
+    let tip = box.querySelector('.field-error');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.className = 'field-error';
+      box.appendChild(tip);
+    }
+    tip.textContent = msg;
+  }
+  try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+  try { el.focus({ preventScroll: true }); } catch (_) {}
+}
+
+export function clearFieldError(el) {
+  if (!el) return;
+  el.classList.remove('is-invalid');
+  el.removeAttribute('aria-invalid');
+  const box = el.closest('.field') || el.parentElement;
+  if (box) box.querySelectorAll('.field-error').forEach((n) => n.remove());
+}

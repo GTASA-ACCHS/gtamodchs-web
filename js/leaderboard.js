@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, toast, levelOf } from './api.js?v=de3c6343';
-import { initLayout, avatarHtml, icon } from './ui.js?v=de3c6343';
+import { get, escapeHtml, fmtNum, toast, levelOf } from './api.js?v=dd143fdc';
+import { initLayout, avatarHtml, icon } from './ui.js?v=dd143fdc';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('leaderboard');
@@ -16,6 +16,15 @@ async function load() {
   $('#lb-content').innerHTML = `<div class="skeleton" style="height:260px"></div>`;
   try {
     const d = await get('/api/site/leaderboard?type=' + type);
+    if (!d.items || !d.items.length) {
+      $('#lb-content').innerHTML = `<div class="empty" style="padding:56px 20px">
+        <div class="empty-ico">${icon('star', 22)}</div>
+        <div class="empty-title">${type === 'users' ? '还没有上榜用户' : '还没有可排行的资源'}</div>
+        <div>${type === 'users' ? '去发帖、分享资源赚取贡献值，登上榜单吧' : '发布资源并通过审核后，就会出现在这里'}</div>
+        <div class="row gap-8 center mt-16"><a class="btn btn-ghost btn-sm" href="${type === 'users' ? 'forum.html' : 'publish.html'}">${type === 'users' ? '去论坛逛逛' : '去发布资源'}</a></div>
+      </div>`;
+      return;
+    }
     if (type === 'users') {
       const top3 = d.items.slice(0, 3);
       const rest = d.items.slice(3);

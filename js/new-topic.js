@@ -1,7 +1,7 @@
-import { get, post, patch, toast, escapeHtml, qs, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=de3c6343';
-import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=de3c6343';
-import { attachMention } from './mention.js?v=de3c6343';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=de3c6343';
+import { get, post, patch, toast, escapeHtml, qs, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=dd143fdc';
+import { initLayout, icon, boardIcon, getSiteMeta } from './ui.js?v=dd143fdc';
+import { attachMention } from './mention.js?v=dd143fdc';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=dd143fdc';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('forum');
@@ -225,9 +225,18 @@ $('#topic-form').addEventListener('submit', async (e) => {
   const title = (fd.get('title') || '').toString().trim();
   const content = (fd.get('content') || '').toString().trim();
 
-  if (!boardId && !editId) return toast('请选择板块', 'error');
-  if (title.length < 6) return toast('标题至少 6 个字', 'error');
-  if (content.length < 10) return toast('正文至少 10 个字', 'error');
+  if (!boardId && !editId) {
+    fieldError($('#board-picker'), '请选择板块');
+    return;
+  }
+  if (title.length < 6) {
+    fieldError($('#title'), '标题至少 6 个字');
+    return;
+  }
+  if (content.length < 10) {
+    fieldError($('#content'), '正文至少 10 个字');
+    return;
+  }
 
   if (editId) {
     const btnEdit = $('#submit-btn');
@@ -261,4 +270,13 @@ $('#topic-form').addEventListener('submit', async (e) => {
     btn.disabled = false;
     btn.textContent = '发布主题';
   }
+});
+
+/* 字段级错误提示：用户修改输入后自动清除 */
+$('#topic-form').addEventListener('input', (e) => {
+  if (e.target.classList && e.target.classList.contains('is-invalid')) clearFieldError(e.target);
+});
+$('#topic-form').addEventListener('change', () => {
+  const picker = $('#board-picker');
+  if (picker && picker.classList.contains('is-invalid')) clearFieldError(picker);
 });
