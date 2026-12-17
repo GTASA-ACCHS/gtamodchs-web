@@ -1,5 +1,8 @@
-import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js';
+import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=eaa94e04';
 import { initLayout, pagination } from './ui.js?v=eaa94e04';
+
+// 模块顶层不允许 return；用 async IIFE 包裹，未登录时才能提前 return
+(async () => {
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -156,7 +159,7 @@ function drawChart(series) {
   const pathArea = pathLine + ` L${pts[pts.length - 1][0]},${H - PAD_B} L${pts[0][0]},${H - PAD_B} Z`;
 
   let dots = pts.map((p) =>
-    `<circle class="cd-chart-dot" cx="${p[0]}" cy="${p[1]}" r="2.5" title="${p[day]} · ${p[2]} 次浏览"/>`
+    `<circle class="cd-chart-dot" cx="${p[0]}" cy="${p[1]}" r="2.5" title="${p[3]} · ${p[2]} 次浏览"/>`
   ).join('');
 
   svg.innerHTML = yAxis + xAxis + yTicks + xLabels
@@ -403,3 +406,5 @@ function renderPlaza(data) {
     loadPlaza();
   });
 }
+
+})();
