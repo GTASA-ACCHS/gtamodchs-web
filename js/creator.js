@@ -1,5 +1,5 @@
-import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=e7c9f68c';
-import { initLayout, pagination, avatarUrl, confirmDialog } from './ui.js?v=e7c9f68c';
+import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=f9292dbd';
+import { initLayout, pagination, avatarUrl, confirmDialog } from './ui.js?v=f9292dbd';
 
 // 模块顶层不允许 return；用 async IIFE 包裹，未登录时才能提前 return
 (async () => {

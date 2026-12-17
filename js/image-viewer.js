@@ -4,15 +4,32 @@
  *   1) 图片链接加 data-iv 属性（保留 href 原图地址，中键 / 右键仍可新标签打开原图）；
  *   2) 需要多图切换时，给同组容器加 data-iv-group（不加则只预览当前一张）；
  *   3) 页面脚本里调用一次 bindImageViewer()。
- * 交互：点遮罩 / × / Esc 关闭；← → 切换；点图片在「适应屏幕 / 原始大小」间切换；触屏左右滑动切换。
+ * 交互：
+ *   - 关闭：× / 点遮罩空白 / Esc
+ *   - 切换：← → 键、左右按钮、触屏左右滑动（适应窗口状态）
+ *   - 缩放：滚轮以光标为中心、工具栏缩小/放大、双击在「适应窗口 / 实际大小」间切换、手机上双指捏合
+ *   - 平移：放大或旋转后拖拽图片 / 单指拖动
+ *   - 旋转：工具栏左旋 / 右旋（键盘 R / Shift+R）、重置
  * 不依赖任何库，DOM 全部用 textContent / setAttribute 赋值避免注入。
  */
 
 const ICONS = {
-  close: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  prev: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
-  next: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  close: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  next: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  zoomIn: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  zoomOut: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14"/></svg>',
+  fit: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg>',
+  actual: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6"/></svg>',
+  rotateLeft: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4 5 8l4 4M5 8h7a7 7 0 1 1-6.4 10"/></svg>',
+  rotateRight: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m15 4 4 4-4 4M19 8h-7a7 7 0 1 0 6.4 10"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 5v5h5"/></svg>',
 };
+
+const MIN_SCALE = 0.05;
+const MAX_SCALE = 20;
+const WHEEL_SPEED = 0.0015;
+const WHEEL_SPEED_PINCH = 0.01;
 
 let bound = false;
 
@@ -32,8 +49,8 @@ export function bindImageViewer() {
     const group = a.closest('[data-iv-group]');
     const anchors = group ? Array.from(group.querySelectorAll('a[data-iv]')) : [a];
     const items = anchors.map((x) => {
-      const img = x.querySelector('img');
-      return { src: x.getAttribute('href') || '', alt: img ? (img.getAttribute('alt') || '') : '' };
+      const im = x.querySelector('img');
+      return { src: x.getAttribute('href') || '', alt: im ? (im.getAttribute('alt') || '') : '' };
     });
     openImageViewer(items, Math.max(0, anchors.indexOf(a)), { trigger: a });
   });
@@ -55,11 +72,30 @@ export function openImageViewer(items, startIndex = 0, opts = {}) {
   if (!list.length) return;
 
   let cur = Math.min(Math.max(0, Number(startIndex) || 0), list.length - 1);
-  let zoomed = false;
-  let touchX = 0;
-  let touchY = 0;
-  let touching = false;
-  let lastSwipe = 0;
+  // 变换状态：scale 为相对原图尺寸的倍率（1 = 100%），rotation 为角度，tx/ty 为平移像素
+  let scale = 1;
+  let rotation = 0;
+  let tx = 0;
+  let ty = 0;
+  let dragging = false;
+  let dragId = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let startTx = 0;
+  let startTy = 0;
+  let dragMoved = false;
+  let suppressDblAt = 0;
+  let interacted = false;
+  let atFit = true;
+
+  // 触屏手势状态
+  let touchMode = null; // 'swipe' | 'pan' | 'pinch'
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchStartTx = 0;
+  let touchStartTy = 0;
+  let lastPinchDist = 0;
+
   const prevFocus = opts.trigger || document.activeElement;
 
   const mask = document.createElement('div');
@@ -73,7 +109,18 @@ export function openImageViewer(items, startIndex = 0, opts = {}) {
     <div class="iv-stage"><div class="iv-canvas"><img class="iv-img" alt="" draggable="false"></div></div>
     <button type="button" class="iv-btn iv-prev" aria-label="上一张">${ICONS.prev}</button>
     <button type="button" class="iv-btn iv-next" aria-label="下一张">${ICONS.next}</button>
-    <div class="iv-hint">点击图片切换原始大小 · ← → 切换 · Esc 关闭</div>`;
+    <div class="iv-toolbar" role="toolbar" aria-label="图片缩放与旋转">
+      <button type="button" class="iv-tbtn" data-action="zoom-out" title="缩小（-）" aria-label="缩小">${ICONS.zoomOut}</button>
+      <button type="button" class="iv-tbtn" data-action="fit" title="适应窗口（0）" aria-label="适应窗口">${ICONS.fit}</button>
+      <button type="button" class="iv-tbtn" data-action="actual" title="实际大小（1）" aria-label="实际大小">${ICONS.actual}</button>
+      <button type="button" class="iv-tbtn" data-action="zoom-in" title="放大（+）" aria-label="放大">${ICONS.zoomIn}</button>
+      <span class="iv-divider" aria-hidden="true"></span>
+      <button type="button" class="iv-tbtn" data-action="rotate-left" title="向左旋转（Shift+R）" aria-label="向左旋转">${ICONS.rotateLeft}</button>
+      <button type="button" class="iv-tbtn" data-action="rotate-right" title="向右旋转（R）" aria-label="向右旋转">${ICONS.rotateRight}</button>
+      <button type="button" class="iv-tbtn" data-action="reset" title="重置" aria-label="重置">${ICONS.reset}</button>
+      <span class="iv-zoom" aria-label="当前缩放比例">100%</span>
+    </div>
+    <div class="iv-hint">滚轮缩放 · 拖拽移动 · 双击切换大小 · ← → 切换</div>`;
   document.body.appendChild(mask);
   document.documentElement.classList.add('iv-lock');
 
@@ -81,9 +128,11 @@ export function openImageViewer(items, startIndex = 0, opts = {}) {
   const canvas = mask.querySelector('.iv-canvas');
   const img = mask.querySelector('.iv-img');
   const count = mask.querySelector('.iv-count');
+  const zoomLabel = mask.querySelector('.iv-zoom');
+  const toolbar = mask.querySelector('.iv-toolbar');
   const btnClose = mask.querySelector('.iv-close');
-  const btnPrev = mask.querySelector('.iv-prev');
-  const btnNext = mask.querySelector('.iv-next');
+
+  const isMobile = () => window.matchMedia('(max-width: 640px)').matches;
 
   const preload = (i) => {
     const it = list[(i + list.length) % list.length];
@@ -92,30 +141,85 @@ export function openImageViewer(items, startIndex = 0, opts = {}) {
     im.src = it.src;
   };
 
-  const setZoom = (on) => {
-    const next = !!on;
-    if (zoomed === next) return;
-    zoomed = next;
-    img.classList.toggle('is-zoomed', zoomed);
-    if (zoomed) {
-      // 放大后把滚动位置放到图片中间，方便直接看细节
-      requestAnimationFrame(() => {
-        stage.scrollLeft = Math.max(0, (stage.scrollWidth - stage.clientWidth) / 2);
-        stage.scrollTop = Math.max(0, (stage.scrollHeight - stage.clientHeight) / 2);
-      });
-    } else {
-      stage.scrollLeft = 0;
-      stage.scrollTop = 0;
-    }
+  /** 计算「适应窗口」倍率：画布可用区域（已避开顶栏与底部工具栏）内等比缩放，不放大超过 100% */
+  const calcFit = () => {
+    const nw = img.naturalWidth;
+    const nh = img.naturalHeight;
+    if (!nw || !nh) return 1;
+    const rect = canvas.getBoundingClientRect();
+    const side = isMobile() ? 40 : 68;
+    const aw = Math.max(60, rect.width - side * 2);
+    const ah = Math.max(60, rect.height);
+    return Math.min(aw / nw, ah / nh, 1);
+  };
+
+  const updateTransform = (animate = true) => {
+    img.classList.toggle('no-anim', !animate);
+    img.style.transform = `translate3d(${tx}px, ${ty}px, 0) rotate(${rotation}deg) scale(${scale})`;
+    zoomLabel.textContent = Math.round(scale * 100) + '%';
+  };
+
+  const fitImage = (animate = true, mark = true) => {
+    if (mark) interacted = true;
+    atFit = true;
+    scale = calcFit();
+    rotation = 0;
+    tx = 0;
+    ty = 0;
+    updateTransform(animate);
+  };
+
+  const actualSize = (animate = true) => {
+    interacted = true;
+    atFit = false;
+    scale = 1;
+    rotation = 0;
+    tx = 0;
+    ty = 0;
+    updateTransform(animate);
+  };
+
+  /** 以屏幕坐标 (clientX, clientY) 为中心缩放：factor > 1 放大，< 1 缩小 */
+  const zoomAt = (factor, clientX, clientY, animate = false) => {
+    interacted = true;
+    const oldScale = scale;
+    const next = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale * factor));
+    if (Math.abs(next - oldScale) < 1e-4) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - (rect.left + rect.width / 2);
+    const y = clientY - (rect.top + rect.height / 2);
+    const ratio = next / oldScale;
+    tx = x - (x - tx) * ratio;
+    ty = y - (y - ty) * ratio;
+    scale = next;
+    atFit = false;
+    updateTransform(animate);
+  };
+
+  const zoomFromCenter = (factor) => {
+    const rect = canvas.getBoundingClientRect();
+    zoomAt(factor, rect.left + rect.width / 2, rect.top + rect.height / 2, true);
+  };
+
+  const rotateBy = (deg) => {
+    interacted = true;
+    atFit = false;
+    rotation += deg;
+    updateTransform(true);
   };
 
   const paint = () => {
     const it = list[cur];
-    zoomed = false;
-    img.classList.remove('is-zoomed');
+    interacted = false;
+    atFit = true;
+    scale = 1;
+    rotation = 0;
+    tx = 0;
+    ty = 0;
+    img.classList.remove('is-ready');
     canvas.classList.remove('is-error');
-    stage.scrollLeft = 0;
-    stage.scrollTop = 0;
+    updateTransform(false);
+    zoomLabel.textContent = '100%';
     img.alt = it.alt || '图片预览';
     img.src = it.src;
     mask.classList.toggle('is-single', list.length < 2);
@@ -134,10 +238,13 @@ export function openImageViewer(items, startIndex = 0, opts = {}) {
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); go(1); return; }
-    if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(true); return; }
-    if (e.key === '-' || e.key === '0') { e.preventDefault(); setZoom(false); return; }
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomFromCenter(1.25); return; }
+    if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomFromCenter(1 / 1.25); return; }
+    if (e.key === '0') { e.preventDefault(); fitImage(); return; }
+    if (e.key === '1') { e.preventDefault(); actualSize(); return; }
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rotateBy(e.shiftKey ? -90 : 90); return; }
     if (e.key === 'Tab') {
-      const btns = Array.from(mask.querySelectorAll('.iv-btn')).filter((b) => b.getClientRects().length > 0);
+      const btns = Array.from(mask.querySelectorAll('.iv-btn, .iv-tbtn')).filter((b) => b.getClientRects().length > 0);
       if (!btns.length) return;
       const first = btns[0];
       const last = btns[btns.length - 1];
@@ -147,8 +254,15 @@ export function openImageViewer(items, startIndex = 0, opts = {}) {
     }
   };
 
+  const onResize = () => {
+    if (!document.contains(mask)) return;
+    // 仅在「适应窗口」状态下随视口重新适配；用户已放大/旋转/拖动时保留其操作
+    if (atFit) fitImage(false, false);
+  };
+
   function close() {
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', onResize);
     document.documentElement.classList.remove('iv-lock');
     mask.remove();
     if (prevFocus && typeof prevFocus.focus === 'function' && document.contains(prevFocus)) {
@@ -157,41 +271,172 @@ export function openImageViewer(items, startIndex = 0, opts = {}) {
   }
 
   btnClose.addEventListener('click', close);
-  btnPrev.addEventListener('click', () => go(-1));
-  btnNext.addEventListener('click', () => go(1));
+  mask.querySelector('.iv-prev').addEventListener('click', () => go(-1));
+  mask.querySelector('.iv-next').addEventListener('click', () => go(1));
+
+  toolbar.addEventListener('click', (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('[data-action]') : null;
+    if (!btn) return;
+    switch (btn.dataset.action) {
+      case 'zoom-in': zoomFromCenter(1.25); break;
+      case 'zoom-out': zoomFromCenter(1 / 1.25); break;
+      case 'fit': fitImage(); break;
+      case 'actual': actualSize(); break;
+      case 'rotate-left': rotateBy(-90); break;
+      case 'rotate-right': rotateBy(90); break;
+      case 'reset': fitImage(); break;
+      default: break;
+    }
+  });
+
+  // 点空白处（遮罩 / 舞台 / 画布）关闭；点图片本身不关闭
   mask.addEventListener('click', (e) => {
     if (e.target === mask || e.target === stage || e.target === canvas) close();
   });
-  img.addEventListener('click', () => {
-    if (Date.now() - lastSwipe < 350) return;
-    setZoom(!zoomed);
+
+  // 双击图片：适应窗口 ↔ 实际大小（已 100% 的小图则放大到 200%）
+  img.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    if (Date.now() - suppressDblAt < 300) return;
+    const fs = calcFit();
+    const atFit = Math.abs(scale - fs) < 0.02 && ((rotation % 360) + 360) % 360 === 0;
+    if (atFit) {
+      if (fs < 0.99) actualSize(true);
+      else {
+        interacted = true;
+        atFit = false;
+        scale = 2;
+        tx = 0;
+        ty = 0;
+        updateTransform(true);
+      }
+    } else {
+      fitImage(true);
+    }
+  });
+
+  // 鼠标：按住拖动平移（触屏在下方单独处理）
+  img.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    dragging = true;
+    dragId = e.pointerId;
+    dragMoved = false;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    startTx = tx;
+    startTy = ty;
+    img.classList.add('is-dragging', 'no-anim');
+    try { img.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  img.addEventListener('pointermove', (e) => {
+    if (!dragging || e.pointerId !== dragId) return;
+    const dx = e.clientX - dragStartX;
+    const dy = e.clientY - dragStartY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+    interacted = true;
+    atFit = false;
+    tx = startTx + dx;
+    ty = startTy + dy;
+    updateTransform(false);
+  });
+  const endDrag = (e) => {
+    if (!dragging || e.pointerId !== dragId) return;
+    dragging = false;
+    dragId = null;
+    if (dragMoved) suppressDblAt = Date.now();
+    img.classList.remove('is-dragging');
+    try { img.releasePointerCapture(e.pointerId); } catch (_) {}
+  };
+  img.addEventListener('pointerup', endDrag);
+  img.addEventListener('pointercancel', endDrag);
+
+  // 滚轮：以光标位置为中心缩放（触控板捏合时 ctrlKey 为 true，步进调大）
+  const onWheel = (e) => {
+    if (e.target instanceof Element && e.target.closest('.iv-toolbar')) return;
+    e.preventDefault();
+    const speed = e.ctrlKey ? WHEEL_SPEED_PINCH : WHEEL_SPEED;
+    const factor = Math.exp(-e.deltaY * speed);
+    zoomAt(factor, e.clientX, e.clientY, false);
+  };
+  mask.addEventListener('wheel', onWheel, { passive: false });
+
+  // 触屏：适应窗口时单指左右滑动切图；放大/旋转后单指拖动平移；双指捏合缩放
+  const touchDist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  stage.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      touchMode = 'pinch';
+      lastPinchDist = touchDist(e.touches[0], e.touches[1]);
+      return;
+    }
+    if (e.touches.length !== 1) { touchMode = null; return; }
+    const t = e.touches[0];
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+    touchStartTx = tx;
+    touchStartTy = ty;
+    const fs = calcFit();
+    touchMode = (Math.abs(scale - fs) > 0.02 || ((rotation % 360) + 360) % 360 !== 0) ? 'pan' : 'swipe';
+  }, { passive: true });
+
+  stage.addEventListener('touchmove', (e) => {
+    if (touchMode === 'pinch' && e.touches.length === 2) {
+      const d = touchDist(e.touches[0], e.touches[1]);
+      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      if (lastPinchDist > 0 && d > 0) zoomAt(d / lastPinchDist, midX, midY, false);
+      lastPinchDist = d;
+      e.preventDefault();
+      return;
+    }
+    if (e.touches.length !== 1) return;
+    if (touchMode === 'pan') {
+      const t = e.touches[0];
+      interacted = true;
+      atFit = false;
+      tx = touchStartTx + (t.clientX - touchStartX);
+      ty = touchStartTy + (t.clientY - touchStartY);
+      updateTransform(false);
+      e.preventDefault();
+    } else if (touchMode === 'swipe') {
+      if (e.cancelable) e.preventDefault();
+    }
+  }, { passive: false });
+
+  stage.addEventListener('touchend', (e) => {
+    if (touchMode === 'pinch') {
+      if (e.touches.length < 2) { touchMode = null; lastPinchDist = 0; }
+      return;
+    }
+    if (touchMode === 'swipe') {
+      const t = e.changedTouches && e.changedTouches[0];
+      if (t) {
+        const dx = t.clientX - touchStartX;
+        const dy = t.clientY - touchStartY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          touchMode = null;
+          go(dx < 0 ? 1 : -1);
+          return;
+        }
+      }
+    }
+    if (!e.touches.length) touchMode = null;
+  }, { passive: true });
+  stage.addEventListener('touchcancel', () => { touchMode = null; lastPinchDist = 0; }, { passive: true });
+
+  img.addEventListener('load', () => {
+    canvas.classList.remove('is-error');
+    img.classList.add('is-ready');
+    // 用户在图片加载完成前已经缩放/拖动/旋转过，就不要再重置他的操作
+    if (!interacted) fitImage(false, false);
   });
   img.addEventListener('error', () => {
-    if (img.getAttribute('src')) canvas.classList.add('is-error');
+    if (!img.getAttribute('src')) return;
+    img.classList.remove('is-ready');
+    canvas.classList.add('is-error');
   });
-  img.addEventListener('load', () => canvas.classList.remove('is-error'));
-
-  // 触屏左右滑动切换（放大时不拦截，留给原生滚动看细节）
-  stage.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1) { touching = false; return; }
-    touching = true;
-    touchX = e.touches[0].clientX;
-    touchY = e.touches[0].clientY;
-  }, { passive: true });
-  stage.addEventListener('touchend', (e) => {
-    if (!touching || zoomed) { touching = false; return; }
-    touching = false;
-    const t = e.changedTouches && e.changedTouches[0];
-    if (!t) return;
-    const dx = t.clientX - touchX;
-    const dy = t.clientY - touchY;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-      lastSwipe = Date.now();
-      go(dx < 0 ? 1 : -1);
-    }
-  }, { passive: true });
 
   document.addEventListener('keydown', onKey);
+  window.addEventListener('resize', onResize);
   paint();
   btnClose.focus({ preventScroll: true });
 }
