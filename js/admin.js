@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=f88e461a';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=f88e461a';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=f88e461a';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=1947180d';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=1947180d';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=1947180d';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=f88e461a')
+import('./mode-toggle.js?v=1947180d')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -7044,16 +7044,19 @@ async function renderAppearance() {
     if (!lib.length) {
       libEl.innerHTML = '<div class="ap-cur-lib-empty">还没有保存的自定义指针：上传压缩包或单张图片后会保存在这里，下次可直接点选切换。</div>';
     } else {
-      libEl.innerHTML = `<div class="ap-cur-lib-title">我的指针<em>已保存 ${lib.length} 组</em></div><div class="ap-cur-lib-grid">` + lib.map((it) => {
+      libEl.innerHTML = `<div class="ap-cur-lib-title">我的指针<em>已保存 ${lib.length} 组</em></div><div class="ap-cur-lib-list">` + lib.map((it) => {
         const act = selId === it.id;
         const d = cursorSrcUrl(it, 'default'), p = cursorSrcUrl(it, 'pointer');
-        return `<div class="ap-cur-card${act ? ' active' : ''}">
+        const time = String(it.createdAt || '').slice(0, 10);
+        return `<div class="ap-cur-row${act ? ' active' : ''}">
           <button type="button" class="ap-cur-pick" data-cur-pick="${escapeHtml(it.id)}" aria-pressed="${act}" title="点击切换到「${escapeHtml(it.name)}」"${off}>
-            <span class="ap-cur-card-thumbs" aria-hidden="true"><img src="${escapeHtml(d)}" alt=""><img src="${escapeHtml(p)}" alt=""></span>
-            <span class="ap-cur-card-name">${escapeHtml(it.name)}</span>
-            <span class="ap-cur-card-time">${escapeHtml(String(it.createdAt || '').slice(0, 10))}</span>
+            <span class="ap-cur-row-thumbs" aria-hidden="true"><img src="${escapeHtml(d)}" alt=""><img src="${escapeHtml(p)}" alt=""></span>
+            <span class="ap-cur-row-meta">
+              <span class="ap-cur-row-name">${escapeHtml(it.name)}</span>
+              <span class="ap-cur-row-sub">${act ? '<em class="ap-cur-row-tag">当前使用</em>' : ''}<span>${escapeHtml(time)}</span></span>
+            </span>
           </button>
-          <span class="ap-cur-card-ops">
+          <span class="ap-cur-row-ops">
             <button type="button" data-cur-rename="${escapeHtml(it.id)}"${off}>改名</button>
             <button type="button" class="danger" data-cur-del="${escapeHtml(it.id)}"${off}>删除</button>
           </span>
@@ -7232,22 +7235,23 @@ async function renderAppearance() {
       if (ren.disabled) return;
       const it = findCustom(ren.dataset.curRename);
       if (!it) return;
-      const v = await formModal({
+      await formModal({
         title: '重命名指针',
         subtitle: '只改显示名称，不影响指针图片',
         fields: [{ name: 'name', label: '名称（最多 30 字）', value: it.name }],
         submitText: '保存',
+        onSubmit: async (v) => {
+          const name = String(v.name || '').trim();
+          if (!name) throw new Error('名称不能为空');
+          if ([...name].length > 30) throw new Error('名称最多 30 字');
+          if (name === it.name) return true;
+          const r = await post('/api/admin/appearance/cursor-library/rename', { id: it.id, name });
+          if (r && Array.isArray(r.customs)) cfg.cursor.customs = r.customs;
+          renderCursorUI();
+          toast('已重命名', 'success');
+          return true;
+        },
       });
-      if (!v) return;
-      const name = String(v.name || '').trim();
-      if (!name) { toast('名称不能为空', 'error'); return; }
-      if (name === it.name) return;
-      try {
-        const r = await post('/api/admin/appearance/cursor-library/rename', { id: it.id, name });
-        if (r && Array.isArray(r.customs)) cfg.cursor.customs = r.customs;
-        renderCursorUI();
-        toast('已重命名', 'success');
-      } catch (err) { toast(err.message, 'error'); }
       return;
     }
     const del = e.target.closest('[data-cur-del]');
@@ -7487,16 +7491,18 @@ async function renderVcs(host = main) {
   host.querySelectorAll('[data-vname]').forEach((b) => b.addEventListener('click', async () => {
     const it = items.find((x) => String(x.id) === b.dataset.vname);
     if (!it) return;
-    const v = await formModal({
+    await formModal({
       title: '修改资源名称', subtitle: '只改后台显示名，不影响下载',
-      fields: [{ name: 'title', label: '资源名称', value: it.title }], submitText: '保存'
+      fields: [{ name: 'title', label: '资源名称', value: it.title }], submitText: '保存',
+      onSubmit: async (v) => {
+        const title = String(v.title || '').trim();
+        if (!title) throw new Error('资源名称不能为空');
+        await patch(`/api/admin/vcs/${it.id}`, { title });
+        toast('已保存', 'success');
+        renderVcs(host);
+        return true;
+      },
     });
-    if (!v || !v.title) return;
-    try {
-      await patch(`/api/admin/vcs/${it.id}`, { title: v.title });
-      toast('已保存', 'success');
-      renderVcs(host);
-    } catch (e) { toast(e.message, 'error'); }
   }));
 
   host.querySelectorAll('[data-vdel]').forEach((b) => b.addEventListener('click', async () => {
