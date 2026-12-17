@@ -1,5 +1,5 @@
 import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=eaa94e04';
-import { initLayout, pagination } from './ui.js?v=eaa94e04';
+import { initLayout, pagination, avatarUrl } from './ui.js?v=eaa94e04';
 
 // 模块顶层不允许 return；用 async IIFE 包裹，未登录时才能提前 return
 (async () => {
@@ -20,8 +20,13 @@ if (!me) {
 
 // 侧栏：头像 / 用户名
 const avatarEl = $('#cd-avatar');
-avatarEl.src = me.avatar || '';
-avatarEl.onerror = () => avatarEl.style.visibility = 'hidden';
+const avSrc = avatarUrl(me);
+if (avSrc) {
+  avatarEl.src = avSrc;
+  avatarEl.onerror = () => avatarEl.style.visibility = 'hidden';
+} else {
+  avatarEl.style.visibility = 'hidden';
+}
 $('#cd-username').textContent = me.username || '用户';
 
 /* ========== 侧栏导航切换 ========== */
@@ -221,7 +226,7 @@ async function loadComments() {
       const kindLabel = c.kind === 'reply' ? '帖子回复' : '资源评论';
       return `
         <div class="cd-comment">
-          <img class="cd-comment-avatar" src="${escapeHtml(c.user.avatar || '')}" alt="" onerror="this.style.display='none'">
+          <img class="cd-comment-avatar" src="${escapeHtml(avatarUrl(c.user))}" alt="" onerror="this.style.display='none'">
           <div class="cd-comment-body">
             <div class="cd-comment-head">
               <span class="cd-comment-user">${escapeHtml(c.user.username)}</span>
