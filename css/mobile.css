@@ -478,3 +478,26 @@
   .table-wrap.m-cards tbody td.m-actions .m-val button:only-child { flex: 0 0 auto; }
   .table-wrap.m-cards tbody td.m-actions .m-val .danger { flex: 0 0 auto; }
 }
+
+/* ================= 11. 下拉菜单与选择器（移动端） ================= */
+@media (max-width: 700px) {
+  /* 用户菜单：不超出视口，条目放大到易点高度 */
+  .dropdown {
+    min-width: min(240px, calc(100vw - 24px));
+    max-height: calc(100vh - var(--nav-h) - 16px);
+    max-height: calc(100dvh - var(--nav-h) - 16px);
+  }
+  .dropdown-item { min-height: 42px; padding: 9px 12px; font-size: 14.5px; }
+  /* 移动导航：限制在视口内滚动，并给底部安全区留白 */
+  .mobile-nav {
+    padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100vh - var(--nav-h));
+    max-height: calc(100dvh - var(--nav-h));
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  .mobile-nav a { min-height: 44px; padding: 12px 14px; }
+  /* 前台筛选下拉与搜索框同高、保持 16px 防缩放 */
+  .toolbar select.input, .toolbar select.select { height: 40px; line-height: 38px; }
+  /* 后台内联筛选下拉：箭头区与正文留足间距 */
+  .admin-inline-filter select.input { padding-right: 34px !important; }
+}

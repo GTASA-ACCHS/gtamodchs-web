@@ -367,46 +367,94 @@ button { cursor: pointer; }
 
 /* 用户菜单 */
 .user-menu { position: relative; }
-.user-menu-btn { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); }
-.user-menu-btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
-.dropdown {
-  position: absolute; right: 0; top: calc(100% + 10px);
-  min-width: 210px;
-  padding: 6px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow);
-  opacity: 0; visibility: hidden; transform: translateY(-6px);
-  transition: all .18s ease;
-  z-index: 120;
+.user-menu-btn {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 4px 9px 4px 4px;
+  border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text);
+  transition: background-color .16s, border-color .16s, box-shadow .16s;
 }
-.dropdown.open { opacity: 1; visibility: visible; transform: translateY(0); }
-.dropdown-head { padding: 10px 12px 12px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+.user-menu-btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.user-menu-btn[aria-expanded="true"] {
+  border-color: rgb(var(--brand-rgb) / .45);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / .12);
+}
+.user-menu-btn > svg { flex: none; color: var(--text-3); transition: transform .18s ease, color .16s; }
+.user-menu-btn[aria-expanded="true"] > svg { transform: rotate(180deg); color: var(--text-2); }
+/* 下拉菜单：默认透明下移，展开归位；面板用不透明底保证叠在内容上可读 */
+.dropdown {
+  position: absolute; right: 0; top: calc(100% + 8px);
+  min-width: 228px; max-width: min(320px, calc(100vw - 24px));
+  max-height: calc(100vh - var(--nav-h) - 20px);
+  max-height: calc(100dvh - var(--nav-h) - 20px);
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: var(--radius);
+  background: var(--chrome-solid, var(--surface));
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 20px 48px -18px rgb(var(--ink) / .65), 0 4px 14px -8px rgb(var(--ink) / .35);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(-8px) scale(.985); transform-origin: top right;
+  transition: opacity .18s ease, transform .2s cubic-bezier(.22, .8, .25, 1), visibility .18s;
+  z-index: 140; scrollbar-width: thin;
+}
+.dropdown::-webkit-scrollbar { width: 6px; }
+.dropdown::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+.dropdown.open { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1); }
+.dropdown-head { padding: 10px 12px 11px; border-bottom: 1px solid var(--border); margin-bottom: 6px; line-height: 1.4; }
 .dropdown-item {
   display: flex; align-items: center; gap: 10px;
-  padding: 9px 12px; border-radius: 9px;
-  color: var(--text-2); font-size: 14.5px;
-  transition: background .15s, color .15s;
+  width: 100%; min-height: 38px; padding: 8px 12px;
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-2);
+  font: inherit; font-size: 14px; font-weight: 500; line-height: 1.4; text-align: left;
+  cursor: pointer;
+  transition: background-color .14s, color .14s, border-color .14s;
 }
-.dropdown-item:hover { background: var(--surface-2); color: var(--text); }
-.dropdown-item svg { opacity: .8; }
-.dropdown-sep { height: 1px; background: var(--border); margin: 6px 4px; }
+.dropdown-item:hover, .dropdown-item:focus-visible { background: var(--surface-2); color: var(--text); }
+.dropdown-item:active { background: rgb(var(--brand-rgb) / .14); }
+.dropdown-item[aria-current="page"], .dropdown-item.is-active, .dropdown-item[aria-selected="true"] {
+  background: rgb(var(--brand-rgb) / .12);
+  border-color: rgb(var(--brand-rgb) / .24);
+  color: var(--text); font-weight: 600;
+}
+.dropdown-item:disabled, .dropdown-item[aria-disabled="true"] {
+  opacity: .5; cursor: not-allowed; background: transparent; color: var(--text-3);
+}
+.dropdown-item svg { flex: none; opacity: .8; }
+.dropdown-item:hover svg, .dropdown-item:focus-visible svg { opacity: 1; }
+.dropdown-sep { height: 1px; background: var(--border); margin: 6px 6px; }
 
-/* 移动端菜单 */
+/* 移动端菜单：展开/收起用透明度 + 位移过渡，hidden 状态不可聚焦 */
 .menu-toggle { display: none; }
 .mobile-nav {
   position: fixed; inset: var(--nav-h) 0 auto 0; z-index: 99;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 14px 20px 20px;
   background: var(--chrome-solid);
   backdrop-filter: var(--card-blur);
-  border-bottom: 1px solid var(--border);
-  padding: 14px 20px 20px;
-  display: none;
-  flex-direction: column; gap: 6px;
+  border-bottom: 1px solid var(--border-strong);
+  box-shadow: 0 24px 48px -24px rgb(var(--ink) / .6);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(-8px);
+  transition: opacity .18s ease, transform .2s cubic-bezier(.22, .8, .25, 1), visibility .18s;
 }
-.mobile-nav.open { display: flex; }
-.mobile-nav a { padding: 11px 14px; border-radius: 10px; color: var(--text-2); font-weight: 500; }
-.mobile-nav a.active, .mobile-nav a:hover { background: var(--surface-2); color: var(--text); }
+.mobile-nav.open { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0); }
+.mobile-nav a {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 10px 14px;
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  color: var(--text-2); font-weight: 500;
+  transition: background-color .14s, color .14s, border-color .14s;
+}
+.mobile-nav a:hover, .mobile-nav a:focus-visible { background: var(--surface-2); color: var(--text); }
+.mobile-nav a.active {
+  background: rgb(var(--brand-rgb) / .12);
+  border-color: rgb(var(--brand-rgb) / .24);
+  color: var(--text); font-weight: 650;
+}
+.mobile-nav a[aria-disabled="true"], .mobile-nav a.disabled { opacity: .5; pointer-events: none; }
 
 /* ---------------- 按钮 ---------------- */
 .btn {
@@ -463,24 +511,60 @@ button { cursor: pointer; }
   color: var(--text);
   font-size: 14.5px;
   outline: none;
-  transition: border-color .2s, background .2s, box-shadow .2s;
+  transition: border-color .18s, background-color .18s, box-shadow .18s, opacity .18s;
 }
 .input::placeholder, .textarea::placeholder { color: var(--text-3); }
 .input:focus, .textarea:focus, .select:focus {
   border-color: rgb(var(--brand-rgb) / 0.65);
-  background: rgb(var(--white) / 0.055);
+  background-color: rgb(var(--white) / 0.055);
   box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / 0.14);
 }
 .textarea { min-height: 120px; resize: vertical; line-height: 1.7; }
-.select {
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236d7589' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
+/* 原生下拉统一（select.select / select.input）：去掉浏览器默认外观，自绘箭头。
+   箭头四属性加 !important，避免主题里的 background 简写（如樱色主题）在聚焦时把箭头抹掉。 */
+.select, select.input {
+  -webkit-appearance: none; appearance: none;
+  cursor: pointer;
+  line-height: 1.35;
   padding-right: 34px;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b93a6' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 12px 12px !important;
 }
-.select option { background: var(--surface); color: var(--text); }
+.select:hover:not(:disabled):not(:focus), select.input:hover:not(:disabled):not(:focus) {
+  border-color: var(--border-strong);
+  background-color: rgb(var(--white) / 0.065);
+}
+.select:active:not(:disabled), select.input:active:not(:disabled) {
+  border-color: rgb(var(--brand-rgb) / 0.45);
+}
+.select:disabled, select.input:disabled {
+  opacity: 0.55; cursor: not-allowed;
+  color: var(--text-3);
+  background-color: rgb(var(--white) / 0.025);
+  border-color: var(--border);
+}
+.select option, select.input option {
+  background-color: var(--chrome-solid, var(--surface));
+  color: var(--text);
+}
+.select option:checked, select.input option:checked {
+  background-color: rgb(var(--brand-rgb) / 0.16);
+  color: var(--text);
+}
+.select option:disabled, select.input option:disabled { color: var(--text-3); }
+.select optgroup, select.input optgroup { background-color: var(--chrome-solid, var(--surface)); color: var(--text-3); }
+/* 原生下拉弹层跟随页面明暗，避免深色站点弹出刺眼的白色列表 */
+html[data-mode="dark"] select { color-scheme: dark; }
+html[data-mode="light"] select { color-scheme: light; }
 .input-lg { padding: 14px 16px; font-size: 16px; border-radius: 13px; }
+.select.input-lg {
+  padding-right: 40px;
+  background-position: right 14px center !important;
+  background-size: 13px 13px !important;
+}
 
 .checkbox { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); cursor: pointer; }
 .checkbox input { accent-color: var(--brand); width: 15px; height: 15px; }

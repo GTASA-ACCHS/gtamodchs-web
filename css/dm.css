@@ -101,7 +101,12 @@
   -webkit-appearance: none;
 }
 .dm-identity-select:focus-visible { outline: none !important; }
-.dm-identity-select option { background: var(--surface); color: var(--text); }
+.dm-identity-select option {
+  background-color: var(--chrome-solid, var(--surface));
+  color: var(--text);
+}
+.dm-identity-select option:checked { background-color: rgb(var(--brand-rgb) / .16); color: var(--text); }
+.dm-identity-select:disabled { color: var(--dm-muted); cursor: not-allowed; opacity: .6; }
 .dm-identity-caret {
   position: absolute;
   right: 12px;
