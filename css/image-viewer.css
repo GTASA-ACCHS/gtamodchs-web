@@ -145,7 +145,7 @@ html.iv-lock { overflow: hidden; }
 .iv-tbtn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .iv-tbtn svg {
   display: block;
-  fill: none; stroke: currentColor; stroke-width: 2;
+  fill: none; stroke: currentColor; stroke-width: 1.9;
   stroke-linecap: round; stroke-linejoin: round;
   pointer-events: none;
 }

@@ -17,10 +17,12 @@ const ICONS = {
   close: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   prev: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
-  zoomIn: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
-  zoomOut: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14"/></svg>',
-  fit: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg>',
-  actual: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6"/></svg>',
+  // 工具栏 7 个图标：方案 A「站点线性放大镜系」——1.9 描边、圆角端点，与 ui.js 内置图标同款；
+  // 缩小/放大复用素材库 search 的放大镜造型（+ 减/加号），适应=四角框+内画框，实际大小=画框内 1:1
+  zoomIn: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 4.1 4.1"/><path d="M10.5 7.5v6M7.5 10.5h6"/></svg>',
+  zoomOut: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 4.1 4.1"/><path d="M7.5 10.5h6"/></svg>',
+  fit: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4H8.5M15.5 4h3A1.5 1.5 0 0 1 20 5.5V8.5M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/><rect x="8.5" y="8.5" width="7" height="7" rx="1.3"/></svg>',
+  actual: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="m7.5 10.2 1.6-1.2v6"/><path d="M12 10.4h.01M12 13.6h.01"/><path d="m14.9 10.2 1.6-1.2v6"/></svg>',
   rotateLeft: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4 5 8l4 4M5 8h7a7 7 0 1 1-6.4 10"/></svg>',
   rotateRight: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m15 4 4 4-4 4M19 8h-7a7 7 0 1 0 6.4 10"/></svg>',
   reset: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 5v5h5"/></svg>',
