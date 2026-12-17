@@ -46,7 +46,7 @@ class CreatorDashboardController
 
         $followers = (int) DB::val('SELECT COUNT(*) FROM follows WHERE followee_id = ?', [$uid]);
 
-        $resAgg = DB::row(
+        $resAgg = DB::one(
             'SELECT COALESCE(SUM(view_count), 0) AS views,
                     COALESCE(SUM(like_count), 0)  AS likes,
                     COALESCE(SUM(download_count), 0) AS downloads,
@@ -56,7 +56,7 @@ class CreatorDashboardController
             [$uid]
         ) ?: [];
 
-        $topicAgg = DB::row(
+        $topicAgg = DB::one(
             'SELECT COALESCE(SUM(views), 0) AS views,
                     COALESCE(SUM(like_count), 0) AS likes,
                     COALESCE(SUM(reply_count), 0) AS replies,
@@ -65,9 +65,9 @@ class CreatorDashboardController
             [$uid]
         ) ?: [];
 
-        $worksAgg = DB::row(
+        // creator_works 表没有 like_count 列（作品暂不支持点赞），只统计浏览与总数
+        $worksAgg = DB::one(
             'SELECT COALESCE(SUM(view_count), 0) AS views,
-                    COALESCE(SUM(like_count), 0) AS likes,
                     COUNT(*) AS total
              FROM creator_works WHERE user_id = ?',
             [$uid]
@@ -90,7 +90,7 @@ class CreatorDashboardController
 
         $level = self::calcLevel((int) ($u['points'] ?? 0));
 
-        json_ok([
+        json_out([
             'followers' => $followers,
             'views'     => [
                 'resources' => (int) ($resAgg['views'] ?? 0),
@@ -160,7 +160,7 @@ class CreatorDashboardController
             $series[] = ['day' => substr($day, 5), 'value' => (int) ($rows[$day] ?? 0)];
         }
 
-        json_ok(['days' => $days, 'series' => $series]);
+        json_out(['days' => $days, 'series' => $series]);
     }
 
     public static function recentComments(array $p = []): void
@@ -232,12 +232,12 @@ class CreatorDashboardController
         usort($merged, fn($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']));
         $merged = array_slice($merged, 0, $limit);
 
-        json_ok(['list' => $merged]);
+        json_out(['list' => $merged]);
     }
 
     public static function level(array $p = []): void
     {
         $u = self::requireMe();
-        json_ok(self::calcLevel((int) ($u['points'] ?? 0)));
+        json_out(self::calcLevel((int) ($u['points'] ?? 0)));
     }
 }

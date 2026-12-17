@@ -439,7 +439,7 @@ class CreatorController
             $params
         );
 
-        json_ok([
+        json_out([
             'total' => $total,
             'page' => $page,
             'size' => $size,
@@ -472,7 +472,7 @@ class CreatorController
             $params
         );
 
-        json_ok([
+        json_out([
             'total' => $total,
             'page' => $page,
             'size' => $size,
@@ -507,7 +507,7 @@ class CreatorController
             [$uid]
         );
 
-        json_ok([
+        json_out([
             'total' => $total,
             'page' => $page,
             'size' => $size,
