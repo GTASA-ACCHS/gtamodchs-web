@@ -59,10 +59,18 @@ class VcsController
         $title = trim((string) ($d['title'] ?? ''));
         if ($title === '') fail('资源名称不能为空');
         if (mb_strlen($title) > 120) fail('资源名称不能超过 120 字');
+        $filename = null;
+        if (array_key_exists('filename', $d)) {
+            $filename = trim((string) $d['filename']);
+            if (mb_strlen($filename, 'UTF-8') > 200) fail('下载文件名不能超过 200 字');
+            if (str_contains($filename, '/') || str_contains($filename, '\\') || str_contains($filename, '..')) {
+                fail('下载文件名不能包含路径或 ..');
+            }
+        }
 
-        $item = VcsPackages::rename($id, $title);
+        $item = VcsPackages::rename($id, $title, $filename);
         if (!$item) fail('资源不存在', 404);
-        audit_log('vcs.rename', 'vcs:' . $id, $title);
+        audit_log('vcs.rename', 'vcs:' . $id, $title . ($filename !== null ? ' · ' . $filename : ''));
         json_out(['ok' => true, 'item' => $item]);
     }
 

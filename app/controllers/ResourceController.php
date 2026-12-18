@@ -13,7 +13,7 @@ class ResourceController
      * 拒绝路径穿越，杜绝拿它读付费文件。
      * 按值清洗（create/update 共用）。
      */
-    private static function normalizeImage(?string $raw, string $field): string
+    public static function normalizeImage(?string $raw, string $field): string
     {
         $v = trim((string) $raw);
         if ($v === '') return '';

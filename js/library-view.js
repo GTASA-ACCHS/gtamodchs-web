@@ -3,9 +3,9 @@
  * - 依赖 api.js（请求/toast/格式化）、ui.js（认证/布局/弹窗）、image-viewer.js（图片灯箱）
  * - 数据与删除保护全在服务端；本页只负责展示与交互，不信任前端状态。
  */
-import { api, get, post, patch, del, toast, fmtSize, fmtDate, escapeHtml, apiUrl } from './api.js?v=b51a131b';
-import { initLayout, getMe, requireLogin, initModalA11y, formModal, confirmDialog, icon } from './ui.js?v=b51a131b';
-import { openImageViewer } from './image-viewer.js?v=b51a131b';
+import { api, get, post, patch, del, toast, fmtSize, fmtDate, escapeHtml, apiUrl } from './api.js?v=b772bfdb';
+import { initLayout, getMe, requireLogin, initModalA11y, formModal, confirmDialog, icon } from './ui.js?v=b772bfdb';
+import { openImageViewer } from './image-viewer.js?v=b772bfdb';
 
 const MAX_UPLOAD_TIMEOUT = 5 * 60 * 1000;
 

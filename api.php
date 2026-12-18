@@ -237,6 +237,7 @@ Router::get('admin/users', 'AdminController::users');Router::post('admin/users',
 Router::get('admin/users/{id}/detail', 'AdminController::userDetail');
 Router::patch('admin/users/{id}', 'AdminController::updateUser');
 Router::delete('admin/users/{id}', 'AdminController::deleteUser');
+Router::post('admin/upload', 'AdminController::uploadAsset');
 Router::get('admin/resources', 'AdminController::resources');
 Router::post('admin/resources', 'AdminController::createResource');
 Router::get('admin/resources/{id}/probe', 'AdminController::resourceProbe');
@@ -294,6 +295,7 @@ Router::get('admin/stickers', 'StickerController::index');
 Router::post('admin/stickers/upload', 'StickerController::upload');
 Router::post('admin/stickers/import-zip', 'StickerController::importZip');
 Router::post('admin/stickers/{id}/toggle', 'StickerController::toggle');
+Router::post('admin/stickers/{id}/image', 'StickerController::replaceImage');
 Router::patch('admin/stickers/{id}', 'StickerController::update');
 Router::delete('admin/stickers/{id}', 'StickerController::destroy');
 

@@ -77,6 +77,8 @@ class PageController
         $row['has_password'] = !empty($row['password_hash']) ? 1 : 0;
         unset($row['password_hash']); // 密码哈希不外泄
         $row['url'] = 'https://' . $row['slug'] . '.' . pages_root_domain();
+        $author = DB::one('SELECT id, username FROM users WHERE id = ?', [(int) $row['author_id']]);
+        $row['author'] = $author ? ['id' => (int) $author['id'], 'username' => (string) $author['username']] : null;
         json_out(['page' => $row]);
     }
 
@@ -212,11 +214,21 @@ class PageController
             $data['password_hash'] = null;
         }
 
-        if ($old === null) {
+        if (inp('authorId') !== null) {
+            $aid = i_inp('authorId');
+            if ($aid <= 0 || !DB::val('SELECT 1 FROM users WHERE id = ?', [$aid])) fail('作者不存在');
+            $data['author_id'] = $aid;
+        } elseif ($old === null) {
             $data['author_id'] = (int) ($me['id'] ?? 0);
-            $data['created_at'] = now_str();
+        }
+        if (inp('viewCount') !== null) {
+            $vc = i_inp('viewCount', 0);
+            if ($vc < 0 || $vc > 1000000000) fail('浏览量需为不小于 0 的整数');
+            $data['view_count'] = $vc;
+        } elseif ($old === null) {
             $data['view_count'] = 0;
         }
+        if ($old === null) $data['created_at'] = now_str();
         return $data;
     }
 

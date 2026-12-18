@@ -74,6 +74,19 @@ class StickerController
         json_out(['ok' => true, 'item' => $item]);
     }
 
+    /** 替换表情图片（multipart：file），其余资料不变 */
+    public static function replaceImage(array $p): void
+    {
+        require_admin();
+        $id = (int) ($p['id'] ?? 0);
+        if (empty($_FILES['file']) || !is_array($_FILES['file'])) {
+            throw new ApiError('请选择要上传的表情图片', 400);
+        }
+        $item = Stickers::replaceImage($id, $_FILES['file']);
+        audit_log('sticker.image', 'sticker:' . $item['name'], $item['url']);
+        json_out(['ok' => true, 'url' => $item['url'], 'item' => $item]);
+    }
+
     public static function toggle(array $p): void
     {
         require_admin();

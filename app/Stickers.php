@@ -171,6 +171,72 @@ class Stickers
         return self::find($id) ?? [];
     }
 
+    /** 替换表情图片：校验并落盘新图，更新元数据后清理旧图（标识 / 名称 / 分组保持不变） */
+    public static function replaceImage(int $id, array $file): array
+    {
+        self::ensureTable();
+        $old = self::find($id);
+        if (!$old) throw new ApiError('表情包不存在', 404);
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            throw new ApiError(self::uploadErrorText((int) ($file['error'] ?? UPLOAD_ERR_NO_FILE)), 400);
+        }
+        if ((int) ($file['size'] ?? 0) > self::MAX_FILE) throw new ApiError('单张表情不能超过 60MB');
+        $tmp = (string) ($file['tmp_name'] ?? '');
+        if ($tmp === '' || !is_file($tmp)) throw new ApiError('上传文件无效');
+        $bytes = @file_get_contents($tmp);
+        if ($bytes === false) throw new ApiError('读取上传文件失败', 500);
+        $size = strlen($bytes);
+        if ($size <= 0) throw new ApiError('文件内容为空');
+
+        $ext = safe_ext((string) ($file['name'] ?? ''));
+        if (!in_array($ext, self::IMAGE_EXT, true)) throw new ApiError('仅支持 PNG / JPG / WEBP / GIF / SVG');
+
+        $width = 0;
+        $height = 0;
+        if ($ext === 'svg') {
+            $body = self::sanitizeSvg($bytes);
+            if ($body === '') throw new ApiError('SVG 里没有可用的图形或包含不安全内容');
+        } else {
+            $info = @getimagesizefromstring($bytes);
+            if (!$info || empty($info[0]) || empty($info[1])) throw new ApiError('这个文件不是有效的图片');
+            $allowed = [
+                IMAGETYPE_PNG  => ['png'],
+                IMAGETYPE_JPEG => ['jpg', 'jpeg'],
+                IMAGETYPE_WEBP => ['webp'],
+                IMAGETYPE_GIF  => ['gif'],
+            ];
+            $type = (int) $info[2];
+            if (!isset($allowed[$type]) || !in_array($ext, $allowed[$type], true)) {
+                throw new ApiError('图片内容与扩展名不一致');
+            }
+            $body = $bytes;
+            $width = (int) $info[0];
+            $height = (int) $info[1];
+        }
+
+        $dir = upload_dir('stickers');
+        $name = random_name(8) . '.' . $ext;
+        if (@file_put_contents($dir . '/' . $name, $body) === false) {
+            throw new ApiError('表情保存失败，请检查 uploads 目录权限', 500);
+        }
+        $newUrl = 'uploads/stickers/' . $name;
+        try {
+            DB::update('stickers', [
+                'url'        => $newUrl,
+                'ext'        => $ext,
+                'size'       => $size,
+                'width'      => $width,
+                'height'     => $height,
+                'updated_at' => now_str(),
+            ], 'id = ?', [$id]);
+        } catch (Throwable $e) {
+            @unlink($dir . '/' . $name);
+            throw $e;
+        }
+        self::removeFile((string) $old['url']);
+        return self::find($id) ?? [];
+    }
+
     public static function setEnabled(int $id, bool $on): array
     {
         self::ensureTable();

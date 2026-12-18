@@ -1,6 +1,7 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=b51a131b';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=b51a131b';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=b51a131b';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=b772bfdb';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=b772bfdb';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=b772bfdb';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=b772bfdb';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +91,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=b51a131b')
+import('./mode-toggle.js?v=b772bfdb')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -1038,43 +1039,547 @@ function resourceContentPreviewHTML(item) {
   return `<div class="res-content-preview md-body">${linkifyMentionsHtml(sanitizeHtml(md(String(item.content))))}</div>`;
 }
 
-/** 资源新建 / 完整编辑弹窗（管理员） */
-function openResourceEditor(item, afterSave, cats) {
-  const catOpts = cats.map((c) => `<option value="${c.id}" ${item && item.categoryId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
-  const fields = [
-    ...(item ? [{ name: 'source', label: '用户上传的资源', type: 'html', html: resourceSourceHTML(item) }] : []),
-    { name: 'title', label: '标题', default: item?.title || '', placeholder: '至少 4 个字' },
-    { name: 'summary', label: '简介', default: item?.summary || '', placeholder: '至少 10 个字' },
-    { name: 'content', label: '详细说明', type: 'textarea', default: item?.content || '' },
-    ...(item ? [{ name: 'contentPreview', label: '详细说明预览', type: 'html', html: resourceContentPreviewHTML(item) }] : []),
-    { name: 'changelog', label: '更新日志（Markdown）', type: 'textarea', default: item?.changelog || '', placeholder: '每次更新改动说明，会显示在资源详情页' },
-    { name: 'mirrorUrls', label: '备用下载链接', type: 'textarea', default: item?.mirrorUrlsRaw || '', placeholder: '每行一个 http(s) 链接，最多 5 条' },
-    { name: 'categoryId', label: '分类', type: 'select', options: catOpts, default: String(item?.categoryId || '') },
-    { name: 'authorId', label: '发布人', type: 'user', selected: { id: item?.userId || me.id, username: item?.author?.username || me.username, orgId: item?.orgId || 0, orgName: item?.org?.name || '' }, hint: '可搜索用户名或已认证组织；选组织后再选该组织成员作为实际发布人' },
-    { name: 'externalUrl', label: '外链地址', default: item?.externalUrl || '', placeholder: 'https://…（无文件时使用）' },
-    { name: 'points', label: '下载积分', type: 'number', default: String(item?.points || 0) },
-    { name: 'status', label: '状态', type: 'select', options: ['approved', 'pending', 'hidden'].map((s) => `<option value="${s}" ${item?.status === s ? 'selected' : ''}>${statusTag(s).replace(/<[^>]+>/g, '')}</option>`).join(''), default: item?.status || 'approved' },
-    { name: 'featured', label: '设为精选', type: 'checkbox', default: item?.featured ? '1' : '' },
-  ];
-  openFormModal({
-    title: item ? `编辑资源 #${item.id}` : '新建资源',
-    fields,
-    onSubmit: async (v) => {
-      const body = {
-        title: v.title, summary: v.summary, content: v.content,
-        categoryId: Number(v.categoryId), points: Number(v.points) || 0,
-        externalUrl: v.externalUrl, status: v.status, featured: v.featured === '1',
-        orgId: Number(v.orgId) || 0,
-        changelog: v.changelog || '', mirrorUrls: v.mirrorUrls || '',
-      };
-      if (Number(v.authorId) > 0) body.authorId = Number(v.authorId);
-      if (item) await patch(`/api/admin/resources/${item.id}`, body);
-      else await post('/api/admin/resources', body);
-      toast(item ? '资源已更新' : '资源已创建', 'success');
-      afterSave();
-    },
+/** 资源新建 / 完整编辑弹窗（管理员 · 编辑台：分栏、图片上传、草稿、快捷键） */
+function openResourceEditor(item, afterSave, cats = []) {
+  const editing = !!item;
+  const draftKey = 'gtamod.admin.resourceDraft.v1.' + (editing ? item.id : 'new');
+  const catOpts = (cats || []).map((c) => {
+    const sel = Number(item?.categoryId || cats[0]?.id) === Number(c.id) ? 'selected' : '';
+    return `<option value="${c.id}" ${sel}>${escapeHtml(c.name)}</option>`;
+  }).join('');
+  const statusOpts = [
+    ['approved', '已上架（前台可见）'],
+    ['pending', '待审核'],
+    ['hidden', '已隐藏'],
+  ].map(([v, label]) => `<option value="${v}" ${(item?.status || 'approved') === v ? 'selected' : ''}>${label}</option>`).join('');
+  const tagVal = Array.isArray(item?.tags) ? item.tags.join(',') : (item?.tags || '');
+  const coverKey = item?.coverImageKey || '';
+  const bannerKey = item?.bannerImageKey || '';
+  const selectedAuthor = {
+    id: item?.userId || me.id,
+    username: item?.author?.username || me.username,
+    orgId: item?.orgId || 0,
+    orgName: item?.org?.name || '',
+  };
+
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask adm-editor-mask';
+  mask.innerHTML = `
+    <div class="modal adm-editor" role="dialog" aria-modal="true" aria-labelledby="admr-title" tabindex="-1">
+      <header class="adm-editor-head">
+        <div>
+          <div class="modal-title" id="admr-title">${editing ? `编辑资源 #${item.id}` : '新建资源'}</div>
+          <div class="adm-editor-sub" data-res-sub>
+            ${editing
+              ? `${statusTag(item.status)}<span>创建于 ${escapeHtml(item.createdAt ? fmtDate(item.createdAt) : '—')}</span>`
+              : '<span>填好基础信息即可创建；封面、横幅与标签都可稍后完善</span>'}
+          </div>
+        </div>
+        <div class="adm-editor-head-actions">
+          ${editing ? `<a class="btn btn-ghost btn-sm" href="resource.html?id=${item.id}" target="_blank" rel="noopener">${icon('link', 13)} 查看前台</a>` : ''}
+          <button type="button" class="adm-editor-close" data-x aria-label="关闭编辑弹窗">${icon('close', 18)}</button>
+        </div>
+      </header>
+
+      <div class="adm-editor-body">
+        <div class="adm-draft-banner" data-draft-banner hidden>
+          <span data-draft-text></span>
+          <span class="adm-draft-actions">
+            <button type="button" class="btn btn-soft btn-sm" data-draft-restore>恢复草稿</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-draft-discard>丢弃草稿</button>
+          </span>
+        </div>
+
+        <div class="adm-editor-grid">
+          <div class="adm-col">
+            <section class="adm-panel">
+              <h3 class="adm-panel-title"><span class="bar"></span>基础信息</h3>
+              <div class="adm-fields">
+                <div class="adm-field" data-field-wrap="title">
+                  <div class="adm-field-head">
+                    <label class="adm-field-label" for="admr-title-input">标题<span class="req">*</span></label>
+                    <span class="adm-count" data-count-for="title"></span>
+                  </div>
+                  <input class="input" id="admr-title-input" data-f="title" maxlength="100" placeholder="至少 4 个字，清晰说明资源内容" value="${escapeHtml(item?.title || '')}">
+                </div>
+                <div class="adm-field" data-field-wrap="summary">
+                  <div class="adm-field-head">
+                    <label class="adm-field-label" for="admr-summary">简介<span class="req">*</span></label>
+                    <span class="adm-count" data-count-for="summary"></span>
+                  </div>
+                  <textarea class="textarea" id="admr-summary" data-f="summary" rows="3" maxlength="300" placeholder="至少 10 个字，显示在资源卡片和详情页顶部">${escapeHtml(item?.summary || '')}</textarea>
+                </div>
+                <div class="adm-field" data-field-wrap="content">
+                  <div class="adm-field-head">
+                    <label class="adm-field-label" for="admr-content">详细说明</label>
+                    <span class="row gap-8" style="align-items:center">
+                      <span class="adm-count" data-count-for="content"></span>
+                      <button type="button" class="adm-inline-btn" data-preview-toggle aria-pressed="false">${icon('eye', 13)} 预览</button>
+                    </span>
+                  </div>
+                  <textarea class="textarea" id="admr-content" data-f="content" rows="11" maxlength="30000" placeholder="支持 Markdown：标题、列表、代码块、图片等">${escapeHtml(item?.content || '')}</textarea>
+                  <div class="adm-preview-pane md-body" data-content-preview hidden></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="adm-panel">
+              <h3 class="adm-panel-title"><span class="bar"></span>更新与下载补充</h3>
+              <div class="adm-fields">
+                <div class="adm-field">
+                  <div class="adm-field-head">
+                    <label class="adm-field-label" for="admr-changelog">更新日志</label>
+                    <span class="adm-count" data-count-for="changelog"></span>
+                  </div>
+                  <textarea class="textarea" id="admr-changelog" data-f="changelog" rows="4" maxlength="10000" placeholder="每次更新改动说明，会显示在资源详情页（Markdown）">${escapeHtml(item?.changelog || '')}</textarea>
+                </div>
+                <div class="adm-field">
+                  <label class="adm-field-label" for="admr-mirrors">备用下载链接</label>
+                  <textarea class="textarea" id="admr-mirrors" data-f="mirrorUrls" rows="3" placeholder="每行一个 http(s) 链接，最多 5 条">${escapeHtml(item?.mirrorUrlsRaw || '')}</textarea>
+                  <div class="adm-field-hint">每行一条备用链接；主下载仍走资源文件或外链地址</div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="adm-col adm-col-side">
+            <section class="adm-panel">
+              <h3 class="adm-panel-title"><span class="bar"></span>发布设置</h3>
+              <div class="adm-fields">
+                <div class="adm-grid-2">
+                  <div class="adm-field" data-field-wrap="categoryId">
+                    <label class="adm-field-label" for="admr-cat">分类<span class="req">*</span></label>
+                    <select class="select" id="admr-cat" data-f="categoryId">${catOpts || '<option value="">暂无分类</option>'}</select>
+                  </div>
+                  <div class="adm-field">
+                    <label class="adm-field-label" for="admr-status">状态</label>
+                    <select class="select" id="admr-status" data-f="status">${statusOpts}</select>
+                  </div>
+                </div>
+                <div class="adm-grid-2">
+                  <div class="adm-field">
+                    <label class="adm-field-label" for="admr-version">版本号</label>
+                    <input class="input" id="admr-version" data-f="version" maxlength="40" placeholder="例如 v1.2.0" value="${escapeHtml(item?.version || '')}">
+                  </div>
+                  <div class="adm-field">
+                    <label class="adm-field-label" for="admr-license">授权协议</label>
+                    <input class="input" id="admr-license" data-f="license" maxlength="60" placeholder="例如 MIT / 作者授权转载" value="${escapeHtml(item?.license || '')}">
+                  </div>
+                </div>
+                <div class="adm-grid-2">
+                  <div class="adm-field" data-field-wrap="points">
+                    <label class="adm-field-label" for="admr-points">下载积分</label>
+                    <input class="input" id="admr-points" data-f="points" type="number" min="0" max="999" placeholder="0 = 免费" value="${escapeHtml(String(item?.points ?? 0))}">
+                  </div>
+                  <div class="adm-field" data-field-wrap="externalUrl">
+                    <label class="adm-field-label" for="admr-ext">外链地址</label>
+                    <input class="input" id="admr-ext" data-f="externalUrl" maxlength="500" placeholder="https://…" value="${escapeHtml(item?.externalUrl || '')}">
+                  </div>
+                </div>
+
+                <div class="adm-field" data-field-wrap="tags">
+                  <div class="adm-field-head">
+                    <label class="adm-field-label" for="admr-tags">标签</label>
+                    <span class="adm-count" data-count-for="tags"></span>
+                  </div>
+                  <input class="input" id="admr-tags" data-f="tags" maxlength="200" placeholder="用逗号分隔，例如：载具, 画质, 教程" value="${escapeHtml(tagVal)}">
+                  <div class="adm-tag-suggest" data-tag-suggest hidden></div>
+                </div>
+
+                <div class="adm-field">
+                  <label class="adm-field-label">发布人</label>
+                  ${userPickerField('authorId', selectedAuthor)}
+                  <div class="adm-field-hint">可搜索用户名或已认证组织；选组织后再选该组织成员作为实际发布人</div>
+                </div>
+
+                <label class="adm-check-row">
+                  <span class="adm-check-text"><b>设为精选</b><small>首页与列表中优先展示</small></span>
+                  <input type="checkbox" data-f="featured" ${item?.featured ? 'checked' : ''}>
+                </label>
+              </div>
+            </section>
+
+            <section class="adm-panel">
+              <h3 class="adm-panel-title"><span class="bar"></span>封面与横幅</h3>
+              <div class="adm-fields">
+                <div class="adm-field">
+                  <span class="adm-field-label">封面图</span>
+                  ${admImageField({ name: 'coverImage', label: '封面图', value: coverKey, url: item?.coverImage || '', shape: 'wide' })}
+                  <div class="adm-field-hint">资源卡片与列表缩略图；建议 16:9 横图</div>
+                </div>
+                <div class="adm-field">
+                  <span class="adm-field-label">横幅图</span>
+                  ${admImageField({ name: 'bannerImage', label: '横幅图', value: bannerKey, url: item?.bannerImage || '', shape: 'banner' })}
+                  <div class="adm-field-hint">资源详情页顶部大图；建议 21:9 横图</div>
+                </div>
+              </div>
+            </section>
+
+            ${editing ? `
+            <details class="adm-details">
+              <summary>${icon('image', 14)} 来源文件与嗅探结果</summary>
+              <div class="adm-details-body">${resourceSourceHTML(item)}</div>
+            </details>` : ''}
+          </aside>
+        </div>
+      </div>
+
+      <footer class="adm-editor-foot">
+        <div class="adm-editor-status" data-editor-status>
+          <span class="adm-dirty-dot" aria-hidden="true"></span>
+          <span data-status-text>${editing ? '已加载，未修改' : '新建资源'}</span>
+        </div>
+        <div class="adm-editor-actions">
+          <button type="button" class="btn btn-ghost" data-x>取消</button>
+          ${editing ? '<button type="button" class="btn btn-soft" data-save-continue>保存并继续编辑</button>' : ''}
+          <button type="button" class="btn btn-primary" data-save>${icon('check', 14)} ${editing ? '保存修改' : '创建资源'}<kbd class="adm-kbd">Ctrl S</kbd></button>
+        </div>
+      </footer>
+    </div>`;
+
+  document.body.appendChild(mask);
+  mountUserPicker(mask);
+  mountAdmImageFields(mask);
+  if (editing) loadResourceProbe(item.id);
+
+  const q = (sel) => mask.querySelector(sel);
+  const qa = (sel) => [...mask.querySelectorAll(sel)];
+  const getEl = (n) => mask.querySelector(`[data-f="${n}"]`);
+  const readVal = (n) => {
+    const el = getEl(n);
+    if (!el) return '';
+    return el.type === 'checkbox' ? (el.checked ? '1' : '0') : String(el.value).trim();
+  };
+  const imgUrlOf = (n) => {
+    const el = getEl(n);
+    const box = el && el.closest('[data-adm-img-field]');
+    const img = box && box.querySelector('[data-adm-img-preview] img');
+    return img && !img.hidden ? img.getAttribute('src') || '' : '';
+  };
+  const collect = () => ({
+    title: readVal('title'), summary: readVal('summary'), content: readVal('content'),
+    changelog: readVal('changelog'), mirrorUrls: readVal('mirrorUrls'),
+    version: readVal('version'), license: readVal('license'), tags: readVal('tags'),
+    categoryId: readVal('categoryId'), points: readVal('points'), externalUrl: readVal('externalUrl'),
+    status: readVal('status'), featured: readVal('featured'),
+    authorId: readVal('authorId'), orgId: readVal('orgId'),
+    authorLabel: q('.user-picker-name')?.textContent || '',
+    coverImage: readVal('coverImage'), coverImageUrl: imgUrlOf('coverImage'),
+    bannerImage: readVal('bannerImage'), bannerImageUrl: imgUrlOf('bannerImage'),
   });
-  if (item?.hasFile) loadResourceProbe(item.id);
+
+  let initialSnap = JSON.stringify(collect());
+  const statusEl = q('[data-editor-status]');
+  const statusText = q('[data-status-text]');
+  const saveBtn = q('[data-save]');
+  const saveContBtn = q('[data-save-continue]');
+  let saving = false;
+  let applying = false;
+  let draftTimer = 0;
+  let lastDraftAt = 0;
+  let previewOpen = false;
+
+  const fmtClock = (ts) => {
+    const d = new Date(ts || Date.now());
+    return isNaN(d.getTime()) ? '--:--' : d.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' });
+  };
+  const dirtyNow = () => JSON.stringify(collect()) !== initialSnap;
+
+  function paintStatus(mode, text) {
+    if (!statusEl) return;
+    statusEl.classList.toggle('is-dirty', mode === 'dirty');
+    statusEl.classList.toggle('is-saving', mode === 'saving');
+    if (text) statusText.textContent = text;
+  }
+  function updateStatus() {
+    if (saving) return;
+    if (dirtyNow()) {
+      paintStatus('dirty', '有未保存修改' + (lastDraftAt ? ` · 草稿已保存 ${fmtClock(lastDraftAt)}` : ''));
+    } else {
+      paintStatus('', editing ? '已加载，未修改' : '新建资源');
+    }
+  }
+  function scheduleDraft() {
+    clearTimeout(draftTimer);
+    if (saving || applying) return;
+    draftTimer = setTimeout(() => {
+      if (!mask.isConnected || !dirtyNow()) return;
+      if (saveDraft(draftKey, collect())) {
+        lastDraftAt = Date.now();
+        updateStatus();
+      }
+    }, 700);
+  }
+
+  /* 字数计数 */
+  const MIN_LEN = { title: 4, summary: 10, content: 20 };
+  const MAX_LEN = { title: 100, summary: 300, content: 30000 };
+  function updateCounters() {
+    ['title', 'summary', 'content', 'changelog', 'tags'].forEach((name) => {
+      const el = getEl(name);
+      const out = q(`[data-count-for="${name}"]`);
+      if (!el || !out) return;
+      const raw = String(el.value || '');
+      const len = raw.length;
+      if (name === 'tags') {
+        const n = raw.split(/[,，]/).map((x) => x.trim()).filter(Boolean).length;
+        out.textContent = `${n} 个 · ${len}/200 字`;
+        out.classList.toggle('is-bad', len > 200);
+      } else if (name === 'changelog') {
+        out.textContent = `${len}/10000 字`;
+      } else {
+        const min = MIN_LEN[name] || 0;
+        const max = MAX_LEN[name] || 0;
+        out.textContent = `${len}/${max} 字`;
+        out.classList.toggle('is-ok', len >= min && (!max || len <= max));
+        out.classList.toggle('is-bad', len > 0 && (len < min || (max && len > max)));
+      }
+    });
+  }
+
+  /* 标签建议（常用标签点击切换） */
+  const tagsInput = getEl('tags');
+  const tagSuggestBox = q('[data-tag-suggest]');
+  const parsedTags = () => String(tagsInput?.value || '').split(/[,，]/).map((x) => x.trim()).filter(Boolean);
+  function refreshTagChips() {
+    if (!tagSuggestBox) return;
+    const cur = new Set(parsedTags());
+    tagSuggestBox.querySelectorAll('[data-tag-pick]').forEach((btn) => {
+      const on = cur.has(btn.dataset.tagPick);
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = (on ? '✓ ' : '') + btn.dataset.tagPick;
+    });
+  }
+  function toggleTag(name) {
+    const list = parsedTags();
+    const i = list.findIndex((x) => x.toLowerCase() === name.toLowerCase());
+    if (i >= 0) list.splice(i, 1); else list.push(name);
+    if (tagsInput) tagsInput.value = list.join(',');
+    refreshTagChips();
+    updateCounters();
+    markEdited();
+  }
+  let popularLoaded = false;
+  function loadPopularTags() {
+    if (popularLoaded || !tagsInput || !tagSuggestBox) return;
+    popularLoaded = true;
+    get('/api/resources/tags').then((d) => {
+      const names = (d.items || []).map((x) => String(x.name || '').trim()).filter(Boolean).slice(0, 12);
+      if (!names.length) return;
+      tagSuggestBox.hidden = false;
+      const label = document.createElement('span');
+      label.className = 'adm-tag-suggest-label';
+      label.textContent = '常用标签';
+      tagSuggestBox.appendChild(label);
+      names.forEach((name) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'adm-tag-chip';
+        b.dataset.tagPick = name;
+        b.textContent = name;
+        b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', () => toggleTag(name));
+        tagSuggestBox.appendChild(b);
+      });
+      refreshTagChips();
+    }).catch(() => { popularLoaded = false; });
+  }
+  tagsInput?.addEventListener('input', () => { updateCounters(); refreshTagChips(); });
+  loadPopularTags();
+
+  /* 详细说明预览 */
+  const previewPane = q('[data-content-preview]');
+  const previewBtn = q('[data-preview-toggle]');
+  const contentInput = getEl('content');
+  function renderPreview() {
+    if (!previewPane || !contentInput) return;
+    const raw = contentInput.value.trim();
+    previewPane.innerHTML = raw
+      ? linkifyMentionsHtml(sanitizeHtml(md(raw)))
+      : '<span class="text-3">暂无内容可预览</span>';
+  }
+  function setPreview(open) {
+    previewOpen = !!open;
+    if (previewPane) previewPane.hidden = !previewOpen;
+    if (previewBtn) previewBtn.setAttribute('aria-pressed', previewOpen ? 'true' : 'false');
+    if (previewOpen) renderPreview();
+  }
+  previewBtn?.addEventListener('click', () => setPreview(!previewOpen));
+  contentInput?.addEventListener('input', () => { if (previewOpen) renderPreview(); });
+
+  function clearInvalid(name) {
+    const w = q(`[data-field-wrap="${name}"]`);
+    if (w) w.classList.remove('is-invalid');
+  }
+  function clearInvalidAll() { qa('.adm-field.is-invalid').forEach((w) => w.classList.remove('is-invalid')); }
+  function markInvalid(name, msg) {
+    const el = getEl(name);
+    const w = q(`[data-field-wrap="${name}"]`) || (el && el.closest('.adm-field'));
+    if (w) w.classList.add('is-invalid');
+    if (el) {
+      if (el.focus) el.focus();
+      if (el.scrollIntoView) { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { el.scrollIntoView(); } }
+    }
+    toast(msg, 'error');
+    return false;
+  }
+  function markEdited() {
+    if (applying) return;
+    updateStatus();
+    scheduleDraft();
+  }
+
+  function applyData(d) {
+    if (!d || typeof d !== 'object') return;
+    mask.querySelectorAll('[data-f]').forEach((el) => {
+      const n = el.dataset.f;
+      if (!n || el.closest('[data-adm-img-field]')) return;
+      if (!(n in d)) return;
+      if (el.type === 'checkbox') el.checked = d[n] === '1' || d[n] === true;
+      else el.value = d[n] == null ? '' : String(d[n]);
+    });
+    [['coverImage', d.coverImage, d.coverImageUrl], ['bannerImage', d.bannerImage, d.bannerImageUrl]].forEach(([n, val, url]) => {
+      const el = getEl(n);
+      const box = el && el.closest('[data-adm-img-field]');
+      if (!box) return;
+      setAdmImageField(box, val || '', url || '');
+      const st = box.querySelector('[data-adm-img-status]');
+      if (st) st.textContent = url ? '已恢复草稿图片' : '未设置';
+    });
+    if (d.authorLabel) {
+      const lbl = q('.user-picker-name');
+      if (lbl) lbl.textContent = d.authorLabel;
+    }
+    updateCounters();
+    refreshTagChips();
+    if (previewOpen) renderPreview();
+    clearInvalidAll();
+  }
+
+  mask.addEventListener('input', (e) => {
+    updateCounters();
+    const wrap = e.target.closest?.('[data-field-wrap]');
+    if (wrap) wrap.classList.remove('is-invalid');
+    markEdited();
+  });
+  mask.addEventListener('change', markEdited);
+  mask.addEventListener('click', (e) => {
+    if (e.target.closest('.user-picker-opt')) setTimeout(markEdited, 0);
+  });
+
+  /* 本地草稿：检测到可恢复草稿时提示，不自动覆盖当前值 */
+  const draftBanner = q('[data-draft-banner]');
+  const existingDraft = loadDraft(draftKey);
+  if (existingDraft && draftBanner) {
+    const savedSnap = JSON.stringify(existingDraft.data);
+    if (savedSnap !== initialSnap) {
+      const dt = new Date(existingDraft.savedAt || Date.now());
+      const stamp = isNaN(dt.getTime()) ? '' : `${dt.getMonth() + 1}/${dt.getDate()} ${fmtClock(existingDraft.savedAt)}`;
+      q('[data-draft-text]').innerHTML = `${icon('clock', 14)} 发现 <b>${escapeHtml(stamp)}</b> 的本地草稿，可恢复继续编辑`;
+      draftBanner.hidden = false;
+      q('[data-draft-restore]')?.addEventListener('click', () => {
+        applying = true;
+        try { applyData(existingDraft.data); } finally { applying = false; }
+        draftBanner.hidden = true;
+        lastDraftAt = existingDraft.savedAt || Date.now();
+        updateStatus();
+        toast('已恢复草稿', 'success', 1600);
+        q('#admr-title-input')?.focus();
+      });
+      q('[data-draft-discard]')?.addEventListener('click', () => {
+        clearDraft(draftKey);
+        draftBanner.hidden = true;
+        lastDraftAt = 0;
+        updateStatus();
+        toast('已丢弃本地草稿', 'info', 1500);
+      });
+    }
+  }
+
+  let unbindKeys = () => {};
+  const cleanup = () => { unbindKeys(); clearTimeout(draftTimer); };
+
+  async function save(continueEdit) {
+    if (saving || !mask.isConnected) return;
+    const d = collect();
+    if (d.title.length < 4) return markInvalid('title', '标题至少 4 个字');
+    if (d.summary.length < 10) return markInvalid('summary', '简介至少 10 个字');
+    if (!d.categoryId) return markInvalid('categoryId', '请选择分类');
+    if (d.externalUrl && !/^https?:\/\//i.test(d.externalUrl)) return markInvalid('externalUrl', '外链地址需以 http(s):// 开头');
+    const pts = Number(d.points);
+    if (d.points !== '' && (!Number.isFinite(pts) || pts < 0 || pts > 999)) return markInvalid('points', '下载积分需为 0–999 的数字');
+    const payload = {
+      title: d.title, summary: d.summary, content: d.content,
+      changelog: d.changelog, mirrorUrls: d.mirrorUrls,
+      version: d.version, license: d.license, tags: d.tags,
+      categoryId: Number(d.categoryId), points: Number.isFinite(pts) ? pts : 0,
+      externalUrl: d.externalUrl, status: d.status, featured: d.featured === '1',
+      orgId: Number(d.orgId) || 0,
+      coverImage: d.coverImage || '', bannerImage: d.bannerImage || '',
+    };
+    const authorId = Number(d.authorId);
+    if (authorId > 0) payload.authorId = authorId;
+
+    saving = true;
+    clearTimeout(draftTimer);
+    paintStatus('saving', '保存中…');
+    [saveBtn, saveContBtn].forEach((b) => { if (b) b.disabled = true; });
+    try {
+      if (editing) await patch(`/api/admin/resources/${item.id}`, payload);
+      else await post('/api/admin/resources', payload);
+      clearDraft(draftKey);
+      lastDraftAt = 0;
+      initialSnap = JSON.stringify(collect());
+      const keep = editing && continueEdit;
+      if (keep) {
+        const sub = q('[data-res-sub]');
+        if (sub) sub.innerHTML = `${statusTag(d.status)}<span>刚刚已保存</span>`;
+        toast('已保存，可继续编辑', 'success', 1800);
+        if (afterSave) afterSave();
+      } else {
+        toast(editing ? '资源已更新' : '资源已创建', 'success');
+        cleanup();
+        mask.remove();
+        if (afterSave) afterSave();
+      }
+    } catch (e) {
+      toast(e.message || '保存失败', 'error');
+    } finally {
+      saving = false;
+      [saveBtn, saveContBtn].forEach((b) => { if (b && mask.isConnected) b.disabled = false; });
+      if (mask.isConnected) updateStatus();
+    }
+  }
+
+  const tryClose = async () => {
+    if (saving) return;
+    if (dirtyNow()) {
+      const cur = collect();
+      const prev = loadDraft(draftKey);
+      if (!prev || JSON.stringify(prev.data) !== JSON.stringify(cur)) {
+        if (saveDraft(draftKey, cur)) lastDraftAt = Date.now();
+      }
+      const ok = await confirmDialog({
+        title: '关闭编辑窗口？',
+        message: '当前有未保存的修改，已自动保存为本地草稿；下次打开同一资源时可恢复。',
+        confirmText: '关闭',
+      });
+      if (!ok) return;
+    }
+    cleanup();
+    mask.remove();
+  };
+
+  unbindKeys = bindModalKeys(mask, { onSave: () => save(false), onClose: tryClose });
+  qa('[data-x]').forEach((b) => b.addEventListener('click', tryClose));
+  mask.addEventListener('click', (e) => { if (e.target === mask) tryClose(); });
+  saveBtn?.addEventListener('click', () => save(false));
+  saveContBtn?.addEventListener('click', () => save(true));
+
+  updateCounters();
+  updateStatus();
+  setTimeout(() => { if (mask.isConnected) q('#admr-title-input')?.focus(); }, 40);
 }
 
 function statusTag(s) {
@@ -1294,10 +1799,22 @@ const ORG_KINDS = [
 /** 后台编辑组织资料：字段与前台负责人编辑一致，另保留状态 / 头图操作在列表里 */
 function openOrgEditor(o, afterSave) {
   const kindOpts = ORG_KINDS.map(([v, label]) => `<option value="${v}" ${o.kind === v ? 'selected' : ''}>${label}</option>`).join('');
+  const posOpts = [
+    ['top', '顶部对齐（重点看上方）'],
+    ['center', '居中（默认）'],
+    ['bottom', '底部对齐（重点看下方）'],
+  ].map(([v, label]) => `<option value="${v}" ${(o.coverPos || 'center') === v ? 'selected' : ''}>${label}</option>`).join('');
+  const avatarPath = o.avatar ? (/^https?:\/\//i.test(o.avatar) ? o.avatar : 'uploads/' + o.avatar) : '';
   openFormModal({
     title: `编辑组织「${o.name}」`,
     wide: true,
+    maxWidth: 760,
+    subtitle: '头像与头图支持点击 / 拖拽 / 粘贴上传；修改后保存立即生效',
     fields: [
+      { name: 'avatar', label: '组织头像', type: 'image', shape: 'square', default: o.avatar || '', url: avatarPath, uploadUrl: '/api/admin/upload', kind: 'org-avatar', half: true, hint: '建议正方形，用于组织卡片与主页' },
+      { name: 'cover', label: '组织头图', type: 'image', shape: 'wide', default: o.cover || '', url: o.cover ? orgCoverUrl(o.cover) : '', uploadUrl: '/api/admin/upload', kind: 'org-cover', half: true, hint: '建议 16:9 横图；留空则用主题底色' },
+      { name: 'coverPos', label: '头图显示位置', type: 'select', options: posOpts, default: o.coverPos || 'center', half: true, hint: '头图比例与容器不一致时保留哪一部分' },
+      { name: 'color', label: '主色', type: 'color', default: o.color || '#7c5cff', half: true },
       { name: 'name', label: '组织名称', default: o.name || '', half: true },
       { name: 'kind', label: '类型', type: 'select', options: kindOpts, half: true },
       { name: 'intro', label: '一句话简介', default: o.intro || '', placeholder: '至少 10 个字，显示在目录卡片与组织主页顶部' },
@@ -1308,7 +1825,6 @@ function openOrgEditor(o, afterSave) {
       { name: 'contact', label: '联系方式', default: o.contact || '', placeholder: '邮箱 / 群号', half: true },
       { name: 'founded', label: '成立年份', default: o.founded || '', placeholder: '2021', half: true },
       { name: 'tags', label: '领域标签', default: (o.tags || []).join(','), placeholder: '用逗号分隔，最多 6 个' },
-      { name: 'color', label: '主色', type: 'color', default: o.color || '#7c5cff' },
     ],
     onSubmit: async (v) => {
       await patch(`/api/admin/orgs/${o.id}`, {
@@ -1323,6 +1839,9 @@ function openOrgEditor(o, afterSave) {
         founded: v.founded,
         tags: v.tags,
         color: v.color,
+        avatar: v.avatar || '',
+        cover: v.cover || '',
+        coverPos: v.coverPos || 'center',
       });
       toast('组织资料已更新', 'success');
       afterSave && afterSave();
@@ -1692,16 +2211,24 @@ async function openUserDetail(id, afterChange) {
   mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
 
   mask.querySelector('[data-edit-profile]')?.addEventListener('click', () => {
+    const avatarUrl = u.avatar ? (/^https?:\/\//i.test(u.avatar) ? u.avatar : 'uploads/' + u.avatar) : '';
     openFormModal({
       title: `编辑 ${u.username} 的基础资料`,
+      wide: true,
+      maxWidth: 640,
+      subtitle: '头像支持点击 / 拖拽 / 粘贴上传；保存后立即生效',
       fields: [
-        { name: 'username', label: '用户名', default: u.username },
-        { name: 'email', label: '邮箱', default: u.email },
-        { name: 'bio', label: '简介', type: 'textarea', default: u.bio || '' },
-        { name: 'signature', label: '签名', default: u.signature || '' },
+        { name: 'avatar', label: '头像', type: 'image', shape: 'square', default: u.avatar || '', url: avatarUrl, uploadUrl: '/api/admin/upload', kind: 'user-avatar', hint: '建议正方形图片；点击「移除」并保存可恢复默认头像' },
+        { name: 'username', label: '用户名', default: u.username, half: true },
+        { name: 'email', label: '邮箱', default: u.email, half: true },
+        { name: 'bio', label: '简介', type: 'textarea', default: u.bio || '', placeholder: '最多 200 字' },
+        { name: 'signature', label: '签名', default: u.signature || '', placeholder: '最多 200 字' },
       ],
       onSubmit: async (v) => {
-        await patch(`/api/admin/users/${id}`, { username: v.username, email: v.email, bio: v.bio, signature: v.signature });
+        await patch(`/api/admin/users/${id}`, {
+          username: v.username, email: v.email, bio: v.bio, signature: v.signature,
+          avatar: v.avatar || '',
+        });
         toast('资料已更新', 'success');
         close();
         afterChange && afterChange();
@@ -2648,7 +3175,11 @@ function openStickerForm(item) {
       <div class="modal-title">编辑表情包</div>
       <div class="modal-sub">标识用于前台 [sticker:标识] 引用，修改后已发布内容里的旧引用会失效</div>
       <div class="stack gap-12">
-        <div class="stk-edit-prev"><img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.label || '')}"></div>
+        <div class="field">
+          <label class="label">表情图片 <span class="text-3" style="font-weight:400">（上传新图后立即生效，无需再点保存）</span></label>
+          ${admImageField({ name: 'stickerUrl', label: '表情图片', value: item.url || '', url: item.url || '', uploadUrl: `/api/admin/stickers/${item.id}/image`, pathKey: 'url', urlKey: 'url', shape: 'wide' })}
+          <div class="field-hint">支持 PNG / JPG / WEBP / GIF / SVG；会替换旧图并清理旧文件</div>
+        </div>
         <div class="ilc-form-row">
           <div class="field">
             <label class="label">显示名称</label>
@@ -2684,6 +3215,7 @@ function openStickerForm(item) {
       </div>
     </div>`;
   document.body.appendChild(mask);
+  mountAdmImageFields(mask);
 
   const pick = (s) => mask.querySelector(s);
   const close = () => mask.remove();
@@ -3403,12 +3935,45 @@ async function renderAnnouncements() {
             <div class="text-3" style="font-size:12.5px;margin-top:4px;line-height:1.7">${escapeHtml(a.content)}</div>
           </div>
           <div class="row gap-6" style="flex:none">
+            <button class="mini-btn" data-aedit="${a.id}">编辑</button>
             <button class="mini-btn" data-toggle="${a.id}" data-v="${a.active ? 0 : 1}">${a.active ? '停用' : '启用'}</button>
             <button class="mini-btn danger" data-adel="${a.id}">删除</button>
           </div>
         </div>
       </div>`).join('')}</div>` : `<div class="empty"><div class="empty-ico">${icon('megaphone', 22)}</div><div class="empty-title">暂无公告</div></div>`}`;
 
+  const openAnnouncementForm = (item = null) => {
+    const levelOpts = [
+      ['info', '通知（默认，蓝色标签）'],
+      ['success', '成功 / 喜讯（绿色标签）'],
+      ['warning', '警告 / 重要（橙色标签）'],
+    ].map(([v, label]) => `<option value="${v}" ${(item?.level || 'info') === v ? 'selected' : ''}>${label}</option>`).join('');
+    openFormModal({
+      title: item ? '编辑公告' : '发布公告',
+      subtitle: item ? `创建于 ${fmtDate(item.created_at, true)} · 修改保存后立即生效` : '发布后首页与公告栏立即展示，可随时编辑、停用或删除',
+      wide: true,
+      maxWidth: 660,
+      fields: [
+        { name: 'title', label: '标题', default: item?.title || '', placeholder: '例如：站点维护通知' },
+        { name: 'level', label: '级别', type: 'select', options: levelOpts, default: item?.level || 'info' },
+        { name: 'content', label: '内容', type: 'textarea', rows: 5, default: item?.content || '', placeholder: '公告正文，最多 1000 字' },
+      ],
+      onSubmit: async (v) => {
+        if (!String(v.title || '').trim()) throw new Error('请填写公告标题');
+        if (!String(v.content || '').trim()) throw new Error('请填写公告内容');
+        const body = { title: v.title, level: v.level, content: v.content };
+        if (item) await patch(`/api/admin/announcements/${item.id}`, body);
+        else await post('/api/admin/announcements', body);
+        toast(item ? '公告已更新' : '公告已发布', 'success');
+        renderAnnouncements();
+      },
+    });
+  };
+
+  document.querySelectorAll('[data-aedit]').forEach((b) => b.addEventListener('click', () => {
+    const item = d.items.find((x) => String(x.id) === b.dataset.aedit);
+    if (item) openAnnouncementForm(item);
+  }));
   document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
     try { await patch(`/api/admin/announcements/${b.dataset.toggle}`, { active: b.dataset.v === '1' }); toast('已更新', 'success'); renderAnnouncements(); }
     catch (e) { toast(e.message, 'error'); }
@@ -3420,19 +3985,7 @@ async function renderAnnouncements() {
     catch (e) { toast(e.message, 'error'); }
   }));
 
-  $('#add-ann')?.addEventListener('click', () => openFormModal({
-    title: '发布公告',
-    fields: [
-      { name: 'title', label: '标题', placeholder: '例如：站点维护通知' },
-      { name: 'level', label: '级别（info / success / warning）', default: 'info' },
-      { name: 'content', label: '内容', type: 'textarea', placeholder: '公告正文…' },
-    ],
-    onSubmit: async (v) => {
-      await post('/api/admin/announcements', v);
-      toast('公告已发布', 'success');
-      renderAnnouncements();
-    },
-  }));
+  $('#add-ann')?.addEventListener('click', () => openAnnouncementForm());
 }
 
 /* ---------------- 独立页面（二级域名） ---------------- */
@@ -3558,6 +4111,7 @@ async function renderPages() {
 function openPageEditor(pg) {
   const isNew = !pg;
   const p = pg || { title: '', slug: '', summary: '', content: '', content_format: 'markdown', custom_css: '', seo_title: '', seo_description: '', seo_keywords: '', status: 'draft', pinned: 0, has_password: 0 };
+  const authorSel = p.author || (p.author_id ? { id: Number(p.author_id), username: `用户 #${p.author_id}` } : { id: me.id, username: me.username });
   let contentFormat = (p.content_format || 'markdown') === 'html' ? 'html' : 'markdown';
   main.innerHTML = `
     <div class="admin-head">
@@ -3635,6 +4189,17 @@ function openPageEditor(pg) {
             ${p.has_password && !isNew ? `<label class="row gap-6" style="font-size:12px;margin-top:6px"><input type="checkbox" name="clear_password" value="1"> 清除密码</label>` : ''}
           </div>
         </div>
+        <div class="form-grid-2" style="margin-top:12px">
+          <div class="field">
+            <label class="label">页面作者</label>
+            ${userPickerField('authorId', authorSel)}
+            <div class="text-3" style="font-size:11px;margin-top:4px">默认创建者；可搜索更换</div>
+          </div>
+          <div class="field">
+            <label class="label">浏览量 <span class="text-3" style="font-weight:400">（可校准）</span></label>
+            <input class="input" name="view_count" type="number" min="0" step="1" value="${Number(p.view_count) || 0}">
+          </div>
+        </div>
         <label class="row gap-6" style="font-size:13px;margin-top:12px"><input type="checkbox" name="pinned" value="1" ${p.pinned ? 'checked' : ''}> 置顶（列表中优先显示）</label>
       </div>
 
@@ -3643,6 +4208,8 @@ function openPageEditor(pg) {
         <button type="submit" class="btn btn-primary" id="page-save">${isNew ? '创建页面' : '保存修改'}</button>
       </div>
     </form>`;
+
+  mountUserPicker(main);
 
   // 记录主域名供预览
   get('/api/admin/pages/config').then((c) => { pagesState.lastRoot = c.rootDomain; $('#slug-preview').textContent = ($('[name=slug]').value || 'xxx') + '.' + c.rootDomain; }).catch(() => {});
@@ -3733,6 +4300,9 @@ function openPageEditor(pg) {
     vals.content_format = contentFormat;
     vals.pinned = f.elements.pinned.checked ? '1' : '0';
     if (f.elements.clear_password) vals.clear_password = f.elements.clear_password.checked ? '1' : '0';
+    const authorIdVal = main.querySelector('.user-picker [data-user-id]')?.value;
+    if (authorIdVal) vals.authorId = authorIdVal;
+    if (f.elements.view_count) vals.viewCount = f.elements.view_count.value;
     const btn = $('#page-save');
     btn.disabled = true; btn.textContent = '保存中…';
     try {
@@ -4989,7 +5559,13 @@ function fieldBox(f) {
   return `
     <div class="field">
       <label class="label">${escapeHtml(f.label)}</label>
-      ${f.type === 'html'
+      ${f.type === 'image'
+        ? admImageField({
+            name: f.name, label: f.label || '图片', value: f.default || '', url: f.url || '',
+            uploadUrl: f.uploadUrl, kind: f.kind, pathKey: f.pathKey, urlKey: f.urlKey,
+            shape: f.shape || 'wide', maxMb: f.maxMb || 10, attr: f.attr || 'data-f',
+          })
+        : f.type === 'html'
         ? (f.html || '')
         : f.type === 'rich'
         ? richTextField(f.name, f.default || '', f.placeholder || '')
@@ -5006,7 +5582,7 @@ function fieldBox(f) {
               : f.type === 'checkbox'
                 ? `<label class="checkbox"><input type="checkbox" data-f="${f.name}" ${f.default ? 'checked' : ''}> ${escapeHtml(f.hint || '是')}</label>`
                 : f.type === 'textarea'
-                  ? `<textarea class="textarea" data-f="${f.name}" rows="3" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
+                  ? `<textarea class="textarea" data-f="${f.name}" rows="${f.rows || 3}" placeholder="${escapeHtml(f.placeholder || '')}">${escapeHtml(f.default || '')}</textarea>`
                   : `<input class="input" data-f="${f.name}" type="${f.type === 'number' ? 'number' : 'text'}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(String(f.default ?? ''))}">`}
       ${f.hint ? `<div class="field-hint">${escapeHtml(f.hint)}</div>` : ''}
     </div>`;
@@ -5023,21 +5599,26 @@ function fieldRows(fields) {
   return rows;
 }
 
-function openFormModal({ title, fields, onSubmit, wide = false }) {
+/**
+ * 通用后台表单弹窗
+ * 新增：图片字段（拖拽/粘贴上传）、Esc 关闭、Ctrl/⌘+S 保存、自定义宽度、onMount 钩子
+ */
+function openFormModal({ title, subtitle = '', fields, onSubmit, wide = false, maxWidth = 0, onMount }) {
   const mask = document.createElement('div');
   mask.className = 'modal-mask';
+  const width = maxWidth ? `max-width:${Number(maxWidth)}px` : (wide ? 'max-width:640px' : '');
   mask.innerHTML = `
-    <div class="modal" style="max-width:${wide ? 640 : 520}px">
+    <div class="modal"${width ? ` style="${width}"` : ''} role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
       <div class="modal-title">${escapeHtml(title)}</div>
-      <div class="modal-sub">填写后点击保存</div>
+      <div class="modal-sub">${escapeHtml(subtitle || '填写后点击保存 · Ctrl / ⌘ + S 快速保存')}</div>
       <div class="stack gap-12">
         ${fieldRows(fields).map((row) => (row.length > 1
           ? `<div class="row gap-12" style="align-items:flex-start">${row.map((f) => `<div style="flex:1;min-width:0">${fieldBox(f)}</div>`).join('')}</div>`
           : fieldBox(row[0]))).join('')}
       </div>
       <div class="modal-actions modal-actions-form">
-        <button class="btn btn-ghost" data-x>取消</button>
-        <button class="btn btn-primary" data-ok>保存</button>
+        <button class="btn btn-ghost" type="button" data-x>取消</button>
+        <button class="btn btn-primary" type="button" data-ok>保存</button>
       </div>
     </div>`;
   document.body.appendChild(mask);
@@ -5046,21 +5627,36 @@ function openFormModal({ title, fields, onSubmit, wide = false }) {
   mountColorPicker(mask);
   mountBgPicker(mask);
   mountUserPicker(mask);
-  const close = () => mask.remove();
-  mask.querySelector('[data-x]').onclick = close;
-  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
-  mask.querySelector('[data-ok]').onclick = async () => {
+  mountAdmImageFields(mask);
+  if (onMount) { try { onMount(mask); } catch (err) { console.error(err); } }
+
+  let busy = false;
+  let unbindKeys = () => {};
+  const close = () => { unbindKeys(); mask.remove(); };
+  const submit = async () => {
+    if (busy || !mask.isConnected) return;
     const v = { ...readRichText(mask) };
     mask.querySelectorAll('[data-f]').forEach((el) => {
       if (el.type === 'checkbox') v[el.dataset.f] = el.checked ? '1' : '0';
       else v[el.dataset.f] = String(el.value).trim();
     });
+    busy = true;
+    const okBtn = mask.querySelector('[data-ok]');
+    if (okBtn) okBtn.disabled = true;
     try {
       const r = await onSubmit(v);
       if (r === false) return; // 允许提交方取消（例如二次确认点了取消），弹窗保持打开
       close();
     } catch (e) { toast(e.message, 'error'); }
+    finally { busy = false; if (okBtn && mask.isConnected) okBtn.disabled = false; }
   };
+  unbindKeys = bindModalKeys(mask, { onSave: submit, onClose: () => { if (!busy) close(); } });
+  mask.querySelector('[data-x]').onclick = close;
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  mask.querySelector('[data-ok]').onclick = submit;
+  const first = mask.querySelector('.modal input:not([type="hidden"]), .modal textarea, .modal select');
+  if (first) setTimeout(() => { if (mask.isConnected) first.focus(); }, 40);
+  return mask;
 }
 
 /* ---------------- start ---------------- */
@@ -7501,12 +8097,16 @@ async function renderVcs(host = main) {
     const it = items.find((x) => String(x.id) === b.dataset.vname);
     if (!it) return;
     await formModal({
-      title: '修改资源名称', subtitle: '只改后台显示名，不影响下载',
-      fields: [{ name: 'title', label: '资源名称', value: it.title }], submitText: '保存',
+      title: '修改资源信息', subtitle: '可改后台显示名与下载文件名，不影响对象存储里的文件',
+      fields: [
+        { name: 'title', label: '资源名称', value: it.title },
+        { name: 'filename', label: '下载显示文件名（可选）', value: it.filename || '', placeholder: '留空或填例如 GTAVCS-20th.zip' },
+      ], submitText: '保存',
       onSubmit: async (v) => {
         const title = String(v.title || '').trim();
+        const filename = String(v.filename || '').trim();
         if (!title) throw new Error('资源名称不能为空');
-        await patch(`/api/admin/vcs/${it.id}`, { title });
+        await patch(`/api/admin/vcs/${it.id}`, { title, filename });
         toast('已保存', 'success');
         renderVcs(host);
         return true;

@@ -461,6 +461,19 @@ class AdminController
         foreach (['bio' => 200, 'signature' => 200] as $field => $max) {
             if (inp($field) !== null) $data[$field] = s_inp($field, $max);
         }
+        if (inp('avatar') !== null) {
+            if (!$admin) fail('仅管理员可修改头像', 403);
+            $av = trim((string) inp('avatar'));
+            if ($av === (string) ($u['avatar'] ?? '')) {
+                // 未修改：跳过校验，兼容历史头像路径
+            } elseif ($av === '') {
+                $data['avatar'] = null;
+            } elseif (preg_match('~^(?:avatars|images)/[A-Za-z0-9._/-]+$~', $av) && !str_contains($av, '..')) {
+                $data['avatar'] = $av;
+            } else {
+                fail('头像格式不正确，请重新上传');
+            }
+        }
 
         if (inp('role') !== null) {
             if (!$admin) fail('仅管理员可修改角色', 403);
@@ -501,6 +514,13 @@ class AdminController
 
         if (!$data) fail('没有需要更新的内容');
         DB::update('users', $data, 'id = ?', [$id]);
+
+        $oldAvatar = (string) ($u['avatar'] ?? '');
+        $newAvatar = array_key_exists('avatar', $data) ? (string) ($data['avatar'] ?? '') : $oldAvatar;
+        if ($newAvatar !== $oldAvatar && $oldAvatar !== '' && str_starts_with($oldAvatar, 'avatars/')) {
+            $abs = ROOT . '/uploads/' . $oldAvatar;
+            if (is_file($abs)) @unlink($abs);
+        }
 
         if (($data['status'] ?? '') === 'banned') {
             notify($id, 'system', '账号已被封禁', $data['ban_reason'] ?? '违反社区规则', '/');
@@ -705,21 +725,89 @@ class AdminController
         }
         if (inp('founded') !== null) $data['founded'] = s_inp('founded', 20) ?: null;
 
+        if (inp('avatar') !== null) {
+            $av = trim((string) inp('avatar'));
+            if ($av === (string) ($org['avatar'] ?? '')) {
+                // 未修改：跳过校验，兼容历史头像路径
+            } elseif ($av === '') $data['avatar'] = null;
+            elseif (self::validOrgImagePath($av, 'avatar')) $data['avatar'] = $av;
+            else fail('头像需为本站上传图片（orgs/avatar/…）或 http(s) 图片链接');
+        }
         if (inp('cover') !== null) {
-            // 后台只支持移除头图（违规/不合适），不支持替组织更换
-            if (trim((string) inp('cover')) !== '') fail('后台仅支持移除头图');
-            if (!empty($org['cover']) && str_starts_with((string) $org['cover'], 'orgs/')) {
-                $abs = ROOT . '/uploads/' . $org['cover'];
-                if (is_file($abs)) @unlink($abs);
-            }
-            $data['cover'] = null;
+            $cv = trim((string) inp('cover'));
+            if ($cv === (string) ($org['cover'] ?? '')) {
+                // 未修改：跳过校验，兼容历史头图路径（如旧 demo/…）
+            } elseif ($cv === '') $data['cover'] = null;
+            elseif (self::validOrgImagePath($cv, 'cover')) $data['cover'] = $cv;
+            else fail('头图需为本站上传图片（orgs/cover/…）或 http(s) 图片链接');
+        }
+        if (inp('coverPos') !== null) {
+            $pos = s_inp('coverPos', 10);
+            $data['cover_pos'] = in_array($pos, ['top', 'center', 'bottom'], true) ? $pos : 'center';
         }
         if (!$data) fail('没有需要更新的内容');
         $data['updated_at'] = now_str();
 
         DB::update('orgs', $data, 'id = ?', [$id]);
+
+        // 换图 / 移除后清掉本站旧文件（外链图不管）
+        foreach ([['avatar', 'orgs/avatar/'], ['cover', 'orgs/cover/']] as [$field, $prefix]) {
+            $oldPath = (string) ($org[$field] ?? '');
+            $newPath = array_key_exists($field, $data) ? (string) ($data[$field] ?? '') : $oldPath;
+            if ($oldPath !== '' && $oldPath !== $newPath && str_starts_with($oldPath, $prefix)) {
+                $abs = ROOT . '/uploads/' . $oldPath;
+                if (is_file($abs)) @unlink($abs);
+            }
+        }
         audit_log('org.admin_update', 'org:' . $id, json_encode($data, JSON_UNESCAPED_UNICODE));
         json_out(['ok' => true]);
+    }
+
+    /** 组织头像 / 头图路径校验：本站上传路径（orgs/avatar|cover/…）或外链 http(s) */
+    private static function validOrgImagePath(string $v, string $kind): bool
+    {
+        if (preg_match('~^https?://~i', $v)) {
+            return mb_strlen($v, 'UTF-8') <= 255 && filter_var($v, FILTER_VALIDATE_URL) !== false;
+        }
+        $prefix = $kind === 'cover' ? 'orgs/cover/' : 'orgs/avatar/';
+        return str_starts_with($v, $prefix) && preg_match('~^orgs/(?:cover|avatar)/[A-Za-z0-9._-]+$~', $v) === 1;
+    }
+
+    /** 后台上传：用户头像 / 组织头像 / 组织头图（本地 uploads，字段格式与前台一致） */
+    public static function uploadAsset(array $p): void
+    {
+        require_admin();
+        $kind = s_inp('kind', 20);
+        $map = [
+            'user-avatar' => ['dir' => 'avatars', 'prefix' => 'avatars/'],
+            'org-avatar'  => ['dir' => 'orgs/avatar', 'prefix' => 'orgs/avatar/'],
+            'org-cover'   => ['dir' => 'orgs/cover', 'prefix' => 'orgs/cover/'],
+        ];
+        if (!isset($map[$kind])) fail('上传类型不合法');
+        if (empty($_FILES['file']) || !is_array($_FILES['file'])) fail('请选择图片', 400);
+        $f = $_FILES['file'];
+        $err = (int) ($f['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($err !== UPLOAD_ERR_OK) fail('图片上传失败（错误码 ' . $err . '）', 400);
+        if ((int) ($f['size'] ?? 0) <= 0) fail('图片文件为空', 400);
+        if ((int) $f['size'] > 10 * 1024 * 1024) fail('图片不能超过 10MB', 400);
+        $tmp = (string) ($f['tmp_name'] ?? '');
+        if ($tmp === '' || !is_file($tmp)) fail('上传文件无效', 400);
+        $info = @getimagesize($tmp);
+        $typeMap = [
+            IMAGETYPE_PNG  => 'png',
+            IMAGETYPE_JPEG => 'jpg',
+            IMAGETYPE_WEBP => 'webp',
+            IMAGETYPE_GIF  => 'gif',
+        ];
+        if (defined('IMAGETYPE_AVIF')) $typeMap[IMAGETYPE_AVIF] = 'avif';
+        $ext = $info ? ($typeMap[(int) ($info[2] ?? 0)] ?? null) : null;
+        if (!$ext) fail('仅支持 PNG / JPG / WEBP / GIF / AVIF 图片', 400);
+        $dir = upload_dir($map[$kind]['dir']);
+        $name = random_name() . '.' . $ext;
+        if (!@move_uploaded_file($tmp, $dir . '/' . $name)) fail('图片保存失败，请检查 uploads 目录写入权限', 500);
+        $path = $map[$kind]['prefix'] . $name;
+        audit_log('admin.upload', $kind, $path);
+        json_out(['ok' => true, 'path' => $path, 'url' => 'uploads/' . $path]);
     }
 
     /* ---------------- 资源审核 ---------------- */
@@ -789,6 +877,8 @@ class AdminController
                 'mirrorUrls' => parse_mirror_urls($r['mirror_urls'] ?? ''),
                 'coverImage' => UploadController::imageUrl((string) ($r['cover_image'] ?? '')),
                 'bannerImage' => UploadController::imageUrl((string) ($r['banner_image'] ?? '')),
+                'coverImageKey' => (string) ($r['cover_image'] ?? ''),
+                'bannerImageKey' => (string) ($r['banner_image'] ?? ''),
                 'downloads' => (int) $r['download_count'], 'views' => (int) $r['view_count'],
                 'featured' => (bool) $r['is_featured'], 'rejectReason' => $r['reject_reason'],
                 'createdAt' => $r['created_at'],
@@ -901,6 +991,8 @@ class AdminController
         } catch (Throwable $e) {
             fail($e->getMessage());
         }
+        $coverImage = ResourceController::normalizeImage(inp('coverImage'), '封面图');
+        $bannerImage = ResourceController::normalizeImage(inp('bannerImage'), '横幅图');
 
         if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
         if (mb_strlen($summary, 'UTF-8') < 10) fail('简介至少 10 个字');
@@ -927,6 +1019,8 @@ class AdminController
             'external_url' => $externalUrl ?: null,
             'changelog' => $changelog !== '' ? sensitive_filter($changelog) : null,
             'mirror_urls' => $mirrorUrls !== '' ? $mirrorUrls : null,
+            'cover_image' => $coverImage !== '' ? $coverImage : null,
+            'banner_image' => $bannerImage !== '' ? $bannerImage : null,
             'version' => s_inp('version', 40), 'license' => s_inp('license', 60),
             'points' => $points, 'tags' => s_inp('tags', 200),
             'status' => $status, 'is_featured' => $featured,
@@ -1052,6 +1146,20 @@ class AdminController
                     fail($e->getMessage());
                 }
                 $data['mirror_urls'] = $mu !== '' ? $mu : null;
+            }
+            if (inp('coverImage') !== null) {
+                $rawCi = trim((string) inp('coverImage'));
+                if ($rawCi !== (string) ($r['cover_image'] ?? '')) {
+                    $ci = ResourceController::normalizeImage($rawCi, '封面图');
+                    $data['cover_image'] = $ci !== '' ? $ci : null;
+                }
+            }
+            if (inp('bannerImage') !== null) {
+                $rawBi = trim((string) inp('bannerImage'));
+                if ($rawBi !== (string) ($r['banner_image'] ?? '')) {
+                    $bi = ResourceController::normalizeImage($rawBi, '横幅图');
+                    $data['banner_image'] = $bi !== '' ? $bi : null;
+                }
             }
             if (inp('status') !== null) {
                 $s = s_inp('status', 20);

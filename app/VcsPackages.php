@@ -80,10 +80,12 @@ class VcsPackages
         return self::find($id) ?? [];
     }
 
-    public static function rename(int $id, string $title): ?array
+    public static function rename(int $id, string $title, ?string $filename = null): ?array
     {
         self::ensureTable();
-        DB::update('vcs_packages', ['title' => $title], 'id = ?', [$id]);
+        $data = ['title' => $title];
+        if ($filename !== null) $data['filename'] = $filename;
+        DB::update('vcs_packages', $data, 'id = ?', [$id]);
         return self::find($id);
     }
 
