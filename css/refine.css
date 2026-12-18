@@ -637,22 +637,6 @@ a.rf-chip { min-height: 24px; }
 
 
 /* ============================================================
-   首页顶部栏精简（仅 body:has(main.home-page)，不影响其他页面）
-   · 首页 Hero 已有主搜索框：顶部不再重复放搜索框，给导航与操作留白
-   · 积分入口并入「个人中心」：顶部操作区只留消息、私信、账号与明暗切换
-   · 导航与操作之间以细分隔线分组，桌面端间距与对齐更均匀
+   顶部栏内容全站统一：品牌 / 主导航 / 搜索 / 操作区各页一致，
+   不再对首页单独隐藏搜索、积分或分隔线（仅保留玻璃材质差异）。
    ============================================================ */
-/* 仅游客首页：Hero 主搜索框可见时隐藏顶部重复搜索；会员首页 Hero 隐藏，仍保留顶部搜索入口 */
-html:not(.is-member) body:has(main.home-page) .nav-search { display: none; }
-body:has(main.home-page) .nav-actions > .points-chip { display: none; }
-@media (min-width: 921px) {
-  body:has(main.home-page) .nav-inner { gap: 20px; }
-  body:has(main.home-page) .nav-actions::before {
-    content: "";
-    flex: none;
-    width: 1px;
-    height: 20px;
-    margin: 0;
-    background: var(--border);
-  }
-}

@@ -1,6 +1,6 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=2736aaf6';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=4421cfea';
 // custom select (progressive enhancement): keep native select as data carrier, overlay an APG-compliant combobox
-import { initCustomSelects } from './select.js?v=2736aaf6';
+import { initCustomSelects } from './select.js?v=4421cfea';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -8,7 +8,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=2736aaf6').catch((e) => {
+    themeModPromise = import('./theme.js?v=4421cfea').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -995,7 +995,7 @@ export async function initLayout(active = '') {
     }
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=2736aaf6')
+    import('./mode-toggle.js?v=4421cfea')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1083,9 +1083,6 @@ export async function initLayout(active = '') {
 function renderActions(me) {
   const host = document.getElementById('nav-actions');
   const mobile = document.getElementById('mobile-actions');
-  // 首页顶部栏精简：消息中心 / 私信已在顶部图标直达，下拉菜单不再重复列出
-  const onHome = !!document.querySelector('main.home-page');
-
   if (!me) {
     if (host) host.innerHTML = `
       <a class="btn btn-ghost btn-sm" href="login.html">登录</a>
@@ -1113,8 +1110,9 @@ function renderActions(me) {
           <a class="dropdown-item" href="user.html">${icon('user', 16)} 个人中心</a>
           <a class="dropdown-item" href="user.html#resources">${icon('layers', 16)} 我的投稿</a>
           <a class="dropdown-item" href="creator.html?pane=library">${icon('grid', 16)} 我的资源库</a>
-          ${onHome ? '' : `<a class="dropdown-item" href="messages.html">${icon('bell', 16)} 消息中心</a>
-          <a class="dropdown-item" href="dm.html">${icon('chat', 16)} 私信</a>`}
+          <a class="dropdown-item" href="creator.html">${icon('pen', 16)} 创作中心</a>
+          <a class="dropdown-item" href="messages.html">${icon('bell', 16)} 消息中心</a>
+          <a class="dropdown-item" href="dm.html">${icon('chat', 16)} 私信</a>
           <a class="dropdown-item" href="creator.html?pane=publish-resource">${icon('upload', 16)} 发布资源</a>
           <div class="dropdown-sep"></div>
           ${isStaff(me) ? `<a class="dropdown-item" href="admin.html">${icon('settings', 16)} 管理后台</a>` : ''}
@@ -1141,6 +1139,7 @@ function renderActions(me) {
   }
   if (mobile) {
     mobile.innerHTML = `<a class="btn btn-soft btn-block" href="user.html">${escapeHtml(me.username)} · 个人中心</a>
+      <a class="btn btn-soft btn-block" href="creator.html">创作中心</a>
       ${isStaff(me) ? '<a class="btn btn-soft btn-block" href="admin.html">管理后台</a>' : ''}
       <button class="btn btn-ghost btn-block" id="m-logout">退出</button>`;
     document.getElementById('m-logout')?.addEventListener('click', async () => {
