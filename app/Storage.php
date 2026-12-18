@@ -38,6 +38,9 @@ class Storage
             'key'        => (string) Settings::get('storage.key', ''),
             'secret'     => (string) Settings::get('storage.secret', ''),
             'cdn'        => rtrim(trim((string) Settings::get('storage.cdn', '')), '/'),
+            // 私有下载走 Cloudflare Worker：域名与 HMAC 共享密钥都配了才生效，否则保持原生预签名
+            'downloadCdn'=> rtrim(trim((string) Settings::get('storage.download_cdn', '')), '/'),
+            'dlSecret'   => (string) Settings::get('storage.dl_secret', ''),
             'prefix'     => trim(trim((string) Settings::get('storage.prefix', 'files')), '/'),
             'pathStyle'  => Settings::bool('storage.path_style'),
             'private'    => Settings::bool('storage.private', true),
@@ -133,6 +136,12 @@ class Storage
     public static function downloadUrl(string $key, int $ttl = 7200, string $filename = ''): string
     {
         $c = self::config();
+        // 私有桶 + 配好 CDN 下载域名与共享密钥时，改用 Worker 域名（HMAC token），
+        // 让私有下载也能走 Cloudflare 缓存；未配好则保持原来的 B2 原生预签名。
+        if (self::isRemote() && self::ready() && $c['private']
+            && $c['downloadCdn'] !== '' && strlen($c['dlSecret']) >= 16) {
+            return self::cdnDownloadUrl($key, $ttl, $filename, $c);
+        }
         $disp = $filename !== '' ? self::attachmentDisposition($filename) : '';
         // 指定下载文件名时必须走预签名：腾讯云 COS 的公开桶匿名 GET 不允许使用
         // response-content-disposition 等响应头覆盖参数（否则报 InvalidRequest）。
@@ -142,6 +151,21 @@ class Storage
         }
         if (!$c['private']) return self::publicUrl($key);
         return self::presignGet($key, $ttl, $disp);
+    }
+
+    /**
+     * 生成私有下载 CDN 链接：https://cdn.example.com/<key>?exp=<秒>&sig=<HMAC>&fn=<原文件名>
+     * sig = HMAC-SHA256(共享密钥, key + "\n" + exp + "\n" + fn)
+     * Worker 用同一把密钥校验后再向 B2 重新签名，站点不下发 B2 密钥。
+     */
+    private static function cdnDownloadUrl(string $key, int $ttl, string $filename, array $c): string
+    {
+        $exp  = time() + max(60, min(86400, $ttl));
+        $fn   = $filename !== '' ? self::sanitizeFilename($filename) : '';
+        $sig  = hash_hmac('sha256', $key . "\n" . $exp . "\n" . $fn, $c['dlSecret']);
+        $q    = 'exp=' . $exp . '&sig=' . $sig;
+        if ($fn !== '') $q .= '&fn=' . rawurlencode($fn);
+        return $c['downloadCdn'] . '/' . self::encodeKey($key) . '?' . $q;
     }
 
     /** 清理原始文件名：去路径、控制字符与危险引号，限制长度并保留扩展名 */

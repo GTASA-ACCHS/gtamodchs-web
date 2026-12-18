@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=87b28386';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=87b28386';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=87b28386';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=6755818d';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=6755818d';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=6755818d';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=87b28386')
+import('./mode-toggle.js?v=6755818d')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -5456,7 +5456,10 @@ const SETTING_TABS = [
       ['text', 'storage.region', '区域 Region', 'R2 填 auto；其余填地域，如 ap-guangzhou'],
       ['text', 'storage.key', 'AccessKey ID', ''],
       ['password', 'storage.secret', 'Secret Access Key', '填过会显示为掩码，不动它就不会被覆盖'],
-      ['text', 'storage.cdn', '访问域名（可选）', '如 https://cdn.example.com。配了就用 CDN 出流量，否则用存储原生地址'],
+      ['text', 'storage.cdn', '访问域名（可选）', '如 https://cdn.example.com。只用于公开直链（头像/封面），私有下载不受此项影响'],
+      ['divider', '私有下载走 CDN（Cloudflare Worker）', '只改下载：上传仍走 B2 原生预签名。两项都填了才生效，留空则保持 B2 原生签名链接'],
+      ['text', 'storage.download_cdn', '私有下载 CDN 域名', '如 https://cdn.example.com。需先部署 Worker 并绑定该域名，详见工作区《B2私有下载接入CloudflareCDN方案.md》'],
+      ['password', 'storage.dl_secret', '下载 Token 共享密钥', '至少 16 位，与 Worker 的 DL_SECRET 一致；填过会显示为掩码。泄露后可随时更换，换完 Worker 也要同步'],
       ['text', 'storage.prefix', '对象前缀', '文件会存到这个目录下，默认 files'],
       ['switch', 'storage.path_style', 'Path-Style 寻址', 'MinIO 等需要开启；R2 / COS / OSS 一般关闭'],
       ['switch', 'storage.private', '私有桶（下载走签名）', '开启后下载链接带签名，有效期 2 小时；关闭则需桶为公开读'],

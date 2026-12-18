@@ -108,6 +108,8 @@ class Settings
             'storage.key'         => '',
             'storage.secret'      => '',
             'storage.cdn'         => '',           // 公开访问域名，如 https://cdn.example.com
+            'storage.download_cdn'=> '',           // 私有下载 CDN 域名（Cloudflare Worker），如 https://cdn.example.com
+            'storage.dl_secret'   => '',           // 私有下载 token 的 HMAC 共享密钥（与 Worker 一致，不入库不进 Git）
             'storage.prefix'      => 'files',
             'storage.path_style'  => '0',          // 1 = MinIO 等需要 {endpoint}/{bucket}/{key}
             'storage.private'     => '1',          // 1 = 私有桶，下载走签名 URL
