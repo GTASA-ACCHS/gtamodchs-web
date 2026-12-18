@@ -71,6 +71,31 @@
 .progress > i { transition: width var(--mx-slow) var(--mx-ease-enter); }
 
 /* ---------------------------------------------------------------------------
+   2b. 顶栏细节：只动光线与图标，不移动整条导航
+   --------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+  .nav-link:not(.active):hover::after {
+    content: "";
+    position: absolute; left: 12px; right: 12px; bottom: 2px;
+    height: 2px; border-radius: 2px;
+    background: rgb(var(--brand-rgb) / 0.45);
+    transform-origin: left center;
+    animation: mx-bar-grow var(--mx-fast) var(--mx-ease-enter);
+  }
+  .brand:hover .brand-mark { box-shadow: 0 0 26px rgb(var(--brand-rgb) / 0.72); }
+}
+.nav-search:focus-within .icon {
+  color: var(--brand-2);
+  transform: translateY(-50%) scale(1.1);
+}
+/* 菜单图标每次换图都重新入场，避免开合时硬切 */
+.menu-toggle svg { animation: mx-menu-in var(--mx-fast) var(--mx-ease-enter); }
+@keyframes mx-menu-in {
+  from { opacity: .35; transform: rotate(-18deg); }
+  to   { opacity: 1; transform: rotate(0); }
+}
+
+/* ---------------------------------------------------------------------------
    3. 状态切换反馈：点赞/收藏/关注/回复的图标轻弹一次（幅度收敛）
    --------------------------------------------------------------------------- */
 @keyframes mx-pop {
@@ -173,7 +198,9 @@ html.mx-focus-ring-ready [data-mx-focus="1"]:focus-visible { outline-color: tran
   .btn:active, .icon-btn:active, .mode-toggle-btn:active,
   .icon-btn:hover .icon-btn-ico, .icon-btn:hover > svg,
   .mode-toggle-btn:hover > svg, .dropdown-item:hover svg,
-  .nav-link.active::after { transform: none !important; animation: none !important; }
+  .nav-link.active::after, .nav-link:not(.active):hover::after,
+  .menu-toggle svg { transform: none !important; animation: none !important; }
+  .nav-search:focus-within .icon { transform: translateY(-50%) !important; animation: none !important; }
   .icon-btn-ico .dot { animation: none !important; }
   .mx-focus-ring { display: none !important; }
 }

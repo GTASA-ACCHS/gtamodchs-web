@@ -129,9 +129,11 @@
     display: flex; align-items: center; gap: 8px;
     height: calc(54px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) 12px 0;
-    background: var(--chrome-solid, var(--surface));
+    background: var(--nav-glass-scrolled, var(--chrome-solid, var(--surface)));
+    backdrop-filter: var(--nav-blur, none);
+    -webkit-backdrop-filter: var(--nav-blur, none);
     border-bottom: 1px solid var(--border);
-    box-shadow: 0 10px 28px -24px rgb(0 0 0 / .7);
+    box-shadow: inset 0 1px 0 var(--nav-sheen, transparent), 0 10px 28px -24px rgb(0 0 0 / .7);
   }
   .admin-mbar-btn {
     width: 40px; height: 40px; flex: none;

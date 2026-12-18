@@ -670,7 +670,10 @@
   min-height: 66px;
   padding: 12px 18px;
   border-bottom: 1px solid var(--dm-line);
-  background: var(--dm-panel);
+  background: var(--nav-glass, var(--chrome, var(--dm-panel)));
+  backdrop-filter: var(--nav-blur, none);
+  -webkit-backdrop-filter: var(--nav-blur, none);
+  box-shadow: inset 0 1px 0 var(--nav-sheen, transparent);
 }
 .dm-chat-head .avatar { width: 40px; height: 40px; font-size: 15px; }
 .dm-chat-head .avatar-link { flex: none; }

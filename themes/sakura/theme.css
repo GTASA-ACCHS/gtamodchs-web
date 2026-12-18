@@ -38,12 +38,13 @@
   --deep: 251 250 249;
   --deep-2: 245 242 241;
 
-  /* 材质全部关闭 */
+  /* 材质：卡片保持纸感，顶栏保留轻透 + 高斯模糊 */
   --aurora-opacity: 0;
-  --nav-blur: none;
+  --nav-blur: blur(18px) saturate(165%);
+  --nav-blur-scrolled: blur(22px) saturate(180%);
   --card-blur: none;
   --shadow: 0 1px 2px rgba(43, 38, 48, 0.06);
-  --chrome: rgba(251, 250, 249, 0.9);
+  --chrome: rgba(251, 250, 249, 0.78);
   --chrome-solid: #ffffff;
   --overlay: rgba(251, 250, 249, 0.94);
   --code-bg: #f7f4f4;
@@ -103,7 +104,7 @@
   --deep-2: 18 15 22;
 
   --shadow: 0 12px 32px -22px rgba(0, 0, 0, 0.9);
-  --chrome: rgba(23, 20, 28, 0.86);
+  --chrome: rgba(23, 20, 28, 0.76);
   --chrome-solid: #201c26;
   --overlay: rgba(18, 15, 22, 0.94);
   --code-bg: #131019;

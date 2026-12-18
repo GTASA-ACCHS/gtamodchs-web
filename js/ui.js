@@ -1,6 +1,6 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=93e4b27b';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=7bfe993c';
 // custom select (progressive enhancement): keep native select as data carrier, overlay an APG-compliant combobox
-import { initCustomSelects } from './select.js?v=93e4b27b';
+import { initCustomSelects } from './select.js?v=7bfe993c';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -8,7 +8,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=93e4b27b').catch((e) => {
+    themeModPromise = import('./theme.js?v=7bfe993c').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -959,6 +959,7 @@ export async function initLayout(active = '') {
           <div class="nav-actions" id="nav-actions"></div>
           <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="菜单" aria-expanded="false" aria-controls="mobile-nav">${icon('menu', 20)}</button>
         </div>
+        <span class="nav-progress" aria-hidden="true"></span>
       </header>
       <div class="mobile-nav" id="mobile-nav" role="navigation" aria-label="移动端导航">
         ${LINKS.map(([k, href, label]) => `<a class="${active === k ? 'active' : ''}" href="${href}">${label}</a>`).join('')}
@@ -968,8 +969,33 @@ export async function initLayout(active = '') {
 
     renderActions(me);
 
+    // 顶栏玻璃随滚动加深，并驱动 2px 阅读进度（只绑定一次，导航重绘后仍生效）
+    if (!window.__navGlassBound) {
+      window.__navGlassBound = true;
+      let navTick = false;
+      const syncNavGlass = () => {
+        navTick = false;
+        const bar = document.querySelector('.nav');
+        const doc = document.documentElement;
+        const y = window.scrollY || doc.scrollTop || 0;
+        doc.classList.toggle('nav-scrolled', y > 8);
+        if (bar) {
+          const max = doc.scrollHeight - window.innerHeight;
+          bar.style.setProperty('--nav-progress', max > 0 ? Math.min(1, y / max).toFixed(4) : '0');
+        }
+      };
+      const queueNavGlass = () => {
+        if (navTick) return;
+        navTick = true;
+        requestAnimationFrame(syncNavGlass);
+      };
+      window.addEventListener('scroll', queueNavGlass, { passive: true });
+      window.addEventListener('resize', queueNavGlass, { passive: true });
+      queueNavGlass();
+    }
+
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=93e4b27b')
+    import('./mode-toggle.js?v=7bfe993c')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 

@@ -60,6 +60,10 @@
      主题把它设成 0 / none，就能一次性去掉光晕、玻璃与发光。 */
   --aurora-opacity: 1;
   --nav-blur: blur(22px) saturate(150%);
+  --nav-blur-scrolled: blur(26px) saturate(165%);
+  --nav-glass: var(--chrome);
+  --nav-glass-scrolled: color-mix(in srgb, var(--chrome-solid) 88%, transparent);
+  --nav-sheen: rgb(var(--white) / 0.07);
   --card-blur: blur(12px);
   --shadow-flat: none;
   --chrome: rgb(var(--deep) / 0.72);
@@ -216,10 +220,34 @@ button { cursor: var(--cursor-pointer,pointer); }
   top: 0; left: 0; right: 0;
   height: var(--nav-h);
   z-index: 100;
-  background: var(--chrome);
+  background: var(--nav-glass);
   backdrop-filter: var(--nav-blur);
   -webkit-backdrop-filter: var(--nav-blur);
   border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 var(--nav-sheen);
+  transition: background-color var(--mx-base, .26s) var(--mx-ease-glide, ease),
+              border-color var(--mx-base, .26s) var(--mx-ease-glide, ease),
+              box-shadow var(--mx-base, .26s) var(--mx-ease-glide, ease),
+              backdrop-filter var(--mx-base, .26s) var(--mx-ease-glide, ease);
+}
+/* 滚动后玻璃加深：边界更清晰、投影更收敛，内容与顶栏分层 */
+html.nav-scrolled .nav {
+  background: var(--nav-glass-scrolled);
+  backdrop-filter: var(--nav-blur-scrolled, var(--nav-blur));
+  -webkit-backdrop-filter: var(--nav-blur-scrolled, var(--nav-blur));
+  border-bottom-color: var(--border-strong);
+  box-shadow: inset 0 1px 0 var(--nav-sheen), 0 10px 30px -20px rgb(var(--ink) / 0.55);
+}
+/* 顶栏底部 2px 阅读进度：随滚动线性生长，不干扰点击 */
+.nav-progress {
+  position: absolute;
+  left: 0; bottom: -1px;
+  width: 100%; height: 2px;
+  pointer-events: none;
+  transform-origin: left center;
+  transform: scaleX(var(--nav-progress, 0));
+  background: linear-gradient(90deg, var(--brand), var(--cyan));
+  opacity: .85;
 }
 .nav-inner {
   height: 100%;
@@ -238,6 +266,7 @@ button { cursor: var(--cursor-pointer,pointer); }
   border-radius: 9px;
   background: linear-gradient(135deg, var(--brand), var(--cyan));
   box-shadow: 0 0 20px rgb(var(--brand-rgb) / 0.5);
+  transition: box-shadow var(--mx-base, .26s) var(--mx-ease-glide, ease);
 }
 .brand-mark svg { width: 18px; height: 18px; }
 .brand span.hl { background: linear-gradient(90deg, var(--text-brand), var(--text-cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -279,8 +308,16 @@ button { cursor: var(--cursor-pointer,pointer); }
   transition: border-color .2s, background .2s;
 }
 .nav-search input::placeholder { color: var(--text-3); }
-.nav-search input:focus { border-color: rgb(var(--brand-rgb) / 0.6); background: rgb(var(--white) / 0.06); }
-.nav-search .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
+.nav-search input:focus {
+  border-color: rgb(var(--brand-rgb) / 0.6);
+  background: rgb(var(--white) / 0.06);
+  box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / 0.12);
+}
+.nav-search .icon {
+  position: absolute; left: 11px; top: 50%;
+  transform: translateY(-50%); color: var(--text-3); pointer-events: none;
+  transition: transform var(--mx-base, .26s) var(--mx-ease-pop, ease), color var(--mx-fast, .16s);
+}
 .nav-search kbd {
   position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
   font: 500 11px/1 var(--mono); color: var(--text-3);

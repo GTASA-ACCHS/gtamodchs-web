@@ -752,8 +752,11 @@ a.cd-nav-link { text-decoration: none; }
     display: flex; gap: 6px;
     position: sticky; top: calc(var(--nav-h, 64px) + 8px); z-index: 30;
     padding: 6px; overflow-x: auto;
-    background: var(--chrome-solid, var(--bg));
+    background: var(--nav-glass-scrolled, var(--chrome-solid, var(--bg)));
+    backdrop-filter: var(--nav-blur, none);
+    -webkit-backdrop-filter: var(--nav-blur, none);
     border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: inset 0 1px 0 var(--nav-sheen, transparent);
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transparent;
   }

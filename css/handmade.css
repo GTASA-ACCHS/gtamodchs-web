@@ -4,7 +4,8 @@
    目标：在保留原有内容、结构和功能的前提下，把「模板化精致感」
    调成「人工排版 + 印刷物」的观感：
    · 圆角收敛为 0–3px，头像/状态点等语义圆形保留；
-   · 去掉光晕、玻璃模糊、彩色渐变，改用实色与清晰的 1px 线；
+   · 去掉光晕、卡片玻璃与彩色渐变，改用实色与清晰的 1px 线；
+   · 顶栏例外：统一保留轻透 + 高斯模糊，滚动后加深；
    · 卡片用细线、角标、轻微错位制造手工 assembled 的痕迹；
    · 只覆盖视觉，不触碰布局断点与交互逻辑，明暗主题继续可用。
    ============================================================ */
@@ -24,7 +25,9 @@
   --tile-edge: color-mix(in srgb, var(--text) 13%, transparent);
   --ink-wash: color-mix(in srgb, var(--brand) 12%, var(--surface));
 
-  --nav-blur: none;
+  /* 顶栏玻璃是全站统一材质；卡片仍保持纸感、不做模糊 */
+  --nav-blur: blur(18px) saturate(155%);
+  --nav-blur-scrolled: blur(22px) saturate(170%);
   --card-blur: none;
   --aurora-opacity: 0;
   --shadow-flat: none;
@@ -161,7 +164,8 @@ body::after {
   -webkit-backdrop-filter: none !important;
   box-shadow: none !important;
 }
-.nav { background: var(--surface) !important; border-bottom: 1px solid var(--ink-line-strong) !important; }
+.nav { background: var(--nav-glass, var(--surface)) !important; border-bottom: 1px solid var(--ink-line-strong) !important; }
+html.nav-scrolled .nav { background: var(--nav-glass-scrolled, var(--surface)) !important; border-bottom-color: var(--ink-line-strong) !important; }
 /* 块面的边界靠「填色 + 一条极细内边」成立：不画四边框，但暗色下也分得清 */
 :where(.card, .rf-board, .rf-quick-item, .cat-card, .res-card, .feature-card,
        .side-card, .checkin-card, .cta, .dash-card, .detail-side,

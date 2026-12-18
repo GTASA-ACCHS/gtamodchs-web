@@ -76,16 +76,27 @@ main.newtopic-page {
    · 只改颜色、底色、细边与记号，不改布局、字级与业务逻辑。
    ============================================================ */
 
-/* ---------------- 顶部导航：与铭牌同一道 粉 → 白 → 蓝 淡染 ---------------- */
+/* ---------------- 顶部导航：与铭牌同一道 粉 → 白 → 蓝 淡染 ----------------
+   淡染层只上色、不封底，底下仍透出内容并走全站统一高斯模糊。 */
+:root {
+  --nav-tone-wash: linear-gradient(100deg,
+    color-mix(in srgb, var(--brand) 15%, transparent) 0%,
+    color-mix(in srgb, var(--chrome-solid) 36%, transparent) 44%,
+    color-mix(in srgb, var(--cyan) 12%, transparent) 100%);
+}
 body:has(main.home-page) .nav,
 body:has(main.library-page) .nav,
 body:has(main.forum-page) .nav,
 body:has(main.post-page) .nav,
 body:has(main.newtopic-page) .nav {
-  background: linear-gradient(100deg,
-    color-mix(in srgb, var(--brand) 6%, var(--surface)) 0%,
-    var(--surface) 44%,
-    color-mix(in srgb, var(--cyan) 5%, var(--surface)) 100%) !important;
+  background: var(--nav-tone-wash), var(--nav-glass) !important;
+}
+html.nav-scrolled body:has(main.home-page) .nav,
+html.nav-scrolled body:has(main.library-page) .nav,
+html.nav-scrolled body:has(main.forum-page) .nav,
+html.nav-scrolled body:has(main.post-page) .nav,
+html.nav-scrolled body:has(main.newtopic-page) .nav {
+  background: var(--nav-tone-wash), var(--nav-glass-scrolled) !important;
 }
 
 /* ---------------- 首页：Hero（无头图时的纯色横幅） ---------------- */
