@@ -103,20 +103,25 @@ function applyConfig(cfg) {
   const logo = $('[data-ap-logo]');
   if (logo) logo.src = safeMediaUrl(cfg.logo) || 'gta-logo.png';
 
-  /* 统一背景图：左侧宣传栏与卡片共用同一张图、同一遮罩深浅（兼容旧字段） */
+  /* 统一背景图：整页铺一次（兼容旧字段），左侧宣传栏透明露出背景，卡片作为磨砂面板浮在图上 */
   const bgUrl = safeMediaUrl(cfg.bgMedia || cfg.visualMedia || cfg.cardMedia);
   const bgVeil = cfg.bgVeil != null ? cfg.bgVeil : (cfg.visualVeil != null ? cfg.visualVeil : cfg.cardVeil);
 
+  if (wrap) {
+    wrap.classList.toggle('has-bg', !!bgUrl);
+    wrap.style.backgroundImage = bgUrl ? bgLayers(bgUrl, bgVeil) : '';
+  }
+
   const visual = $('.auth-visual');
   if (visual) {
-    visual.classList.toggle('has-bg', !!bgUrl);
-    visual.style.backgroundImage = bgUrl ? bgLayers(bgUrl, bgVeil) : '';
+    visual.classList.remove('has-bg');
+    visual.style.backgroundImage = '';
   }
 
   const card = $('.auth-card');
   if (card) {
     card.classList.toggle('has-media', !!bgUrl);
-    card.style.backgroundImage = bgUrl ? bgLayers(bgUrl, bgVeil) : '';
+    card.style.backgroundImage = '';
   }
 
   /* 验证码按钮初始文案（auth.js 倒计时结束后也回到这个文案） */

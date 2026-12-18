@@ -746,12 +746,12 @@ textarea.is-dragover {
 .auth-form { display: flex; flex-direction: column; gap: 16px; }
 .auth-alt { text-align: center; font-size: 14px; color: var(--text-3); margin-top: 22px; }
 .auth-alt a { color: var(--text-brand); font-weight: 600; display: inline-flex; align-items: center; min-height: 24px; padding-inline: 2px; }
-/* 登录/注册页可编辑外观：隐藏左侧宣传栏、背景图与卡片背景 */
+/* 登录/注册页可编辑外观：整页一张背景图，左侧宣传栏透出背景，卡片为磨砂面板 */
 .auth-wrap [hidden] { display: none !important; }
 .auth-wrap.no-visual { grid-template-columns: 1fr; }
 .auth-wrap.no-visual .auth-visual { display: none; }
-.auth-visual { background-size: cover; background-position: center; background-repeat: no-repeat; }
-.auth-visual.has-bg::before, .auth-visual.has-bg::after { opacity: .35; }
+.auth-wrap { background-color: var(--bg); background-size: cover; background-position: center; background-repeat: no-repeat; }
+.auth-wrap.has-bg .auth-visual::before, .auth-wrap.has-bg .auth-visual::after { opacity: .35; }
 .auth-card { transition: padding .2s, border-radius .2s, box-shadow .2s; }
 .auth-card.has-media {
   max-width: 420px;
@@ -759,10 +759,10 @@ textarea.is-dragover {
   border-radius: var(--radius-lg, 20px);
   border: 1px solid var(--border);
   background-color: var(--surface);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  box-shadow: 0 22px 60px rgb(0 0 0 / .14);
+  background-color: color-mix(in srgb, var(--surface) 90%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.12);
+  backdrop-filter: blur(18px) saturate(1.12);
+  box-shadow: 0 22px 60px rgb(0 0 0 / .18);
 }
 @media (max-width: 420px) {
   .auth-card.has-media { padding: 24px 18px; }

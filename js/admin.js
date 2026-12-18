@@ -1,7 +1,7 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=7bfe993c';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=7bfe993c';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=7bfe993c';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=7bfe993c';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=2736aaf6';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=2736aaf6';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=2736aaf6';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=2736aaf6';
 
 const $ = (s) => document.querySelector(s);
 
@@ -91,7 +91,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=7bfe993c')
+import('./mode-toggle.js?v=2736aaf6')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -8054,7 +8054,7 @@ async function renderAuthPages() {
       ] },
       { title: '背景与图片', fields: [
         img('logo', '页面 Logo', 'logo', '默认 gta-logo.png；建议透明背景 PNG'),
-        img('bgMedia', '背景图', 'bg', '同时显示在左侧宣传栏与登录卡片背后', 'bgVeil'),
+        img('bgMedia', '背景图', 'bg', '整页铺一张：左侧宣传栏透出背景，登录卡片为磨砂面板', 'bgVeil'),
       ] },
       { title: '自定义 CSS', note: '进阶', fields: [
         area('customCss', '只作用于登录页', '留空则使用默认样式；不能写 </style> 标签', 6, 'ap-css'),
@@ -8083,7 +8083,7 @@ async function renderAuthPages() {
       ] },
       { title: '背景与图片', fields: [
         img('logo', '页面 Logo', 'logo', '默认 gta-logo.png；建议透明背景 PNG'),
-        img('bgMedia', '背景图', 'bg', '同时显示在左侧宣传栏与注册卡片背后', 'bgVeil'),
+        img('bgMedia', '背景图', 'bg', '整页铺一张：左侧宣传栏透出背景，注册卡片为磨砂面板', 'bgVeil'),
       ] },
       { title: '自定义 CSS', note: '进阶', fields: [
         area('customCss', '只作用于注册页', '留空则使用默认样式；不能写 </style> 标签', 6, 'ap-css'),
@@ -8387,6 +8387,27 @@ async function renderAuthPages() {
     });
   }
 
+  /** 判断是否为动态 PNG（APNG）：包含 acTL 块且在 IDAT 之前；动态图跳过裁剪与压缩，保留动画 */
+  async function isAnimatedPng(file) {
+    if (!file) return false;
+    const name = file.name || '';
+    const type = file.type || '';
+    if (!/(?:png|apng)/i.test(type) && !/\.(?:png|apng)$/i.test(name)) return false;
+    try {
+      const head = await file.slice(0, 1024 * 1024).arrayBuffer();
+      const b = new Uint8Array(head);
+      if (b.length < 24) return false;
+      for (let p = 8; p + 8 <= b.length;) {
+        const len = ((b[p] << 24) | (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]) >>> 0;
+        const type = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
+        if (type === 'acTL') return true;
+        if (type === 'IDAT') return false;
+        p += 12 + len;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   /** 大背景图上传前在浏览器里压缩：长边 ≤2560、大于 1.5MB 或尺寸过大转 WebP（质量 0.85）；Logo 不压缩 */
   async function compressBgImage(file, maxEdge = 2560) {
     if (!/^image\/(png|jpeg|webp|avif)$/i.test(file.type || '')) return file;
@@ -8481,7 +8502,7 @@ async function renderAuthPages() {
         const slot = btn.dataset.slot || 'visual';
         const input = document.createElement('input');
         input.type = 'file';
-        input.accept = 'image/png,image/jpeg,image/webp,image/avif';
+        input.accept = 'image/png,image/apng,image/jpeg,image/webp,image/avif,.png,.apng';
         input.addEventListener('change', async () => {
           const orig = input.files && input.files[0];
           if (!orig) return;
@@ -8489,22 +8510,27 @@ async function renderAuthPages() {
           btn.disabled = true;
           let file = orig;
           let note = '';
+          let animated = false;
           try {
-            // 正式上传前先在弹窗里裁剪；取消/返回 null 则不上传
-            btn.textContent = '裁剪中…';
-            const picked = await openCropModal(orig, slot);
-            if (!picked) {
-              btn.disabled = false;
-              btn.textContent = old;
-              return;
-            }
-            file = picked.file;
-            if (slot !== 'logo') {
-              btn.textContent = '压缩中…';
-              const before = file;
-              file = await compressBgImage(file);
-              if (file !== before && file.size < before.size) {
-                note = (before.size / 1048576).toFixed(1) + 'MB → ' + (file.size / 1024).toFixed(0) + 'KB';
+            // 动态 PNG（APNG）不能走 canvas 裁剪/压缩（会变成静态首帧），直接原图上传
+            animated = await isAnimatedPng(orig);
+            if (!animated) {
+              // 正式上传前先在弹窗里裁剪；取消/返回 null 则不上传
+              btn.textContent = '裁剪中…';
+              const picked = await openCropModal(orig, slot);
+              if (!picked) {
+                btn.disabled = false;
+                btn.textContent = old;
+                return;
+              }
+              file = picked.file;
+              if (slot !== 'logo') {
+                btn.textContent = '压缩中…';
+                const before = file;
+                file = await compressBgImage(file);
+                if (file !== before && file.size < before.size) {
+                  note = (before.size / 1048576).toFixed(1) + 'MB → ' + (file.size / 1024).toFixed(0) + 'KB';
+                }
               }
             }
             const fd = new FormData();
@@ -8518,7 +8544,9 @@ async function renderAuthPages() {
             cfg[cur][key] = r.path || '';
             const prev = panel.querySelector(`[data-aup-imgprev="${key}"]`);
             if (prev) prev.innerHTML = r.path ? `<img src="${escapeHtml(r.path)}" alt="">` : '<span>未设置</span>';
-            toast(note ? `图片已压缩并上传（${note}），记得点「保存并发布」` : '图片已上传，记得点「保存并发布」', 'success', 3600);
+            toast(animated
+              ? '动态 PNG 已原图上传（保留动画，不裁剪不压缩），记得点「保存并发布」'
+              : (note ? `图片已压缩并上传（${note}），记得点「保存并发布」` : '图片已上传，记得点「保存并发布」'), 'success', 3600);
             update();
           } catch (e) {
             toast(e.message || '上传失败', 'error');

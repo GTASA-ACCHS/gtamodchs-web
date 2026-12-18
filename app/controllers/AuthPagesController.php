@@ -90,9 +90,10 @@ class AuthPagesController
         }
 
         $ext = safe_ext((string) ($f['name'] ?? ''));
-        $allowed = $isLogo ? ['png', 'jpg', 'jpeg', 'webp'] : ['jpg', 'jpeg', 'png', 'webp', 'avif'];
+        // apng 为动态 PNG（扩展名也可能是 .png），服务端按图片签名校验，前端会原图上传保留动画
+        $allowed = $isLogo ? ['png', 'apng', 'jpg', 'jpeg', 'webp'] : ['jpg', 'jpeg', 'png', 'apng', 'webp', 'avif'];
         if (!in_array($ext, $allowed, true)) {
-            fail($isLogo ? 'Logo 仅支持 png / jpg / webp' : '背景图仅支持 jpg / png / webp / avif');
+            fail($isLogo ? 'Logo 仅支持 png / apng / jpg / webp' : '背景图仅支持 jpg / png / apng / webp / avif');
         }
 
         $info = @getimagesize($f['tmp_name']);
