@@ -1,14 +1,14 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=2c221197';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=2c221197';
-import { slideVerify } from './slide-verify.js?v=2c221197';
-import { attachMention } from './mention.js?v=2c221197';
-import { openReportDialog } from './report.js?v=2c221197';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=2c221197';
-import { attachCommentImages } from './comment-images.js?v=2c221197';
-import { recordView } from './history.js?v=2c221197';
-import { bindImageViewer } from './image-viewer.js?v=2c221197';
-import { switchVideoPlayer } from './video-player.js?v=2c221197';
-import { initVideoUploader } from './video-field.js?v=2c221197';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=7748896d';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=7748896d';
+import { slideVerify } from './slide-verify.js?v=7748896d';
+import { attachMention } from './mention.js?v=7748896d';
+import { openReportDialog } from './report.js?v=7748896d';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=7748896d';
+import { attachCommentImages } from './comment-images.js?v=7748896d';
+import { recordView } from './history.js?v=7748896d';
+import { bindImageViewer } from './image-viewer.js?v=7748896d';
+import { switchVideoPlayer } from './video-player.js?v=7748896d';
+import { initVideoUploader } from './video-field.js?v=7748896d';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -429,18 +429,29 @@ function videoItems(r) {
   return [];
 }
 
+function isCrossOriginHttpUrl(url) {
+  try {
+    const u = new URL(String(url || ''), location.href);
+    return /^https?:$/i.test(u.protocol) && u.origin !== location.origin;
+  } catch (_) {
+    return false;
+  }
+}
+
 function renderVideoCard(r) {
   const vids = videoItems(r);
   if (!vids.length) return '';
   const first = vids[0];
   const multi = vids.length > 1;
   const poster = r.coverImage || '';
+  // 跨域视频先不写 <video src>，由 video-player.js 换成同源 video-frame.html（no-referrer）加载，避免预加载带 Referer
+  const firstExternal = isCrossOriginHttpUrl(first.playUrl);
   return `<div class="card card-pad res-video-card" id="res-videos">
     <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>演示 / 教程视频${multi ? ` <span class="text-3" style="font-size:12.5px;font-weight:400">（共 ${vids.length} 个）</span>` : ''}</div>
     <div class="res-video-wrap${multi ? ' has-list' : ''}">
       <div class="res-video-main">
         <div class="video-player" id="res-video-player" data-video-player data-video-src="${escapeHtml(first.playUrl)}"${poster ? ` data-video-poster="${escapeHtml(poster)}"` : ''}>
-          <video controls playsinline preload="metadata" src="${escapeHtml(first.playUrl)}"${poster ? ` poster="${escapeHtml(poster)}"` : ''}></video>
+          <video controls playsinline preload="${firstExternal ? 'none' : 'metadata'}"${firstExternal ? '' : ` src="${escapeHtml(first.playUrl)}"`}${poster ? ` poster="${escapeHtml(poster)}"` : ''}></video>
         </div>
         <div class="res-video-now" id="res-video-now"><span class="res-video-now-idx">${multi ? `1 / ${vids.length}` : '视频'}</span><span class="res-video-now-title">${escapeHtml(first.title)}</span></div>
       </div>

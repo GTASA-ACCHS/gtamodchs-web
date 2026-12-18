@@ -3,9 +3,11 @@
  *
  * · 只有页面里真的出现视频时才加载 js/vendor/artplayer.js，普通页面零额外开销；
  * · 初始化失败或脚本不可用时保留占位里的原生 <video controls>，不影响播放；
- * · 通过 MutationObserver 自动接管稍后渲染（Markdown 正文、资源详情、资源库弹窗）出来的视频。
+ * · 通过 MutationObserver 自动接管稍后渲染（Markdown 正文、资源详情、资源库弹窗）出来的视频；
+ * · 跨域 http(s) 视频改由同源 video-frame.html 承载（该页 <meta name="referrer" content="no-referrer">），
+ *   只让播放器发出的请求不带 Referer（部分网盘/防盗链校验会拒绝带 Referer 的请求），详情页自身请求不受影响。
  */
-const ART_URL = 'js/vendor/artplayer.js?v=2c221197';
+const ART_URL = 'js/vendor/artplayer.js?v=7748896d';
 let artPromise = null;
 const artInstances = new WeakMap();
 
@@ -43,7 +45,7 @@ function brandColor() {
 }
 
 /** 在已有尺寸的容器里创建 ArtPlayer 实例（失败抛错，由调用方决定降级） */
-export async function mountArtPlayer(container, { url, poster = '', autoplay = false } = {}) {
+export async function mountArtPlayer(container, { url, poster = '', autoplay = false, theme = '' } = {}) {
   if (!container || !url) throw new Error('缺少视频地址');
   const Artplayer = await loadArtplayer();
   return new Artplayer({
@@ -61,8 +63,42 @@ export async function mountArtPlayer(container, { url, poster = '', autoplay = f
     hotkey: true,
     miniProgressBar: true,
     autoSize: false,
-    theme: brandColor(),
+    theme: theme || brandColor(),
   });
+}
+
+function isExternalVideoUrl(url) {
+  try {
+    const u = new URL(String(url || ''), location.href);
+    return /^https?:$/i.test(u.protocol) && u.origin !== location.origin;
+  } catch (_) {
+    return false;
+  }
+}
+
+/** 跨域视频统一交给同源 video-frame.html（内部 no-referrer）承载，避免播放器请求携带 Referer 被防盗链拒绝 */
+function videoFrameUrl(url, { poster = '', autoplay = false } = {}) {
+  const params = new URLSearchParams();
+  params.set('src', url);
+  if (poster) params.set('poster', poster);
+  if (autoplay) params.set('autoplay', '1');
+  const theme = brandColor();
+  if (theme) params.set('theme', theme);
+  return 'video-frame.html?' + params.toString();
+}
+
+function mountVideoFrame(el, { url, poster = '', autoplay = false } = {}) {
+  el.innerHTML = '';
+  const frame = document.createElement('iframe');
+  frame.className = 'video-frame';
+  frame.title = '视频播放器';
+  frame.src = videoFrameUrl(url, { poster, autoplay });
+  frame.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture; encrypted-media');
+  frame.setAttribute('allowfullscreen', '');
+  frame.setAttribute('referrerpolicy', 'no-referrer');
+  frame.setAttribute('loading', 'eager');
+  el.appendChild(frame);
+  return frame;
 }
 
 async function enhanceOne(el) {
@@ -72,14 +108,21 @@ async function enhanceOne(el) {
   const native = el.querySelector('video');
   const src = el.dataset.videoSrc || (native && native.getAttribute('src')) || '';
   if (!src) return;
-  el.dataset.videoReady = 'loading';
   const poster = el.dataset.videoPoster || (native && native.getAttribute('poster')) || '';
+  const autoplay = el.dataset.videoAutoplay === '1';
+  if (isExternalVideoUrl(src)) {
+    mountVideoFrame(el, { url: src, poster, autoplay });
+    el.classList.add('is-artplayer', 'is-frame-player');
+    el.dataset.videoReady = '1';
+    return;
+  }
+  el.dataset.videoReady = 'loading';
   const holder = document.createElement('div');
   holder.className = 'artplayer-app';
   holder.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   try {
     el.appendChild(holder);
-    const art = await mountArtPlayer(holder, { url: src, poster, autoplay: el.dataset.videoAutoplay === '1' });
+    const art = await mountArtPlayer(holder, { url: src, poster, autoplay });
     if (!art) throw new Error('init failed');
     artInstances.set(el, art);
     if (native) native.remove();
@@ -103,12 +146,18 @@ export function switchVideoPlayer(el, { url, poster = '', autoplay = true } = {}
     try { old.destroy(false); } catch (_) {}
     artInstances.delete(el);
   }
-  el.classList.remove('is-artplayer');
+  el.classList.remove('is-artplayer', 'is-frame-player');
   el.dataset.videoReady = '';
   el.dataset.videoSrc = url;
   el.dataset.videoAutoplay = autoplay ? '1' : '';
   if (poster) el.dataset.videoPoster = poster;
   else delete el.dataset.videoPoster;
+  // 跨域地址直接走 iframe 播放页，不要先塞原生 <video src>（否则会立刻带 Referer 发一次请求）
+  if (isExternalVideoUrl(url)) {
+    el.innerHTML = '';
+    enhanceOne(el);
+    return;
+  }
   el.innerHTML = `<video controls playsinline preload="metadata" src="${esc(url)}"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
   enhanceOne(el);
 }
@@ -161,6 +210,11 @@ export function openVideoModal({ src, title = '视频播放', poster = '' } = {}
   overlay.querySelector('.video-modal-x').addEventListener('click', close);
   document.addEventListener('keydown', onKey);
 
+  if (isExternalVideoUrl(src)) {
+    body.innerHTML = '';
+    mountVideoFrame(body, { url: src, poster, autoplay: true });
+    return;
+  }
   mountArtPlayer(holder, { url: src, poster, autoplay: true })
     .then((instance) => {
       art = instance;

@@ -1,5 +1,5 @@
 /* API 客户端 + 通用工具 */
-import './video-player.js?v=2c221197';
+import './video-player.js?v=7748896d';
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -432,9 +432,24 @@ function safeVideoUrl(raw) {
   return '';
 }
 
+function isCrossOriginHttpUrl(url) {
+  if (typeof location === 'undefined') return false;
+  try {
+    const u = new URL(String(url || ''), location.href);
+    return /^https?:$/i.test(u.protocol) && u.origin !== location.origin;
+  } catch (_) {
+    return false;
+  }
+}
+
 function videoTagHtml(url) {
   const safe = escapeHtml(url);
-  return `<div class="md-video video-player" data-video-player data-video-src="${safe}"><video controls playsinline preload="metadata" src="${safe}"></video></div>`;
+  // 跨域视频不在占位 <video> 写 src：由 js/video-player.js 换成同源 video-frame.html（no-referrer）播放，
+  // 避免增强前浏览器先用页面 Referer 预加载一次（部分网盘/防盗链会因此拒绝并缓存失败）。
+  const media = isCrossOriginHttpUrl(url)
+    ? '<video controls playsinline preload="none"></video>'
+    : `<video controls playsinline preload="metadata" src="${safe}"></video>`;
+  return `<div class="md-video video-player" data-video-player data-video-src="${safe}">${media}</div>`;
 }
 
 const VIDEO_URL_EXT_RE = /\.(?:mp4|webm)(?=$|[?#&/;])/i;
