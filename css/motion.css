@@ -135,7 +135,33 @@
 .reveal.in { transform: none; }
 
 /* ---------------------------------------------------------------------------
-   6. 无障碍降级
+   6. 焦点选中框描边：左上角 → 向右再向下，右下角 → 向左再向上，
+      两条边同时出发，合拢成完整焦点框（js/focus-ring.js 驱动）。
+      多语言无障碍：无脚本或 reduced-motion 时保留原生 outline。
+   --------------------------------------------------------------------------- */
+.mx-focus-ring {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  overflow: visible;
+}
+.mx-focus-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mx-focus-ring path {
+  fill: none;
+  stroke: var(--mx-ring-color, var(--brand, #d94f6d));
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mx-ring-draw var(--mx-slow, .36s) var(--mx-ease-glide, cubic-bezier(.22,.8,.25,1)) forwards;
+}
+@keyframes mx-ring-draw { to { stroke-dashoffset: 0; } }
+html.mx-focus-ring-ready [data-mx-focus="1"]:focus-visible { outline-color: transparent !important; }
+
+/* ---------------------------------------------------------------------------
+   7. 无障碍降级
    --------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -149,4 +175,5 @@
   .mode-toggle-btn:hover > svg, .dropdown-item:hover svg,
   .nav-link.active::after { transform: none !important; animation: none !important; }
   .icon-btn-ico .dot { animation: none !important; }
+  .mx-focus-ring { display: none !important; }
 }
