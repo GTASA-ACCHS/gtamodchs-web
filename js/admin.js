@@ -1,8 +1,8 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=a881c052';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=a881c052';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=a881c052';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=a881c052';
-import { initVideoUploader } from './video-field.js?v=a881c052';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=2c221197';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=2c221197';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=2c221197';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=2c221197';
+import { initVideoUploader } from './video-field.js?v=2c221197';
 
 const $ = (s) => document.querySelector(s);
 
@@ -92,7 +92,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=a881c052')
+import('./mode-toggle.js?v=2c221197')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);

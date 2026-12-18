@@ -1,5 +1,5 @@
 /* API 客户端 + 通用工具 */
-import './video-player.js?v=a881c052';
+import './video-player.js?v=2c221197';
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -437,15 +437,41 @@ function videoTagHtml(url) {
   return `<div class="md-video video-player" data-video-player data-video-src="${safe}"><video controls playsinline preload="metadata" src="${safe}"></video></div>`;
 }
 
+const VIDEO_URL_EXT_RE = /\.(?:mp4|webm)(?=$|[?#&/;])/i;
+const NON_VIDEO_URL_EXT_RE = /\.(?:zip|rar|7z|tar|gz|bz2|xz|pdf|docx?|xlsx?|pptx?|txt|md|csv|apk|exe|msi|iso|img|dmg|jpg|jpeg|png|gif|webp|bmp|svg|ico|mp3|wav|flac|aac|ogg|m4a)(?=$|[?#&])/i;
+const VIDEO_DOWNLOAD_PATH_RE = /(?:^|\/)(?:openapi\/download|file\/download|api\/download|download|downloads|dl|down)(?:\/|$)/i;
+
+/**
+ * 整行裸链接是否应自动识别为视频：
+ * 1) 路径或参数里含 .mp4/.webm（含 URL 编码，如 %2Emp4）；
+ * 2) 常见下载路径（/download、/openapi/download、/dl 等），且不是明确的非视频文件（.zip/.pdf/.jpg 等）。
+ * 普通网页、图文/压缩包下载仍按普通文本/链接处理；也可用 `video: 链接` 强制嵌入。
+ */
+export function looksLikeVideoUrl(line) {
+  const u = String(line || '').trim();
+  if (!u || /\s/.test(u)) return false;
+  if (/^videos\//i.test(u) || /^uploads\/videos\//i.test(u)) return /\.(?:mp4|webm)$/i.test(u);
+  if (!/^https?:\/\/[^\s)]+$/i.test(u)) return false;
+  let decoded = u;
+  try { decoded = decodeURIComponent(u); } catch (_) {}
+  const low = decoded.toLowerCase();
+  const tail = low.replace(/^https?:\/\/[^/?#]+/, '');
+  if (VIDEO_URL_EXT_RE.test(tail)) return true;
+  let pathname = tail.split(/[?#]/)[0];
+  if (!VIDEO_DOWNLOAD_PATH_RE.test(pathname)) return false;
+  if (NON_VIDEO_URL_EXT_RE.test(tail)) return false;
+  return true;
+}
+
 /** 识别整行视频链接，返回播放器/ iframe HTML；不是视频返回空串 */
 function videoEmbed(line) {
-  // 直链视频：video: <地址/对象键>，或整行 MP4 / WebM 地址
+  // 直链视频：video: <地址/对象键>（任意 http(s) 或 videos/ 对象键，强制作为播放器），或整行视频链接自动识别
   const vm = line.match(/^video[:：]\s*(.+)$/i);
   if (vm) {
     const url = safeVideoUrl(vm[1].trim());
     if (url) return videoTagHtml(url);
   }
-  if (/^(?:https?:\/\/|videos\/|uploads\/videos\/)\S+\.(?:mp4|webm)(?:\?[^\s]*)?$/i.test(line)) {
+  if (looksLikeVideoUrl(line)) {
     const url = safeVideoUrl(line);
     if (url) return videoTagHtml(url);
   }

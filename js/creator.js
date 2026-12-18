@@ -1,7 +1,7 @@
-import { api, escapeHtml, fmtNum, fmtDate, toast } from './api.js?v=a881c052';
-import { initLayout, pagination, avatarUrl, icon, confirmDialog } from './ui.js?v=a881c052';
-import { initPublishResource, initPublishTopic } from './creator-publish.js?v=a881c052';
-import { initCreatorLibrary } from './creator-library.js?v=a881c052';
+import { api, escapeHtml, fmtNum, fmtDate, toast } from './api.js?v=2c221197';
+import { initLayout, pagination, avatarUrl, icon, confirmDialog } from './ui.js?v=2c221197';
+import { initPublishResource, initPublishTopic } from './creator-publish.js?v=2c221197';
+import { initCreatorLibrary } from './creator-library.js?v=2c221197';
 
 // 模块顶层不允许 return；用 async IIFE 包裹，未登录时才能提前结束
 (async () => {
