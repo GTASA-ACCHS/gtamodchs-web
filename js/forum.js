@@ -1,6 +1,5 @@
-import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=69d00fe5';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds, siteName } from './ui.js?v=69d00fe5';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=69d00fe5';
+import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, plainText } from './api.js?v=d01f3c39';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundsByIds, siteName } from './ui.js?v=d01f3c39';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -18,71 +17,47 @@ const totalTopics = boards.reduce((s, b) => s + b.topicCount, 0);
 const totalPosts = boards.reduce((s, b) => s + b.postCount, 0);
 
 $('#tq').value = state.q;
-$('#board-count').textContent = boards.length;
 
-/* ---------- 板块卡片 ---------- */
-function boardCard(b) {
+/* ---------- 板块横排筛选 ---------- */
+function boardChip(b) {
   const packs = b.background ? backgroundsByIds(b.background) : [];
   const pack = packs[0] || null;
-
-  // 背景版：右侧让给人物，信息压成「名称 + 一句话 + 数字」，避免文字压到人身上
-  const body = pack
-    ? `
-      <span class="rf-board-top">
-        <span class="rf-board-ico">${boardIcon(b, 18)}</span>
-        <span style="min-width:0">
-          <span class="rf-board-name" style="display:block">${escapeHtml(b.name)}</span>
-          <span class="rf-board-desc">${sanitizeHtml(b.description || '', { inline: true })}</span>
-        </span>
-      </span>
-      <span class="rf-board-last">
-        ${icon('chat', 12)}
-        <span class="rf-board-last-t">${fmtNum(b.topicCount)} 主题 · ${fmtNum(b.postCount)} 发言</span>
-        <span style="margin-left:auto;flex:none">${b.last ? timeAgo(b.last.at) : '还没有主题'}</span>
-      </span>`
-    : `
-      <span class="rf-board-top">
-        <span class="rf-board-ico">${boardIcon(b, 18)}</span>
-        <span style="min-width:0">
-          <span class="rf-board-name" style="display:block">${escapeHtml(b.name)}</span>
-          <span class="rf-board-desc">${sanitizeHtml(b.description || '', { inline: true })}</span>
-        </span>
-        <span class="rf-board-nums">
-          <span><b>${fmtNum(b.topicCount)}</b>主题</span>
-          <span><b>${fmtNum(b.postCount)}</b>发言</span>
-        </span>
-      </span>
-      ${b.last ? `
-      <span class="rf-board-last">
-        ${icon('chat', 12)}
-        <span class="rf-board-last-t">${escapeHtml(b.last.title)}</span>
-        <span style="margin-left:auto;flex:none">${escapeHtml(b.last.user)} · ${timeAgo(b.last.at)}</span>
-      </span>` : `
-      <span class="rf-board-last">${icon('chat', 12)}<span>还没有主题</span></span>`}`;
-
-  const multi = packs.length > 1;
-  const cls = `rf-board${pack ? ' pb-card' : ''}${state.board === b.slug ? ' is-active' : ''}`;
-  // 卡片级变量用第一包兜底（文字宽度、底色）；多包时各场景自带各自参数
-  const style = pack ? `${packVars(pack)};--c:${b.color}` : `--c:${b.color}`;
-  const carousel = multi ? ' data-pack-carousel' : '';
-  return `<button type="button" class="${cls}" data-b="${b.slug}" style="${style}"${carousel}>
-    ${multi ? packCarouselLayers(packs) : (pack ? packCardLayers(pack) : '')}
-    ${pack ? `<span class="pb-inner">${body}</span>` : body}
+  const active = state.board === b.slug;
+  const count = fmtNum(b.topicCount);
+  const label = `${b.name}，${count} 个主题${b.description ? '：' + plainText(b.description) : ''}`;
+  const style = `--c:${escapeHtml(b.color || '')}`;
+  return `<button type="button" class="rf-board-chip${pack ? ' has-pack' : ''}${active ? ' is-active' : ''}" data-b="${escapeHtml(b.slug)}" style="${style}" aria-pressed="${active}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
+    ${pack
+      ? `<span class="rf-board-chip-thumb" aria-hidden="true"><img src="${escapeHtml(pack.thumb)}" alt="" loading="lazy"></span>`
+      : `<span class="rf-board-chip-ico" aria-hidden="true">${boardIcon(b, 16)}</span>`}
+    <span class="rf-board-chip-name">${escapeHtml(b.name)}</span>
+    <span class="rf-board-chip-count" aria-hidden="true">${count}</span>
   </button>`;
 }
 
 function renderBoards() {
-  $('#board-grid').innerHTML = boards.map(boardCard).join('');
+  const allActive = !state.board;
+  const all = `<button type="button" class="rf-board-chip rf-board-chip-all${allActive ? ' is-active' : ''}" data-b="" aria-pressed="${allActive}" aria-label="全部板块，共 ${boards.length} 个">
+    <span class="rf-board-chip-ico" aria-hidden="true">${icon('grid', 16)}</span>
+    <span class="rf-board-chip-name">全部</span>
+    <span class="rf-board-chip-count" aria-hidden="true">${boards.length}</span>
+  </button>`;
+  const rail = $('#board-grid');
+  rail.innerHTML = all + boards.map(boardChip).join('');
+  // 窄屏横滑时，让当前选中的板块保持可见（只滚筛选条，不带动页面）
+  const activeChip = rail.querySelector('.rf-board-chip.is-active');
+  if (activeChip && rail.scrollWidth > rail.clientWidth) {
+    rail.scrollLeft = Math.max(0, activeChip.offsetLeft - (rail.clientWidth - activeChip.offsetWidth) / 2);
+  }
 }
 renderBoards();
-initPackCards();
-initPackCarousels();
 
 $('#board-grid').addEventListener('click', (e) => {
-  const card = e.target.closest('.rf-board');
-  if (!card) return;
-  const slug = card.dataset.b;
-  state.board = state.board === slug ? '' : slug;   // 再点一次取消筛选
+  const chip = e.target.closest('.rf-board-chip');
+  if (!chip) return;
+  const slug = chip.dataset.b || '';
+  // 点「全部」回到未筛选；再点当前板块也取消筛选
+  state.board = slug && state.board === slug ? '' : slug;
   state.page = 1;
   renderBoards();
   syncFilter();

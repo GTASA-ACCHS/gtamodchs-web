@@ -110,6 +110,98 @@
   .rf-board-nums b { font-size: 13px; }
 }
 
+/* ============================================================
+   论坛页：紧凑页头 + 单行横滑板块筛选
+   ------------------------------------------------------------
+   原双列大卡占满首屏，帖子要滚很远才出现；改为：
+   · 页头标题/说明/统计一行，发布按钮靠右；
+   · 板块收成 42px 高的胶囊筛选条，横滑不换行，背景包用缩略图保留辨识；
+   · 点当前板块或「全部」可取消筛选，选中态用板块色轻描边。
+   ============================================================ */
+.page.forum-page { padding-top: calc(var(--nav-h) + 18px); }
+.forum-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 16px; padding: 0 0 14px;
+}
+.forum-head-main { min-width: 0; }
+.forum-head .crumbs { margin-bottom: 3px; font-size: 12.5px; }
+.forum-head-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.forum-head .page-title { font-size: 26px; line-height: 1.2; letter-spacing: -.025em; }
+.forum-head .page-desc { margin-top: 0; font-size: 13px; line-height: 1.45; }
+.forum-head > .btn { flex: none; }
+
+.rf-board-bar { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 12px; }
+.rf-board-bar-label { flex: none; padding-left: 2px; font-size: 12px; font-weight: 600; color: var(--text-3); letter-spacing: .02em; }
+.rf-board-rail {
+  display: flex; align-items: center; gap: 8px;
+  flex: 1; min-width: 0; overflow-x: auto;
+  padding: 2px 2px 5px;
+  scrollbar-width: thin; scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+.rf-board-rail::-webkit-scrollbar { height: 4px; }
+.rf-board-rail::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+.rf-board-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 7px;
+  height: 42px; padding: 0 11px 0 6px;
+  border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-2);
+  font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1;
+  white-space: nowrap; cursor: pointer; scroll-snap-align: start;
+  transition: background .16s, border-color .16s, color .16s, box-shadow .16s;
+}
+.rf-board-chip:hover { color: var(--text); background: var(--surface-2); border-color: var(--border-strong); }
+.rf-board-chip.is-active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--c, var(--brand)) 55%, var(--border));
+  background: color-mix(in srgb, var(--c, var(--brand)) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--brand)) 24%, transparent);
+}
+.rf-board-chip-ico, .rf-board-chip-thumb {
+  flex: none; width: 30px; height: 30px; border-radius: 9px; overflow: hidden;
+  display: grid; place-items: center;
+}
+.rf-board-chip-ico {
+  background: color-mix(in srgb, var(--c, var(--brand)) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c, var(--brand)) 28%, transparent);
+  color: color-mix(in srgb, var(--c, var(--brand)) 72%, var(--text));
+}
+.rf-board-chip-ico svg { width: 16px; height: 16px; }
+.rf-board-chip.is-active .rf-board-chip-ico {
+  background: color-mix(in srgb, var(--c, var(--brand)) 22%, transparent);
+  border-color: color-mix(in srgb, var(--c, var(--brand)) 46%, transparent);
+}
+.rf-board-chip-thumb { border: 1px solid rgb(var(--white) / 0.16); background: var(--surface-2); }
+.rf-board-chip-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rf-board-chip-count {
+  min-width: 20px; padding: 3px 5px; border-radius: 999px;
+  font: 600 11.5px/1 var(--mono); text-align: center;
+  color: var(--text-3); background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.rf-board-chip.is-active .rf-board-chip-count { color: var(--text-brand); background: rgb(var(--brand-rgb) / 0.14); }
+
+/* 列表区同步收紧，帖子尽早进入首屏 */
+.forum-page .rf-toolbar { padding: 10px 12px; gap: 8px; }
+.forum-page .rf-listbar { margin: 9px 0 8px; }
+
+@media (max-width: 720px) {
+  .page.forum-page { padding-top: calc(var(--nav-h) + 12px); }
+  .forum-head { align-items: center; gap: 10px; padding-bottom: 10px; }
+  .forum-head .crumbs { margin-bottom: 2px; }
+  .forum-head-row { display: block; }
+  .forum-head .page-title { font-size: 22px; }
+  .forum-head .page-desc { margin-top: 2px; font-size: 12.5px; }
+  .forum-head > .btn { min-height: 40px; padding: 8px 12px; font-size: 13px; }
+  .rf-board-bar { gap: 0; margin-bottom: 10px; }
+  .rf-board-bar-label { display: none; }
+  .rf-board-rail { gap: 6px; padding: 2px 0 5px; }
+  .rf-board-chip { height: 38px; padding: 0 9px 0 5px; gap: 6px; font-size: 13px; }
+  .rf-board-chip-ico, .rf-board-chip-thumb { width: 26px; height: 26px; border-radius: 8px; }
+  .rf-board-chip-ico svg { width: 14px; height: 14px; }
+  .rf-board-chip-count { min-width: 18px; font-size: 11px; }
+  .forum-page .rf-toolbar { padding: 8px 10px; }
+}
+
 /* ---------------- 板块小标签（列表内联用） ---------------- */
 .rf-chip {
   display: inline-flex; align-items: center; gap: 4px;

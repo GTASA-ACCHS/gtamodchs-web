@@ -9,28 +9,30 @@
 <title>社区论坛 — GTAmod中文组</title>
 <meta name="description" content="GTAmod中文组 社区：前端、后端、设计、资源求助与技术讨论。">
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=69d00fe5">
-<link rel="stylesheet" href="css/pages.css?v=69d00fe5">
-<link rel="stylesheet" href="css/refine.css?v=69d00fe5">
-<link rel="stylesheet" href="css/handmade.css?v=69d00fe5">
-<link rel="stylesheet" href="css/packcard.css?v=69d00fe5">
-<link rel="stylesheet" href="css/tone.css?v=69d00fe5">
-<link rel="stylesheet" href="css/mobile.css?v=69d00fe5">
+<link rel="stylesheet" href="css/base.css?v=d01f3c39">
+<link rel="stylesheet" href="css/pages.css?v=d01f3c39">
+<link rel="stylesheet" href="css/refine.css?v=d01f3c39">
+<link rel="stylesheet" href="css/handmade.css?v=d01f3c39">
+<link rel="stylesheet" href="css/packcard.css?v=d01f3c39">
+<link rel="stylesheet" href="css/tone.css?v=d01f3c39">
+<link rel="stylesheet" href="css/mobile.css?v=d01f3c39">
 <link rel="stylesheet" href="theme-boot.php">
 
-  <link rel="stylesheet" href="css/motion.css?v=69d00fe5">
-<script src="js/focus-ring.js?v=69d00fe5" defer></script>
+  <link rel="stylesheet" href="css/motion.css?v=d01f3c39">
+<script src="js/focus-ring.js?v=d01f3c39" defer></script>
 </head>
 <body><a class="skip-link" href="#main-content">跳转到主内容</a>
 <div id="site-nav"></div>
 
 <main id="main-content" class="page forum-page" tabindex="-1">
   <div class="container">
-    <div class="page-head between" style="gap:20px;flex-wrap:wrap">
-      <div>
+    <div class="forum-head">
+      <div class="forum-head-main">
         <div class="crumbs"><a href="index.html">首页</a><span>/</span><span>社区论坛</span></div>
-        <h1 class="page-title">社区论坛</h1>
-        <p class="page-desc" id="forum-desc">加载中…</p>
+        <div class="forum-head-row">
+          <h1 class="page-title">社区论坛</h1>
+          <p class="page-desc" id="forum-desc">加载中…</p>
+        </div>
       </div>
       <a class="btn btn-primary" href="creator.html?pane=publish-topic">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -38,15 +40,10 @@
       </a>
     </div>
 
-    <!-- 板块 -->
-    <section style="margin-bottom:26px">
-      <div class="rf-sec">
-        <span class="rf-sec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg></span>
-        <span class="rf-sec-title">板块</span>
-        <span class="rf-sec-count" id="board-count">—</span>
-        <span class="rf-sec-sub">点选板块筛选下方主题，再点一次取消</span>
-      </div>
-      <div class="rf-boards cols-2" id="board-grid"></div>
+    <!-- 板块：单行横向筛选条，点选筛选，再点一次取消 -->
+    <section class="rf-board-bar" aria-label="板块筛选">
+      <span class="rf-board-bar-label" aria-hidden="true">板块</span>
+      <div class="rf-board-rail" id="board-grid" role="group" aria-label="按板块筛选主题"></div>
     </section>
 
     <div class="forum-grid">
@@ -99,6 +96,6 @@
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/forum.js?v=69d00fe5"></script>
+<script type="module" src="js/forum.js?v=d01f3c39"></script>
 </body>
 </html>

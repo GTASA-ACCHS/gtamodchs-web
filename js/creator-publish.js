@@ -1,10 +1,10 @@
-import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=69d00fe5';
-import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=69d00fe5';
-import { attachMention } from './mention.js?v=69d00fe5';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=69d00fe5';
-import { sha256File } from './sha256.js?v=69d00fe5';
-import { compressImage } from './image-compress.js?v=69d00fe5';
-import { uploadVideoFile } from './video-upload.js?v=69d00fe5';
+import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=d01f3c39';
+import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=d01f3c39';
+import { attachMention } from './mention.js?v=d01f3c39';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=d01f3c39';
+import { sha256File } from './sha256.js?v=d01f3c39';
+import { compressImage } from './image-compress.js?v=d01f3c39';
+import { uploadVideoFile } from './video-upload.js?v=d01f3c39';
 
 const DRAFT_TTL = 7 * 86400 * 1000;
 const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';
