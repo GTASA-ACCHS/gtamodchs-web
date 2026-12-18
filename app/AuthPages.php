@@ -44,10 +44,8 @@ class AuthPages
             'altText'            => '还没有账号？',
             'altLinkText'        => '免费注册 →',
             'altHref'            => 'register.html',
-            'visualMedia'        => '',
-            'visualVeil'         => 35,
-            'cardMedia'          => '',
-            'cardVeil'           => 45,
+            'bgMedia'            => '',
+            'bgVeil'             => 40,
             'showVisual'         => true,
             'showFeats'          => true,
             'showRemember'       => true,
@@ -87,10 +85,8 @@ class AuthPages
             'altText'               => '已有账号？',
             'altLinkText'           => '直接登录 →',
             'altHref'               => 'login.html',
-            'visualMedia'           => '',
-            'visualVeil'            => 35,
-            'cardMedia'             => '',
-            'cardVeil'              => 45,
+            'bgMedia'               => '',
+            'bgVeil'                => 40,
             'showVisual'            => true,
             'showFeats'             => true,
             'showAlt'               => true,
@@ -114,7 +110,7 @@ class AuthPages
     ];
 
     private const HREF_KEYS = ['altHref', 'forgotHref', 'agreeHref'];
-    private const MEDIA_KEYS = ['logo', 'visualMedia', 'cardMedia'];
+    private const MEDIA_KEYS = ['logo', 'bgMedia'];
 
     public static function path(): string
     {
@@ -136,7 +132,7 @@ class AuthPages
 
         $out = [];
         foreach (self::PAGES as $pg) {
-            $over = is_array($saved[$pg] ?? null) ? $saved[$pg] : [];
+            $over = is_array($saved[$pg] ?? null) ? self::migrateLegacy($saved[$pg]) : [];
             $out[$pg] = self::sanitizePage($pg, array_merge(self::DEFAULTS[$pg], $over));
         }
         $out['updatedAt'] = (string) ($saved['updatedAt'] ?? '');
@@ -149,7 +145,7 @@ class AuthPages
     {
         $out = [];
         foreach (self::PAGES as $pg) {
-            $in = is_array($input[$pg] ?? null) ? $input[$pg] : [];
+            $in = is_array($input[$pg] ?? null) ? self::migrateLegacy($input[$pg]) : [];
             $out[$pg] = self::sanitizePage($pg, array_merge(self::DEFAULTS[$pg], $in));
         }
         $out['updatedAt'] = date('Y-m-d H:i:s');
@@ -169,6 +165,26 @@ class AuthPages
         $out['updatedAt'] = date('Y-m-d H:i:s');
         self::writeConfig($out);
         return $out;
+    }
+
+    /**
+     * 旧配置兼容：左侧背景图 visualMedia + 卡片背景图 cardMedia 合并为统一背景图 bgMedia；
+     * 遮罩 bgVeil 取原左侧遮罩（没有则取卡片遮罩）；旧字段不再保留。
+     */
+    private static function migrateLegacy(array $in): array
+    {
+        if (!array_key_exists('bgMedia', $in) || trim((string) $in['bgMedia']) === '') {
+            foreach (['visualMedia', 'cardMedia'] as $legacy) {
+                $u = self::safeMedia((string) ($in[$legacy] ?? ''), '');
+                if ($u !== '') { $in['bgMedia'] = $u; break; }
+            }
+        }
+        if (!array_key_exists('bgVeil', $in)) {
+            if (array_key_exists('visualVeil', $in)) $in['bgVeil'] = $in['visualVeil'];
+            elseif (array_key_exists('cardVeil', $in)) $in['bgVeil'] = $in['cardVeil'];
+        }
+        unset($in['visualMedia'], $in['visualVeil'], $in['cardMedia'], $in['cardVeil']);
+        return $in;
     }
 
     /** 规范化单页配置 */

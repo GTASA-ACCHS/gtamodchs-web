@@ -3,8 +3,8 @@
  * 限制：单条最多 9 张、单张 ≤10MB，格式 PNG / JPG / WebP / GIF / AVIF。
  * 对象存储模式走 /api/upload/sign 预签名直传；本地存储走 /api/upload/image。
  */
-import { post, api, escapeHtml, toast } from './api.js?v=53c613f0';
-import { compressImage } from './image-compress.js?v=53c613f0';
+import { post, api, escapeHtml, toast } from './api.js?v=93e4b27b';
+import { compressImage } from './image-compress.js?v=93e4b27b';
 
 /* ---- 同时存入我的资源库（可选，勾选框由调用方放置 data-lib-save） ---- */
 const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';

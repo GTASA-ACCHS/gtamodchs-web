@@ -5,7 +5,7 @@
  * site/authpages       前台读取（公开，只读，可按 page=login|register 取单页）
  * admin/authpages      后台读写
  * admin/authpages/reset 恢复默认（page 传单页则只重置该页）
- * admin/authpages/upload 上传 Logo / 左侧背景图 / 卡片背景图
+ * admin/authpages/upload 上传 Logo / 背景图
  */
 class AuthPagesController
 {
@@ -67,7 +67,7 @@ class AuthPagesController
         ]);
     }
 
-    /** 上传图片：logo | visual | card */
+    /** 上传图片：logo | bg（旧版 visual / card 也归到 bg） */
     public static function upload(array $p): void
     {
         require_admin();
@@ -75,7 +75,9 @@ class AuthPagesController
         $page = s_inp('page', 10);
         $slot = s_inp('slot', 10);
         if (!in_array($page, AuthPages::PAGES, true)) fail('页面参数不正确');
-        if (!in_array($slot, ['logo', 'visual', 'card'], true)) fail('图片位置不正确');
+        // 兼容旧版后台：左侧背景图 / 卡片背景图已合并为一个背景图
+        if ($slot === 'visual' || $slot === 'card') $slot = 'bg';
+        if (!in_array($slot, ['logo', 'bg'], true)) fail('图片位置不正确');
 
         if (empty($_FILES['file'])) fail('没有收到文件');
         $f = $_FILES['file'];
@@ -107,6 +109,12 @@ class AuthPagesController
         // 每个页面每个位置只保留最新一张
         foreach (glob($dir . '/' . $page . '-' . $slot . '-*') ?: [] as $old) {
             if (basename($old) !== $name) @unlink($old);
+        }
+        // 背景图合并后，顺手清掉旧版 visual / card 留下的文件
+        if ($slot === 'bg') {
+            foreach (['visual', 'card'] as $legacy) {
+                foreach (glob($dir . '/' . $page . '-' . $legacy . '-*') ?: [] as $old) @unlink($old);
+            }
         }
 
         $rel = 'uploads/authpages/' . $name;

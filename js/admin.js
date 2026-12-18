@@ -1,7 +1,7 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=53c613f0';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=53c613f0';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=53c613f0';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=53c613f0';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=93e4b27b';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=93e4b27b';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=93e4b27b';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=93e4b27b';
 
 const $ = (s) => document.querySelector(s);
 
@@ -91,7 +91,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=53c613f0')
+import('./mode-toggle.js?v=93e4b27b')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -8054,8 +8054,7 @@ async function renderAuthPages() {
       ] },
       { title: '背景与图片', fields: [
         img('logo', '页面 Logo', 'logo', '默认 gta-logo.png；建议透明背景 PNG'),
-        img('visualMedia', '左侧背景图', 'visual', '显示在左侧宣传栏背后', 'visualVeil'),
-        img('cardMedia', '卡片背景图', 'card', '显示在登录卡片背后', 'cardVeil'),
+        img('bgMedia', '背景图', 'bg', '同时显示在左侧宣传栏与登录卡片背后', 'bgVeil'),
       ] },
       { title: '自定义 CSS', note: '进阶', fields: [
         area('customCss', '只作用于登录页', '留空则使用默认样式；不能写 </style> 标签', 6, 'ap-css'),
@@ -8084,8 +8083,7 @@ async function renderAuthPages() {
       ] },
       { title: '背景与图片', fields: [
         img('logo', '页面 Logo', 'logo', '默认 gta-logo.png；建议透明背景 PNG'),
-        img('visualMedia', '左侧背景图', 'visual', '显示在左侧宣传栏背后', 'visualVeil'),
-        img('cardMedia', '卡片背景图', 'card', '显示在注册卡片背后', 'cardVeil'),
+        img('bgMedia', '背景图', 'bg', '同时显示在左侧宣传栏与注册卡片背后', 'bgVeil'),
       ] },
       { title: '自定义 CSS', note: '进阶', fields: [
         area('customCss', '只作用于注册页', '留空则使用默认样式；不能写 </style> 标签', 6, 'ap-css'),
