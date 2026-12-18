@@ -4,7 +4,7 @@
  *   ② 直接点击轨道任意位置平滑移动滑块，再点「确认验证」；
  *   ③ 两种方式都会生成带缓动的采样轨迹并通过后端校验，不降低原拖拽检查强度。
  */
-import { get, post } from './api.js?v=d01f3c39';
+import { get, post } from './api.js?v=0151904c';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 

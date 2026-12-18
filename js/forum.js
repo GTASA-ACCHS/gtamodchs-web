@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, plainText } from './api.js?v=d01f3c39';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundsByIds, siteName } from './ui.js?v=d01f3c39';
+import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, plainText } from './api.js?v=0151904c';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, siteName } from './ui.js?v=0151904c';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -20,16 +20,11 @@ $('#tq').value = state.q;
 
 /* ---------- 板块横排筛选 ---------- */
 function boardChip(b) {
-  const packs = b.background ? backgroundsByIds(b.background) : [];
-  const pack = packs[0] || null;
   const active = state.board === b.slug;
   const count = fmtNum(b.topicCount);
   const label = `${b.name}，${count} 个主题${b.description ? '：' + plainText(b.description) : ''}`;
-  const style = `--c:${escapeHtml(b.color || '')}`;
-  return `<button type="button" class="rf-board-chip${pack ? ' has-pack' : ''}${active ? ' is-active' : ''}" data-b="${escapeHtml(b.slug)}" style="${style}" aria-pressed="${active}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
-    ${pack
-      ? `<span class="rf-board-chip-thumb" aria-hidden="true"><img src="${escapeHtml(pack.thumb)}" alt="" loading="lazy"></span>`
-      : `<span class="rf-board-chip-ico" aria-hidden="true">${boardIcon(b, 16)}</span>`}
+  return `<button type="button" class="rf-board-chip${active ? ' is-active' : ''}" data-b="${escapeHtml(b.slug)}" style="--c:${escapeHtml(b.color || '')}" aria-pressed="${active}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
+    <span class="rf-board-chip-ico" aria-hidden="true">${boardIcon(b, 16)}</span>
     <span class="rf-board-chip-name">${escapeHtml(b.name)}</span>
     <span class="rf-board-chip-count" aria-hidden="true">${count}</span>
   </button>`;

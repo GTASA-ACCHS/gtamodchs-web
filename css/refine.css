@@ -115,7 +115,7 @@
    ------------------------------------------------------------
    原双列大卡占满首屏，帖子要滚很远才出现；改为：
    · 页头标题/说明/统计一行，发布按钮靠右；
-   · 板块收成 42px 高的胶囊筛选条，横滑不换行，背景包用缩略图保留辨识；
+   · 板块收成 42px 高的胶囊筛选条，横滑不换行，统一用板块色图标 + 主题数；
    · 点当前板块或「全部」可取消筛选，选中态用板块色轻描边。
    ============================================================ */
 .page.forum-page { padding-top: calc(var(--nav-h) + 18px); }
@@ -157,11 +157,9 @@
   background: color-mix(in srgb, var(--c, var(--brand)) 10%, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--brand)) 24%, transparent);
 }
-.rf-board-chip-ico, .rf-board-chip-thumb {
+.rf-board-chip-ico {
   flex: none; width: 30px; height: 30px; border-radius: 9px; overflow: hidden;
   display: grid; place-items: center;
-}
-.rf-board-chip-ico {
   background: color-mix(in srgb, var(--c, var(--brand)) 13%, transparent);
   border: 1px solid color-mix(in srgb, var(--c, var(--brand)) 28%, transparent);
   color: color-mix(in srgb, var(--c, var(--brand)) 72%, var(--text));
@@ -171,8 +169,6 @@
   background: color-mix(in srgb, var(--c, var(--brand)) 22%, transparent);
   border-color: color-mix(in srgb, var(--c, var(--brand)) 46%, transparent);
 }
-.rf-board-chip-thumb { border: 1px solid rgb(var(--white) / 0.16); background: var(--surface-2); }
-.rf-board-chip-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .rf-board-chip-count {
   min-width: 20px; padding: 3px 5px; border-radius: 999px;
   font: 600 11.5px/1 var(--mono); text-align: center;
@@ -196,7 +192,7 @@
   .rf-board-bar-label { display: none; }
   .rf-board-rail { gap: 6px; padding: 2px 0 5px; }
   .rf-board-chip { height: 38px; padding: 0 9px 0 5px; gap: 6px; font-size: 13px; }
-  .rf-board-chip-ico, .rf-board-chip-thumb { width: 26px; height: 26px; border-radius: 8px; }
+  .rf-board-chip-ico { width: 26px; height: 26px; border-radius: 8px; }
   .rf-board-chip-ico svg { width: 14px; height: 14px; }
   .rf-board-chip-count { min-width: 18px; font-size: 11px; }
   .forum-page .rf-toolbar { padding: 8px 10px; }
