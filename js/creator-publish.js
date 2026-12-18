@@ -1,9 +1,9 @@
-import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=ec253f0e';
-import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=ec253f0e';
-import { attachMention } from './mention.js?v=ec253f0e';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=ec253f0e';
-import { sha256File } from './sha256.js?v=ec253f0e';
-import { compressImage } from './image-compress.js?v=ec253f0e';
+import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=8d38382f';
+import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=8d38382f';
+import { attachMention } from './mention.js?v=8d38382f';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=8d38382f';
+import { sha256File } from './sha256.js?v=8d38382f';
+import { compressImage } from './image-compress.js?v=8d38382f';
 
 const DRAFT_TTL = 7 * 86400 * 1000;
 const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';

@@ -1,7 +1,7 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=ec253f0e';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=ec253f0e';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=ec253f0e';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=ec253f0e';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=8d38382f';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=8d38382f';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=8d38382f';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=8d38382f';
 
 const $ = (s) => document.querySelector(s);
 
@@ -91,7 +91,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=ec253f0e')
+import('./mode-toggle.js?v=8d38382f')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -8173,6 +8173,66 @@ async function renderAuthPages() {
     panel.scrollTop = st;
   }
 
+  /** 大背景图上传前在浏览器里压缩：长边 ≤2560、大于 1.5MB 或尺寸过大转 WebP（质量 0.85）；Logo 不压缩 */
+  async function compressBgImage(file, maxEdge = 2560) {
+    if (!/^image\/(png|jpeg|webp|avif)$/i.test(file.type || '')) return file;
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = () => rej(new Error('decode failed'));
+        im.src = url;
+      });
+      const w0 = img.naturalWidth || img.width;
+      const h0 = img.naturalHeight || img.height;
+      if (!w0 || !h0) return file;
+      const needResize = Math.max(w0, h0) > maxEdge;
+      if (!needResize && file.size <= 1.5 * 1024 * 1024) return file;
+      const scale = Math.min(1, maxEdge / Math.max(w0, h0));
+      const w = Math.max(1, Math.round(w0 * scale));
+      const h = Math.max(1, Math.round(h0 * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, w, h);
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/webp', 0.85));
+      if (!blob) return file;
+      if (blob.size >= file.size && !needResize) return file;
+      const base = (file.name || 'image').replace(/\.[^.]+$/, '');
+      return new File([blob], base + '.webp', { type: 'image/webp' });
+    } catch (_) {
+      return file;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  /** 带上传进度的 multipart POST（fetch 拿不到上传进度，这里用 XHR） */
+  function uploadWithProgress(path, fd, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', apiUrl(path), true);
+      xhr.withCredentials = true;
+      xhr.timeout = 5 * 60 * 1000;
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && typeof onProgress === 'function') onProgress(e.loaded / e.total);
+      };
+      xhr.onload = () => {
+        let data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (_) {}
+        if (xhr.status >= 200 && xhr.status < 300 && data && !data.error) resolve(data);
+        else reject(new Error((data && (data.error || data.message)) || ('上传失败（HTTP ' + xhr.status + '）')));
+      };
+      xhr.onerror = () => reject(new Error('网络连接失败，请检查网络后重试'));
+      xhr.ontimeout = () => reject(new Error('上传超时，请检查网络后重试'));
+      xhr.send(fd);
+    });
+  }
+
   function bindPanel() {
     panel.querySelectorAll('[data-aup-text]').forEach((el) => {
       el.addEventListener('input', () => { cfg[cur][el.dataset.aupText] = el.value; update(); });
@@ -8204,25 +8264,37 @@ async function renderAuthPages() {
     panel.querySelectorAll('[data-aup-upload]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.aupUpload;
+        const slot = btn.dataset.slot || 'visual';
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/png,image/jpeg,image/webp,image/avif';
         input.addEventListener('change', async () => {
-          const file = input.files && input.files[0];
-          if (!file) return;
-          const fd = new FormData();
-          fd.append('file', file);
-          fd.append('page', cur);
-          fd.append('slot', btn.dataset.slot || 'visual');
+          const orig = input.files && input.files[0];
+          if (!orig) return;
           const old = btn.textContent;
           btn.disabled = true;
-          btn.textContent = '上传中…';
+          let file = orig;
+          let note = '';
           try {
-            const r = await post('/api/admin/authpages/upload', fd);
+            if (slot !== 'logo') {
+              btn.textContent = '压缩中…';
+              file = await compressBgImage(orig);
+              if (file !== orig && file.size < orig.size) {
+                note = (orig.size / 1048576).toFixed(1) + 'MB → ' + (file.size / 1024).toFixed(0) + 'KB';
+              }
+            }
+            const fd = new FormData();
+            fd.append('file', file, file.name || orig.name);
+            fd.append('page', cur);
+            fd.append('slot', slot);
+            btn.textContent = '上传中… 0%';
+            const r = await uploadWithProgress('/api/admin/authpages/upload', fd, (ratio) => {
+              btn.textContent = '上传中… ' + Math.min(100, Math.round(ratio * 100)) + '%';
+            });
             cfg[cur][key] = r.path || '';
             const prev = panel.querySelector(`[data-aup-imgprev="${key}"]`);
             if (prev) prev.innerHTML = r.path ? `<img src="${escapeHtml(r.path)}" alt="">` : '<span>未设置</span>';
-            toast('图片已上传，记得点「保存并发布」', 'success');
+            toast(note ? `图片已压缩并上传（${note}），记得点「保存并发布」` : '图片已上传，记得点「保存并发布」', 'success', 3600);
             update();
           } catch (e) {
             toast(e.message || '上传失败', 'error');

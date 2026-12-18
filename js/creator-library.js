@@ -1,6 +1,6 @@
-import { api, get, post, patch, del, toast, fmtNum, fmtSize, fmtDate, escapeHtml } from './api.js?v=ec253f0e';
-import { icon, formModal, confirmDialog } from './ui.js?v=ec253f0e';
-import { openImageViewer } from './image-viewer.js?v=ec253f0e';
+import { api, get, post, patch, del, toast, fmtNum, fmtSize, fmtDate, escapeHtml } from './api.js?v=8d38382f';
+import { icon, formModal, confirmDialog } from './ui.js?v=8d38382f';
+import { openImageViewer } from './image-viewer.js?v=8d38382f';
 
 const MODE_KEY = 'nebula.lib.mode';
 const MAX_UPLOAD_TIMEOUT = 5 * 60 * 1000;
