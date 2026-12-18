@@ -1,11 +1,58 @@
-import { post, get, toast, qs } from './api.js?v=d4343791';
-import { getMe, setMe, bootTheme, getSiteMeta } from './ui.js?v=d4343791';
-import { slideVerify } from './slide-verify.js?v=d4343791';
+import { post, get, toast, qs } from './api.js?v=e0e44367';
+import { getMe, setMe, bootTheme, getSiteMeta } from './ui.js?v=e0e44367';
+import { slideVerify } from './slide-verify.js?v=e0e44367';
 
 const page = document.body.dataset.page;
 const form = document.getElementById('auth-form');
 const btn = document.getElementById('submit-btn');
 const next = qs('next') || 'index.html';
+const UNAME_RE = /^[a-zA-Z0-9_\u4e00-\u9fa5]{3,20}$/;
+// 注册页是否需要邮箱验证码；meta 取回后再按后端开关修正
+let verifyEmail = page === 'register';
+
+/* ---------- 提交（必须放在任何 await 之前注册：防止脚本未加载完时原生提交到静态页导致 405） ---------- */
+form?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(form);
+  const data = Object.fromEntries(fd.entries());
+
+  if (page === 'register') {
+    const u = (data.username || '').trim();
+    if (u.length < 3) return toast('用户名至少 3 位', 'error');
+    if (!UNAME_RE.test(u)) return toast('用户名需 3-20 位，仅限中英文、数字、下划线', 'error');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((data.email || '').trim())) return toast('请填写正确的邮箱', 'error');
+    if (verifyEmail && !/^\d{6}$/.test((data.code || '').trim())) return toast('请输入邮箱收到的 6 位验证码', 'error');
+    if ((data.password || '').length < 8) return toast('密码至少 8 位', 'error');
+    if (data.password !== data.password2) return toast('两次输入的密码不一致', 'error');
+    if (!document.getElementById('agree').checked) return toast('请先同意社区规则', 'error');
+  } else {
+    if (!data.login || !data.password) return toast('请输入账号与密码', 'error');
+  }
+
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = page === 'register' ? '注册中…' : '登录中…';
+
+  try {
+    const payload = page === 'register'
+      ? {
+          username: data.username.trim(),
+          email: data.email.trim(),
+          password: data.password,
+          ...(verifyEmail ? { code: (data.code || '').trim() } : {}),
+        }
+      : { login: data.login.trim(), password: data.password };
+
+    const res = await post(`/api/auth/${page === 'register' ? 'register' : 'login'}`, payload);
+    setMe(res.user);
+    toast(page === 'register' ? `欢迎加入，${res.user.username}！已获得 100 积分` : `欢迎回来，${res.user.username}`, 'success', 1800);
+    setTimeout(() => location.replace(next.startsWith('/') ? next : '/'), 500);
+  } catch (err) {
+    toast(err.message, 'error', 3600);
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+});
 
 await bootTheme();
 
@@ -29,7 +76,7 @@ if (page === 'register') {
   }
 }
 // 后端「注册邮箱验证」关闭时隐藏验证码行；meta 取不到时按开启处理（后端默认开）
-const verifyEmail = page === 'register' && (!meta || !meta.flags || meta.flags.verifyEmail !== false);
+verifyEmail = page === 'register' && (!meta || !meta.flags || meta.flags.verifyEmail !== false);
 if (page === 'register' && !verifyEmail) {
   const cf = document.getElementById('code-field');
   if (cf) cf.hidden = true;
@@ -70,7 +117,6 @@ if (page === 'register' && pwd) {
 }
 
 /* ---------- 用户名失焦查重 ---------- */
-const UNAME_RE = /^[a-zA-Z0-9_\u4e00-\u9fa5]{3,20}$/;
 const uname = document.getElementById('f-username');
 const unameHint = document.getElementById('username-hint');
 if (page === 'register' && uname && unameHint) {
@@ -138,49 +184,5 @@ sendBtn?.addEventListener('click', async () => {
   } catch (err) {
     toast(err.message || '发送失败，请稍后再试', 'error', 3600);
     resetSendBtn();
-  }
-});
-
-/* ---------- 提交 ---------- */
-form?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const fd = new FormData(form);
-  const data = Object.fromEntries(fd.entries());
-
-  if (page === 'register') {
-    const u = (data.username || '').trim();
-    if (u.length < 3) return toast('用户名至少 3 位', 'error');
-    if (!UNAME_RE.test(u)) return toast('用户名需 3-20 位，仅限中英文、数字、下划线', 'error');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((data.email || '').trim())) return toast('请填写正确的邮箱', 'error');
-    if (verifyEmail && !/^\d{6}$/.test((data.code || '').trim())) return toast('请输入邮箱收到的 6 位验证码', 'error');
-    if ((data.password || '').length < 8) return toast('密码至少 8 位', 'error');
-    if (data.password !== data.password2) return toast('两次输入的密码不一致', 'error');
-    if (!document.getElementById('agree').checked) return toast('请先同意社区规则', 'error');
-  } else {
-    if (!data.login || !data.password) return toast('请输入账号与密码', 'error');
-  }
-
-  btn.disabled = true;
-  const label = btn.textContent;
-  btn.textContent = page === 'register' ? '注册中…' : '登录中…';
-
-  try {
-    const payload = page === 'register'
-      ? {
-          username: data.username.trim(),
-          email: data.email.trim(),
-          password: data.password,
-          ...(verifyEmail ? { code: (data.code || '').trim() } : {}),
-        }
-      : { login: data.login.trim(), password: data.password };
-
-    const res = await post(`/api/auth/${page === 'register' ? 'register' : 'login'}`, payload);
-    setMe(res.user);
-    toast(page === 'register' ? `欢迎加入，${res.user.username}！已获得 100 积分` : `欢迎回来，${res.user.username}`, 'success', 1800);
-    setTimeout(() => location.replace(next.startsWith('/') ? next : '/'), 500);
-  } catch (err) {
-    toast(err.message, 'error', 3600);
-    btn.disabled = false;
-    btn.textContent = label;
   }
 });
