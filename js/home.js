@@ -1,6 +1,6 @@
-import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=f6db4277';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=f6db4277';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=f6db4277';
+import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=9da18ba0';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=9da18ba0';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=9da18ba0';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
@@ -166,10 +166,10 @@ function render(d) {
     <article class="rf-topic">
       <div class="rf-topic-avatar">${t.org ? orgAvatarLink(t.org, '') : userAvatarLink(t.author, '')}</div>
       <div class="rf-topic-main">
-        <h3 class="rf-topic-title">
+        <h2 class="rf-topic-title">
           ${topicBadges(t, { max: 2 })}
           <a class="t" href="post.html?id=${t.id}">${escapeHtml(t.title)}</a>
-        </h3>
+        </h2>
         <div class="rf-topic-meta">
           <span class="rf-chip" ${c ? `style="--c:${c}"` : ''}>${boardIcon(t.board, 11)}${escapeHtml(t.board.name)}</span>
           <span class="rf-topic-author">${t.org ? escapeHtml(t.org.name) + `<span class="rf-topic-by">· 由 @${escapeHtml(t.author.username)} 发布</span>` : escapeHtml(t.author.username)}</span>
@@ -251,6 +251,7 @@ function setupDashboard(user) {
 
   host.hidden = false;
   host.innerHTML = `
+    <h1 class="sr-only">首页工作台</h1>
     <div class="dash-head">
       <div class="dash-user">
         ${userAvatarLink(user, 'lg')}

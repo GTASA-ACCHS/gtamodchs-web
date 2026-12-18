@@ -1,6 +1,6 @@
-import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=f6db4277';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds, siteName } from './ui.js?v=f6db4277';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=f6db4277';
+import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=9da18ba0';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds, siteName } from './ui.js?v=9da18ba0';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=9da18ba0';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -193,10 +193,10 @@ async function load() {
       <article class="rf-topic ${t.pinned ? 'is-pinned' : ''}" data-id="${t.id}">
         <div class="rf-topic-avatar">${t.org ? orgAvatarLink(t.org, '') : userAvatarLink(t.author, '')}</div>
         <div class="rf-topic-main">
-          <h3 class="rf-topic-title">
+          <h2 class="rf-topic-title">
             ${topicBadges(t)}
             <a class="t" href="post.html?id=${t.id}">${escapeHtml(t.title)}</a>
-          </h3>
+          </h2>
           ${t.excerpt ? `<p class="rf-topic-excerpt">${escapeHtml(t.excerpt)}</p>` : ''}
           <div class="rf-topic-meta">
             <span class="rf-chip" style="--c:${t.board.color}">${boardIcon(t.board, 11)}${escapeHtml(t.board.name)}</span>

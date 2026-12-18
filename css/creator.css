@@ -646,6 +646,7 @@
 .cd-top-item:nth-child(3) .cd-top-rank { background: linear-gradient(135deg,#cd7f32,#b87333); color: #fff; }
 .cd-top-title {
   color: var(--text);
+  min-height: 24px; line-height: 24px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

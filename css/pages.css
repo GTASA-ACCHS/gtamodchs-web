@@ -597,7 +597,7 @@
 @keyframes commentFlash { 0% { background: rgb(var(--brand) / .18); } 100% { background: transparent; } }
 .comment-main { flex: 1; min-width: 0; }
 .comment-head { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
-.comment-name { font-weight: 600; }
+.comment-name { font-weight: 600; display: inline-flex; align-items: center; min-height: 24px; }
 .comment-time { color: var(--text-3); font-size: 12.5px; }
 .comment-body { font-size: 14.5px; color: var(--text-2); line-height: 1.7; margin-top: 5px; word-break: break-word; }
 .comment-actions { display: flex; gap: 12px; margin-top: 6px; font-size: 12.5px; color: var(--text-3); }
@@ -745,7 +745,7 @@ textarea.is-dragover {
 .auth-sub { color: var(--text-3); font-size: 14px; margin: 8px 0 28px; }
 .auth-form { display: flex; flex-direction: column; gap: 16px; }
 .auth-alt { text-align: center; font-size: 14px; color: var(--text-3); margin-top: 22px; }
-.auth-alt a { color: var(--text-brand); font-weight: 600; }
+.auth-alt a { color: var(--text-brand); font-weight: 600; display: inline-flex; align-items: center; min-height: 24px; padding-inline: 2px; }
 .demo-accounts { margin-top: 26px; padding-top: 20px; border-top: 1px dashed var(--border); }
 .demo-title { font-size: 12.5px; color: var(--text-3); margin-bottom: 10px; letter-spacing: .04em; }
 .demo-btns { display: flex; gap: 7px; }
