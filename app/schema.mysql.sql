@@ -506,3 +506,17 @@ CREATE TABLE IF NOT EXISTS user_library_items (
   KEY idx_library_user (user_id, deleted_at, created_at),
   KEY idx_library_key (user_id, storage_key(191))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS email_codes (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email      VARCHAR(120) NOT NULL,
+  code_hash  VARCHAR(255) NOT NULL,
+  ip_hash    VARCHAR(64) NOT NULL DEFAULT '',
+  tries      INT UNSIGNED NOT NULL DEFAULT 0,
+  expires_at DATETIME NOT NULL,
+  used_at    DATETIME DEFAULT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_email_codes_email (email),
+  KEY idx_email_codes_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

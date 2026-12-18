@@ -387,8 +387,9 @@ function site_meta(): array{
             'message' => Settings::get('maintenance.message', ''),
         ],
         'flags'       => [
-            'register'   => Settings::bool('reg.enabled', true),
-            'regHint'    => Settings::get('reg.hint', ''),
+            'register'    => Settings::bool('reg.enabled', true),
+            'regHint'     => Settings::get('reg.hint', ''),
+            'verifyEmail' => Settings::bool('reg.verify_email', true) && Settings::bool('smtp.enabled'),
             'checkin'    => Settings::bool('checkin.enabled', true),
             'points'     => Settings::bool('points.enabled', true),
         ],

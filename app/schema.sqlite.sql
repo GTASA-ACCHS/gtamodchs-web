@@ -449,3 +449,16 @@ CREATE TABLE IF NOT EXISTS user_library_items (
 );
 CREATE INDEX IF NOT EXISTS idx_library_user ON user_library_items (user_id, deleted_at, created_at);
 CREATE INDEX IF NOT EXISTS idx_library_key ON user_library_items (user_id, storage_key);
+
+CREATE TABLE IF NOT EXISTS email_codes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  email      TEXT NOT NULL,
+  code_hash  TEXT NOT NULL,
+  ip_hash    TEXT NOT NULL DEFAULT '',
+  tries      INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL,
+  used_at    TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_email_codes_email ON email_codes (email);
+CREATE INDEX IF NOT EXISTS idx_email_codes_created ON email_codes (created_at);

@@ -66,6 +66,7 @@ ensure_db_indexes();
 ensure_upload_ext_exe();
 ReportController::ensureSchema();
 LibraryController::ensureSchema();
+AuthController::ensureSchema();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，
@@ -105,6 +106,10 @@ Router::get('auth/checkin/calendar', 'AuthController::checkinCalendar');
 Router::post('auth/forgot', 'AuthController::forgot');
 Router::get('auth/reset/verify', 'AuthController::verifyReset');
 Router::post('auth/reset', 'AuthController::resetPassword');
+Router::post('auth/send-code', 'AuthController::sendCode');
+Router::get('auth/code-challenge', 'AuthController::codeChallenge');
+Router::post('auth/code-check', 'AuthController::codeCheck');
+Router::get('auth/check-username', 'AuthController::checkUsername');
 
 /* ---------------- 资源（静态路径需先注册） ---------------- */
 Router::get('resources/categories', 'ResourceController::categories');

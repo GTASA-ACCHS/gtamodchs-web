@@ -56,6 +56,7 @@ class Settings
             /* ---------- 注册与内容 ---------- */
             'reg.enabled'     => '1',
             'reg.hint'        => '暂时关闭注册，请稍后再来',
+            'reg.verify_email'=> '1',          // 1 = 注册需邮箱验证码（需开启 SMTP）
             'resource.auto_approve' => '0',      // 1 = 投稿直接上线
             'resource.need_points'  => '0',      // 1 = 发布资源必须设积分
 

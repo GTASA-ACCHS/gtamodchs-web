@@ -2433,3 +2433,19 @@ textarea.is-dragover {
 /* 同时存入我的资源库（发布页 / 发帖 / 回复勾选） */
 .lib-save-opt { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--text-2); font-size: 12.5px; cursor: var(--cursor-pointer,pointer); }
 .lib-save-opt input { width: 16px; height: 16px; accent-color: var(--brand); cursor: var(--cursor-pointer,pointer); }
+
+
+/* 注册页：邮箱验证码行 / 提示 / 关闭注册提示 */
+.code-row { display: flex; gap: 10px; align-items: stretch; }
+.code-row .input { flex: 1; min-width: 0; }
+.code-row .btn { flex: none; height: 46px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
+.field .hint { margin-top: 6px; font-size: 12.5px; line-height: 1.4; }
+.auth-closed {
+  padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface-2, rgba(127,127,127,.06)); color: var(--text-2);
+  font-size: 14px; line-height: 1.65; margin-bottom: 6px;
+}
+@media (max-width: 420px) {
+  .code-row { flex-wrap: wrap; }
+  .code-row .btn { width: 100%; }
+}

@@ -1,7 +1,7 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=f2b99adf';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=f2b99adf';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=f2b99adf';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=f2b99adf';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=d4343791';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=d4343791';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=d4343791';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=d4343791';
 
 const $ = (s) => document.querySelector(s);
 
@@ -91,7 +91,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=f2b99adf')
+import('./mode-toggle.js?v=d4343791')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -5987,6 +5987,7 @@ const SETTING_TABS = [
     fields: [
       ['switch', 'reg.enabled', '允许注册', '关闭后新用户无法注册，已有用户不受影响'],
       ['text', 'reg.hint', '关闭注册的提示语', '访客尝试注册时会看到这句话'],
+      ['switch', 'reg.verify_email', '注册需要邮箱验证码', '开启后注册须先收邮箱 6 位验证码；需先开启并保存 SMTP，否则自动回退为直接注册'],
       ['switch', 'resource.auto_approve', '投稿免审核', '开启后发布的资源直接上线，不再进入待审列表'],
       ['switch', 'checkin.enabled', '开启每日签到', ''],
       ['switch', 'points.enabled', '启用积分体系', '关闭后不再发放积分，所有资源免费下载'],

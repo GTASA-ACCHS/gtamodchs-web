@@ -8,14 +8,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>注册 — GTAmod中文组</title>
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=f2b99adf">
-<link rel="stylesheet" href="css/pages.css?v=f2b99adf">
-<link rel="stylesheet" href="css/handmade.css?v=f2b99adf">
-<link rel="stylesheet" href="css/mobile.css?v=f2b99adf">
+<link rel="stylesheet" href="css/base.css?v=d4343791">
+<link rel="stylesheet" href="css/pages.css?v=d4343791">
+<link rel="stylesheet" href="css/handmade.css?v=d4343791">
+<link rel="stylesheet" href="css/mobile.css?v=d4343791">
 <link rel="stylesheet" href="theme-boot.php">
 
-  <link rel="stylesheet" href="css/motion.css?v=f2b99adf">
-<script src="js/focus-ring.js?v=f2b99adf" defer></script>
+  <link rel="stylesheet" href="css/motion.css?v=d4343791">
+<script src="js/focus-ring.js?v=d4343791" defer></script>
 </head>
 <body data-page="register"><a class="skip-link" href="#main-content">跳转到主内容</a>
 <div class="auth-wrap">
@@ -42,26 +42,36 @@
     <div class="auth-card">
       <h1 class="auth-title">创建账号</h1>
       <p class="auth-sub">30 秒完成注册，立即开始探索</p>
+      <div class="auth-closed" id="auth-closed" hidden></div>
 
-      <form class="auth-form" id="auth-form" novalidate>
+      <form class="auth-form" id="auth-form" method="post" novalidate>
         <div class="field">
           <label class="label" for="f-username">用户名 <span class="req">*</span></label>
           <input class="input input-lg" id="f-username" name="username" type="text" placeholder="3-20 位，中英文/数字/下划线" autocomplete="username" required>
+          <div class="hint" id="username-hint" aria-live="polite" hidden></div>
         </div>
         <div class="field">
           <label class="label" for="f-email">邮箱 <span class="req">*</span></label>
           <input class="input input-lg" id="f-email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
         </div>
+        <div class="field" id="code-field">
+          <label class="label" for="f-code">邮箱验证码 <span class="req">*</span></label>
+          <div class="code-row">
+            <input class="input input-lg" id="f-code" name="code" type="text" inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code">
+            <button class="btn btn-ghost" type="button" id="send-code">获取验证码</button>
+          </div>
+        </div>
         <div class="field">
           <label class="label" for="f-pwd">密码 <span class="req">*</span></label>
           <input class="input input-lg" id="f-pwd" name="password" type="password" placeholder="至少 8 位，含字母与数字" autocomplete="new-password" required>
           <div class="progress" style="margin-top:2px"><i id="pwd-bar" style="width:0;transition:width .25s"></i></div>
+          <div class="hint" id="pwd-hint">至少 8 位，需同时包含字母与数字</div>
         </div>
         <div class="field">
           <label class="label" for="f-pwd2">确认密码 <span class="req">*</span></label>
           <input class="input input-lg" id="f-pwd2" name="password2" type="password" placeholder="再次输入密码" autocomplete="new-password" required>
         </div>
-        <label class="checkbox"><input type="checkbox" id="agree" checked aria-label="我已阅读并同意用户协议"> 我已阅读并同意 <a href="help.html" style="color:#c4b5fd">社区规则</a></label>
+        <label class="checkbox"><input type="checkbox" id="agree" aria-label="我已阅读并同意用户协议"> 我已阅读并同意 <a href="help.html" style="color:#c4b5fd">社区规则</a></label>
         <button class="btn btn-primary btn-lg btn-block" type="submit" id="submit-btn">注册并登录</button>
       </form>
 
@@ -69,6 +79,6 @@
     </div>
   </main>
 </div>
-<script type="module" src="js/auth.js?v=f2b99adf"></script>
+<script type="module" src="js/auth.js?v=d4343791"></script>
 </body>
 </html>
