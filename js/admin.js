@@ -1,7 +1,7 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=8d38382f';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=8d38382f';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=8d38382f';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=8d38382f';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=53c613f0';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=53c613f0';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=53c613f0';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=53c613f0';
 
 const $ = (s) => document.querySelector(s);
 
@@ -91,7 +91,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=8d38382f')
+import('./mode-toggle.js?v=53c613f0')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -8173,6 +8173,222 @@ async function renderAuthPages() {
     panel.scrollTop = st;
   }
 
+  /** 选图后的裁剪弹窗：返回 { file, cropped }，用户取消返回 null */
+  function openCropModal(file, slot) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onload = () => {
+        const W0 = im.naturalWidth || im.width;
+        const H0 = im.naturalHeight || im.height;
+        if (!W0 || !H0) { URL.revokeObjectURL(url); reject(new Error('图片读取失败，请换一张图片')); return; }
+
+        let aspect = slot === 'logo' ? 1 : 0;
+        let crop = { x: 0, y: 0, w: 1, h: 1 };
+        let done = false;
+        let busy = false;
+
+        const overlay = document.createElement('div');
+        overlay.className = 'aup-crop-overlay';
+        overlay.innerHTML = `
+          <div class="aup-crop-card" role="dialog" aria-modal="true" aria-label="裁剪图片">
+            <div class="aup-crop-head">
+              <div><b>裁剪图片</b><span>${escapeHtml(file.name || '')} · ${W0}×${H0}</span></div>
+              <button type="button" class="aup-crop-x" data-aup-crop-cancel aria-label="取消裁剪">×</button>
+            </div>
+            <div class="aup-crop-tools" role="group" aria-label="裁剪比例">
+              <button type="button" class="aup-crop-ratio${aspect === 0 ? ' active' : ''}" data-aup-ratio="0">自由</button>
+              <button type="button" class="aup-crop-ratio${aspect === 1 ? ' active' : ''}" data-aup-ratio="1">1:1</button>
+              <button type="button" class="aup-crop-ratio" data-aup-ratio="1.333333">4:3</button>
+              <button type="button" class="aup-crop-ratio" data-aup-ratio="1.777778">16:9</button>
+              <button type="button" class="aup-crop-ratio" data-aup-ratio="0.75">3:4</button>
+            </div>
+            <div class="aup-crop-view"><div class="aup-crop-stage"></div></div>
+            <div class="aup-crop-foot">
+              <span class="aup-crop-tip">拖动方框移动，拖拽四角缩放${slot === 'logo' ? '；Logo 建议 1:1' : ''}</span>
+              <div class="row gap-8">
+                <button type="button" class="btn btn-ghost btn-sm" data-aup-crop-cancel>取消</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-aup-crop-orig>原图上传</button>
+                <button type="button" class="btn btn-primary btn-sm" data-aup-crop-ok>确认裁剪并上传</button>
+              </div>
+            </div>
+          </div>`;
+        document.body.appendChild(overlay);
+
+        const stage = overlay.querySelector('.aup-crop-stage');
+        const box = document.createElement('div');
+        box.className = 'aup-crop-box';
+        box.innerHTML = '<button type="button" class="aup-crop-h" data-h="nw" aria-label="缩放左上角"></button>'
+          + '<button type="button" class="aup-crop-h" data-h="ne" aria-label="缩放右上角"></button>'
+          + '<button type="button" class="aup-crop-h" data-h="sw" aria-label="缩放左下角"></button>'
+          + '<button type="button" class="aup-crop-h" data-h="se" aria-label="缩放右下角"></button>';
+        im.className = 'aup-crop-img';
+        im.draggable = false;
+        stage.appendChild(im);
+        stage.appendChild(box);
+
+        function render() {
+          const r = im.getBoundingClientRect();
+          const W = r.width || 1, H = r.height || 1;
+          box.style.left = (crop.x * W) + 'px';
+          box.style.top = (crop.y * H) + 'px';
+          box.style.width = (crop.w * W) + 'px';
+          box.style.height = (crop.h * H) + 'px';
+        }
+
+        function clampCrop() {
+          crop.w = Math.max(0.02, Math.min(1, crop.w));
+          crop.h = Math.max(0.02, Math.min(1, crop.h));
+          crop.x = Math.max(0, Math.min(1 - crop.w, crop.x));
+          crop.y = Math.max(0, Math.min(1 - crop.h, crop.y));
+        }
+
+        function fitAspect() {
+          if (!aspect) return;
+          const r = im.getBoundingClientRect();
+          const W = r.width || 1, H = r.height || 1;
+          let wPx = W * 0.86, hPx = wPx / aspect;
+          if (hPx > H * 0.86) { hPx = H * 0.86; wPx = hPx * aspect; }
+          const cx = (crop.x + crop.w / 2) * W;
+          const cy = (crop.y + crop.h / 2) * H;
+          const nw = wPx / W, nh = hPx / H;
+          crop = { x: (cx - wPx / 2) / W, y: (cy - hPx / 2) / H, w: nw, h: nh };
+          clampCrop();
+        }
+
+        function point(ev) {
+          const r = im.getBoundingClientRect();
+          return { x: ev.clientX - r.left, y: ev.clientY - r.top, W: r.width || 1, H: r.height || 1 };
+        }
+
+        function finish(result) {
+          if (done) return;
+          done = true;
+          window.removeEventListener('resize', render);
+          window.removeEventListener('keydown', onKey);
+          overlay.remove();
+          URL.revokeObjectURL(url);
+          resolve(result);
+        }
+        function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); finish(null); } }
+        window.addEventListener('keydown', onKey);
+        window.addEventListener('resize', render);
+
+        overlay.querySelectorAll('[data-aup-crop-cancel]').forEach((b) => b.addEventListener('click', () => finish(null)));
+        overlay.addEventListener('pointerdown', (e) => { if (e.target === overlay) finish(null); });
+        overlay.querySelector('[data-aup-crop-orig]').addEventListener('click', () => finish({ file, cropped: false }));
+        overlay.querySelector('[data-aup-crop-ok]').addEventListener('click', async () => {
+          if (busy) return;
+          busy = true;
+          const btn = overlay.querySelector('[data-aup-crop-ok]');
+          btn.disabled = true;
+          btn.textContent = '处理中…';
+          try {
+            const sx = Math.round(crop.x * W0), sy = Math.round(crop.y * H0);
+            const sw = Math.max(1, Math.min(W0 - sx, Math.round(crop.w * W0)));
+            const sh = Math.max(1, Math.min(H0 - sy, Math.round(crop.h * H0)));
+            const canvas = document.createElement('canvas');
+            canvas.width = sw;
+            canvas.height = sh;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
+            const mime = slot === 'logo' ? 'image/png' : 'image/webp';
+            let blob = await new Promise((res) => canvas.toBlob(res, mime, mime === 'image/webp' ? 0.9 : undefined));
+            let ext = mime === 'image/png' ? 'png' : 'webp';
+            if (!blob && mime === 'image/webp') {
+              blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.9));
+              ext = 'jpg';
+            }
+            if (!blob) throw new Error('裁剪失败，请重试');
+            const base = (file.name || 'image').replace(/\.[^.]+$/, '');
+            finish({ file: new File([blob], base + '.' + ext, { type: blob.type || mime }), cropped: true });
+          } catch (e) {
+            busy = false;
+            btn.disabled = false;
+            btn.textContent = '确认裁剪并上传';
+            toast(e.message || '裁剪失败，请重试', 'error');
+          }
+        });
+
+        overlay.querySelectorAll('[data-aup-ratio]').forEach((b) => {
+          b.addEventListener('click', () => {
+            aspect = Number(b.dataset.aupRatio) || 0;
+            overlay.querySelectorAll('[data-aup-ratio]').forEach((x) => x.classList.toggle('active', x === b));
+            if (aspect) fitAspect();
+            render();
+          });
+        });
+
+        // 拖动裁剪框
+        box.addEventListener('pointerdown', (ev) => {
+          if (ev.target.closest('.aup-crop-h')) return;
+          ev.preventDefault();
+          const start = point(ev);
+          const orig = { x: crop.x, y: crop.y, w: crop.w, h: crop.h };
+          const move = (e) => {
+            const p = point(e);
+            crop.x = Math.max(0, Math.min(1 - orig.w, orig.x + (p.x - start.x) / start.W));
+            crop.y = Math.max(0, Math.min(1 - orig.h, orig.y + (p.y - start.y) / start.H));
+            render();
+          };
+          const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', up);
+        });
+
+        // 拖拽四角缩放
+        box.querySelectorAll('.aup-crop-h').forEach((h) => {
+          h.addEventListener('pointerdown', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const dir = h.dataset.h;
+            const r = im.getBoundingClientRect();
+            const W = r.width || 1, H = r.height || 1;
+            const fixedX = dir.includes('w') ? crop.x + crop.w : crop.x;
+            const fixedY = dir.includes('n') ? crop.y + crop.h : crop.y;
+            const ax = fixedX * W, ay = fixedY * H;
+            const minPx = 24;
+            const move = (e) => {
+              const px = Math.max(0, Math.min(W, e.clientX - r.left));
+              const py = Math.max(0, Math.min(H, e.clientY - r.top));
+              if (aspect) {
+                const dx = px < ax ? -1 : 1;
+                const dy = py < ay ? -1 : 1;
+                let bw = Math.max(minPx, Math.abs(px - ax));
+                let bh = Math.max(minPx, Math.abs(py - ay));
+                if (bw / bh > aspect) bh = bw / aspect; else bw = bh * aspect;
+                const maxW = dx < 0 ? ax : W - ax;
+                const maxH = dy < 0 ? ay : H - ay;
+                const sc = Math.min(1, maxW / bw, maxH / bh);
+                bw *= sc; bh *= sc;
+                crop = { x: (dx < 0 ? ax - bw : ax) / W, y: (dy < 0 ? ay - bh : ay) / H, w: bw / W, h: bh / H };
+              } else {
+                const x0 = Math.min(ax, px), x1 = Math.max(ax, px);
+                const y0 = Math.min(ay, py), y1 = Math.max(ay, py);
+                let cw = Math.max(minPx, x1 - x0), ch = Math.max(minPx, y1 - y0);
+                if (x0 + cw > W) cw = W - x0;
+                if (y0 + ch > H) ch = H - y0;
+                crop = { x: x0 / W, y: y0 / H, w: cw / W, h: ch / H };
+              }
+              render();
+            };
+            const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+          });
+        });
+
+        crop = aspect ? { x: 0, y: 0, w: 1, h: 1 } : { x: 0.08, y: 0.08, w: 0.84, h: 0.84 };
+        if (aspect) fitAspect();
+        requestAnimationFrame(() => { render(); });
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读取失败，请换一张图片')); };
+      im.src = url;
+    });
+  }
+
   /** 大背景图上传前在浏览器里压缩：长边 ≤2560、大于 1.5MB 或尺寸过大转 WebP（质量 0.85）；Logo 不压缩 */
   async function compressBgImage(file, maxEdge = 2560) {
     if (!/^image\/(png|jpeg|webp|avif)$/i.test(file.type || '')) return file;
@@ -8276,11 +8492,21 @@ async function renderAuthPages() {
           let file = orig;
           let note = '';
           try {
+            // 正式上传前先在弹窗里裁剪；取消/返回 null 则不上传
+            btn.textContent = '裁剪中…';
+            const picked = await openCropModal(orig, slot);
+            if (!picked) {
+              btn.disabled = false;
+              btn.textContent = old;
+              return;
+            }
+            file = picked.file;
             if (slot !== 'logo') {
               btn.textContent = '压缩中…';
-              file = await compressBgImage(orig);
-              if (file !== orig && file.size < orig.size) {
-                note = (orig.size / 1048576).toFixed(1) + 'MB → ' + (file.size / 1024).toFixed(0) + 'KB';
+              const before = file;
+              file = await compressBgImage(file);
+              if (file !== before && file.size < before.size) {
+                note = (before.size / 1048576).toFixed(1) + 'MB → ' + (file.size / 1024).toFixed(0) + 'KB';
               }
             }
             const fd = new FormData();
