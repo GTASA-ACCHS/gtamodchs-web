@@ -1,9 +1,10 @@
-import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=e0e70cb9';
-import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=e0e70cb9';
-import { attachMention } from './mention.js?v=e0e70cb9';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=e0e70cb9';
-import { sha256File } from './sha256.js?v=e0e70cb9';
-import { compressImage } from './image-compress.js?v=e0e70cb9';
+import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=17558dac';
+import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=17558dac';
+import { attachMention } from './mention.js?v=17558dac';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=17558dac';
+import { sha256File } from './sha256.js?v=17558dac';
+import { compressImage } from './image-compress.js?v=17558dac';
+import { uploadVideoFile } from './video-upload.js?v=17558dac';
 
 const DRAFT_TTL = 7 * 86400 * 1000;
 const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';
@@ -133,6 +134,10 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
   const previewBtn = $('#pr-md-preview-btn');
   const previewPane = $('#pr-md-preview');
   const mdImgBtn = $('#pr-md-img-btn');
+  const demoVideoInput = $('#pr-demo-video');
+  const videoUploadBtn = $('#pr-video-upload-btn');
+  const videoStatus = $('#pr-video-status');
+  const videoStatusDefault = videoStatus ? videoStatus.textContent : '';
   const fileInput = $('#pr-file-input');
   const dropzone = $('#pr-dropzone');
   const uploadArea = $('[data-pr-file-upload]');
@@ -258,6 +263,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       version: versionInput.value, license: licenseInput.value,
       changelog: changelogInput.value, mirrorUrls: mirrorsInput.value,
       externalUrl: externalUrlInput.value, orgId: orgSel.value,
+      demoVideo: demoVideoInput ? demoVideoInput.value.trim() : '',
       coverImage: $('#pr-cover-key').value, coverImageUrl: previewUrlOf('cover'),
       bannerImage: $('#pr-banner-key').value, bannerImageUrl: previewUrlOf('banner'),
     };
@@ -267,7 +273,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     return !!(
       String(d.title || '').trim() || String(d.summary || '').trim() || String(d.content || '').trim()
       || String(d.tags || '').trim() || String(d.changelog || '').trim() || String(d.mirrorUrls || '').trim()
-      || d.coverImage || d.bannerImage
+      || String(d.demoVideo || '').trim() || d.coverImage || d.bannerImage
     );
   }
   function scheduleDraft() {
@@ -313,6 +319,10 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       if (d.orgId && [...orgSel.options].some((o) => o.value === String(d.orgId))) orgSel.value = String(d.orgId);
       if (d.coverImage) pickers.cover?.set(d.coverImage || '', d.coverImageUrl || '');
       if (d.bannerImage) pickers.banner?.set(d.bannerImage || '', d.bannerImageUrl || '');
+      if (demoVideoInput && d.demoVideo) {
+        demoVideoInput.value = d.demoVideo;
+        if (videoStatus) { videoStatus.textContent = `已从草稿恢复视频地址：${d.demoVideo}`; videoStatus.classList.add('is-ok'); }
+      }
     } finally { applyingDraft = false; }
     updateCounters();
     renderTagChips();
@@ -335,6 +345,8 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     changelogInput.value = '';
     mirrorsInput.value = '';
     externalUrlInput.value = '';
+    if (demoVideoInput) demoVideoInput.value = '';
+    if (videoStatus) { videoStatus.textContent = videoStatusDefault; videoStatus.classList.remove('is-ok', 'is-error'); }
     catSel.value = '';
     if (orgSel && [...orgSel.options].some((o) => o.value === '')) orgSel.value = '';
     pickers.cover?.set('', '');
@@ -484,6 +496,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     markEdited();
   }
   const mdActs = {
+    video: ['\nvideo: ', '\n', 'https://example.com/demo.mp4'],
     h2: ['## ', '', ''],
     bold: ['**', '**', '加粗文字'],
     list: ['- ', '', '列表项'],
@@ -752,6 +765,8 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       changelogInput.value = r.changelog || '';
       mirrorsInput.value = Array.isArray(r.mirrorUrls) ? r.mirrorUrls.join('\n') : (r.mirrorUrls || '');
       externalUrlInput.value = r.externalUrl || '';
+      if (demoVideoInput) demoVideoInput.value = r.demoVideo || '';
+      if (videoStatus && r.demoVideo) { videoStatus.textContent = '已设置视频；可留空后保存以移除'; videoStatus.classList.add('is-ok'); }
       pickers.cover?.set(r.coverImageKey || '', r.coverImage || '');
       pickers.banner?.set(r.bannerImageKey || '', r.bannerImage || '');
       if (r.org && r.org.id) {
@@ -815,6 +830,8 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     changelogInput.value = '';
     mirrorsInput.value = '';
     externalUrlInput.value = '';
+    if (demoVideoInput) demoVideoInput.value = '';
+    if (videoStatus) { videoStatus.textContent = videoStatusDefault; videoStatus.classList.remove('is-ok', 'is-error'); }
     if (catSel && [...catSel.options].some((o) => o.value === '')) catSel.value = '';
     if (orgSel && [...orgSel.options].some((o) => o.value === '')) orgSel.value = '';
     pickers.cover?.set('', '');
@@ -938,6 +955,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
           changelog: changelogInput.value.trim(),
           mirrorUrls: mirrorsInput.value.trim(),
           externalUrl,
+          demoVideo: demoVideoInput ? demoVideoInput.value.trim() : '',
           coverImage: $('#pr-cover-key').value,
           bannerImage: $('#pr-banner-key').value,
         });
@@ -964,6 +982,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     fd.append('version', versionInput.value.trim());
     fd.append('license', licenseInput.value.trim());
     fd.append('externalUrl', externalUrl);
+    fd.append('demoVideo', demoVideoInput ? demoVideoInput.value.trim() : '');
     fd.append('coverImage', $('#pr-cover-key').value || '');
     fd.append('bannerImage', $('#pr-banner-key').value || '');
     fd.append('changelog', changelogInput.value.trim());
@@ -1013,6 +1032,44 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     if (!published && isEditing && dirty) { e.preventDefault(); e.returnValue = ''; }
   });
   window.addEventListener('pagehide', () => { if (!isEditing && !published) flushDraft(); });
+
+  /* ---------- 演示视频上传 ---------- */
+  const demoVideoFile = document.createElement('input');
+  demoVideoFile.type = 'file';
+  demoVideoFile.accept = 'video/mp4,video/webm,.mp4,.webm';
+  demoVideoFile.className = 'hidden';
+  root.appendChild(demoVideoFile);
+  videoUploadBtn?.addEventListener('click', () => {
+    if (videoUploadBtn.disabled) return;
+    demoVideoFile.click();
+  });
+  demoVideoFile.addEventListener('change', async () => {
+    const f = demoVideoFile.files && demoVideoFile.files[0];
+    demoVideoFile.value = '';
+    if (!f) return;
+    if (!/\.(mp4|webm)$/i.test(f.name || '')) return toast('仅支持 MP4 / WebM 视频', 'error');
+    const oldLabel = videoUploadBtn.textContent;
+    videoUploadBtn.disabled = true;
+    videoUploadBtn.textContent = '上传中…';
+    if (videoStatus) { videoStatus.textContent = '正在上传视频…'; videoStatus.classList.remove('is-ok', 'is-error'); }
+    try {
+      const out = await uploadVideoFile(f, (pct) => {
+        videoUploadBtn.textContent = `上传中 ${pct}%`;
+        if (videoStatus) videoStatus.textContent = `正在上传 ${f.name}：${pct}%`;
+      });
+      if (!out.key) throw new Error('上传成功但未返回视频地址');
+      demoVideoInput.value = out.key;
+      if (videoStatus) { videoStatus.textContent = `已上传：${f.name}（${fmtSize(f.size)}），保存后生效`; videoStatus.classList.add('is-ok'); }
+      toast('视频已上传，保存后详情页会显示播放器', 'success', 3600);
+      markEdited();
+    } catch (e) {
+      if (videoStatus) { videoStatus.textContent = '上传失败：' + (e.message || e); videoStatus.classList.add('is-error'); }
+      toast(e.message || '视频上传失败', 'error', 4200);
+    } finally {
+      videoUploadBtn.disabled = false;
+      videoUploadBtn.textContent = oldLabel;
+    }
+  });
 
   /* ---------- 初始 ---------- */
   setupPicker('cover');

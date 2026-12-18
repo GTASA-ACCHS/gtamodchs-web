@@ -109,7 +109,15 @@ function stamp_assets(string $root, bool $dryRun = false, bool $verbose = false)
             -1,
             $c2
         );
-        $count = (int) $c1 + (int) $c2;
+        // 运行时动态加载的本地第三方脚本（如 js/vendor/artplayer.js）
+        $new = preg_replace(
+            '/([\'"])(js\/vendor\/[A-Za-z0-9_\-\/\.]+\.js)(?:\?v=[0-9a-f]{4,16})?([\'"])/',
+            '$1$2?v=' . $ver . '$3',
+            $new,
+            -1,
+            $c3
+        );
+        $count = (int) $c1 + (int) $c2 + (int) $c3;
         if ($new !== null && $count > 0 && $new !== $src) {
             if (!$dryRun) stamp_write($f, $new);
             $touchedFiles++;

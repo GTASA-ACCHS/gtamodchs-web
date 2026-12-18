@@ -2359,6 +2359,24 @@ textarea.is-dragover {
 .md-body .md-video { position:relative; width:100%; aspect-ratio:16/9; margin:18px 0; border-radius:12px; overflow:hidden; background:#000; border:1px solid var(--border); }
 .md-body .md-video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
 
+/* 自托管 ArtPlayer 通用视频播放器：16:9 容器 + 原生 video 兜底 */
+.video-player { position:relative; width:100%; aspect-ratio:16/9; border-radius:12px; overflow:hidden; background:#000; border:1px solid var(--border); }
+.video-player > video { display:block; width:100%; height:100%; background:#000; object-fit:contain; }
+.video-player .artplayer-app { position:absolute; inset:0; width:100%; height:100%; }
+.md-body .md-video.video-player { margin:18px 0; }
+/* 视频弹窗（资源库预览） */
+.video-modal-overlay { position:fixed; inset:0; z-index:2200; padding:18px; background:rgb(0 0 0 / .72); display:flex; align-items:center; justify-content:center; }
+.video-modal-card { width:min(960px,100%); max-height:94vh; display:flex; flex-direction:column; gap:10px; padding:14px; border-radius:14px; background:var(--surface); border:1px solid var(--border); box-shadow:0 24px 70px rgb(0 0 0 / .45); }
+.video-modal-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.video-modal-title { font-size:14.5px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.video-modal-x { flex:none; width:32px; height:32px; border:none; border-radius:8px; background:transparent; color:var(--text-3); font-size:22px; line-height:1; cursor:var(--cursor-pointer,pointer); }
+.video-modal-x:hover { background:var(--surface-2); color:var(--text); }
+.video-modal-body { position:relative; width:100%; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:#000; }
+.video-modal-body > video { width:100%; height:100%; display:block; background:#000; }
+/* 视频地址输入行 */
+.video-url-row { display:flex; align-items:center; gap:8px; }
+.video-url-row .input { flex:1; min-width:0; }
+
 /* Markdown 折叠块 */
 .md-body .md-details { margin:14px 0; border:1px solid var(--border); border-radius:12px; background:rgb(var(--white) / .02); overflow:hidden; }
 .md-body .md-details summary { cursor:var(--cursor-pointer,pointer); padding:12px 16px; font-weight:600; color:var(--text-2); list-style:none; user-select:none; }

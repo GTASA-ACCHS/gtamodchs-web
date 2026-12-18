@@ -165,6 +165,19 @@ button.lib-thumb:hover img { transform: scale(1.04); }
 }
 .lib-file-ext { font-size: 18px; font-weight: 800; letter-spacing: .5px; color: var(--text-brand, var(--brand)); }
 
+/* 视频缩略图：播放角标 */
+.lib-thumb-video {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: linear-gradient(135deg, rgb(var(--brand-rgb) / .26), rgb(8 10 18 / .92));
+}
+.lib-video-play {
+  width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+  background: rgb(255 255 255 / .16); border: 1px solid rgb(255 255 255 / .35); color: #fff;
+  font-size: 15px; line-height: 1; padding-left: 2px; transition: transform .18s, background .18s;
+}
+.lib-thumb-video:hover .lib-video-play { transform: scale(1.08); background: rgb(var(--brand-rgb) / .75); }
+.lib-thumb-video .lib-file-ext { position: absolute; right: 6px; bottom: 5px; font-size: 10px; font-weight: 700; color: rgb(255 255 255 / .75); letter-spacing: .4px; }
+
 /* 卡片信息 */
 .lib-card-body { padding: 9px 12px 4px; flex: 1; min-width: 0; }
 .lib-name { font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

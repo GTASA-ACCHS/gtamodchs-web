@@ -1,12 +1,12 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=e0e70cb9';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=e0e70cb9';
-import { slideVerify } from './slide-verify.js?v=e0e70cb9';
-import { attachMention } from './mention.js?v=e0e70cb9';
-import { openReportDialog } from './report.js?v=e0e70cb9';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=e0e70cb9';
-import { attachCommentImages } from './comment-images.js?v=e0e70cb9';
-import { recordView } from './history.js?v=e0e70cb9';
-import { bindImageViewer } from './image-viewer.js?v=e0e70cb9';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=17558dac';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=17558dac';
+import { slideVerify } from './slide-verify.js?v=17558dac';
+import { attachMention } from './mention.js?v=17558dac';
+import { openReportDialog } from './report.js?v=17558dac';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=17558dac';
+import { attachCommentImages } from './comment-images.js?v=17558dac';
+import { recordView } from './history.js?v=17558dac';
+import { bindImageViewer } from './image-viewer.js?v=17558dac';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -78,6 +78,13 @@ function render(d) {
 
     <div class="detail-grid mt-24">
       <div class="stack gap-24" style="min-width:0">
+        ${r.demoVideoUrl ? `
+        <div class="card card-pad">
+          <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>演示 / 教程视频</div>
+          <div class="video-player" data-video-player data-video-src="${escapeHtml(r.demoVideoUrl)}"${r.coverImage ? ` data-video-poster="${escapeHtml(r.coverImage)}"` : ''}>
+            <video controls playsinline preload="metadata" src="${escapeHtml(r.demoVideoUrl)}"${r.coverImage ? ` poster="${escapeHtml(r.coverImage)}"` : ''}></video>
+          </div>
+        </div>` : ''}
         <div class="card card-pad">
           <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>资源说明</div>
           <div class="md-body">${renderStickersInHtml(linkifyMentionsHtml(md(r.content || r.summary || '作者还没有填写详细说明。')))}</div>

@@ -1,4 +1,5 @@
 /* API 客户端 + 通用工具 */
+import './video-player.js?v=17558dac';
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -293,7 +294,7 @@ const HTML_TAG_ATTRS = {
   a: ['href', 'target', 'rel'],
   img: ['src', 'alt', 'width', 'height', 'loading'],
   iframe: ['src', 'frameborder', 'allow', 'allowfullscreen', 'scrolling', 'referrerpolicy'],
-  video: ['src', 'poster', 'controls', 'width', 'height'],
+  video: ['src', 'poster', 'controls', 'width', 'height', 'playsinline', 'preload', 'muted'],
   audio: ['src', 'controls'],
   source: ['src', 'type'],
   td: ['colspan', 'rowspan'],
@@ -350,6 +351,14 @@ function cleanHtmlAttributes(el, tag) {
         try { host = new URL(attr.value, location.href).hostname.toLowerCase(); } catch { host = ''; }
         const okHosts = ['player.bilibili.com', 'www.youtube-nocookie.com', 'youtube-nocookie.com'];
         if (!okHosts.includes(host)) { el.removeAttribute(name); }
+      }
+      return;
+    }
+    // 自研视频播放器占位属性（仅 div；src 仍走 safeUrl 校验）
+    if (tag === 'div' && (name === 'data-video-player' || name === 'data-video-src' || name === 'data-video-poster')) {
+      if ((name === 'data-video-src' || name === 'data-video-poster') && !safeUrl(attr.value)) {
+        el.removeAttribute(name);
+        return;
       }
       return;
     }
@@ -413,8 +422,34 @@ function safeImageUrl(raw) {
   return '';
 }
 
-/** 识别整行视频链接，返回 iframe HTML；不是视频返回空串 */
+/** 把视频地址规整为可播放 URL：http(s) 直链原样；videos/ 对象键走 /api/video 签名播放 */
+function safeVideoUrl(raw) {
+  const u = String(raw || '').trim();
+  if (!u) return '';
+  if (/^https?:\/\/[^\s)]+$/i.test(u)) return u;
+  if (/^videos\/[A-Za-z0-9._\-/]+\.(mp4|webm)$/i.test(u) && !u.includes('..')) return apiUrl('/api/video?key=' + u);
+  if (/^uploads\/videos\/[A-Za-z0-9._\-/]+\.(mp4|webm)$/i.test(u) && !u.includes('..')) return u;
+  return '';
+}
+
+function videoTagHtml(url) {
+  const safe = escapeHtml(url);
+  return `<div class="md-video video-player" data-video-player data-video-src="${safe}"><video controls playsinline preload="metadata" src="${safe}"></video></div>`;
+}
+
+/** 识别整行视频链接，返回播放器/ iframe HTML；不是视频返回空串 */
 function videoEmbed(line) {
+  // 直链视频：video: <地址/对象键>，或整行 MP4 / WebM 地址
+  const vm = line.match(/^video[:：]\s*(.+)$/i);
+  if (vm) {
+    const url = safeVideoUrl(vm[1].trim());
+    if (url) return videoTagHtml(url);
+  }
+  if (/^(?:https?:\/\/|videos\/|uploads\/videos\/)\S+\.(?:mp4|webm)(?:\?[^\s]*)?$/i.test(line)) {
+    const url = safeVideoUrl(line);
+    if (url) return videoTagHtml(url);
+  }
+
   // 哔哩哔哩：bilibili:BV号 或完整/短链接
   const bili =
     line.match(/^bilibili[:：]\s*(BV[0-9A-Za-z]{10})/i) ||

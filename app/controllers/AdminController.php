@@ -879,6 +879,7 @@ class AdminController
                 'bannerImage' => UploadController::imageUrl((string) ($r['banner_image'] ?? '')),
                 'coverImageKey' => (string) ($r['cover_image'] ?? ''),
                 'bannerImageKey' => (string) ($r['banner_image'] ?? ''),
+                'demoVideo' => (string) ($r['demo_video'] ?? ''),
                 'downloads' => (int) $r['download_count'], 'views' => (int) $r['view_count'],
                 'featured' => (bool) $r['is_featured'], 'rejectReason' => $r['reject_reason'],
                 'createdAt' => $r['created_at'],
@@ -993,6 +994,7 @@ class AdminController
         }
         $coverImage = ResourceController::normalizeImage(inp('coverImage'), '封面图');
         $bannerImage = ResourceController::normalizeImage(inp('bannerImage'), '横幅图');
+        $demoVideo = ResourceController::normalizeVideo(inp('demoVideo'), '演示视频');
 
         if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
         if (mb_strlen($summary, 'UTF-8') < 10) fail('简介至少 10 个字');
@@ -1021,6 +1023,7 @@ class AdminController
             'mirror_urls' => $mirrorUrls !== '' ? $mirrorUrls : null,
             'cover_image' => $coverImage !== '' ? $coverImage : null,
             'banner_image' => $bannerImage !== '' ? $bannerImage : null,
+            'demo_video' => $demoVideo !== '' ? $demoVideo : null,
             'version' => s_inp('version', 40), 'license' => s_inp('license', 60),
             'points' => $points, 'tags' => s_inp('tags', 200),
             'status' => $status, 'is_featured' => $featured,
@@ -1159,6 +1162,13 @@ class AdminController
                 if ($rawBi !== (string) ($r['banner_image'] ?? '')) {
                     $bi = ResourceController::normalizeImage($rawBi, '横幅图');
                     $data['banner_image'] = $bi !== '' ? $bi : null;
+                }
+            }
+            if (inp('demoVideo') !== null) {
+                $rawDv = trim((string) inp('demoVideo'));
+                if ($rawDv !== (string) ($r['demo_video'] ?? '')) {
+                    $dv = ResourceController::normalizeVideo($rawDv, '演示视频');
+                    $data['demo_video'] = $dv !== '' ? $dv : null;
                 }
             }
             if (inp('status') !== null) {

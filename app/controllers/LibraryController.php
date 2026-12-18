@@ -17,6 +17,8 @@ class LibraryController
     private const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'];
     /** 压缩包白名单：明确排除 exe */
     private const ARCHIVE_EXT = ['zip', 'rar', '7z'];
+    /** 可直接浏览器预览的视频白名单 */
+    private const VIDEO_EXT = ['mp4', 'webm'];
 
     /* ============================================================
        建表（幂等，随请求自动执行）
@@ -117,7 +119,7 @@ class LibraryController
         [$page, $size, $offset] = page_params(24, 120);
         $view = s_inp('view', 10) === 'trash' ? 'trash' : 'active';
         $kind = s_inp('kind', 10);
-        if (!in_array($kind, ['image', 'archive'], true)) $kind = '';
+        if (!in_array($kind, ['image', 'archive', 'video'], true)) $kind = '';
         $q = s_inp('q', 120);
         $sort = s_inp('sort', 16);
         $sortSql = match ($sort) {
@@ -184,6 +186,7 @@ class LibraryController
             'maxMb'     => max(1, Settings::int('upload.max_mb', 4096)),
             'imageExt'  => self::IMAGE_EXT,
             'archiveExt'=> self::ARCHIVE_EXT,
+            'videoExt'  => self::VIDEO_EXT,
             'trashDays' => max(1, min(365, Settings::int('library.trash_days', 7))),
             'remote'    => Storage::isRemote(),
         ]);
@@ -195,6 +198,7 @@ class LibraryController
         $name = (string) $r['display_name'];
         $ext = strtolower((string) $r['ext']);
         $isImage = (string) $r['kind'] === 'image';
+        $isVideo = (string) $r['kind'] === 'video';
         $preview = $isImage ? UploadController::imageUrl($key) : '';
         $remaining = null;
         if ($trash) {
@@ -218,8 +222,10 @@ class LibraryController
             'deletedAt'   => $r['deleted_at'] ? (string) $r['deleted_at'] : null,
             'remainingDays'=> $remaining,
             'previewUrl'  => $preview,
+            'streamUrl'   => $isVideo ? apiUrl('/api/library/stream?id=' . (int) $r['id']) : '',
             'downloadUrl' => apiUrl('/api/library/download?id=' . (int) $r['id']),
             'isImage'     => $isImage,
+            'isVideo'     => $isVideo,
         ];
     }
 
@@ -242,13 +248,16 @@ class LibraryController
 
         $filename = s_inp('filename', 200);
         $size = max(0, i_inp('size', 0));
-        $kind = s_inp('kind', 10) === 'archive' ? 'archive' : 'image';
+        $kindRaw = s_inp('kind', 10);
+        $kind = in_array($kindRaw, ['image', 'archive', 'video'], true) ? $kindRaw : 'image';
         $ext = safe_ext($filename);
         self::assertExtAllowed($ext, $kind);
         $maxMb = max(1, Settings::int('upload.max_mb', 4096));
         if ($size > $maxMb * 1024 * 1024) fail("文件超过大小限制（最大 {$maxMb}MB）");
 
-        $key = $kind === 'image' ? Storage::makeImageKey($ext) : Storage::makeKey($ext, 'library/' . date('Y-m'));
+        $key = $kind === 'image'
+            ? Storage::makeImageKey($ext)
+            : ($kind === 'video' ? Storage::makeVideoKey($ext) : Storage::makeKey($ext, 'library/' . date('Y-m')));
         self::rememberPending($key);
 
         $cfg = Storage::config();
@@ -278,8 +287,8 @@ class LibraryController
         $filename = s_inp('filename', 200);
         $size = max(0, i_inp('size', 0));
         $ext = safe_ext($filename);
-        $kind = in_array($ext, self::ARCHIVE_EXT, true) ? 'archive' : (in_array($ext, self::IMAGE_EXT, true) ? 'image' : '');
-        if ($kind === '') fail('不支持的文件类型（资源库仅支持图片与 zip/rar/7z）');
+        $kind = in_array($ext, self::ARCHIVE_EXT, true) ? 'archive' : (in_array($ext, self::IMAGE_EXT, true) ? 'image' : (in_array($ext, self::VIDEO_EXT, true) ? 'video' : ''));
+        if ($kind === '') fail('不支持的文件类型（资源库仅支持图片、MP4/WebM 视频与 zip/rar/7z）');
         $maxMb = max(1, Settings::int('upload.max_mb', 4096));
         if ($size > $maxMb * 1024 * 1024) fail("文件超过大小限制（最大 {$maxMb}MB）");
 
@@ -320,8 +329,8 @@ class LibraryController
 
         $filename = s_inp('filename', 200, (string) ($f['name'] ?? ''));
         $ext = safe_ext($filename);
-        $kind = in_array($ext, self::ARCHIVE_EXT, true) ? 'archive' : (in_array($ext, self::IMAGE_EXT, true) ? 'image' : '');
-        if ($kind === '') fail('不支持的文件类型（资源库仅支持图片与 zip/rar/7z）');
+        $kind = in_array($ext, self::ARCHIVE_EXT, true) ? 'archive' : (in_array($ext, self::IMAGE_EXT, true) ? 'image' : (in_array($ext, self::VIDEO_EXT, true) ? 'video' : ''));
+        if ($kind === '') fail('不支持的文件类型（资源库仅支持图片、MP4/WebM 视频与 zip/rar/7z）');
 
         $tmp = (string) ($f['tmp_name'] ?? '');
         if ($tmp === '' || !is_file($tmp)) fail('上传文件无效', 400);
@@ -332,7 +341,9 @@ class LibraryController
             $width = (int) ($info[0] ?? 0); $height = (int) ($info[1] ?? 0);
         }
 
-        $key = $kind === 'image' ? Storage::makeImageKey($ext) : Storage::makeKey($ext, 'library/' . date('Y-m'));
+        $key = $kind === 'image'
+            ? Storage::makeImageKey($ext)
+            : ($kind === 'video' ? Storage::makeVideoKey($ext) : Storage::makeKey($ext, 'library/' . date('Y-m')));
         if (Storage::isRemote()) {
             $bytes = @file_get_contents($tmp);
             if ($bytes === false) fail('读取上传文件失败', 500);
@@ -375,7 +386,8 @@ class LibraryController
 
         $filename = s_inp('filename', 200);
         $ext = safe_ext($filename);
-        $kind = s_inp('kind', 10) === 'archive' ? 'archive' : 'image';
+        $kindRaw = s_inp('kind', 10);
+        $kind = in_array($kindRaw, ['image', 'archive', 'video'], true) ? $kindRaw : 'image';
         self::assertExtAllowed($ext, $kind);
         $size = max(0, i_inp('size', 0));
         $maxMb = max(1, Settings::int('upload.max_mb', 4096));
@@ -524,6 +536,31 @@ class LibraryController
         self::streamLocal($abs, $name, (string) $row['ext']);
     }
 
+    /** GET library/stream?id=N  本人校验后内联播放视频（302 到 CDN 签名地址，支持 Range 拖动） */
+    public static function stream(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        $id = i_inp('id', 0);
+        $row = DB::one('SELECT * FROM user_library_items WHERE id = ? AND user_id = ? AND deleted_at IS NULL', [$id, (int) $u['id']]);
+        if (!$row) fail('文件不存在', 404);
+        if ((string) $row['kind'] !== 'video') fail('该文件不是视频，无法在线播放', 400);
+        if (!RateLimit::hit('stream:lib:u:' . (int) $u['id'], 600, 'hour')) fail('播放过于频繁，请稍后再试', 429);
+
+        $key = (string) $row['storage_key'];
+        $ext = strtolower((string) $row['ext']);
+        if (Storage::isRemote() && Storage::isRemoteKey($key)) {
+            $url = Storage::downloadUrl($key, 600);   // 不带 filename → 内联播放，不强制下载
+            header('Cache-Control: no-store');
+            header('Location: ' . $url, true, 302);
+            exit;
+        }
+        $abs = realpath(ROOT . '/uploads/' . $key);
+        $base = realpath(ROOT . '/uploads');
+        if (!$abs || !$base || strpos($abs, $base) !== 0 || !is_file($abs)) fail('文件已丢失', 404);
+        UploadController::streamLocalMedia($abs, $ext === 'webm' ? 'webm' : 'mp4');
+    }
+
     private static function streamLocal(string $abs, string $name, string $ext): void
     {
         if (function_exists('set_time_limit')) @set_time_limit(0);
@@ -601,11 +638,11 @@ class LibraryController
     private static function assertExtAllowed(string $ext, string $kind): void
     {
         if ($ext === '') fail('无法识别文件类型');
-        $allow = $kind === 'archive' ? self::ARCHIVE_EXT : self::IMAGE_EXT;
+        $map = ['archive' => self::ARCHIVE_EXT, 'video' => self::VIDEO_EXT, 'image' => self::IMAGE_EXT];
+        $labels = ['archive' => '压缩包', 'video' => '视频', 'image' => '图片'];
+        $allow = $map[$kind] ?? self::IMAGE_EXT;
         if (!in_array($ext, $allow, true)) {
-            fail($kind === 'archive'
-                ? '压缩包仅支持：' . implode(' / ', self::ARCHIVE_EXT)
-                : '图片仅支持：' . implode(' / ', self::IMAGE_EXT));
+            fail(($labels[$kind] ?? '文件') . '仅支持：' . implode(' / ', $allow));
         }
     }
 
@@ -632,6 +669,7 @@ class LibraryController
             'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
             'webp' => 'image/webp', 'gif' => 'image/gif', 'avif' => 'image/avif',
             'zip' => 'application/zip', 'rar' => 'application/vnd.rar', '7z' => 'application/x-7z-compressed',
+            'mp4' => 'video/mp4', 'webm' => 'video/webm',
         ];
         return $map[strtolower($ext)] ?? 'application/octet-stream';
     }

@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS resources (
   file_sha256    VARCHAR(64) DEFAULT NULL,
   changelog      TEXT,
   mirror_urls    TEXT,
+  demo_video     VARCHAR(500) DEFAULT NULL,
   version        VARCHAR(50) DEFAULT NULL,
   license        VARCHAR(80) DEFAULT NULL,
   points         INT NOT NULL DEFAULT 0,

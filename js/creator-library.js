@@ -1,6 +1,7 @@
-import { api, get, post, patch, del, toast, fmtNum, fmtSize, fmtDate, escapeHtml } from './api.js?v=e0e70cb9';
-import { icon, formModal, confirmDialog } from './ui.js?v=e0e70cb9';
-import { openImageViewer } from './image-viewer.js?v=e0e70cb9';
+import { api, get, post, patch, del, toast, fmtNum, fmtSize, fmtDate, escapeHtml } from './api.js?v=17558dac';
+import { icon, formModal, confirmDialog } from './ui.js?v=17558dac';
+import { openImageViewer } from './image-viewer.js?v=17558dac';
+import { openVideoModal } from './video-player.js?v=17558dac';
 
 const MODE_KEY = 'nebula.lib.mode';
 const MAX_UPLOAD_TIMEOUT = 5 * 60 * 1000;
@@ -77,7 +78,7 @@ export function initCreatorLibrary({ root, me }) {
     try {
       state.cfg = await get('/api/library/config');
     } catch (_) {
-      state.cfg = { maxMb: 4096, imageExt: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'], archiveExt: ['zip', 'rar', '7z'], trashDays: 7, remote: false };
+      state.cfg = { maxMb: 4096, imageExt: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'], archiveExt: ['zip', 'rar', '7z'], videoExt: ['mp4', 'webm'], trashDays: 7, remote: false };
     }
   }
 
@@ -142,7 +143,7 @@ export function initCreatorLibrary({ root, me }) {
       host.className = 'lib-content';
       const inTrash = state.view === 'trash';
       let title = '资源库还是空的';
-      let desc = '上传图片或压缩包，或在发布资源、主题时勾选「同时存入我的资源库」，都会集中在这里。';
+      let desc = '上传图片、压缩包或视频，或在发布资源、主题时勾选「同时存入我的资源库」，都会集中在这里。';
       let actions = '<button type="button" class="btn btn-primary btn-sm" data-lib-upload>上传文件</button>';
       if (inTrash) {
         title = '回收站是空的';
@@ -153,7 +154,7 @@ export function initCreatorLibrary({ root, me }) {
         desc = `没有名称包含「${state.q}」的文件，换个关键词或清除搜索试试。`;
         actions = '<button type="button" class="btn btn-primary btn-sm" data-lib-clear-q>清除搜索</button>';
       } else if (state.kind) {
-        title = state.kind === 'image' ? '还没有上传图片' : '还没有上传压缩包';
+        title = state.kind === 'image' ? '还没有上传图片' : (state.kind === 'video' ? '还没有上传视频' : '还没有上传压缩包');
         desc = '换个类型看看，或直接上传新文件。';
         actions = '<button type="button" class="btn btn-ghost btn-sm" data-lib-clear-kind>查看全部</button><button type="button" class="btn btn-primary btn-sm" data-lib-upload>上传文件</button>';
       }
@@ -176,7 +177,9 @@ export function initCreatorLibrary({ root, me }) {
     const inTrash = state.view === 'trash';
     const thumb = (it.isImage && it.previewUrl)
       ? `<button type="button" class="lib-thumb" data-iv-id="${id}" aria-label="预览图片 ${escapeHtml(name)}" title="点击预览图片"><img src="${escapeHtml(it.previewUrl)}" alt="" loading="lazy" decoding="async"></button>`
-      : `<div class="lib-thumb lib-thumb-file" aria-hidden="true"><span class="lib-file-ext">${escapeHtml((it.ext || 'file').toUpperCase())}</span></div>`;
+      : (it.isVideo
+        ? `<button type="button" class="lib-thumb lib-thumb-video" data-lib-play="${id}" aria-label="播放视频 ${escapeHtml(name)}" title="点击在线播放"><span class="lib-video-play" aria-hidden="true">▶</span><span class="lib-file-ext">${escapeHtml((it.ext || 'MP4').toUpperCase())}</span></button>`
+        : `<div class="lib-thumb lib-thumb-file" aria-hidden="true"><span class="lib-file-ext">${escapeHtml((it.ext || 'file').toUpperCase())}</span></div>`);
     const meta = inTrash
       ? `<span>剩余 ${Number(it.remainingDays) || 0} 天</span><span class="lib-dot" aria-hidden="true">·</span><span>${fmtSize(it.size)}</span>`
       : `<span>${fmtSize(it.size)}</span><span class="lib-dot" aria-hidden="true">·</span><span>${fmtDate(it.createdAt)}</span>`;
@@ -184,6 +187,7 @@ export function initCreatorLibrary({ root, me }) {
       ? `<button type="button" class="lib-action-btn" data-act="restore" data-id="${id}" aria-label="恢复 ${escapeHtml(name)}">恢复</button>
          <button type="button" class="lib-action-btn danger" data-act="destroy" data-id="${id}" aria-label="彻底删除 ${escapeHtml(name)}">彻底删除</button>`
       : `${it.isImage ? `<button type="button" class="lib-action-btn" data-act="preview" data-id="${id}" aria-label="预览 ${escapeHtml(name)}">预览</button>` : ''}
+         ${it.isVideo ? `<button type="button" class="lib-action-btn" data-act="play" data-id="${id}" aria-label="播放 ${escapeHtml(name)}">播放</button>` : ''}
          <button type="button" class="lib-action-btn" data-act="rename" data-id="${id}" aria-label="重命名 ${escapeHtml(name)}">重命名</button>
          <button type="button" class="lib-action-btn" data-act="download" data-id="${id}" aria-label="下载 ${escapeHtml(name)}">下载</button>
          <button type="button" class="lib-action-btn danger" data-act="trash" data-id="${id}" aria-label="将 ${escapeHtml(name)} 移入回收站">删除</button>`;
@@ -283,12 +287,19 @@ export function initCreatorLibrary({ root, me }) {
     if (idx >= 0) openImageViewer(imgs.map((x) => ({ src: x.previewUrl, alt: x.name })), idx);
   }
 
+  function openVideo(it) {
+    if (!it || !it.streamUrl) return toast('该视频暂不可播放', 'error');
+    openVideoModal({ src: it.streamUrl, title: it.name || '视频播放' });
+  }
+
   async function handleAction(act, id) {
     const it = state.items.find((x) => Number(x.id) === id);
     if (!it) return;
     try {
       if (act === 'preview') {
         openPreview(id);
+      } else if (act === 'play') {
+        openVideo(it);
       } else if (act === 'download') {
         triggerDownload(it);
       } else if (act === 'rename') {
@@ -367,7 +378,7 @@ export function initCreatorLibrary({ root, me }) {
     if (uploading) return;
     const input = ensureUploadInput();
     const cfg = state.cfg || {};
-    const exts = [...(cfg.imageExt || []), ...(cfg.archiveExt || [])].map((x) => '.' + String(x).toLowerCase());
+    const exts = [...(cfg.imageExt || []), ...(cfg.archiveExt || []), ...(cfg.videoExt || ['mp4', 'webm'])].map((x) => '.' + String(x).toLowerCase());
     if (exts.length) input.accept = exts.join(',');
     input.click();
   }
@@ -409,12 +420,14 @@ export function initCreatorLibrary({ root, me }) {
     const ext = (String(file.name).split('.').pop() || '').toLowerCase();
     const imgExt = (cfg.imageExt || []).map((x) => String(x).toLowerCase());
     const arcExt = (cfg.archiveExt || []).map((x) => String(x).toLowerCase());
+    const vidExt = (cfg.videoExt || ['mp4', 'webm']).map((x) => String(x).toLowerCase());
     const isArchive = arcExt.includes(ext);
     const isImage = imgExt.includes(ext);
-    if (!isArchive && !isImage) throw new Error('不支持的文件类型');
+    const isVideo = vidExt.includes(ext);
+    if (!isArchive && !isImage && !isVideo) throw new Error('不支持的文件类型');
     const maxMb = Number(cfg.maxMb) || 4096;
     if (file.size > maxMb * 1024 * 1024) throw new Error(`超过大小上限 ${maxMb}MB`);
-    const kind = isArchive ? 'archive' : 'image';
+    const kind = isArchive ? 'archive' : (isVideo ? 'video' : 'image');
     const dims = kind === 'image' ? await readDims(file) : { width: 0, height: 0 };
     const base = { filename: file.name, size: file.size, kind, source: 'upload', sourceId: '', ...dims };
     if (!cfg.remote) {
@@ -545,6 +558,12 @@ export function initCreatorLibrary({ root, me }) {
       const actBtn = e.target.closest('[data-act]');
       if (actBtn) {
         handleAction(actBtn.dataset.act, Number(actBtn.dataset.id));
+        return;
+      }
+      const playBtn = e.target.closest('[data-lib-play]');
+      if (playBtn) {
+        const it = state.items.find((x) => Number(x.id) === Number(playBtn.dataset.libPlay));
+        if (it) openVideo(it);
         return;
       }
       const thumb = e.target.closest('.lib-thumb[data-iv-id]');

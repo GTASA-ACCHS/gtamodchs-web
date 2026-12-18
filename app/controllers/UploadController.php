@@ -10,6 +10,9 @@ class UploadController
     /** 图片专用后缀（封面/横幅/Markdown 正文配图） */
     private const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg'];
 
+    /** 可直接浏览器播放的视频后缀（演示视频 / 资源库视频） */
+    private const VIDEO_EXT = ['mp4', 'webm'];
+
     /** 评论图片允许的后缀（与前端 accept 一致，不放 SVG） */
     private const COMMENT_IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'];
 
@@ -73,13 +76,18 @@ class UploadController
 
         $filename = s_inp('filename', 200);
         $size = max(0, i_inp('size', 0));
-        $scope = s_inp('scope', 10) === 'image' ? 'image' : 'file';
+        $scopeRaw = s_inp('scope', 10);
+        $scope = in_array($scopeRaw, ['image', 'video'], true) ? $scopeRaw : 'file';
         if ($filename === '') fail('缺少文件名');
 
         $ext = safe_ext($filename);
         if ($scope === 'image') {
             if (!in_array($ext, self::IMAGE_EXT, true)) {
                 fail('图片仅支持：' . implode(' / ', self::IMAGE_EXT));
+            }
+        } elseif ($scope === 'video') {
+            if (!in_array($ext, self::VIDEO_EXT, true)) {
+                fail('视频仅支持：' . implode(' / ', self::VIDEO_EXT));
             }
         } else {
             $allow = allowed_upload_ext();
@@ -93,10 +101,10 @@ class UploadController
             fail("文件超过大小限制（最大 {$maxMb}MB）");
         }
 
-        // 图片统一放 images/ 前缀，与付费资源文件隔离，便于签名接口单独放行
+        // 图片放 images/、视频放 videos/，与付费资源文件 files/ 隔离，便于签名接口单独放行
         $key = $scope === 'image'
             ? Storage::makeImageKey($ext)
-            : Storage::makeKey($ext);
+            : ($scope === 'video' ? Storage::makeVideoKey($ext) : Storage::makeKey($ext));
         $cfg = Storage::config();
 
         json_out([
@@ -107,7 +115,7 @@ class UploadController
             'uploadUrl' => Storage::presignPut($key),
             'publicUrl' => $scope === 'image'
                 ? self::imageUrl($key)
-                : Storage::publicUrl($key),
+                : ($scope === 'video' ? apiUrl('/api/video?key=' . $key) : Storage::publicUrl($key)),
             'expires'   => $cfg['ttl'],
             'maxMb'     => $maxMb,
         ]);
@@ -163,6 +171,125 @@ class UploadController
             if (!@move_uploaded_file($tmp, $dest)) fail('图片保存失败，请检查 uploads 目录写入权限', 500);
         }
         json_out(['ok' => true, 'objectKey' => $key, 'url' => self::imageUrl($key), 'maxMb' => $maxMb]);
+    }
+
+    /**
+     * GET video?key=videos/...  视频内联播放跳转
+     * 只放行 videos/ 前缀（演示视频 / 资源库视频），302 到短时签名地址；
+     * 不带 filename 参数 → Worker / COS 不返回 attachment，浏览器可直接内联播放并支持 Range 拖动。
+     */
+    public static function video(array $p): void
+    {
+        require_installed();
+        $key = s_inp('key', 300);
+        if ($key === '' || !Storage::isVideoKey($key)) fail('视频地址无效', 400);
+        $ext = strtolower(pathinfo($key, PATHINFO_EXTENSION));
+        if (!in_array($ext, self::VIDEO_EXT, true)) fail('视频格式不支持', 400);
+
+        if (Storage::isRemote()) {
+            if (!Storage::ready()) fail('对象存储未启用', 404);
+            $url = Storage::downloadUrl($key, 600);
+            header('Cache-Control: no-store');
+            header('Location: ' . $url, true, 302);
+            exit;
+        }
+        $abs = realpath(ROOT . '/uploads/' . $key);
+        $base = realpath(ROOT . '/uploads');
+        if (!$abs || !$base || strpos($abs, $base . DIRECTORY_SEPARATOR) !== 0 || !is_file($abs)) {
+            fail('视频不存在', 404);
+        }
+        self::streamLocalMedia($abs, $ext);
+    }
+
+    /** 本地存储视频输出：支持单段 Range（206），与线上 CDN 行为一致，方便本地调试拖动 */
+    public static function streamLocalMedia(string $abs, string $ext): void
+    {
+        if (function_exists('set_time_limit')) @set_time_limit(0);
+        while (ob_get_level() > 0) @ob_end_clean();
+
+        $size = filesize($abs);
+        $start = 0;
+        $end = $size > 0 ? $size - 1 : 0;
+        $range = (string) ($_SERVER['HTTP_RANGE'] ?? '');
+        if ($range !== '' && preg_match('/^bytes=(\d*)-(\d*)$/', trim($range), $m) && $size > 0) {
+            if ($m[1] === '' && $m[2] === '') {
+                header('HTTP/1.1 416 Range Not Satisfiable');
+                header('Content-Range: bytes */' . $size);
+                exit;
+            }
+            if ($m[1] === '') {
+                $len = (int) $m[2];
+                $start = max(0, $size - $len);
+            } else {
+                $start = (int) $m[1];
+                if ($m[2] !== '') $end = min($size - 1, (int) $m[2]);
+            }
+            if ($start > $end || $start >= $size) {
+                header('HTTP/1.1 416 Range Not Satisfiable');
+                header('Content-Range: bytes */' . $size);
+                exit;
+            }
+            http_response_code(206);
+            header('Content-Range: bytes ' . $start . '-' . $end . '/' . $size);
+        }
+        header('Content-Type: ' . ($ext === 'webm' ? 'video/webm' : 'video/mp4'));
+        header('Accept-Ranges: bytes');
+        header('Content-Length: ' . ($end - $start + 1));
+        header('Content-Disposition: inline');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=0, must-revalidate');
+
+        $fp = @fopen($abs, 'rb');
+        if (!$fp) exit;
+        fseek($fp, $start);
+        $remaining = $end - $start + 1;
+        while ($remaining > 0 && !feof($fp)) {
+            $chunk = fread($fp, min(65536, $remaining));
+            if ($chunk === false || $chunk === '') break;
+            echo $chunk;
+            flush();
+            $remaining -= strlen($chunk);
+        }
+        fclose($fp);
+        exit;
+    }
+
+    /**
+     * POST upload/video  本地存储模式上传视频（multipart, file）
+     * 对象存储优先由 /api/upload/sign + 浏览器直传；这里作为本地模式/兜底。
+     */
+    public static function uploadVideo(array $p): void
+    {
+        require_installed();
+        $u = require_login();
+        throttle('upload_video_' . (int) $u['id'], 30, 60);
+
+        if (empty($_FILES['file']) || !is_array($_FILES['file'])) fail('请选择要上传的视频', 400);
+        $f = $_FILES['file'];
+        if (($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            fail('视频上传失败（错误码 ' . (int) ($f['error'] ?? 0) . '）', 400);
+        }
+        $size = (int) ($f['size'] ?? 0);
+        if ($size <= 0) fail('视频文件为空', 400);
+        $maxMb = max(1, Settings::int('upload.max_mb', 4096));
+        if ($size > $maxMb * 1024 * 1024) fail("视频不能超过 {$maxMb}MB");
+        $ext = safe_ext((string) ($f['name'] ?? ''));
+        if (!in_array($ext, self::VIDEO_EXT, true)) fail('视频仅支持 MP4 / WebM');
+        $tmp = (string) ($f['tmp_name'] ?? '');
+        if ($tmp === '' || !is_file($tmp)) fail('上传文件无效', 400);
+
+        $key = Storage::makeVideoKey($ext);
+        if (Storage::isRemote()) {
+            $bytes = @file_get_contents($tmp);
+            if ($bytes === false) fail('读取上传视频失败', 500);
+            if (!Storage::put($key, $bytes, $ext === 'webm' ? 'video/webm' : 'video/mp4')) {
+                fail('视频保存失败：' . Storage::lastError(), 500);
+            }
+        } else {
+            $dest = upload_dir(dirname($key)) . '/' . basename($key);
+            if (!@move_uploaded_file($tmp, $dest)) fail('视频保存失败，请检查 uploads 目录写入权限', 500);
+        }
+        json_out(['ok' => true, 'objectKey' => $key, 'url' => apiUrl('/api/video?key=' . $key), 'maxMb' => $maxMb]);
     }
 
     /** 存储状态（供发布页判断走直传还是本地表单） */

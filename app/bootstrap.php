@@ -150,12 +150,13 @@ function ensure_resource_meta_columns(): void
     if ($done) return;
     $done = true;
     try {
-        if (Settings::get('db.resource_meta_v1', '') === '1') return;
+        if (Settings::get('db.resource_meta_v2', '') === '1') return;
         $driver = DB::driver();
         $defs = [
             'file_sha256' => $driver === 'sqlite' ? 'TEXT' : 'VARCHAR(64) DEFAULT NULL',
             'changelog'   => 'TEXT',
             'mirror_urls' => 'TEXT',
+            'demo_video'  => $driver === 'sqlite' ? 'TEXT' : 'VARCHAR(500) DEFAULT NULL',
         ];
         if ($driver === 'sqlite') {
             $cols = [];
@@ -173,6 +174,7 @@ function ensure_resource_meta_columns(): void
             }
         }
         Settings::put('db.resource_meta_v1', '1');
+        Settings::put('db.resource_meta_v2', '1');
     } catch (Throwable $e) {
         app_log('ensure_resource_meta_columns failed: ' . $e->getMessage());
     }

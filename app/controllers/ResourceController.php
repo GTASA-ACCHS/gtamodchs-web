@@ -28,6 +28,35 @@ class ResourceController
         return '';
     }
 
+    /**
+     * 校验演示/教程视频字段：允许空、http(s) 外链，或 videos/ 前缀对象键（MP4/WebM）。
+     * 对象键只能指向公开播放的 videos/，避免把付费资源 files/ 暴露成可播放地址。
+     */
+    public static function normalizeVideo(?string $raw, string $field = '演示视频'): string
+    {
+        $v = trim((string) $raw);
+        if ($v === '') return '';
+        if (mb_strlen($v, 'UTF-8') > 500) fail($field . ' 地址过长');
+        if (str_contains($v, '..') || str_contains($v, "\0")) fail($field . ' 地址无效');
+        if (preg_match('#^https?://#i', $v)) return $v;
+        if (Storage::isVideoKey($v)) {
+            $ext = strtolower(pathinfo($v, PATHINFO_EXTENSION));
+            if (in_array($ext, ['mp4', 'webm'], true)) return $v;
+        }
+        fail($field . ' 需为 http(s) 视频链接，或 videos/ 开头的 MP4 / WebM 对象键');
+        return '';
+    }
+
+    /** 演示视频解析为可播放地址：外链原样返回，videos/ 对象键走 /api/video 302 签名播放 */
+    public static function videoPlayUrl(string $raw): string
+    {
+        $v = trim($raw);
+        if ($v === '') return '';
+        if (preg_match('#^https?://#i', $v)) return $v;
+        if (Storage::isVideoKey($v)) return apiUrl('/api/video?key=' . $v);
+        return '';
+    }
+
     private static function baseSelect(): string
     {
         // 组织署名的内容：org 仅在组织正常（active）时带出，组织被停用/解散后自动回落到个人署名
@@ -65,6 +94,8 @@ class ResourceController
             'bannerImage'   => UploadController::imageUrl((string) ($r['banner_image'] ?? '')),
             'coverImageKey'  => (string) ($r['cover_image'] ?? ''),
             'bannerImageKey' => (string) ($r['banner_image'] ?? ''),
+            'demoVideo'      => (string) ($r['demo_video'] ?? ''),
+            'demoVideoUrl'   => self::videoPlayUrl((string) ($r['demo_video'] ?? '')),
             'version'       => $r['version'],
             'license'       => $r['license'],
             'points'        => (int) $r['points'],
@@ -501,6 +532,7 @@ class ResourceController
         $externalUrl = s_inp('externalUrl', 500);
         $coverImage = self::normalizeImage(inp('coverImage'), '封面图');
         $bannerImage = self::normalizeImage(inp('bannerImage'), '横幅图');
+        $demoVideo = self::normalizeVideo(inp('demoVideo'), '演示视频');
         $changelog = s_inp('changelog', 10000);
         try {
             $mirrorUrls = normalize_mirror_urls((string) ($_REQUEST['mirrorUrls'] ?? ''));
@@ -612,6 +644,7 @@ class ResourceController
             'content'       => $content,
             'cover_image'   => $coverImage ?: null,
             'banner_image'  => $bannerImage ?: null,
+            'demo_video'    => $demoVideo !== '' ? $demoVideo : null,
             'category_id'   => $categoryId,
             'user_id'       => (int) $u['id'],
             'org_id'        => $org ? (int) $org['id'] : null,
@@ -708,6 +741,10 @@ class ResourceController
                 fail($e->getMessage());
             }
             $data['mirror_urls'] = $mu !== '' ? $mu : null;
+        }
+        if (inp('demoVideo') !== null) {
+            $dv = self::normalizeVideo((string) inp('demoVideo'), '演示视频');
+            $data['demo_video'] = $dv !== '' ? $dv : null;
         }
 
         DB::update('resources', $data, 'id = ?', [$id]);

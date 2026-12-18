@@ -95,6 +95,22 @@ class Storage
         return $prefix !== '' && str_starts_with($key, $prefix . '/images/');
     }
 
+    /** 视频专用对象键：videos/年-月/随机名.ext（公开签名播放，与付费资源 files/ 隔离） */
+    public static function makeVideoKey(string $ext = ''): string
+    {
+        $name = bin2hex(random_bytes(12)) . ($ext !== '' ? '.' . strtolower($ext) : '');
+        return 'videos/' . date('Y-m') . '/' . $name;
+    }
+
+    /** 是否为可公开签名播放的视频对象键：videos/... */
+    public static function isVideoKey(string $key): bool
+    {
+        $key = ltrim(trim($key), '/');
+        return str_starts_with($key, 'videos/')
+            && !str_contains($key, '..')
+            && !str_contains($key, "\0");
+    }
+
     /** 浏览器上传用的预签名 PUT 地址 */
     public static function presignPut(string $key, int $ttl = 0): string
     {

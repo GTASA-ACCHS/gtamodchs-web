@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS resources (
   file_sha256    TEXT,
   changelog      TEXT,
   mirror_urls    TEXT,
+  demo_video     TEXT,
   version        TEXT,
   license        TEXT,
   points         INTEGER NOT NULL DEFAULT 0,
