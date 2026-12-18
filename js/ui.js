@@ -1,6 +1,6 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=398fc8e9';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=a881c052';
 // custom select (progressive enhancement): keep native select as data carrier, overlay an APG-compliant combobox
-import { initCustomSelects } from './select.js?v=398fc8e9';
+import { initCustomSelects } from './select.js?v=a881c052';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -8,7 +8,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=398fc8e9').catch((e) => {
+    themeModPromise = import('./theme.js?v=a881c052').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -994,7 +994,7 @@ export async function initLayout(active = '') {
     }
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=398fc8e9')
+    import('./mode-toggle.js?v=a881c052')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1540,7 +1540,7 @@ export function resCard(r) {
 }
 
 /* ---------------- 通用表单弹窗 ---------------- */
-export function formModal({ title = '', subtitle = '', fields = [], submitText = '保存', onSubmit }) {
+export function formModal({ title = '', subtitle = '', fields = [], submitText = '保存', onSubmit, onMount }) {
   return new Promise((resolve) => {
     const mask = document.createElement('div');
     mask.className = 'modal-mask';
@@ -1549,7 +1549,8 @@ export function formModal({ title = '', subtitle = '', fields = [], submitText =
         <div class="modal-title">${escapeHtml(title)}</div>
         ${subtitle ? `<div class="modal-sub">${escapeHtml(subtitle)}</div>` : ''}
         <div class="stack gap-12">
-          ${fields.map((f) => `
+          ${fields.map((f) => f.html ? `
+            <div class="field" data-field-wrap="${escapeHtml(f.name || '')}">${f.html}</div>` : `
             <div class="field">
               <label class="label">${escapeHtml(f.label || '')}</label>
               ${f.type === 'textarea'
@@ -1563,6 +1564,7 @@ export function formModal({ title = '', subtitle = '', fields = [], submitText =
         </div>
       </div>`;
     document.body.appendChild(mask);
+    try { onMount?.(mask); } catch (e) { console.error(e); }
     const close = (v) => { mask.remove(); resolve(v); };
     mask.querySelector('[data-x]').onclick = () => close(null);
     mask.addEventListener('click', (e) => { if (e.target === mask) close(null); });

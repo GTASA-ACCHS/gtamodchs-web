@@ -5,7 +5,7 @@
  * · 初始化失败或脚本不可用时保留占位里的原生 <video controls>，不影响播放；
  * · 通过 MutationObserver 自动接管稍后渲染（Markdown 正文、资源详情、资源库弹窗）出来的视频。
  */
-const ART_URL = 'js/vendor/artplayer.js?v=398fc8e9';
+const ART_URL = 'js/vendor/artplayer.js?v=a881c052';
 let artPromise = null;
 const artInstances = new WeakMap();
 

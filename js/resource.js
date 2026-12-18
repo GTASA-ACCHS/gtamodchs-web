@@ -1,13 +1,14 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=398fc8e9';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=398fc8e9';
-import { slideVerify } from './slide-verify.js?v=398fc8e9';
-import { attachMention } from './mention.js?v=398fc8e9';
-import { openReportDialog } from './report.js?v=398fc8e9';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=398fc8e9';
-import { attachCommentImages } from './comment-images.js?v=398fc8e9';
-import { recordView } from './history.js?v=398fc8e9';
-import { bindImageViewer } from './image-viewer.js?v=398fc8e9';
-import { switchVideoPlayer } from './video-player.js?v=398fc8e9';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=a881c052';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=a881c052';
+import { slideVerify } from './slide-verify.js?v=a881c052';
+import { attachMention } from './mention.js?v=a881c052';
+import { openReportDialog } from './report.js?v=a881c052';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=a881c052';
+import { attachCommentImages } from './comment-images.js?v=a881c052';
+import { recordView } from './history.js?v=a881c052';
+import { bindImageViewer } from './image-viewer.js?v=a881c052';
+import { switchVideoPlayer } from './video-player.js?v=a881c052';
+import { initVideoUploader } from './video-field.js?v=a881c052';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -554,18 +555,52 @@ function bindActions(d) {
         { name: 'title', label: '标题', value: r.title },
         { name: 'summary', label: '一句话简介', value: r.summary || '' },
         { name: 'content', label: '详细说明（Markdown）', type: 'textarea', rows: 12, value: r.content || '' },
+        { name: 'demoVideo', html: `
+          <label class="label" for="res-edit-demo-video">演示 / 教程视频 <span class="text-3" style="font-weight:400">（可选，可添加多个）</span></label>
+          <div class="video-editor">
+            <div class="field video-upload-box">
+              <div class="video-field-top">
+                <button type="button" class="btn btn-soft btn-sm" id="res-edit-video-upload">上传视频</button>
+                <span class="hint video-field-status" id="res-edit-video-status">支持 MP4 / WebM，可一次选择多个文件</span>
+              </div>
+              <span class="hint">点「上传视频」可多选 MP4 / WebM，上传完成后自动按「标题$视频地址」追加到下方列表；保存后详情页播放列表立即更新。</span>
+            </div>
+            <div class="field video-list-box">
+              <div class="row between wrap gap-8" style="align-items:baseline">
+                <label class="label" for="res-edit-demo-video">已添加的视频列表 <span class="text-3" style="font-weight:400">（每行一个：标题$视频地址）</span></label>
+                <span class="hint" data-video-count></span>
+              </div>
+              <textarea class="input video-list-input" id="res-edit-demo-video" data-f="demoVideo" rows="5" maxlength="12000" spellcheck="false" placeholder="每行一条，格式：标题$视频地址（也可只填视频地址）">${escapeHtml(r.demoVideo || '')}</textarea>
+              <div class="video-list-preview" data-video-preview hidden></div>
+              <span class="hint">也可直接粘贴视频直链或 videos/ 对象路径，标题可自行修改，删除整行或点「移除」，最多 20 个。</span>
+            </div>
+          </div>` },
         { name: 'coverImage', label: '封面图地址（images/ 对象键或 http(s) 外链，留空清除）', value: r.coverImageKey || '' },
         { name: 'bannerImage', label: '顶部横幅地址（同上，留空清除）', value: r.bannerImageKey || '' },
         { name: 'points', label: '所需积分（0 为免费）', type: 'number', value: r.points },
         { name: 'changelog', label: '更新日志（Markdown，留空不显示）', type: 'textarea', rows: 6, value: r.changelog || '' },
         { name: 'mirrorUrls', label: '备用下载链接（每行一个 http(s) 链接，最多 5 条）', type: 'textarea', rows: 3, value: (r.mirrorUrls || []).join('\n') },
       ],
+      onMount: (mask) => {
+        const ta = mask.querySelector('#res-edit-demo-video');
+        const btn = mask.querySelector('#res-edit-video-upload');
+        if (!ta || !btn) return;
+        initVideoUploader({
+          textarea: ta,
+          button: btn,
+          status: mask.querySelector('#res-edit-video-status'),
+          preview: mask.querySelector('[data-video-preview]'),
+          count: mask.querySelector('[data-video-count]'),
+          mount: mask,
+        });
+      },
       onSubmit: async (v) => {
         if (v.title.length < 4) throw new Error('标题至少 4 个字');
         const res = await patch('/api/resources/' + r.id, {
           title: v.title, summary: v.summary, content: v.content, points: Number(v.points) || 0,
           coverImage: v.coverImage || '', bannerImage: v.bannerImage || '',
           changelog: v.changelog || '', mirrorUrls: v.mirrorUrls || '',
+          demoVideo: v.demoVideo || '',
         });
         toast(res && res.notified > 0 ? `已保存，已通知 ${res.notified} 位订阅者` : '已保存', 'success');
         const nd = await get('/api/resources/' + r.id);
