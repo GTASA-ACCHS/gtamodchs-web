@@ -1,6 +1,6 @@
-import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=b772bfdb';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=b772bfdb';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=b772bfdb';
+import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=993ab589';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=993ab589';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=993ab589';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
@@ -283,12 +283,12 @@ function setupDashboard(user) {
       <section class="dash-card dash-publish" aria-labelledby="dash-publish-t">
         <div class="dash-card-head"><h2 id="dash-publish-t">${icon('layers', 16)} 快捷发布</h2></div>
         <div class="dash-publish-grid">
-          <a class="dash-pub-item" href="publish.html">
+          <a class="dash-pub-item" href="creator.html?pane=publish-resource">
             <span class="dash-pub-ico">${icon('upload', 18)}</span>
             <span class="dash-pub-txt"><b>发布资源</b><small>审核通过后上线</small></span>
             ${icon('arrowRight', 14)}
           </a>
-          <a class="dash-pub-item" href="new-topic.html">
+          <a class="dash-pub-item" href="creator.html?pane=publish-topic">
             <span class="dash-pub-ico">${icon('write', 18)}</span>
             <span class="dash-pub-txt"><b>发布主题</b><small>发帖 +5 积分</small></span>
             ${icon('arrowRight', 14)}

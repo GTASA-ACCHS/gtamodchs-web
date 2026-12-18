@@ -1,6 +1,6 @@
-import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=b772bfdb';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds, siteName } from './ui.js?v=b772bfdb';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=b772bfdb';
+import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, sanitizeHtml, plainText } from './api.js?v=993ab589';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, backgroundById, backgroundsByIds, siteName } from './ui.js?v=993ab589';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=993ab589';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -183,7 +183,7 @@ async function load() {
           <span class="rf-empty-ico">${icon('chat', 18)}</span>
           <div class="rf-empty-t">${state.q ? '没有匹配的主题' : '这个板块还很安静'}</div>
           <div class="rf-empty-s">${state.q ? '换个关键词，或者直接发一个新主题' : '来发第一个主题吧'}</div>
-          <a class="btn btn-primary btn-sm mt-8" href="new-topic.html${state.board ? '?board=' + encodeURIComponent(state.board) : ''}">发布主题</a>
+          <a class="btn btn-primary btn-sm mt-8" href="creator.html?pane=publish-topic${state.board ? '&board=' + encodeURIComponent(state.board) : ''}">发布主题</a>
         </div>`;
       $('#tpager').innerHTML = '';
       return;

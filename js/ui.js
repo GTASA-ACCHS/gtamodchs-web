@@ -1,6 +1,6 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=b772bfdb';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=993ab589';
 // custom select (progressive enhancement): keep native select as data carrier, overlay an APG-compliant combobox
-import { initCustomSelects } from './select.js?v=b772bfdb';
+import { initCustomSelects } from './select.js?v=993ab589';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -8,7 +8,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=b772bfdb').catch((e) => {
+    themeModPromise = import('./theme.js?v=993ab589').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -962,14 +962,14 @@ export async function initLayout(active = '') {
       </header>
       <div class="mobile-nav" id="mobile-nav" role="navigation" aria-label="移动端导航">
         ${LINKS.map(([k, href, label]) => `<a class="${active === k ? 'active' : ''}" href="${href}">${label}</a>`).join('')}
-        <a href="publish.html">发布资源</a>
+        <a href="creator.html?pane=publish-resource">发布资源</a>
         <div id="mobile-actions" style="margin-top:6px;display:flex;gap:8px"></div>
       </div>`;
 
     renderActions(me);
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=b772bfdb')
+    import('./mode-toggle.js?v=993ab589')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1017,7 +1017,7 @@ export async function initLayout(active = '') {
               <div class="footer-title">资源</div>
               <a href="resources.html?sort=latest">最新发布</a>
               <a href="resources.html?sort=hot">热门资源</a>
-              <a href="publish.html">我要投稿</a>
+              <a href="creator.html?pane=publish-resource">我要投稿</a>
             </div>
             <div>
               <div class="footer-title">社区</div>
@@ -1089,7 +1089,7 @@ function renderActions(me) {
           <a class="dropdown-item" href="library.html">${icon('grid', 16)} 我的资源库</a>
           ${onHome ? '' : `<a class="dropdown-item" href="messages.html">${icon('bell', 16)} 消息中心</a>
           <a class="dropdown-item" href="dm.html">${icon('chat', 16)} 私信</a>`}
-          <a class="dropdown-item" href="publish.html">${icon('upload', 16)} 发布资源</a>
+          <a class="dropdown-item" href="creator.html?pane=publish-resource">${icon('upload', 16)} 发布资源</a>
           <div class="dropdown-sep"></div>
           ${isStaff(me) ? `<a class="dropdown-item" href="admin.html">${icon('settings', 16)} 管理后台</a>` : ''}
           <button type="button" class="dropdown-item" id="logout-btn">${icon('logout', 16)} 退出登录</button>

@@ -96,6 +96,8 @@ function seo_robots(): void
         '/messages.html',
         '/dm.html',
         '/publish.html',
+        '/new-topic.html',
+        '/creator.html',
         '/user.html',
         '/maintenance.html',
         '/search.html',

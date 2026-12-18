@@ -1,116 +1,34 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<script>document.documentElement.setAttribute("data-pending","1")</script>
-<script>try{var m=localStorage.getItem("nebula.mode");if(m==="dark"||m==="light")document.documentElement.dataset.mode=m}catch(e){}</script>
-
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>发布主题 — GTAmod中文组</title>
+<meta name="robots" content="noindex">
+<title>正在前往创作中心 — GTAmod中文组</title>
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=b772bfdb">
-<link rel="stylesheet" href="css/pages.css?v=b772bfdb">
-<link rel="stylesheet" href="css/refine.css?v=b772bfdb">
-<link rel="stylesheet" href="css/handmade.css?v=b772bfdb">
-<link rel="stylesheet" href="css/tone.css?v=b772bfdb">
-<link rel="stylesheet" href="css/mobile.css?v=b772bfdb">
-<link rel="stylesheet" href="theme-boot.php">
-
-  <link rel="stylesheet" href="css/motion.css?v=b772bfdb">
-<script src="js/focus-ring.js?v=b772bfdb" defer></script>
+<script>
+(function () {
+  var q = location.search ? location.search.replace(/^\?/, '') : '';
+  var hash = location.hash || '';
+  location.replace('creator.html?pane=publish-topic' + (q ? '&' + q : '') + hash);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0;url=creator.html?pane=publish-topic"></noscript>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #07080d; color: #eef0f7; }
+  main { padding: 24px; text-align: center; }
+  h1 { font-size: 20px; margin: 0 0 10px; }
+  p { margin: 0; color: #bcc4d4; font-size: 14px; line-height: 1.7; }
+  a { color: #c4b5fd; }
+  .skip-link { position: fixed; left: 12px; top: -60px; color: #fff; }
+  .skip-link:focus { top: 12px; }
+</style>
 </head>
-<body><a class="skip-link" href="#main-content">跳转到主内容</a>
-<div id="site-nav"></div>
-
-<main id="main-content" class="page newtopic-page" tabindex="-1">
-  <div class="container">
-    <div class="page-head">
-      <div class="crumbs"><a href="index.html">首页</a><span>/</span><a href="forum.html">论坛</a><span>/</span><span>发布主题</span></div>
-      <h1 class="page-title">发布主题</h1>
-      <p class="page-desc">标题至少 6 个字，正文至少 10 个字。发布奖励 +5 积分。</p>
-    </div>
-
-    <div class="rf-form-grid">
-      <form class="card form-card" id="topic-form" novalidate>
-        <div class="stack gap-16">
-          <div class="field">
-            <div class="rf-label-row">
-              <label class="label">选择板块 <span class="req">*</span></label>
-              <span class="rf-counter">主题会显示在所选板块</span>
-            </div>
-            <div class="rf-picker" id="board-picker"></div>
-          </div>
-
-          <div class="field hidden" id="identity-field">
-            <div class="rf-label-row">
-              <label class="label" for="org-select">发布身份</label>
-              <span class="rf-counter">以组织名义发布时会显示在组织主页</span>
-            </div>
-            <select class="select input-lg" id="org-select" name="orgId"></select>
-          </div>
-
-          <div class="field">
-            <div class="rf-label-row">
-              <label class="label" for="title">标题 <span class="req">*</span></label>
-              <span class="rf-counter" id="title-count">0 / 100</span>
-            </div>
-            <input class="input input-lg" id="title" name="title" maxlength="100" placeholder="一句话说清你的问题或观点" required>
-            <span class="hint">建议 10-40 字，避免"求帮助""大佬进"这类无信息标题</span>
-          </div>
-
-          <div class="field">
-            <div class="rf-label-row">
-              <label class="label" for="content">正文 <span class="req">*</span></label>
-              <span class="rf-counter" id="content-count">0 字</span>
-            </div>
-            <div class="editor-shell">
-              <div class="editor-bar rf-editor-bar">
-                <div class="rf-editor-tools">
-                  <button type="button" data-md="bold" title="加粗"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5h5.8a3.4 3.4 0 0 1 0 6.8H7z"/><path d="M7 11.8h6.6a3.6 3.6 0 0 1 0 7.2H7z"/></svg></button>
-                  <button type="button" data-md="code" title="代码块"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5M15 7l5 5-5 5"/></svg></button>
-                  <button type="button" data-md="list" title="列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6.5H21M8.5 12H21M8.5 17.5H21M3.5 6.5h.01M3.5 12h.01M3.5 17.5h.01"/></svg></button>
-                  <button type="button" data-md="quote" title="引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 7H6.8A2.3 2.3 0 0 0 4.5 9.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/><path d="M19.5 7h-2.7a2.3 2.3 0 0 0-2.3 2.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/></svg></button>
-                  <span class="sep"></span>
-                  <button type="button" id="topic-sticker-btn" title="表情包"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg></button>
-                  <span class="text-3" style="font-size:11.5px;padding-left:6px">支持 Markdown 与表情包</span>
-                </div>
-                <div class="rf-editor-tabs">
-                  <button type="button" class="rf-tab is-active" id="tab-write">正文</button>
-                  <button type="button" class="rf-tab" id="tab-preview">预览</button>
-                </div>
-              </div>
-              <textarea class="textarea" name="content" id="content" rows="12" placeholder="把背景、你尝试过什么、期望的结果写清楚…" required></textarea>
-              <div class="rf-preview hidden" id="preview"></div>
-            </div>
-          </div>
-
-          <div class="divider" style="margin:2px 0"></div>
-          <div class="row between wrap gap-12">
-            <span class="text-3" style="font-size:12px">发布后可在主题页编辑或删除</span>
-            <button class="btn btn-primary btn-lg" type="submit" id="submit-btn">发布主题</button>
-          </div>
-        </div>
-      </form>
-
-      <aside class="side-stack">
-        <div class="card card-pad">
-          <div class="side-title">发帖须知</div>
-          <div class="rf-tips" id="post-tips"></div>
-        </div>
-        <div class="card card-pad">
-          <div class="side-title">发布后</div>
-          <div class="rf-tips">
-            <div class="rf-tip"><span class="rf-tip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span>主题出现在所选板块，其他人可直接回复</span></div>
-            <div class="rf-tip"><span class="rf-tip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.2 8.8a2.6 2.6 0 0 0-3.7-3.7L4.3 16.3z"/></svg></span><span>随时可以编辑标题、正文，或删除自己的主题</span></div>
-            <div class="rf-tip"><span class="rf-tip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></span><span>发布 +5 积分，收到回复时会有站内通知</span></div>
-          </div>
-        </div>
-      </aside>
-    </div>
-  </div>
+<body>
+<a class="skip-link" href="#main-content">跳转到主内容</a>
+<main id="main-content">
+  <h1>正在前往创作中心 · 发布主题…</h1>
+  <p>如果页面没有自动跳转，请 <a href="creator.html?pane=publish-topic">继续前往发布主题</a>。</p>
 </main>
-
-<div id="site-footer"></div>
-<script type="module" src="js/new-topic.js?v=b772bfdb"></script>
 </body>
 </html>

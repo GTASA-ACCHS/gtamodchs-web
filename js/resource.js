@@ -1,12 +1,12 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=b772bfdb';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=b772bfdb';
-import { slideVerify } from './slide-verify.js?v=b772bfdb';
-import { attachMention } from './mention.js?v=b772bfdb';
-import { openReportDialog } from './report.js?v=b772bfdb';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=b772bfdb';
-import { attachCommentImages } from './comment-images.js?v=b772bfdb';
-import { recordView } from './history.js?v=b772bfdb';
-import { bindImageViewer } from './image-viewer.js?v=b772bfdb';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=993ab589';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=993ab589';
+import { slideVerify } from './slide-verify.js?v=993ab589';
+import { attachMention } from './mention.js?v=993ab589';
+import { openReportDialog } from './report.js?v=993ab589';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=993ab589';
+import { attachCommentImages } from './comment-images.js?v=993ab589';
+import { recordView } from './history.js?v=993ab589';
+import { bindImageViewer } from './image-viewer.js?v=993ab589';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -184,7 +184,7 @@ function render(d) {
           <div class="divider detail-author-divider"></div>
           <div class="detail-author-actions">
             <a class="btn btn-soft btn-block btn-sm" href="user.html?u=${encodeURIComponent(r.author.username)}">查看主页</a>
-            <a class="btn btn-ghost btn-block btn-sm" href="publish.html">我也要投稿</a>
+            <a class="btn btn-ghost btn-block btn-sm" href="creator.html?pane=publish-resource">我也要投稿</a>
           </div>`}
         </div>
         ${r.status === 'approved' && !(me && me.id === r.author?.id) ? `<button class="btn btn-ghost btn-block btn-sm" id="report-resource">${icon('alert', 13)} 举报该资源</button>` : ''}

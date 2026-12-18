@@ -7,80 +7,103 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>创作中心 — GTAmod中文组</title>
-<meta name="description" content="创作中心：管理你发布的资源与帖子，查看数据概览、评论互动与创作等级。">
+<meta name="description" content="创作中心：发布资源、发布主题、管理你发布的内容，查看数据概览、互动与创作等级。">
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=b772bfdb">
-<link rel="stylesheet" href="css/pages.css?v=b772bfdb">
-<link rel="stylesheet" href="css/refine.css?v=b772bfdb">
-<link rel="stylesheet" href="css/handmade.css?v=b772bfdb">
-<link rel="stylesheet" href="css/tone.css?v=b772bfdb">
-<link rel="stylesheet" href="css/creator.css?v=b772bfdb">
-<link rel="stylesheet" href="css/mobile.css?v=b772bfdb">
+<link rel="stylesheet" href="css/base.css?v=993ab589">
+<link rel="stylesheet" href="css/pages.css?v=993ab589">
+<link rel="stylesheet" href="css/refine.css?v=993ab589">
+<link rel="stylesheet" href="css/handmade.css?v=993ab589">
+<link rel="stylesheet" href="css/tone.css?v=993ab589">
+<link rel="stylesheet" href="css/creator.css?v=993ab589">
+<link rel="stylesheet" href="css/mobile.css?v=993ab589">
 <link rel="stylesheet" href="theme-boot.php">
 
-  <link rel="stylesheet" href="css/motion.css?v=b772bfdb">
-<script src="js/focus-ring.js?v=b772bfdb" defer></script>
+  <link rel="stylesheet" href="css/motion.css?v=993ab589">
+<script src="js/focus-ring.js?v=993ab589" defer></script>
 </head>
 <body><a class="skip-link" href="#main-content">跳转到主内容</a>
 <div id="site-nav"></div>
 
 <main id="main-content" class="page creator-page" tabindex="-1">
 <h1 class="sr-only">创作中心</h1>
-  <div class="container creator-wrap">
+  <div class="container creator-wrap" id="cd-wrap">
 
-    <!-- 移动端抽屉遮罩 -->
-    <div class="cd-drawer-mask" id="cd-drawer-mask"></div>
-
-    <!-- 移动端抽屉按钮 -->
-    <button type="button" class="cd-drawer-toggle" id="cd-drawer-toggle" aria-label="打开侧栏">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-    </button>
-
-    <!-- 侧栏 -->
-    <aside class="cd-sidebar" id="cd-sidebar" aria-label="创作中心导航">
+    <!-- 侧栏：工作台 / 创作 / 管理 / 成长 -->
+    <aside class="cd-sidebar" id="cd-sidebar" aria-label="创作中心侧栏">
       <div class="cd-user" id="cd-user">
-        <img class="cd-avatar" id="cd-avatar" alt="">
+        <img class="cd-avatar" id="cd-avatar" alt="我的头像">
         <div class="cd-userinfo">
           <div class="cd-username" id="cd-username">—</div>
           <div class="cd-level" id="cd-level">Lv1 · 0 积分</div>
         </div>
       </div>
 
-      <nav class="cd-nav" id="cd-nav">
-        <button type="button" class="cd-nav-item active" data-key="overview">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-5"/></svg>
-          数据概览
+      <nav class="cd-nav" id="cd-nav" aria-label="创作中心导航">
+        <div class="cd-nav-group" id="cd-nav-group-work">工作台</div>
+        <button type="button" class="cd-nav-item active" data-key="overview" aria-controls="pane-overview" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-5"/></svg>
+          <span>数据概览</span>
         </button>
-        <button type="button" class="cd-nav-item" data-key="content">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg>
-          内容管理
+
+        <div class="cd-nav-group" id="cd-nav-group-create">创作</div>
+        <button type="button" class="cd-nav-item" data-key="publish-resource" aria-controls="pane-publish-resource">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+          <span>发布资源</span>
         </button>
-        <button type="button" class="cd-nav-item" data-key="level">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 5 3.5 9 8 10 4.5-1 8-5 8-10V6z"/></svg>
-          创作等级
+        <button type="button" class="cd-nav-item" data-key="publish-topic" aria-controls="pane-publish-topic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.2 8.8a2.6 2.6 0 0 0-3.7-3.7L4.3 16.3z"/><path d="M14.6 6.4l3.7 3.7"/></svg>
+          <span>发布主题</span>
+        </button>
+
+        <div class="cd-nav-group" id="cd-nav-group-manage">管理</div>
+        <button type="button" class="cd-nav-item" data-key="content" aria-controls="pane-content">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg>
+          <span>内容管理</span>
+        </button>
+
+        <div class="cd-nav-group" id="cd-nav-group-grow">成长</div>
+        <button type="button" class="cd-nav-item" data-key="level" aria-controls="pane-level">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.5 9 8 10 4.5-1 8-5 8-10V6z"/></svg>
+          <span>创作等级</span>
         </button>
         <a class="cd-nav-item cd-nav-link" href="library.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
-          我的资源库
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
+          <span>我的资源库</span>
         </a>
       </nav>
 
-      <div class="cd-publish">
-        <div class="cd-publish-title">快捷发布</div>
-        <a class="cd-publish-btn" href="publish.html">资源</a>
-        <a class="cd-publish-btn" href="new-topic.html">帖子</a>
+      <div class="cd-side-foot">
+        <a class="cd-side-link" href="user.html">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          我的主页
+        </a>
+        <a class="cd-side-link" href="index.html">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H3z"/></svg>
+          返回首页
+        </a>
       </div>
     </aside>
 
-    <!-- 主区域 -->
-    <section class="cd-main" id="cd-main" aria-live="polite">
+    <!-- 右侧主区域 -->
+    <section class="cd-main" id="cd-main" aria-label="创作中心内容">
+      <div class="sr-only" id="cd-announcer" aria-live="polite" aria-atomic="true"></div>
 
-      <!-- 移动端顶部 Tab 栏 -->
-      <nav class="cd-mobile-nav" id="cd-mobile-nav" aria-label="创作中心导航（移动端）"></nav>
+      <!-- 移动端顶部快捷导航（由侧栏导航生成） -->
+      <nav class="cd-mobile-nav" id="cd-mobile-nav" aria-label="创作中心快捷导航"></nav>
 
-      <!-- 概览 -->
-      <div class="cd-pane" id="pane-overview">
-        <h2 class="cd-pane-title">数据概览</h2>
+      <!-- ========== 数据概览 ========== -->
+      <section class="cd-pane" id="pane-overview" aria-labelledby="h-overview">
+        <div class="cd-pane-head">
+          <div>
+            <h2 class="cd-pane-title" id="h-overview" tabindex="-1">数据概览</h2>
+            <p class="cd-pane-desc">查看你的创作数据、趋势与热门内容。</p>
+          </div>
+          <div class="cd-quick-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-goto="publish-resource">＋ 发布资源</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-goto="publish-topic">＋ 发布主题</button>
+          </div>
+        </div>
+
         <div class="cd-cards" id="cd-overview-cards">
           <div class="cd-card"><div class="cd-card-num" id="ov-followers">—</div><div class="cd-card-label">粉丝数</div></div>
           <div class="cd-card"><div class="cd-card-num" id="ov-views">—</div><div class="cd-card-label">总浏览</div></div>
@@ -92,17 +115,17 @@
 
         <div class="cd-trend">
           <div class="cd-trend-head">
-            <div class="cd-trend-title">浏览趋势</div>
-            <div class="cd-trend-tabs" role="tablist">
-              <button type="button" class="cd-trend-tab active" data-days="7" role="tab" aria-selected="true">近 7 天</button>
-              <button type="button" class="cd-trend-tab" data-days="30" role="tab" aria-selected="false">近 30 天</button>
+            <div class="cd-trend-title" id="cd-trend-title">浏览趋势</div>
+            <div class="cd-trend-tabs" role="group" aria-labelledby="cd-trend-title">
+              <button type="button" class="cd-trend-tab active" data-days="7" aria-pressed="true">近 7 天</button>
+              <button type="button" class="cd-trend-tab" data-days="30" aria-pressed="false">近 30 天</button>
             </div>
           </div>
           <div class="cd-trend-body">
             <div class="cd-chart-wrap">
-              <svg class="cd-chart" id="cd-chart" viewBox="0 0 600 200" preserveAspectRatio="none" aria-label="浏览趋势图"></svg>
+              <svg class="cd-chart" id="cd-chart" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="浏览趋势折线图"></svg>
             </div>
-            <div class="cd-chart-tooltip-bubble" id="cd-chart-tooltip"></div>
+            <div class="cd-chart-tooltip-bubble" id="cd-chart-tooltip" aria-hidden="true"></div>
           </div>
           <div class="cd-chart-empty hidden" id="cd-chart-empty">近期还没有浏览数据～</div>
           <div class="cd-trend-foot hidden" id="cd-trend-foot"></div>
@@ -120,66 +143,400 @@
           </div>
         </div>
 
-        <!-- P1#11 Top 排行占位 -->
         <div class="cd-top-section hidden" id="cd-top-section">
           <h3 class="cd-sub-title">浏览最多 TOP 5</h3>
           <div class="cd-top-grid" id="cd-top-grid"></div>
         </div>
-      </div>
+      </section>
 
-      <!-- 内容管理 -->
-      <div class="cd-pane hidden" id="pane-content">
-        <h2 class="cd-pane-title">内容管理</h2>
-        <div class="cd-tabs" role="tablist" id="cd-content-tabs">
-          <button type="button" class="cd-tab active" data-ctype="resource" role="tab" aria-selected="true">资源</button>
-          <button type="button" class="cd-tab" data-ctype="topic" role="tab" aria-selected="false">帖子</button>
+      <!-- ========== 发布资源 ========== -->
+      <section class="cd-pane" id="pane-publish-resource" aria-labelledby="h-publish-resource" hidden>
+        <div class="cd-pane-head">
+          <div>
+            <h2 class="cd-pane-title" id="h-publish-resource" tabindex="-1" data-pr-heading>发布资源</h2>
+            <p class="cd-pane-desc" data-pr-desc>填写完整的资源信息并上传文件。审核通过后上线展示，奖励 50 积分，下载分成 80% 归你。</p>
+          </div>
+          <div class="cd-pane-head-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-goto="content" data-content-type="resource">返回内容管理</button>
+          </div>
         </div>
 
-        <!-- P1#8 草稿/已发布状态胶囊（JS 动态填充） -->
-        <div class="cd-status-caps hidden" id="cd-status-caps"></div>
+        <div class="cd-success" id="pr-success" role="status" aria-live="polite" hidden></div>
+        <div class="cd-inline-error" id="pr-load-error" role="alert" hidden></div>
 
-        <!-- 状态筛选 -->
-        <div class="cd-content-filters hidden" id="cd-content-filters">
-          <select class="select" id="cd-content-status" aria-label="按状态筛选">
-            <option value="">全部状态</option>
-            <option value="published">已发布</option>
-            <option value="draft">草稿</option>
-            <option value="pending">审核中</option>
-            <option value="rejected">已驳回</option>
-            <option value="hidden">已隐藏</option>
-          </select>
+        <div class="cd-publish-layout" data-pr-layout>
+          <form class="cd-form" id="pr-form" novalidate>
+            <div class="cd-draft-note" data-pr-draft-note hidden></div>
+
+            <section class="cd-form-section" aria-labelledby="pr-sec-basic">
+              <h3 class="cd-form-title" id="pr-sec-basic">基本信息</h3>
+              <div class="stack gap-16">
+                <div class="field">
+                  <div class="cd-label-row">
+                    <label class="label" for="pr-title-input">资源标题 <span class="req" aria-hidden="true">*</span></label>
+                    <span class="cd-counter" id="pr-title-count" aria-hidden="true">0 / 100</span>
+                  </div>
+                  <input class="input input-lg" id="pr-title-input" name="title" maxlength="100" placeholder="例如：Nebula UI Kit — 双主题组件库 v2.4" required aria-required="true" autocomplete="off">
+                  <span class="hint">至少 4 个字，写清资源名与版本或用途。</span>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label class="label" for="pr-cat-select">分类 <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select input-lg" id="pr-cat-select" name="categoryId" required aria-required="true">
+                      <option value="">加载中…</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="pr-points">所需积分</label>
+                    <input class="input input-lg" id="pr-points" name="points" type="number" min="0" max="999" step="1" value="0" inputmode="numeric">
+                    <span class="hint">0 表示免费；建议 5–30 之间。</span>
+                  </div>
+                </div>
+
+                <div class="field" id="pr-identity-field" hidden>
+                  <label class="label" for="pr-org-select">发布身份</label>
+                  <select class="select" id="pr-org-select" name="orgId" aria-describedby="pr-identity-hint"></select>
+                  <span class="hint" id="pr-identity-hint">以组织名义发布时，资源会出现在组织主页，署名显示组织 +「由 @你 发布」。</span>
+                </div>
+
+                <div class="field">
+                  <div class="cd-label-row">
+                    <label class="label" for="pr-summary">一句话简介 <span class="req" aria-hidden="true">*</span></label>
+                    <span class="cd-counter" id="pr-summary-count" aria-hidden="true">0 / 300</span>
+                  </div>
+                  <input class="input" id="pr-summary" name="summary" maxlength="300" placeholder="下载者第一眼会看到：它是什么、适合谁" required aria-required="true">
+                  <span class="hint">至少 10 个字，会显示在资源卡片和详情页顶部。</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="cd-form-section" aria-labelledby="pr-sec-images">
+              <h3 class="cd-form-title" id="pr-sec-images">封面与横幅</h3>
+              <div class="cd-cover-grid">
+                <div class="field">
+                  <span class="label" id="pr-cover-label">封面图</span>
+                  <div class="img-picker cd-img-picker" data-kind="cover">
+                    <input type="file" id="pr-cover-input" class="sr-only" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" aria-label="选择封面图文件" aria-describedby="pr-cover-status">
+                    <label class="img-drop cd-img-drop" for="pr-cover-input" data-img-drop>
+                      <span class="img-ph" data-img-ph>点击选择封面图，或把图片拖到这里</span>
+                      <img class="img-preview" data-img-preview alt="封面图预览" hidden>
+                    </label>
+                    <div class="cd-img-meta">
+                      <span class="cd-img-status" id="pr-cover-status" data-img-status aria-live="polite">建议 16:9 横图，最大 10MB</span>
+                      <button type="button" class="img-clear" data-img-clear hidden>移除封面图</button>
+                    </div>
+                    <input type="hidden" name="coverImage" id="pr-cover-key" value="">
+                  </div>
+                </div>
+                <div class="field">
+                  <span class="label" id="pr-banner-label">顶部横幅</span>
+                  <div class="img-picker cd-img-picker" data-kind="banner">
+                    <input type="file" id="pr-banner-input" class="sr-only" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" aria-label="选择横幅图文件" aria-describedby="pr-banner-status">
+                    <label class="img-drop cd-img-drop" for="pr-banner-input" data-img-drop>
+                      <span class="img-ph" data-img-ph>点击选择横幅图，或把图片拖到这里</span>
+                      <img class="img-preview" data-img-preview alt="横幅图预览" hidden>
+                    </label>
+                    <div class="cd-img-meta">
+                      <span class="cd-img-status" id="pr-banner-status" data-img-status aria-live="polite">建议 21:9 横图，最大 10MB</span>
+                      <button type="button" class="img-clear" data-img-clear hidden>移除横幅图</button>
+                    </div>
+                    <input type="hidden" name="bannerImage" id="pr-banner-key" value="">
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="cd-form-section" aria-labelledby="pr-sec-desc">
+              <h3 class="cd-form-title" id="pr-sec-desc">详细说明</h3>
+              <div class="field">
+                <div class="cd-label-row">
+                  <label class="label" for="pr-content-input">详细说明（支持 Markdown） <span class="req" aria-hidden="true">*</span></label>
+                  <span class="cd-counter" id="pr-content-count" aria-hidden="true">0 字</span>
+                </div>
+                <div class="md-editor">
+                  <div class="editor-bar" role="group" aria-label="Markdown 编辑工具">
+                    <button type="button" data-md="h2" title="插入二级标题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 5v14M12 5v14M4 12h8"/><path d="M16 9h5m-2.5-2v6"/></svg><span>标题</span></button>
+                    <button type="button" data-md="bold" title="加粗"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h6a4 4 0 0 1 0 8H7zM7 13h7a4 4 0 0 1 0 8H7z"/></svg><span>加粗</span></button>
+                    <button type="button" data-md="list" title="无序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>列表</span></button>
+                    <button type="button" data-md="code" title="代码块"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg><span>代码</span></button>
+                    <button type="button" data-md="quote" title="引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11H5V7h6v6c0 3-2 5-5 5"/><path d="M20 11h-5V7h6v6c0 3-2 5-5 5"/></svg><span>引用</span></button>
+                    <span class="sep" aria-hidden="true"></span>
+                    <button type="button" id="pr-md-img-btn" title="插入图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>图片</span></button>
+                    <button type="button" data-md="bilibili" title="插入哔哩哔哩视频"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="3"/><path d="m10 9 5 3-5 3z"/></svg><span>B站</span></button>
+                    <button type="button" data-md="youtube" title="插入 YouTube 视频"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4"/><path d="m10 9 5 3-5 3z"/></svg><span>YouTube</span></button>
+                    <button type="button" data-md="details" title="插入折叠块"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M8 18h8"/></svg><span>折叠</span></button>
+                    <button type="button" data-md="tip" title="插入提示框"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>提示</span></button>
+                    <button type="button" id="pr-md-preview-btn" aria-pressed="false" title="切换 Markdown 预览"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>预览</span></button>
+                  </div>
+                  <textarea class="textarea" name="content" id="pr-content-input" rows="12" placeholder="## 包含内容&#10;- 128 个组件&#10;- 深色 / 浅色双主题&#10;&#10;## 使用方法&#10;1. 导入文件…" required aria-required="true"></textarea>
+                </div>
+                <div id="pr-md-preview" class="md-body cd-md-preview" hidden></div>
+                <span class="hint">至少 20 个字；支持 Markdown 语法，输入 @ 可提及其他用户。</span>
+              </div>
+            </section>
+
+            <section class="cd-form-section" aria-labelledby="pr-sec-meta">
+              <h3 class="cd-form-title" id="pr-sec-meta">版本、标签与下载补充</h3>
+              <div class="stack gap-16">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label class="label" for="pr-version">版本号</label>
+                    <input class="input" id="pr-version" name="version" maxlength="40" placeholder="例如 v1.0.0">
+                  </div>
+                  <div class="field">
+                    <label class="label" for="pr-license">授权协议</label>
+                    <input class="input" id="pr-license" name="license" maxlength="60" placeholder="例如 MIT / CC BY 4.0">
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label class="label" for="pr-tags">标签</label>
+                  <input class="input" id="pr-tags" name="tags" maxlength="200" placeholder="用逗号分隔，如：载具, 画质, 教程" autocomplete="off">
+                  <div class="cd-tag-suggest" id="pr-tag-suggest" role="group" aria-label="常用标签" hidden></div>
+                  <span class="hint">最多 200 字；点击下方常用标签可快速添加或移除。</span>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label class="label" for="pr-changelog">更新日志 <span class="text-3" style="font-weight:400">（可选）</span></label>
+                    <textarea class="textarea" id="pr-changelog" name="changelog" rows="4" placeholder="v1.0：首次发布…（支持 Markdown）"></textarea>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="pr-mirrors">备用下载链接 <span class="text-3" style="font-weight:400">（可选）</span></label>
+                    <textarea class="textarea" id="pr-mirrors" name="mirrorUrls" rows="4" placeholder="每行一个 http(s):// 链接，最多 5 条"></textarea>
+                    <span class="hint">主文件失效时供用户使用的备用地址。</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="cd-form-section" aria-labelledby="pr-sec-file">
+              <h3 class="cd-form-title" id="pr-sec-file">资源文件</h3>
+              <div class="field cd-file-field">
+                <label class="label" for="pr-file-input">资源文件</label>
+                <p class="hint" id="pr-file-hint">支持 zip / rar / 7z / exe；也可以填写下方外链地址。</p>
+                <div data-pr-file-upload>
+                  <label class="dropzone" id="pr-dropzone" for="pr-file-input">
+                    <input type="file" id="pr-file-input" class="sr-only" aria-label="选择资源文件">
+                    <span class="dz-ico" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+                    </span>
+                    <span class="dz-title" id="pr-dz-title" style="display:block">点击选择文件，或拖拽到此处</span>
+                    <span class="dz-sub" id="pr-dz-sub" style="display:block">点击选择或拖入</span>
+                    <span class="dz-sub hidden" id="pr-storage-tip" style="display:block;margin-top:6px;color:var(--text-green)"></span>
+                  </label>
+                  <label class="lib-save-opt" for="pr-save-to-library">
+                    <input type="checkbox" id="pr-save-to-library" checked>
+                    <span>同时存入我的资源库（图片与压缩包，方便日后复用）</span>
+                  </label>
+                  <div class="file-status hidden" id="pr-file-status" role="status" aria-live="polite"></div>
+                </div>
+                <div class="cd-edit-note" data-pr-file-note hidden>编辑模式下保留原有资源文件；如需更换文件，请删除资源后重新发布。</div>
+                <div class="cd-ext-row">
+                  <label class="label" for="pr-external-url">或者提供外链地址</label>
+                  <input class="input" id="pr-external-url" name="externalUrl" maxlength="500" placeholder="https://…（可选，网盘直链）" inputmode="url">
+                </div>
+              </div>
+
+              <div class="cd-upload-progress" id="pr-upload-progress" hidden role="progressbar" aria-label="上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="progress"><i id="pr-upload-bar" style="width:0"></i></div>
+                <div class="cd-upload-text" id="pr-upload-text" aria-live="polite">上传中…</div>
+              </div>
+            </section>
+
+            <div class="cd-form-actions">
+              <div class="cd-form-meta">
+                <span class="cd-form-hint" id="pr-form-hint">提交后进入人工审核，通常 24 小时内完成。</span>
+                <span class="cd-draft-state" data-pr-draft-state aria-live="polite"></span>
+              </div>
+              <div class="cd-form-btns">
+                <button type="button" class="btn btn-ghost" data-pr-cancel>取消</button>
+                <button type="submit" class="btn btn-primary btn-lg" id="pr-submit-btn">提交审核</button>
+              </div>
+            </div>
+          </form>
+
+          <aside class="cd-publish-aside" aria-label="发布提示">
+            <section class="cd-aside-card">
+              <h3 class="cd-aside-title">发布指引</h3>
+              <ol class="cd-guide-list">
+                <li>标题和简介写清资源用途与版本，审核更快。</li>
+                <li>上传资源压缩包，或填写有效的 http(s) 外链地址。</li>
+                <li>审核通过后资源上线，奖励 50 积分；下载分成 80% 归你。</li>
+                <li>详细说明支持 Markdown，图片会自动压缩上传。</li>
+              </ol>
+              <a class="cd-aside-link" href="help.html">查看发布帮助 →</a>
+            </section>
+            <section class="cd-aside-card">
+              <h3 class="cd-aside-title">本地草稿</h3>
+              <p class="cd-aside-text">输入内容会自动保存为本地草稿（不会上传未提交内容）。再次打开本页时可恢复；资源文件需要重新选择。</p>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ========== 发布主题 ========== -->
+      <section class="cd-pane" id="pane-publish-topic" aria-labelledby="h-publish-topic" hidden>
+        <div class="cd-pane-head">
+          <div>
+            <h2 class="cd-pane-title" id="h-publish-topic" tabindex="-1" data-tp-heading>发布主题</h2>
+            <p class="cd-pane-desc" data-tp-desc>在社区论坛发起新主题。标题至少 6 个字，正文至少 10 个字，发布奖励 +5 积分。</p>
+          </div>
+          <div class="cd-pane-head-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-goto="content" data-content-type="topic">返回内容管理</button>
+          </div>
         </div>
 
-        <!-- P1#7 批量操作入口 -->
-        <div class="cd-select-all-bar">
-          <label><input type="checkbox" id="cd-select-all" class="cd-batch-check" aria-label="全选本页内容"> 全选当前页</label>
-          <button type="button" class="cd-batch-toggle" id="cd-batch-mode-toggle">进入批量</button>
+        <div class="cd-success" id="tp-success" role="status" aria-live="polite" hidden></div>
+        <div class="cd-inline-error" id="tp-load-error" role="alert" hidden></div>
+
+        <div class="cd-publish-layout" data-tp-layout>
+          <form class="cd-form" id="tp-form" novalidate>
+            <div class="cd-draft-note" data-tp-draft-note hidden></div>
+
+            <section class="cd-form-section" aria-labelledby="tp-sec-basic">
+              <h3 class="cd-form-title" id="tp-sec-basic">主题信息</h3>
+              <div class="stack gap-16">
+                <fieldset class="field cd-fieldset">
+                  <legend class="label">选择板块 <span class="req" aria-hidden="true">*</span></legend>
+                  <div class="rf-picker" id="tp-board-picker">
+                    <p class="text-3" style="font-size:13px;margin:0">板块加载中…</p>
+                  </div>
+                </fieldset>
+
+                <div class="field" id="tp-identity-field" hidden>
+                  <label class="label" for="tp-org-select">发布身份</label>
+                  <select class="select" id="tp-org-select" name="orgId" aria-describedby="tp-identity-hint"></select>
+                  <span class="hint" id="tp-identity-hint">以组织名义发布时会显示在组织主页。</span>
+                </div>
+
+                <div class="field">
+                  <div class="cd-label-row">
+                    <label class="label" for="tp-title-input">标题 <span class="req" aria-hidden="true">*</span></label>
+                    <span class="rf-counter" id="tp-title-count" aria-hidden="true">0 / 100</span>
+                  </div>
+                  <input class="input input-lg" id="tp-title-input" name="title" maxlength="100" placeholder="一句话说清你的问题或观点" required aria-required="true" autocomplete="off">
+                  <span class="hint">建议 10–40 字，避免「求帮助」「大佬进」这类无信息标题。</span>
+                </div>
+
+                <div class="field">
+                  <div class="cd-label-row">
+                    <label class="label" for="tp-content-input">正文 <span class="req" aria-hidden="true">*</span></label>
+                    <span class="rf-counter" id="tp-content-count" aria-hidden="true">0 字</span>
+                  </div>
+                  <div class="editor-shell">
+                    <div class="editor-bar rf-editor-bar">
+                      <div class="rf-editor-tools" role="group" aria-label="正文编辑工具">
+                        <button type="button" data-md="bold" title="加粗" aria-label="加粗"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h5.8a3.4 3.4 0 0 1 0 6.8H7z"/><path d="M7 11.8h6.6a3.6 3.6 0 0 1 0 7.2H7z"/></svg></button>
+                        <button type="button" data-md="code" title="代码块" aria-label="插入代码块"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7 4 12l5 5M15 7l5 5-5 5"/></svg></button>
+                        <button type="button" data-md="list" title="无序列表" aria-label="插入无序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 6.5H21M8.5 12H21M8.5 17.5H21M3.5 6.5h.01M3.5 12h.01M3.5 17.5h.01"/></svg></button>
+                        <button type="button" data-md="quote" title="引用" aria-label="插入引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 7H6.8A2.3 2.3 0 0 0 4.5 9.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/><path d="M19.5 7h-2.7a2.3 2.3 0 0 0-2.3 2.3v1.9a2.3 2.3 0 0 0 2.3 2.3h2.7v-1.2a2.8 2.8 0 0 0-2.8-2.8"/></svg></button>
+                        <span class="sep" aria-hidden="true"></span>
+                        <button type="button" id="tp-sticker-btn" title="插入表情包" aria-label="插入表情包"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg></button>
+                        <span class="text-3" style="font-size:11.5px;padding-left:6px">支持 Markdown、@ 提及与表情包</span>
+                      </div>
+                      <div class="rf-editor-tabs" role="group" aria-label="编辑与预览切换">
+                        <button type="button" class="rf-tab is-active" id="tp-tab-write" aria-pressed="true">正文</button>
+                        <button type="button" class="rf-tab" id="tp-tab-preview" aria-pressed="false">预览</button>
+                      </div>
+                    </div>
+                    <textarea class="textarea" name="content" id="tp-content-input" rows="12" placeholder="把背景、你尝试过什么、期望的结果写清楚…" required aria-required="true"></textarea>
+                    <div class="rf-preview" id="tp-preview" hidden></div>
+                  </div>
+                  <span class="hint">至少 10 个字；输入 @ 可提及其他用户。</span>
+                </div>
+              </div>
+            </section>
+
+            <div class="cd-form-actions">
+              <div class="cd-form-meta">
+                <span class="cd-form-hint">发布后可在「内容管理」中编辑或删除。</span>
+                <span class="cd-draft-state" data-tp-draft-state aria-live="polite"></span>
+              </div>
+              <div class="cd-form-btns">
+                <button type="button" class="btn btn-ghost" data-tp-cancel>取消</button>
+                <button type="submit" class="btn btn-primary btn-lg" id="tp-submit-btn">发布主题</button>
+              </div>
+            </div>
+          </form>
+
+          <aside class="cd-publish-aside" aria-label="发帖提示">
+            <section class="cd-aside-card">
+              <h3 class="cd-aside-title">发帖须知</h3>
+              <div class="rf-tips" id="tp-post-tips"></div>
+            </section>
+            <section class="cd-aside-card">
+              <h3 class="cd-aside-title">发布后</h3>
+              <div class="rf-tips">
+                <div class="rf-tip"><span class="rf-tip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span>主题出现在所选板块，其他人可直接回复</span></div>
+                <div class="rf-tip"><span class="rf-tip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.2 8.8a2.6 2.6 0 0 0-3.7-3.7L4.3 16.3z"/></svg></span><span>随时可以回到内容管理编辑标题、正文或删除</span></div>
+                <div class="rf-tip"><span class="rf-tip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></span><span>发布 +5 积分，收到回复时会有站内通知</span></div>
+              </div>
+            </section>
+          </aside>
         </div>
-        <div class="cd-batch-bar" id="cd-batch-bar">
+      </section>
+
+      <!-- ========== 内容管理 ========== -->
+      <section class="cd-pane" id="pane-content" aria-labelledby="h-content" hidden>
+        <div class="cd-pane-head">
+          <div>
+            <h2 class="cd-pane-title" id="h-content" tabindex="-1">内容管理</h2>
+            <p class="cd-pane-desc">管理你发布的资源与帖子：查看状态、编辑、批量隐藏或删除。</p>
+          </div>
+          <div class="cd-quick-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-goto="publish-resource">＋ 发布资源</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-goto="publish-topic">＋ 发布主题</button>
+          </div>
+        </div>
+
+        <div class="cd-tabs" role="group" aria-label="内容类型">
+          <button type="button" class="cd-tab active" data-ctype="resource" aria-pressed="true">资源</button>
+          <button type="button" class="cd-tab" data-ctype="topic" aria-pressed="false">帖子</button>
+        </div>
+
+        <div class="cd-status-caps" id="cd-status-caps" role="group" aria-label="按状态筛选"></div>
+
+        <div class="cd-list-tools">
+          <button type="button" class="cd-batch-toggle" id="cd-batch-mode-toggle" aria-pressed="false">进入批量管理</button>
+          <span class="cd-list-tip">进入批量后可一次选中多条内容统一处理</span>
+        </div>
+
+        <div class="cd-batch-bar" id="cd-batch-bar" hidden>
           <span class="cd-batch-count">已选 <b id="cd-batch-count">0</b> 项</span>
           <div class="spacer"></div>
-          <button type="button" class="btn btn-ghost btn-sm" id="cd-batch-hide">隐藏</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="cd-batch-publish">发布</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="cd-batch-draft">转回草稿</button>
-          <button type="button" class="btn btn-danger btn-sm" id="cd-batch-delete">删除</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="cd-batch-cancel">取消</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="cd-batch-hide" disabled>隐藏</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="cd-batch-publish" disabled>发布</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="cd-batch-draft" disabled>转回草稿</button>
+          <button type="button" class="btn btn-danger btn-sm" id="cd-batch-delete" disabled>删除</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="cd-batch-cancel">退出批量</button>
+        </div>
+
+        <div class="cd-select-all-bar" id="cd-select-all-bar" hidden>
+          <label for="cd-select-all"><input type="checkbox" id="cd-select-all" class="cd-batch-check"> 全选当前页</label>
         </div>
 
         <div class="cd-content-list" id="cd-content-list">
-          <div class="skeleton" style="height:56px;border-radius:10px"></div>
-          <div class="skeleton" style="height:56px;border-radius:10px"></div>
-          <div class="skeleton" style="height:56px;border-radius:10px"></div>
+          <div class="skeleton" style="height:64px;border-radius:10px"></div>
+          <div class="skeleton" style="height:64px;border-radius:10px"></div>
+          <div class="skeleton" style="height:64px;border-radius:10px"></div>
         </div>
         <div class="pagination cd-pager" id="cd-content-pager"></div>
-      </div>
+      </section>
 
-      <!-- 等级 -->
-      <div class="cd-pane hidden" id="pane-level">
-        <h2 class="cd-pane-title">创作等级</h2>
+      <!-- ========== 创作等级 ========== -->
+      <section class="cd-pane" id="pane-level" aria-labelledby="h-level" hidden>
+        <div class="cd-pane-head">
+          <div>
+            <h2 class="cd-pane-title" id="h-level" tabindex="-1">创作等级</h2>
+            <p class="cd-pane-desc">通过发布资源、发帖、签到与获得互动积累积分，逐步提升等级。</p>
+          </div>
+        </div>
         <div class="cd-level-card">
           <div class="cd-level-big" id="cd-level-big">Lv1</div>
           <div class="cd-level-pts"><span id="cd-level-cur">0</span> / <span id="cd-level-next">100</span> 积分</div>
-          <div class="cd-level-bar"><div class="cd-level-bar-fill" id="cd-level-fill" style="width:0"></div></div>
+          <div class="cd-level-bar" role="progressbar" aria-label="当前等级进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="cd-level-progress"><div class="cd-level-bar-fill" id="cd-level-fill" style="width:0"></div></div>
           <div class="cd-level-thresholds">
             <span class="cd-th active" data-lv="1">Lv1<br>0</span>
             <span class="cd-th" data-lv="2">Lv2<br>100</span>
@@ -189,23 +546,26 @@
             <span class="cd-th" data-lv="6">Lv6<br>15000</span>
           </div>
         </div>
-        <p class="cd-level-tip">等级依据 <code>users.points</code>（注册 / 签到 / 发帖 / 资源审核通过 / 点赞等均可能加分）。积分累积、行为良好即可稳步升级。</p>
-      </div>
+        <p class="cd-level-tip">等级依据累计积分（<code>users.points</code>）：注册、签到、发帖、资源审核通过、获得点赞等都会加分。</p>
+      </section>
 
-      <!-- 未登录 -->
-      <div class="cd-pane hidden" id="pane-guest">
+      <!-- ========== 未登录 ========== -->
+      <section class="cd-pane" id="pane-guest" aria-labelledby="h-guest" hidden>
         <div class="cd-guest">
-          <h2 class="cd-guest-title">登录后管理你的内容</h2>
-          <p class="cd-guest-desc">数据概览、内容管理、评论互动、等级激励，登录即可解锁。</p>
-          <a class="btn btn-primary" href="login.html">立即登录</a>
+          <h2 class="cd-guest-title" id="h-guest" tabindex="-1">登录后管理你的内容</h2>
+          <p class="cd-guest-desc" id="guest-desc">发布资源、发布主题、数据概览与创作等级，登录后即可使用。</p>
+          <div class="cd-guest-actions">
+            <a class="btn btn-primary btn-lg" id="guest-login" href="login.html">立即登录</a>
+            <a class="btn btn-ghost btn-lg" href="index.html">返回首页</a>
+          </div>
         </div>
-      </div>
+      </section>
 
     </section>
   </div>
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/creator.js?v=b772bfdb"></script>
+<script type="module" src="js/creator.js?v=993ab589"></script>
 </body>
 </html>

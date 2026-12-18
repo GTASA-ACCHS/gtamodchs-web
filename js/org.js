@@ -3,9 +3,9 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与协作资源，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=b772bfdb';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=b772bfdb';
-import { compressImage } from './image-compress.js?v=b772bfdb';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=993ab589';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=993ab589';
+import { compressImage } from './image-compress.js?v=993ab589';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');
@@ -141,7 +141,7 @@ function headActions() {
     acts.push(`<button class="btn btn-ghost btn-sm" id="org-invite">${icon('plus', 14)} 邀请成员</button>`);
   }
   if (viewer.canPublish) {
-    acts.push(`<a class="btn btn-primary btn-sm" href="publish.html?org=${encodeURIComponent(org.slug)}">以组织名义发布</a>`);
+    acts.push(`<a class="btn btn-primary btn-sm" href="creator.html?pane=publish-resource&org=${encodeURIComponent(org.slug)}">以组织名义发布</a>`);
   }
   if (!viewer.role && !viewer.canManage && org.status === 'active') {
     acts.push('<span class="text-3" style="font-size:12px;align-self:center">成员由负责人邀请加入</span>');
@@ -368,7 +368,7 @@ async function loadResources(host, page) {
   try {
     const d = await get(`/api/orgs/${encodeURIComponent(slug)}/resources?page=${page}&pageSize=12`);
     if (!d.items.length) {
-      host.innerHTML = `<div class="org-empty">还没有以组织名义发布的资源${viewer.canPublish ? '<div style="margin-top:12px"><a class="btn btn-primary btn-sm" href="publish.html?org=' + encodeURIComponent(slug) + '">发布第一个资源</a></div>' : ''}</div>`;
+      host.innerHTML = `<div class="org-empty">还没有以组织名义发布的资源${viewer.canPublish ? '<div style="margin-top:12px"><a class="btn btn-primary btn-sm" href="creator.html?pane=publish-resource&org=' + encodeURIComponent(slug) + '">发布第一个资源</a></div>' : ''}</div>`;
       return;
     }
     host.innerHTML = `
@@ -387,7 +387,7 @@ async function loadTopics(host, page) {
   try {
     const d = await get(`/api/orgs/${encodeURIComponent(slug)}/topics?page=${page}&pageSize=15`);
     if (!d.items.length) {
-      host.innerHTML = `<div class="org-empty">还没有以组织名义发布的主题${viewer.canPublish ? '<div style="margin-top:12px"><a class="btn btn-primary btn-sm" href="new-topic.html?org=' + encodeURIComponent(slug) + '">发布第一个主题</a></div>' : ''}</div>`;
+      host.innerHTML = `<div class="org-empty">还没有以组织名义发布的主题${viewer.canPublish ? '<div style="margin-top:12px"><a class="btn btn-primary btn-sm" href="creator.html?pane=publish-topic&org=' + encodeURIComponent(slug) + '">发布第一个主题</a></div>' : ''}</div>`;
       return;
     }
     host.innerHTML = `

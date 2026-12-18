@@ -1,11 +1,11 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=b772bfdb';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=b772bfdb';
-import { attachMention } from './mention.js?v=b772bfdb';
-import { openReportDialog } from './report.js?v=b772bfdb';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=b772bfdb';
-import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=b772bfdb';
-import { recordView } from './history.js?v=b772bfdb';
-import { bindImageViewer } from './image-viewer.js?v=b772bfdb';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=993ab589';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=993ab589';
+import { attachMention } from './mention.js?v=993ab589';
+import { openReportDialog } from './report.js?v=993ab589';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=993ab589';
+import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=993ab589';
+import { recordView } from './history.js?v=993ab589';
+import { bindImageViewer } from './image-viewer.js?v=993ab589';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -173,7 +173,7 @@ function render(d) {
         <div class="side-card card">
           <div class="side-title">快捷操作</div>
           <div class="stack gap-8">
-            <a class="btn btn-primary btn-block btn-sm" href="new-topic.html">${icon('pen', 14)} 发布新主题</a>
+            <a class="btn btn-primary btn-block btn-sm" href="creator.html?pane=publish-topic">${icon('pen', 14)} 发布新主题</a>
             <a class="btn btn-ghost btn-block btn-sm" href="resources.html">${icon('layers', 14)} 浏览资源库</a>
           </div>
         </div>

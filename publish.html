@@ -1,206 +1,34 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<script>document.documentElement.setAttribute("data-pending","1")</script>
-<script>try{var m=localStorage.getItem("nebula.mode");if(m==="dark"||m==="light")document.documentElement.dataset.mode=m}catch(e){}</script>
-
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>发布资源 — GTAmod中文组</title>
+<meta name="robots" content="noindex">
+<title>正在前往创作中心 — GTAmod中文组</title>
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=b772bfdb">
-<link rel="stylesheet" href="css/pages.css?v=b772bfdb">
-<link rel="stylesheet" href="css/handmade.css?v=b772bfdb">
-<link rel="stylesheet" href="css/mobile.css?v=b772bfdb">
-<link rel="stylesheet" href="theme-boot.php">
-
-  <link rel="stylesheet" href="css/motion.css?v=b772bfdb">
-<script src="js/focus-ring.js?v=b772bfdb" defer></script>
+<script>
+(function () {
+  var q = location.search ? location.search.replace(/^\?/, '') : '';
+  var hash = location.hash || '';
+  location.replace('creator.html?pane=publish-resource' + (q ? '&' + q : '') + hash);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0;url=creator.html?pane=publish-resource"></noscript>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #07080d; color: #eef0f7; }
+  main { padding: 24px; text-align: center; }
+  h1 { font-size: 20px; margin: 0 0 10px; }
+  p { margin: 0; color: #bcc4d4; font-size: 14px; line-height: 1.7; }
+  a { color: #c4b5fd; }
+  .skip-link { position: fixed; left: 12px; top: -60px; color: #fff; }
+  .skip-link:focus { top: 12px; }
+</style>
 </head>
-<body><a class="skip-link" href="#main-content">跳转到主内容</a>
-<div id="site-nav"></div>
-
-<main id="main-content" class="page" tabindex="-1">
-  <div class="container">
-    <div class="page-head publish-page-head">
-      <div>
-        <div class="crumbs"><a href="index.html">首页</a><span>/</span><a href="resources.html">资源库</a><span>/</span><span>发布资源</span></div>
-        <h1 class="page-title">发布资源</h1>
-        <p class="page-desc">填写完整信息有助于更快通过审核。审核通过奖励 50 积分，下载分成 80% 归你。</p>
-      </div>
-      <a class="btn btn-soft btn-sm" href="user.html#resources">我的投稿 →</a>
-    </div>
-
-    <div class="publish-grid">
-      <form class="card form-card" id="publish-form" novalidate>
-        <div class="stack gap-16">
-          <div class="field">
-            <label class="label" for="pub-title">资源标题 <span class="req">*</span></label>
-            <input class="input input-lg" id="pub-title" name="title" maxlength="100" placeholder="例如：Nebula UI Kit — 双主题组件库 v2.4" required>
-          </div>
-
-          <div class="field hidden" id="identity-field">
-            <label class="label">发布身份</label>
-            <select class="select input-lg" name="orgId" id="org-select" aria-label="发布组织"></select>
-            <span class="hint">以组织名义发布时，资源会出现在组织主页，署名显示组织 + 「由 @你 发布」</span>
-          </div>
-
-          <div class="form-grid-2">
-            <div class="field">
-              <label class="label">分类 <span class="req">*</span></label>
-              <select class="select input-lg" name="categoryId" id="cat-select" aria-label="资源分类" required></select>
-            </div>
-            <div class="field">
-              <label class="label">所需积分</label>
-              <input class="input input-lg" name="points" aria-label="所需积分" type="number" min="0" max="999" value="0">
-              <span class="hint">0 表示免费；建议 5-30 之间</span>
-            </div>
-          </div>
-
-          <div class="field">
-            <label class="label" for="pub-summary">一句话简介 <span class="req">*</span></label>
-            <input class="input" id="pub-summary" name="summary" maxlength="300" placeholder="下载者第一眼会看到的内容，说明它是什么、适合谁" required>
-          </div>
-
-          <div class="form-grid-2">
-            <div class="field">
-              <label class="label">封面图 <span class="text-3" style="font-weight:400">（列表卡片显示）</span></label>
-              <div class="img-picker" data-kind="cover">
-                <label class="img-drop" for="cover-input">
-                  <input type="file" id="cover-input" class="hidden" accept="image/*">
-                  <span class="img-ph">点击上传封面图</span>
-                  <img class="img-preview hidden" alt="封面预览">
-                </label>
-                <button type="button" class="img-clear hidden">移除</button>
-                <div class="img-status text-3" style="font-size:11.5px"></div>
-              </div>
-              <input type="hidden" name="coverImage" id="cover-key" value="">
-            </div>
-            <div class="field">
-              <label class="label">顶部横幅 <span class="text-3" style="font-weight:400">（详情页顶部）</span></label>
-              <div class="img-picker" data-kind="banner">
-                <label class="img-drop" for="banner-input">
-                  <input type="file" id="banner-input" class="hidden" accept="image/*">
-                  <span class="img-ph">点击上传横幅图</span>
-                  <img class="img-preview hidden" alt="横幅预览">
-                </label>
-                <button type="button" class="img-clear hidden">移除</button>
-                <div class="img-status text-3" style="font-size:11.5px"></div>
-              </div>
-              <input type="hidden" name="bannerImage" id="banner-key" value="">
-            </div>
-          </div>
-
-          <div class="field">
-            <label class="label" for="md-input">详细说明（支持 Markdown）<span class="req">*</span></label>
-            <div class="md-editor">
-              <div class="editor-bar">
-                <button type="button" data-md="h2" title="二级标题">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5v14M12 5v14M4 12h8"/><path d="M16 9h5m-2.5-2v6"/></svg><span>标题</span>
-                </button>
-                <button type="button" data-md="bold" title="加粗（Ctrl+B）">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 5h6a4 4 0 0 1 0 8H7zM7 13h7a4 4 0 0 1 0 8H7z"/></svg><span>加粗</span>
-                </button>
-                <button type="button" data-md="list" title="无序列表">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>列表</span>
-                </button>
-                <button type="button" data-md="code" title="代码块">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg><span>代码</span>
-                </button>
-                <button type="button" data-md="quote" title="引用">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11H5V7h6v6c0 3-2 5-5 5"/><path d="M20 11h-5V7h6v6c0 3-2 5-5 5"/></svg><span>引用</span>
-                </button>
-                <span class="sep"></span>
-                <button type="button" id="md-img-btn" title="插入图片（上传到对象存储）">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>图片</span>
-                </button>
-                <button type="button" data-md="bilibili" title="插入哔哩哔哩视频">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="15" rx="3"/><path d="m10 9 5 3-5 3z"/></svg><span>B站</span>
-                </button>
-                <button type="button" data-md="youtube" title="插入 YouTube 视频">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="15" rx="4"/><path d="m10 9 5 3-5 3z"/></svg><span>YouTube</span>
-                </button>
-                <button type="button" data-md="details" title="折叠块">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M8 18h8"/></svg><span>折叠</span>
-                </button>
-                <button type="button" data-md="tip" title="提示框">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>提示</span>
-                </button>
-                <span class="sep"></span>
-                <button type="button" id="md-preview-btn" title="切换预览">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>预览</span>
-                </button>
-              </div>
-              <textarea class="textarea" name="content" id="md-input" rows="12" placeholder="## 包含内容&#10;- 128 个组件&#10;- 深色 / 浅色双主题&#10;&#10;## 使用方法&#10;1. 导入 Figma 文件…" required></textarea>
-            </div>
-            <div id="md-preview" class="md-body hidden" style="padding:16px;border:1px solid var(--border);border-radius:12px;min-height:200px"></div>
-          </div>
-
-          <div class="form-grid-2">
-            <div class="field">
-              <label class="label" for="pub-tags">标签</label>
-              <input class="input" id="pub-tags" name="tags" placeholder="用逗号分隔，如：Figma,组件库,UI">
-            </div>
-            <div class="field">
-              <label class="label" for="pub-version">版本 / 许可</label>
-              <div class="row gap-8">
-                <input class="input" id="pub-version" name="version" placeholder="v1.0" aria-label="版本号">
-                <input class="input" name="license" placeholder="MIT / CC BY 4.0" aria-label="许可证">
-              </div>
-            </div>
-          </div>
-
-          <div class="form-grid-2">
-            <div class="field">
-              <label class="label" for="pub-changelog">更新日志 <span class="text-3" style="font-weight:400;font-size:12px">（可选）</span></label>
-              <textarea class="textarea" id="pub-changelog" name="changelog" rows="4" placeholder="v1.0：首次发布&#10;v1.1：修复…（支持 Markdown）"></textarea>
-              <div class="hint">会显示在资源详情页「更新日志」区块，方便用户了解每次改了什么</div>
-            </div>
-            <div class="field">
-              <label class="label" for="pub-mirrors">备用下载链接 <span class="text-3" style="font-weight:400;font-size:12px">（可选）</span></label>
-              <textarea class="textarea" id="pub-mirrors" name="mirrorUrls" rows="4" placeholder="每行一个 http(s):// 链接，最多 5 条"></textarea>
-              <div class="hint">网盘 / 镜像站备用地址，主文件失效时供用户下载</div>
-            </div>
-          </div>
-
-          <div class="field">
-            <label class="label">资源文件 <span class="req">*</span></label>
-            <label class="dropzone" id="dropzone" for="file-input">
-              <input type="file" id="file-input" class="hidden">
-              <div class="dz-ico">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
-              </div>
-              <div class="dz-title" id="dz-title">点击选择文件，或拖拽到此处</div>
-              <div class="dz-sub" id="dz-sub">支持 zip / rar / 7z / exe，点击选择或拖入</div>
-              <div class="dz-sub hidden" id="storage-tip" style="margin-top:6px;color:var(--text-green)"></div>
-            </label>
-            <label class="lib-save-opt" for="save-to-library">
-              <input type="checkbox" id="save-to-library" checked>
-              <span>同时存入我的资源库（图片与压缩包，方便日后复用）</span>
-            </label>
-            <div class="file-status hidden" id="file-status"></div>
-            <div class="row gap-8 mt-8" style="font-size:12px;color:var(--text-3)">
-              <span>或者提供外链：</span>
-              <input class="input" name="externalUrl" placeholder="https://…（可选，网盘直链）" aria-label="外部下载链接（可选）" style="height:34px;font-size:12.5px">
-            </div>
-          </div>
-
-          <div class="row between wrap gap-12" style="margin-top:6px">
-            <span class="text-3" style="font-size:12px" id="submit-hint">提交后将进入人工审核，通常 24 小时内完成</span>
-            <button class="btn btn-primary btn-lg" type="submit" id="submit-btn">提交审核</button>
-          </div>
-          <div id="upload-progress" class="hidden">
-            <div class="progress"><i id="upload-bar" style="width:0"></i></div>
-            <div class="text-3 mt-8" style="font-size:11.5px" id="upload-text">上传中…</div>
-          </div>
-        </div>
-      </form>
-
-    </div>
-  </div>
+<body>
+<a class="skip-link" href="#main-content">跳转到主内容</a>
+<main id="main-content">
+  <h1>正在前往创作中心 · 发布资源…</h1>
+  <p>如果页面没有自动跳转，请 <a href="creator.html?pane=publish-resource">继续前往发布资源</a>。</p>
 </main>
-
-<div id="site-footer"></div>
-<script type="module" src="js/publish.js?v=b772bfdb"></script>
 </body>
 </html>

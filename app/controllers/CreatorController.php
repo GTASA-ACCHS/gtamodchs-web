@@ -20,11 +20,19 @@ class CreatorController
         $offset = ($page - 1) * $size;
         $status = trim((string) inp('status', ''));
 
+        // 前端语义状态 → 资源表真实状态（资源上线态是 approved）
+        $statusMap = [
+            'published' => 'approved',
+            'pending'   => 'pending',
+            'rejected'  => 'rejected',
+            'hidden'    => 'hidden',
+            'draft'     => 'draft',
+        ];
         $where = ['user_id = ?'];
         $params = [$uid];
-        if ($status !== '') {
+        if ($status !== '' && isset($statusMap[$status])) {
             $where[] = 'status = ?';
-            $params[] = $status;
+            $params[] = $statusMap[$status];
         }
         $whereSql = implode(' AND ', $where);
 
@@ -38,9 +46,11 @@ class CreatorController
         // P1#8 状态统计（草稿胶囊用）
         $st = DB::one(
             "SELECT COUNT(*) AS total,
-                    COALESCE(SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END), 0) AS published,
+                    COALESCE(SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END), 0) AS published,
                     COALESCE(SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END), 0) AS draft,
                     COALESCE(SUM(CASE WHEN status = 'hidden' THEN 1 ELSE 0 END), 0) AS hidden,
+                    COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending,
+                    COALESCE(SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END), 0) AS rejected,
                     COALESCE(SUM(CASE WHEN status IN ('pending','rejected') THEN 1 ELSE 0 END), 0) AS moderating
              FROM resources WHERE user_id = ?",
             [$uid]
@@ -57,6 +67,8 @@ class CreatorController
                 'published' => (int) ($st['published'] ?? 0),
                 'draft' => (int) ($st['draft'] ?? 0),
                 'hidden' => (int) ($st['hidden'] ?? 0),
+                'pending' => (int) ($st['pending'] ?? 0),
+                'rejected' => (int) ($st['rejected'] ?? 0),
                 'moderating' => (int) ($st['moderating'] ?? 0),
             ],
         ]);
@@ -72,11 +84,12 @@ class CreatorController
         $offset = ($page - 1) * $size;
         $status = trim((string) inp('status', ''));
 
+        $statusMap = ['published' => 'published', 'draft' => 'draft', 'hidden' => 'hidden'];
         $where = ['user_id = ?'];
         $params = [$uid];
-        if ($status !== '') {
+        if ($status !== '' && isset($statusMap[$status])) {
             $where[] = 'status = ?';
-            $params[] = $status;
+            $params[] = $statusMap[$status];
         }
         $whereSql = implode(' AND ', $where);
 
@@ -93,6 +106,8 @@ class CreatorController
                     COALESCE(SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END), 0) AS published,
                     COALESCE(SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END), 0) AS draft,
                     COALESCE(SUM(CASE WHEN status = 'hidden' THEN 1 ELSE 0 END), 0) AS hidden,
+                    COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending,
+                    COALESCE(SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END), 0) AS rejected,
                     COALESCE(SUM(CASE WHEN status IN ('pending','rejected') THEN 1 ELSE 0 END), 0) AS moderating
              FROM topics WHERE user_id = ?",
             [$uid]
@@ -109,6 +124,8 @@ class CreatorController
                 'published' => (int) ($st['published'] ?? 0),
                 'draft' => (int) ($st['draft'] ?? 0),
                 'hidden' => (int) ($st['hidden'] ?? 0),
+                'pending' => (int) ($st['pending'] ?? 0),
+                'rejected' => (int) ($st['rejected'] ?? 0),
                 'moderating' => (int) ($st['moderating'] ?? 0),
             ],
         ]);
@@ -167,12 +184,15 @@ class CreatorController
                 break;
 
             case 'publish':
+                // 仅帖子支持草稿/隐藏后重新发布；资源上线需审核，不允许作者自助改为 approved
+                if ($ctype === 'resource') fail('资源投稿不支持批量发布，请等待审核或联系管理员', 400);
                 DB::exec("UPDATE $table SET status = 'published', updated_at = ? WHERE id IN ($ph)",
                     array_merge([now_str()], $ownedIds));
                 $affected = count($ownedIds);
                 break;
 
             case 'draft':
+                if ($ctype === 'resource') fail('资源投稿不支持转回草稿，可改为隐藏', 400);
                 DB::exec("UPDATE $table SET status = 'draft', updated_at = ? WHERE id IN ($ph)",
                     array_merge([now_str()], $ownedIds));
                 $affected = count($ownedIds);

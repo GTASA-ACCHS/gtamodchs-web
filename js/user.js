@@ -1,7 +1,7 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=b772bfdb';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=b772bfdb';
-import { compressImage } from './image-compress.js?v=b772bfdb';
-import { getHistory, removeHistory, clearHistory } from './history.js?v=b772bfdb';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=993ab589';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=993ab589';
+import { compressImage } from './image-compress.js?v=993ab589';
+import { getHistory, removeHistory, clearHistory } from './history.js?v=993ab589';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -62,7 +62,7 @@ function renderShell() {
         <div class="stack gap-8 profile-actions">
           ${isSelf ? `
             <button class="btn btn-soft btn-sm" id="edit-profile">编辑资料</button>
-            <a class="btn btn-primary btn-sm" href="publish.html">发布资源</a>
+            <a class="btn btn-primary btn-sm" href="creator.html?pane=publish-resource">发布资源</a>
             <a class="btn btn-ghost btn-sm" href="messages.html">消息中心</a>
             <a class="btn btn-ghost btn-sm" href="dm.html">私信</a>
             ${isStaff(p) ? '<a class="btn btn-ghost btn-sm" href="admin.html">管理后台</a>' : ''}
@@ -175,7 +175,7 @@ async function loadTab(tab) {
     if (tab === 'resources') {
       const url = isSelf ? '/api/users/me/resources?pageSize=12' : `/api/users/${encodeURIComponent(profile.username)}/resources?pageSize=12`;
       const d = await get(url);
-      if (!d.items.length) return empty(host, '还没有发布资源', isSelf ? '发布你的第一个资源' : '', isSelf ? '/publish.html' : '');
+      if (!d.items.length) return empty(host, '还没有发布资源', isSelf ? '发布你的第一个资源' : '', isSelf ? '/creator.html?pane=publish-resource' : '');
       host.innerHTML = isSelf
         ? `<div class="res-list">${d.items.map(myResRow).join('')}</div>`
         : `<div class="res-grid">${d.items.map((r) => resCard({ ...r, downloadCount: r.downloads, author: { username: profile.username, avatar: profile.avatar, points: profile.points }, category: r.category })).join('')}</div>`;
@@ -185,7 +185,7 @@ async function loadTab(tab) {
     if (tab === 'topics') {
       const url = isSelf ? `/api/forum/topics?user=${encodeURIComponent(profile.username)}&pageSize=15` : `/api/users/${encodeURIComponent(profile.username)}/topics?pageSize=15`;
       const d = await get(url);
-      if (!d.items.length) return empty(host, '还没有发布主题', '去论坛发第一帖', '/new-topic.html');
+      if (!d.items.length) return empty(host, '还没有发布主题', '去论坛发第一帖', '/creator.html?pane=publish-topic');
       host.innerHTML = `<div class="card" style="padding:4px 18px"><div class="topic-list">${d.items.map((t) => `
         <a class="topic-row" href="post.html?id=${t.id}">
           <div class="grow">
