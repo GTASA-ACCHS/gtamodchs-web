@@ -757,13 +757,72 @@ textarea.is-dragover {
   max-width: 420px;
   padding: 30px 26px;
   border-radius: var(--radius-lg, 20px);
-  border: 1px solid var(--border);
-  background-color: var(--surface);
-  background-color: color-mix(in srgb, var(--surface) 90%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.12);
-  backdrop-filter: blur(18px) saturate(1.12);
-  box-shadow: 0 22px 60px rgb(0 0 0 / .18);
+  border: 1px solid rgb(255 255 255 / .24);
+  background-color: rgb(12 10 24 / .2);
+  -webkit-backdrop-filter: blur(4px) saturate(1.12);
+  backdrop-filter: blur(4px) saturate(1.12);
+  box-shadow: 0 24px 60px rgb(0 0 0 / .26), inset 0 1px 0 rgb(255 255 255 / .18);
+  color: #fff;
+  --text: #fff;
+  --text-2: rgb(255 255 255 / .92);
+  --text-3: rgb(255 255 255 / .8);
+  --text-brand: #ffe1f0;
+  --border: rgb(255 255 255 / .26);
 }
+/* 透明卡片直接压在背景图上：文字统一提亮为白色，输入框与按钮改为暗色半透明玻璃，保证可读 */
+.auth-card.has-media .auth-title { color: #fff; text-shadow: 0 2px 16px rgb(0 0 0 / .45); }
+.auth-card.has-media .auth-sub { color: rgb(255 255 255 / .84); text-shadow: 0 1px 10px rgb(0 0 0 / .4); }
+.auth-card.has-media .label { color: rgb(255 255 255 / .92); text-shadow: 0 1px 8px rgb(0 0 0 / .38); }
+.auth-card.has-media .label .req { color: #ffc2cf; }
+.auth-card.has-media .checkbox { color: rgb(255 255 255 / .9); text-shadow: 0 1px 8px rgb(0 0 0 / .38); }
+.auth-card.has-media .checkbox input { accent-color: #ffe1f0; }
+.auth-card.has-media .hint { color: rgb(255 255 255 / .78); }
+.auth-card.has-media .auth-form a,
+.auth-card.has-media .row a { color: var(--text-brand) !important; text-shadow: 0 1px 8px rgb(0 0 0 / .38); }
+.auth-card.has-media .auth-form a:hover,
+.auth-card.has-media .row a:hover { color: #fff !important; text-decoration: underline; text-underline-offset: 3px; }
+.auth-card.has-media .auth-alt { color: rgb(255 255 255 / .84); text-shadow: 0 1px 10px rgb(0 0 0 / .4); }
+.auth-card.has-media .auth-alt a { color: var(--text-brand); text-decoration: underline; text-decoration-color: rgb(255 225 240 / .45); text-underline-offset: 3px; }
+.auth-card.has-media .auth-alt a:hover { color: #fff; text-decoration-color: #fff; }
+.auth-card.has-media .input {
+  background: rgb(10 8 22 / .42);
+  border-color: rgb(255 255 255 / .28);
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  caret-color: #fff;
+}
+.auth-card.has-media .input::placeholder { color: rgb(255 255 255 / .52); -webkit-text-fill-color: rgb(255 255 255 / .52); }
+.auth-card.has-media .input:hover { border-color: rgb(255 255 255 / .45); }
+.auth-card.has-media .input:focus {
+  background: rgb(10 8 22 / .55);
+  border-color: rgb(255 255 255 / .7);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / .16);
+}
+.auth-card.has-media .input:-webkit-autofill,
+.auth-card.has-media .input:-webkit-autofill:hover,
+.auth-card.has-media .input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #fff;
+  caret-color: #fff;
+  -webkit-box-shadow: 0 0 0 1000px rgb(28 22 46 / .92) inset;
+  box-shadow: 0 0 0 1000px rgb(28 22 46 / .92) inset;
+}
+.auth-card.has-media .btn-ghost {
+  background: rgb(255 255 255 / .14) !important;
+  border-color: rgb(255 255 255 / .32) !important;
+  color: #fff !important;
+}
+.auth-card.has-media .btn-ghost:hover { background: rgb(255 255 255 / .24) !important; color: #fff !important; }
+.auth-card.has-media .btn-primary {
+  border-color: rgb(255 255 255 / .3) !important;
+  box-shadow: 0 14px 32px -14px rgb(0 0 0 / .6) !important;
+}
+.auth-card.has-media .progress { background: rgb(255 255 255 / .2); }
+.auth-card.has-media .auth-closed {
+  background: rgb(10 8 22 / .4);
+  border-color: rgb(255 255 255 / .24);
+  color: #fff;
+}
+.auth-card.has-media .field-error { color: #ffd0d8; }
 @media (max-width: 420px) {
   .auth-card.has-media { padding: 24px 18px; }
 }
