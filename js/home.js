@@ -1,6 +1,6 @@
-import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=ec80e31b';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=ec80e31b';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=ec80e31b';
+import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=e628144e';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=e628144e';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=e628144e';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
@@ -291,6 +291,11 @@ function setupDashboard(user) {
           <a class="dash-pub-item" href="new-topic.html">
             <span class="dash-pub-ico">${icon('write', 18)}</span>
             <span class="dash-pub-txt"><b>发布主题</b><small>发帖 +5 积分</small></span>
+            ${icon('arrowRight', 14)}
+          </a>
+          <a class="dash-pub-item" href="library.html">
+            <span class="dash-pub-ico">${icon('layers', 18)}</span>
+            <span class="dash-pub-txt"><b>我的资源库</b><small>管理已上传文件</small></span>
             ${icon('arrowRight', 14)}
           </a>
         </div>

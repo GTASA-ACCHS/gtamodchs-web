@@ -1,8 +1,8 @@
-import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=ec80e31b';
-import { initLayout, isStaff, icon } from './ui.js?v=ec80e31b';
-import { attachMention } from './mention.js?v=ec80e31b';
-import { sha256File } from './sha256.js?v=ec80e31b';
-import { compressImage } from './image-compress.js?v=ec80e31b';
+import { get, post, api, apiUrl, toast, escapeHtml, fmtSize, md, fmtDate, qs, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=e628144e';
+import { initLayout, isStaff, icon } from './ui.js?v=e628144e';
+import { attachMention } from './mention.js?v=e628144e';
+import { sha256File } from './sha256.js?v=e628144e';
+import { compressImage } from './image-compress.js?v=e628144e';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('resources');
@@ -11,6 +11,32 @@ if (!me) {
   location.replace('login.html?next=' + encodeURIComponent('/publish.html'));
 }
 const editId = Number(qs('edit') || 0);
+
+/* ---------- 同时存入我的资源库 ---------- */
+const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';
+(function initLibSaveOpt() {
+  const el = $('#save-to-library');
+  if (!el) return;
+  try { el.checked = localStorage.getItem(LIB_SAVE_KEY) !== '0'; } catch (_) {}
+  el.addEventListener('change', () => { try { localStorage.setItem(LIB_SAVE_KEY, el.checked ? '1' : '0'); } catch (_) {} });
+})();
+function libSaveEnabled() {
+  const el = $('#save-to-library');
+  return el ? el.checked : true;
+}
+/** 上传成功后收录到资源库；失败静默，不影响发布主流程 */
+async function collectToLibrary(objectKey, originalName, size, kind) {
+  if (!libSaveEnabled() || !objectKey) return;
+  try {
+    const ext = (String(objectKey).split('?')[0].split('.').pop() || '').toLowerCase();
+    const filename = ext && !String(originalName).toLowerCase().endsWith('.' + ext)
+      ? String(originalName).replace(/\.[^.]+$/, '') + '.' + ext
+      : String(originalName);
+    await post('/api/library/collect', {
+      objectKey, filename, size: size || 0, kind, source: 'resource', sourceId: String(editId || ''),
+    });
+  } catch (_) { /* 收录失败不影响上传/发布 */ }
+}
 
 /* 分类 */
 let cats = [];
@@ -88,6 +114,8 @@ async function uploadImage(file, maxDim = 1600) {
     xhr.onerror = () => reject(new Error('无法连接对象存储，请检查 CORS'));
     xhr.send(file);
   });
+  // 图片上传成功后收录到资源库（正文配图 / 封面 / 横幅共用此函数）
+  collectToLibrary(sign.objectKey, file.name, file.size, 'image');
   return sign;
 }
 
@@ -477,6 +505,8 @@ $('#publish-form').addEventListener('submit', async (e) => {
       payload.append('objectKey', obj.objectKey);
       payload.append('objectName', obj.objectName);
       payload.append('objectSize', String(obj.objectSize));
+      // 资源文件直传成功后收录到资源库（仅 zip/rar/7z 会被资源库白名单接受）
+      collectToLibrary(obj.objectKey, obj.objectName, obj.objectSize, 'archive');
     } else if (selectedFile) {
       payload.append('file', selectedFile);
     }

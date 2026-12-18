@@ -1,11 +1,11 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=ec80e31b';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=ec80e31b';
-import { attachMention } from './mention.js?v=ec80e31b';
-import { openReportDialog } from './report.js?v=ec80e31b';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=ec80e31b';
-import { attachCommentImages } from './comment-images.js?v=ec80e31b';
-import { recordView } from './history.js?v=ec80e31b';
-import { bindImageViewer } from './image-viewer.js?v=ec80e31b';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=e628144e';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=e628144e';
+import { attachMention } from './mention.js?v=e628144e';
+import { openReportDialog } from './report.js?v=e628144e';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=e628144e';
+import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=e628144e';
+import { recordView } from './history.js?v=e628144e';
+import { bindImageViewer } from './image-viewer.js?v=e628144e';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -527,6 +527,7 @@ function bindReplyForm(t) {
     <div class="rf-replybox-foot">
       <span class="hint">${icon('info', 12)} 回复可获得 +2 积分</span>
       <span class="hint hidden" id="reply-draft-hint">已恢复上次未发送的草稿</span>
+      <label class="lib-save-opt" for="reply-save-lib" style="margin:0"><input type="checkbox" id="reply-save-lib" data-lib-save><span>存入资源库</span></label>
       <div class="row gap-8" style="align-items:center;margin-left:auto">
         <button type="button" class="sticker-open-btn" id="reply-image-btn" title="上传图片（支持粘贴、拖拽）">${icon('image', 14)} 图片</button>
         <button type="button" class="sticker-open-btn" id="reply-sticker-btn" title="选择表情包">
@@ -564,6 +565,7 @@ function bindReplyForm(t) {
     preview: $('#reply-image-preview'),
     onChange: queueDraftSave,
   });
+  refreshLibSaveOpt(); // 恢复"存入资源库"勾选的上次选择（回复框是动态重建的）
 
   try {
     const raw = localStorage.getItem(draftKey);

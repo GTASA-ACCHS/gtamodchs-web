@@ -847,6 +847,8 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; color: va
 }
 .tab:hover { color: var(--text); }
 .tab.active { color: var(--text); border-bottom-color: var(--brand); }
+a.tab.tab-link { color: var(--text-brand, var(--brand)); text-decoration: none; }
+a.tab.tab-link:hover { color: var(--brand); }
 
 /* 进度条 */
 .progress { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }

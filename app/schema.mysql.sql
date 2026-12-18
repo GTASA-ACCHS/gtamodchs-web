@@ -484,3 +484,25 @@ CREATE TABLE IF NOT EXISTS reports (
   KEY idx_reports_target (target_type, target_id),
   KEY idx_reports_reporter (reporter_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_library_items (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id       INT UNSIGNED NOT NULL,
+  kind          VARCHAR(10) NOT NULL,
+  storage_key   VARCHAR(500) NOT NULL,
+  display_name  VARCHAR(255) NOT NULL,
+  original_name VARCHAR(255) NOT NULL DEFAULT '',
+  ext           VARCHAR(16) NOT NULL DEFAULT '',
+  size          BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  width         INT UNSIGNED NOT NULL DEFAULT 0,
+  height        INT UNSIGNED NOT NULL DEFAULT 0,
+  source        VARCHAR(24) NOT NULL DEFAULT 'upload',
+  source_id     VARCHAR(64) NOT NULL DEFAULT '',
+  sha256        VARCHAR(64) NOT NULL DEFAULT '',
+  created_at    DATETIME NOT NULL,
+  updated_at    DATETIME NOT NULL,
+  deleted_at    DATETIME DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY idx_library_user (user_id, deleted_at, created_at),
+  KEY idx_library_key (user_id, storage_key(191))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

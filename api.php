@@ -18,6 +18,7 @@ $__controllers = [
     'BackgroundsController', 'VcsController', 'DmController', 'ReportController',
     'StickerController', 'CreatorController', 'CreatorDashboardController',
     'AdminReplyController', 'AdminDmController', 'AdminUploadController',
+    'LibraryController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -64,6 +65,7 @@ ensure_dm_schema();
 ensure_db_indexes();
 ensure_upload_ext_exe();
 ReportController::ensureSchema();
+LibraryController::ensureSchema();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，
@@ -156,6 +158,24 @@ Router::get('users/me/notifications', 'UserController::notifications');
 Router::post('users/me/notifications/read', 'UserController::readNotifications');
 Router::get('users/me/messages', 'UserController::messages');
 Router::post('users/me/messages/read', 'UserController::readMessages');
+
+/* ---------------- 用户个人资源库 ----------------
+   注意：items/{id} 这类带占位的具体路径要放在 items 之后不冲突（Router 逐条精确匹配），
+   下载/refs 的 id 走 query string（见控制器 i_inp）。 */
+Router::get('library/items', 'LibraryController::items');
+Router::get('library/quota', 'LibraryController::quota');
+Router::get('library/config', 'LibraryController::config');
+Router::post('library/sign', 'LibraryController::sign');
+Router::post('library/confirm', 'LibraryController::confirm');
+Router::post('library/upload', 'LibraryController::upload');
+Router::post('library/collect', 'LibraryController::collect');
+Router::post('library/batch', 'LibraryController::batch');
+Router::get('library/download', 'LibraryController::download');
+Router::get('library/refs/{id}', 'LibraryController::refs');
+Router::patch('library/items/{id}', 'LibraryController::rename');
+Router::delete('library/items/{id}', 'LibraryController::trash');
+Router::post('library/trash/{id}/restore', 'LibraryController::restore');
+Router::delete('library/trash/{id}', 'LibraryController::destroy');
 
 /* ---------------- 私信 ---------------- */
 Router::post('dm/send', 'DmController::send');

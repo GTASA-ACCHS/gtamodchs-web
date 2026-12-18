@@ -69,6 +69,7 @@
   transition: background .15s, color .15s;
 }
 .cd-nav-item svg { width: 20px; height: 20px; flex-shrink: 0; }
+a.cd-nav-item.cd-nav-link { text-decoration: none; }
 .cd-nav-item:hover { background: var(--surface-hover, var(--border-subtle, rgba(127,127,127,.08))); color: var(--text); }
 .cd-nav-item.active { background: var(--brand-soft, rgba(80,130,220,.12)); color: var(--brand, #5082dc); border-color: transparent; }
 

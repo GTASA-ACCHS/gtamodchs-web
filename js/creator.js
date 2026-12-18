@@ -1,5 +1,5 @@
-import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=ec80e31b';
-import { initLayout, pagination, avatarUrl, confirmDialog } from './ui.js?v=ec80e31b';
+import { api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=e628144e';
+import { initLayout, pagination, avatarUrl, confirmDialog } from './ui.js?v=e628144e';
 
 // 模块顶层不允许 return；用 async IIFE 包裹，未登录时才能提前 return
 (async () => {
@@ -43,17 +43,21 @@ let currentPane = qs('pane') || 'overview';
 if (!['overview', 'content', 'level'].includes(currentPane)) currentPane = 'overview';
 
 function syncNavActive(key) {
-  // 侧栏
-  $$('.cd-nav-item', sidebar).forEach((b) => b.classList.toggle('active', b.dataset.key === key));
+  // 侧栏（只切换带 data-key 的 pane 项；「我的资源库」是跳转链接，不参与高亮）
+  $$('.cd-nav-item[data-key]', sidebar).forEach((b) => b.classList.toggle('active', b.dataset.key === key));
   // 移动端 Tab
-  $$('.cd-mobile-nav .cd-nav-item').forEach((b) => b.classList.toggle('active', b.dataset.key === key));
+  $$('.cd-mobile-nav .cd-nav-item[data-key]').forEach((b) => b.classList.toggle('active', b.dataset.key === key));
 }
 
-$$('.cd-nav-item', sidebar).forEach((btn) => {
+$$('.cd-nav-item[data-key]', sidebar).forEach((btn) => {
   btn.addEventListener('click', () => handleNavClick(btn.dataset.key));
 });
-$$('.cd-mobile-nav .cd-nav-item').forEach((btn) => {
+$$('.cd-mobile-nav .cd-nav-item[data-key]').forEach((btn) => {
   btn.addEventListener('click', () => { handleNavClick(btn.dataset.key); closeDrawer(); });
+});
+// 「我的资源库」是跳转链接：移动端点击后收起抽屉，走原生 href
+$$('.cd-mobile-nav .cd-nav-link').forEach((link) => {
+  link.addEventListener('click', closeDrawer);
 });
 
 function handleNavClick(key) {

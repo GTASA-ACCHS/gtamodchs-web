@@ -2429,3 +2429,7 @@ textarea.is-dragover {
 .admin-main .mini-btn { min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }
 .admin-main .link-btn { min-height: 24px; display: inline-flex; align-items: center; }
 .stk-ops .mini-btn { min-height: 24px; }
+
+/* 同时存入我的资源库（发布页 / 发帖 / 回复勾选） */
+.lib-save-opt { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--text-2); font-size: 12.5px; cursor: var(--cursor-pointer,pointer); }
+.lib-save-opt input { width: 16px; height: 16px; accent-color: var(--brand); cursor: var(--cursor-pointer,pointer); }

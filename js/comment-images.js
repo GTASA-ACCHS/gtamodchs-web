@@ -3,8 +3,36 @@
  * 限制：单条最多 9 张、单张 ≤10MB，格式 PNG / JPG / WebP / GIF / AVIF。
  * 对象存储模式走 /api/upload/sign 预签名直传；本地存储走 /api/upload/image。
  */
-import { post, api, escapeHtml, toast } from './api.js?v=ec80e31b';
-import { compressImage } from './image-compress.js?v=ec80e31b';
+import { post, api, escapeHtml, toast } from './api.js?v=e628144e';
+import { compressImage } from './image-compress.js?v=e628144e';
+
+/* ---- 同时存入我的资源库（可选，勾选框由调用方放置 data-lib-save） ---- */
+const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';
+function libSaveEnabled() {
+  const el = document.querySelector('input[data-lib-save]');
+  if (!el) return false; // 没放勾选框的入口（如资源评论）默认不存
+  ensureLibSaveOpt(el);
+  return el.checked;
+}
+export function refreshLibSaveOpt() {
+  ensureLibSaveOpt(document.querySelector('input[data-lib-save]'));
+}
+function ensureLibSaveOpt(el) {
+  if (!el || el.dataset.libInit === '1') return;
+  el.dataset.libInit = '1';
+  try { el.checked = localStorage.getItem(LIB_SAVE_KEY) !== '0'; } catch (_) {}
+  el.addEventListener('change', () => { try { localStorage.setItem(LIB_SAVE_KEY, el.checked ? '1' : '0'); } catch (_) {} });
+}
+/** 图片上传成功后收录；失败静默，不影响发帖/回复 */
+async function collectImage(key, filename, size) {
+  if (!libSaveEnabled() || !key) return;
+  try {
+    const ext = (String(key).split('?')[0].split('.').pop() || '').toLowerCase();
+    const name = ext && !String(filename).toLowerCase().endsWith('.' + ext)
+      ? String(filename).replace(/\.[^.]+$/, '') + '.' + ext : String(filename);
+    await post('/api/library/collect', { objectKey: key, filename: name, size: size || 0, kind: 'image', source: 'reply', sourceId: '' });
+  } catch (_) {}
+}
 
 const MAX_COUNT = 9;
 const MAX_BYTES = 60 * 1024 * 1024;
@@ -35,6 +63,7 @@ async function uploadOne(file) {
       xhr.onerror = () => reject(new Error('无法连接对象存储，请检查网络或 CORS'));
       xhr.send(file);
     });
+    collectImage(sign.objectKey, filename, file.size);
     return { key: sign.objectKey, url: sign.publicUrl || '' };
   }
 
@@ -43,6 +72,7 @@ async function uploadOne(file) {
   fd.append('file', file, filename);
   const r = await api('/api/upload/image', { method: 'POST', form: fd });
   if (!r || !r.objectKey || !r.url) throw new Error('图片上传失败');
+  collectImage(r.objectKey, filename, file.size);
   return { key: r.objectKey, url: r.url };
 }
 

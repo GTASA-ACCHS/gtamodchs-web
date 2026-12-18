@@ -1,6 +1,6 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=ec80e31b';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=ec80e31b';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=ec80e31b';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=e628144e';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=e628144e';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=e628144e';
 
 const $ = (s) => document.querySelector(s);
 
@@ -90,7 +90,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=ec80e31b')
+import('./mode-toggle.js?v=e628144e')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -5406,6 +5406,7 @@ const SETTING_TABS = [
       ['num', 'points.like', '被点赞', ''],
       ['divider', '上传限制', '受服务器 php.ini 限制，实际生效值取两者较小者'],
       ['num', 'upload.max_mb', '单文件上限（MB）', '对象存储直传时文件不经过本站，可设到 4096（4GB）；本地存储则受 php.ini 的 upload_max_filesize 约束'],
+      ['num', 'library.trash_days', '资源库回收站保留天数', '用户资源库删除的文件先进回收站，超过天数自动清理（默认 7 天）'],
       ['textarea', 'upload.ext', '允许的扩展名', '逗号分隔。留空则用内置白名单', 2],
       ['divider', '每日次数', '填 0 表示不限制'],
       ['num', 'limit.topic_per_day', '每天最多发帖', ''],

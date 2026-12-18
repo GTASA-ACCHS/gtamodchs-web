@@ -428,3 +428,24 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status, created_at);
 CREATE INDEX IF NOT EXISTS idx_reports_target ON reports (target_type, target_id);
 CREATE INDEX IF NOT EXISTS idx_reports_reporter ON reports (reporter_id);
+
+CREATE TABLE IF NOT EXISTS user_library_items (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL,
+  kind          TEXT NOT NULL,
+  storage_key   TEXT NOT NULL,
+  display_name  TEXT NOT NULL,
+  original_name TEXT NOT NULL DEFAULT '',
+  ext           TEXT NOT NULL DEFAULT '',
+  size          INTEGER NOT NULL DEFAULT 0,
+  width         INTEGER NOT NULL DEFAULT 0,
+  height        INTEGER NOT NULL DEFAULT 0,
+  source        TEXT NOT NULL DEFAULT 'upload',
+  source_id     TEXT NOT NULL DEFAULT '',
+  sha256        TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL,
+  deleted_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_library_user ON user_library_items (user_id, deleted_at, created_at);
+CREATE INDEX IF NOT EXISTS idx_library_key ON user_library_items (user_id, storage_key);

@@ -1,7 +1,7 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=ec80e31b';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=ec80e31b';
-import { compressImage } from './image-compress.js?v=ec80e31b';
-import { getHistory, removeHistory, clearHistory } from './history.js?v=ec80e31b';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=e628144e';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=e628144e';
+import { compressImage } from './image-compress.js?v=e628144e';
+import { getHistory, removeHistory, clearHistory } from './history.js?v=e628144e';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -98,6 +98,7 @@ function renderShell() {
     </div>
 
     <div class="tabs mt-24" id="tabs">
+      ${isSelf ? '<a class="tab tab-link" href="library.html">我的资源库</a>' : ''}
       <button class="tab" data-tab="resources">资源</button>
       <button class="tab" data-tab="topics">主题</button>
       ${isSelf ? `
@@ -111,11 +112,11 @@ function renderShell() {
     </div>
     <div id="tab-content" class="mt-16"></div>`;
 
-  document.querySelectorAll('#tabs .tab').forEach((b) => {
+  document.querySelectorAll('#tabs .tab[data-tab]').forEach((b) => {
     b.classList.toggle('active', b.dataset.tab === currentTab);
     b.addEventListener('click', () => {
       currentTab = b.dataset.tab;
-      document.querySelectorAll('#tabs .tab').forEach((x) => x.classList.toggle('active', x === b));
+      document.querySelectorAll('#tabs .tab[data-tab]').forEach((x) => x.classList.toggle('active', x === b));
       history.replaceState(null, '', '#' + currentTab);
       loadTab(currentTab);
     });

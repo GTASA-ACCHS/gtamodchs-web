@@ -73,7 +73,7 @@ class Settings
             'points.like'     => '2',
 
             /* ---------- 上传与频率 ---------- */
-            'upload.max_mb'   => '500',
+            'upload.max_mb'   => '4096',     // 单文件上限 4GB（资源库与站点直传共用同一值）
             'upload.ext'      => 'zip,rar,7z,exe',
             'limit.topic_per_day'    => '10',
             'limit.resource_per_day' => '5',
@@ -87,6 +87,9 @@ class Settings
             'sensitive.enabled' => '0',
             'sensitive.action'  => 'block',      // block | replace
             'sensitive.words'   => '',           // 每行一个
+
+            /* ---------- 用户资源库 ---------- */
+            'library.trash_days' => '7',    // 回收站保留天数（过期自动清理对象与记录）
 
             /* ---------- 在线文件编辑 ---------- */
             'editor.enabled'   => '0',      // 默认关闭，需显式开启
