@@ -1,6 +1,6 @@
-import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=a0df2e14';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=a0df2e14';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=a0df2e14';
+import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=69d00fe5';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=69d00fe5';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=69d00fe5';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
@@ -160,29 +160,37 @@ function render(d) {
 
   // 最新讨论
   $('#home-topic-count').textContent = d.latestTopics.length;
-  $('#latest-topics').innerHTML = d.latestTopics.map((t) => {
-    const c = t.board?.color;
-    return `
-    <article class="rf-topic">
+  // 与论坛页共用同一套卡片结构：摘要、徽章、浏览量、最近回复、整卡可点
+  $('#latest-topics').innerHTML = d.latestTopics.map((t) => `
+    <article class="rf-topic ${t.pinned ? 'is-pinned' : ''}" data-id="${t.id}">
       <div class="rf-topic-avatar">${t.org ? orgAvatarLink(t.org, '') : userAvatarLink(t.author, '')}</div>
       <div class="rf-topic-main">
         <h2 class="rf-topic-title">
-          ${topicBadges(t, { max: 2 })}
+          ${topicBadges(t)}
           <a class="t" href="post.html?id=${t.id}">${escapeHtml(t.title)}</a>
         </h2>
+        ${t.excerpt ? `<p class="rf-topic-excerpt">${escapeHtml(t.excerpt)}</p>` : ''}
         <div class="rf-topic-meta">
-          <span class="rf-chip" ${c ? `style="--c:${c}"` : ''}>${boardIcon(t.board, 11)}${escapeHtml(t.board.name)}</span>
+          <span class="rf-chip" style="--c:${t.board.color}">${boardIcon(t.board, 11)}${escapeHtml(t.board.name)}</span>
           <span class="rf-topic-author">${t.org ? escapeHtml(t.org.name) + `<span class="rf-topic-by">· 由 @${escapeHtml(t.author.username)} 发布</span>` : escapeHtml(t.author.username)}</span>
           <span class="dot">·</span>
-          <span class="m">${icon('clock', 12)}${timeAgo(t.at)}</span>
+          <span class="m">${icon('clock', 12)}${timeAgo(t.createdAt)}</span>
+          <span class="dot">·</span>
+          <span class="m">${icon('eye', 12)}${fmtNum(t.views)}</span>
         </div>
       </div>
       <div class="rf-topic-side">
         <span class="rf-replies ${t.replies > 0 ? 'has' : ''}"><b>${fmtNum(t.replies)}</b>回复</span>
-        <span class="rf-topic-last">${icon('eye', 11)}${fmtNum(t.views)} 浏览</span>
+        <span class="rf-topic-last">${icon('chat', 11)}${t.replies > 0 ? timeAgo(t.lastReplyAt) : '暂无回复'}</span>
       </div>
-    </article>`;
-  }).join('');
+    </article>`).join('');
+
+  $('#latest-topics').querySelectorAll('.rf-topic').forEach((row) => {
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('a')) return;
+      location.href = 'post.html?id=' + row.dataset.id;
+    });
+  });
 
   // 公告
   const annLabel = { success: '更新', warning: '提醒', info: '公告' };

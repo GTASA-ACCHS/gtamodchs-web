@@ -4,7 +4,8 @@
  */
 class ForumController
 {
-    private static function topicSelect(): string
+    /** 主题列表通用查询（首页聚合 / 组织主页复用，保证卡片字段一致） */
+    public static function topicSelect(): string
     {
         // 组织署名：组织正常（active）时带出，停用/解散后自动回落成个人署名
         // 组织表未就绪时退化成纯个人署名，不影响论坛本身可用
