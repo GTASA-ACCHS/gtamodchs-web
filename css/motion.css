@@ -1,0 +1,209 @@
+/* ============================================================================
+   交互动效层 · motion layer
+   ----------------------------------------------------------------------------
+   目标：为关键交互状态与反馈补充「平滑平移 + 缩放」动效，过渡自然、节奏
+   适中，明显区别于基础样式里幅度很小的位移，同时保持整体风格统一。
+
+   设计约束：
+   · 只动 transform / opacity（合成层，不触发重排），不影响布局与命中区域；
+   · 统一 token：3 条缓动曲线 + 3 档时长，全站节奏一致；
+   · 悬停/按压仅在有精细指针设备时启用，避免触屏粘滞 hover；
+   · 尊重 prefers-reduced-motion，降级为瞬时到位；
+   · 状态切换的 pop 反馈纯 CSS 触发（.is-on/.active 类翻转时报一次），
+     无需改动任何业务 JS。
+
+   加载顺序：放在 mobile.css / 主题样式之后，确保动效覆盖生效。
+   ============================================================================ */
+
+:root {
+  /* 缓动曲线：平滑滑入 / 回弹反馈 / 进出场 */
+  --mx-ease-glide: cubic-bezier(.22, .8, .25, 1);
+  --mx-ease-pop: cubic-bezier(.34, 1.42, .5, 1);
+  --mx-ease-enter: cubic-bezier(.16, 1, .3, 1);
+  /* 三档时长：轻反馈 / 常规位移 / 进出场 */
+  --mx-fast: .18s;
+  --mx-base: .28s;
+  --mx-slow: .42s;
+}
+
+/* ---------------------------------------------------------------------------
+   1. 按钮：悬停上浮 + 放大，按下回弹缩小（明显区别于原来的 translateY(1px)）
+   --------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(:disabled):not(.btn-link):hover {
+    transform: translateY(-3px) scale(1.035);
+  }
+  .btn-primary:not(:disabled):hover {
+    transform: translateY(-3px) scale(1.045);
+  }
+  .btn-sm:not(:disabled):hover { transform: translateY(-2px) scale(1.03); }
+}
+.btn:not(:disabled):not(.btn-link):active {
+  transform: translateY(0) scale(.965);
+}
+
+/* 图标按钮 / 主题切换：整体轻微放大，内部图标再叠一层缩放，形成层次 */
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover, .mode-toggle-btn:hover {
+    transform: translateY(-2px) scale(1.08);
+  }
+  .icon-btn:hover > svg, .mode-toggle-btn:hover > svg,
+  .icon-btn:hover .icon-btn-ico, .mode-toggle-btn:hover .icon-btn-ico {
+    transform: scale(1.12);
+  }
+}
+.icon-btn:active, .mode-toggle-btn:active { transform: scale(.92); }
+.icon-btn > svg, .mode-toggle-btn > svg, .icon-btn-ico,
+.mode-toggle-btn > svg { transition: transform var(--mx-base) var(--mx-ease-glide); }
+
+/* 头像链接：更明显的浮起与放大 */
+@media (hover: hover) and (pointer: fine) {
+  .avatar-link:hover { transform: translateY(-3px) scale(1.1); }
+}
+
+/* ---------------------------------------------------------------------------
+   2. 卡片：悬停上浮 + 缩放 + 阴影呼吸。
+      handmade 主题对卡片 hover 用了 transform:none !important，这里用同样
+      的 !important 并放在其后加载来接管，但保留主题自身的描边/阴影反馈。
+   --------------------------------------------------------------------------- */
+.card-hover, .res-card, .cat-card, .feature-card, .feat-card,
+.rf-board, .rf-quick-item, .side-card, .checkin-card, .dash-card {
+  transition: transform var(--mx-base) var(--mx-ease-glide),
+              box-shadow var(--mx-base) var(--mx-ease-glide),
+              border-color var(--mx-base) var(--mx-ease-glide),
+              background var(--mx-base) var(--mx-ease-glide);
+}
+@media (hover: hover) and (pointer: fine) {
+  /* handmade 主题对卡片 hover 用了 transform:none !important，这里以同等
+     优先级接管；幅度克制，保留主题自身的描边/阴影，风格不跑偏。 */
+  .card-hover:hover, .res-card:hover, .cat-card:hover,
+  .feature-card:hover, .feat-card:hover, .rf-board:hover,
+  .rf-quick-item:hover, .side-card:hover, .checkin-card:hover,
+  .dash-card:hover {
+    transform: translateY(-6px) scale(1.018) !important;
+  }
+  /* 卡片内的主视觉再放大一层，制造纵深感 */
+  .res-card:hover .res-emoji,
+  .cat-card:hover .cat-emoji,
+  .feature-card:hover .feature-emoji,
+  .feat-card:hover .res-emoji { transform: scale(1.18) rotate(-6deg); }
+}
+
+/* ---------------------------------------------------------------------------
+   3. 状态切换反馈：点赞 / 收藏 / 关注 / 签到 / 选项，类翻转时 pop 一次
+      纯 CSS：元素获得 .is-on / .active / [aria-pressed=true] 时动画自动播放。
+   --------------------------------------------------------------------------- */
+@keyframes mx-pop {
+  0%   { transform: scale(1); }
+  38%  { transform: scale(1.32); }
+  68%  { transform: scale(.9); }
+  100% { transform: scale(1); }
+}
+@keyframes mx-pop-soft {
+  0%   { transform: scale(.94); opacity: .7; }
+  60%  { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* 图标本体 pop（心形/星形/徽章等）——类翻转时重播一次 */
+.rf-act > svg, .rf-mini > svg, .like-reply > svg,
+.rf-act .icon-btn-ico, .rf-mini .icon-btn-ico {
+  transition: transform var(--mx-base) var(--mx-ease-pop);
+}
+.rf-act.is-on > svg, .rf-mini.is-on > svg, .like-reply.is-on > svg,
+.rf-act[aria-pressed="true"] > svg, .rf-mini[aria-pressed="true"] > svg {
+  animation: mx-pop var(--mx-slow) var(--mx-ease-pop);
+}
+
+/* 关注按钮状态翻转（aria-pressed / btn-primary ⇄ btn-soft）：整体轻弹 */
+#follow-btn[aria-pressed="true"], #org-follow-btn[aria-pressed="true"] {
+  animation: mx-pop-soft var(--mx-slow) var(--mx-ease-pop);
+}
+#follow-btn[aria-pressed="false"], #org-follow-btn[aria-pressed="false"] {
+  animation: mx-pop-soft var(--mx-fast) var(--mx-ease-glide);
+}
+.org-follow.is-on, .btn.is-on { animation: mx-pop-soft var(--mx-slow) var(--mx-ease-pop); }
+
+/* Tab / 分段选项切换：文字与指示条平移过渡 */
+.tab, .rf-mini, .set-tab, .admin-tabs button, .report-tabs button,
+.log-tabs button, .as-tabs button {
+  transition: transform var(--mx-fast) var(--mx-ease-glide),
+              color var(--mx-fast), border-color var(--mx-fast),
+              background var(--mx-fast);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover, .set-tab:hover { transform: translateY(-2px); }
+}
+.tab:active, .set-tab:active { transform: translateY(0) scale(.96); }
+.tab.active, .set-tab.active { transform: translateY(-1px); }
+
+/* ---------------------------------------------------------------------------
+   4. 下拉 / 菜单 / 弹窗 / Toast：进出场用「平移 + 缩放」替代纯淡入
+   --------------------------------------------------------------------------- */
+@keyframes mx-drop-in {
+  from { opacity: 0; transform: translateY(-12px) scale(.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mx-modal-in {
+  from { opacity: 0; transform: translateY(24px) scale(.92); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mx-toast-in {
+  from { opacity: 0; transform: translateX(32px) scale(.94); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes mx-toast-out {
+  from { opacity: 1; transform: translateX(0) scale(1); }
+  to   { opacity: 0; transform: translateX(24px) scale(.96); }
+}
+
+/* 用户菜单 / 通用下拉：展开时从上方滑入并放大 */
+.dropdown.open,
+.cs.is-open .cs-list,
+.mobile-nav.open {
+  animation: mx-drop-in var(--mx-base) var(--mx-ease-enter);
+  transform-origin: top center;
+}
+.dropdown.open { transform-origin: top right; }
+
+/* 弹窗：更明显的纵深进场，遮罩保留淡入 */
+.modal-mask { animation-duration: var(--mx-fast); }
+.modal {
+  animation: mx-modal-in var(--mx-slow) var(--mx-ease-enter);
+  transform-origin: center center;
+}
+
+/* Toast：从右侧滑入并带轻微回弹 */
+.toast { animation: mx-toast-in var(--mx-slow) var(--mx-ease-enter); }
+.toast.out { animation: mx-toast-out var(--mx-fast) var(--mx-ease-glide) forwards; }
+
+/* ---------------------------------------------------------------------------
+   5. 内容进场：reveal 从「纯位移」升级为「平移 + 缩放」，节奏更舒展
+   --------------------------------------------------------------------------- */
+.reveal { transform: translateY(20px) scale(.985); }
+.reveal.in { transform: none; }
+
+/* 骨架屏 → 真实内容：轻微放大落位 */
+.fade-in { animation-name: mx-pop-soft; animation-duration: var(--mx-slow); }
+
+/* ---------------------------------------------------------------------------
+   6. 无障碍降级：减少动态效果时，去掉常态 transform 与所有位移/缩放动画，
+      只保留必要的 opacity 变化（动画时长被全局 .01ms 规则接管）。
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mx-fast: .01ms;
+    --mx-base: .01ms;
+    --mx-slow: .01ms;
+  }
+  .reveal { transform: none; }
+  .card-hover:hover, .res-card:hover, .cat-card:hover,
+  .feature-card:hover, .feat-card:hover, .rf-board:hover,
+  .rf-quick-item:hover, .side-card:hover, .checkin-card:hover,
+  .btn:hover, .btn:active, .icon-btn:hover, .icon-btn:active,
+  .mode-toggle-btn:hover, .mode-toggle-btn:active,
+  .avatar-link:hover, .tab:hover, .tab:active,
+  .tab.active, .set-tab.active {
+    transform: none !important;
+  }
+}
