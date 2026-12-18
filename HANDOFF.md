@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-18 23:36（登录/注册页上传体验：①上传按钮显示百分比进度；②背景图 >1.5MB 或长边 >2560px 先在浏览器压缩为 WebP（Logo 不压缩）；③选图后先弹裁剪框（拖拽/四角缩放，自由/1:1/4:3/16:9/3:4，取消或原图上传），确认后才压缩上传；资源版本 `ec253f0e`→`8d38382f`→`53c613f0`）
+> 最后更新：2026-12-18 23:45（登录/注册页背景图合并为一个：`visualMedia + cardMedia` → `bgMedia`，`visualVeil + cardVeil` → `bgVeil`，左侧宣传栏与卡片共用同一张背景图与遮罩；旧 `storage/authpages.json` 自动迁移、旧上传位置 `visual/card` 自动归到 `bg` 并清理旧文件；后台「背景与图片」只保留一个「背景图」；资源版本 `53c613f0`→`93e4b27b`）
 
 ## 1. 项目速览
 
@@ -29,7 +29,7 @@
   - `f7bcdf5`（D 批）带数据库迁移：`reports` 新表（`ReportController::ensureSchema` 幂等建表 + schema 文件已同步，`api.php` 启动时自动建表）
   - `1f10d2d`（F 批）带数据库迁移：`messages` 新增 `msg_type/image_key/status/recalled_at` 列与 `dm_blocks` 新表（`DmController::ensureSchema` 自动建表 + `ALTER TABLE` 补列，schema 文件已同步）；`reports` 新增 `target_ref` 列（`ReportController::ensureSchema` 自动补列，用于私信账号举报）
   - `c82e0f5`（E 批）无数据库迁移，但依赖 `.htaccess` 重写：**12-16 22:56 线上复核发现 `/robots.txt`、`/sitemap.xml` 均为 CDN 返回的 404，`post.html?id=1` 返回静态页（无服务端注入的 canonical / ld+json），说明当前环境未生效 `.htaccess` 重写（源站大概率为 Nginx 或部署未带 `.htaccess`）**；因此 E 批的服务端列表页 meta、sitemap 修正、IndexNow 验证文件需在宝塔站点配置「伪静态」里补等价规则后才生效（见待办）。主动推送接口本身不依赖重写，但 IndexNow 验证文件依赖重写
-- 线上静态资源版本：**`f1508c4f`**（12-17 13:30 核验；服务器部署时自动 AssetStamp；本地最新已推送待部署版本为 `53c613f0`）
+- 线上静态资源版本：**`f1508c4f`**（12-17 13:30 核验；服务器部署时自动 AssetStamp；本地最新已推送待部署版本为 `93e4b27b`）
 - 宝塔面板：旧地址（`114.134.185.13:40500/94104fd6...`）在 12-16 11:27 全部 404，入口可能已变更或限制了 IP；面板/Cdnfly/Cloudflare/R2 等凭据不入库，找站长要，**不要写进仓库**
 - 诊断/测试文件 `check.php`、`ping.php`、`storage-test.html`、`reset-demo.php` 已从仓库删除（`a5d2074`）；部署只覆盖文件不删除旧文件。**12-17 13:35 复核：`check.php` / `ping.php` / `storage-test.html` 仍返回 200，`reset-demo.php` 返回 403**；需在宝塔手动删除或限制访问
 
@@ -38,6 +38,7 @@
 | 提交 | 内容 | 状态 |
 |---|---|---|
 
+| `bdba3b0` | **登录/注册页背景图合并为一个**（`app/AuthPages.php`、`app/controllers/AuthPagesController.php`、`js/auth-page.js`、`js/admin.js`，资源版本 `53c613f0`→`93e4b27b`）：默认配置改为 `bgMedia`（统一背景图）+ `bgVeil`（遮罩 0-90，默认 40），移除 `visualMedia/cardMedia/visualVeil/cardVeil`；`AuthPages::migrateLegacy()` 读取/保存时把旧配置迁移为 `bgMedia`（优先左侧图，否则卡片图）与 `bgVeil`（优先左侧遮罩）；上传接口 `slot` 只认 `logo|bg`，旧 `visual|card` 自动映射为 `bg` 并清理旧前缀文件；前台 `auth-page.js` 将同一 `bgMedia + bgVeil` 同时应用到 `.auth-visual`（`has-bg`）与 `.auth-card`（`has-media`）；后台只保留一个「背景图」上传项（裁剪/压缩/进度/遮罩逻辑不变）。验证：本地接口断言通过（旧配置迁移 login 左侧图+25、register 卡片图+55、旧字段清理、仅保存统一字段、slot bg/visual/card 均落到 `-bg-` 且旧文件清掉、单页重置默认）；Edge CDP 实测前台左侧与卡片 `backgroundImage` 完全一致且含 55%，后台字段仅「背景图」、上传项为 `logo/bgMedia`、iframe 预览同步 | 已推送，**待站长部署** |
 | `5555df9` | **登录/注册页图片上传前裁剪**（`js/admin.js`、`css/pages.css`，资源版本 `8d38382f`→`53c613f0`）：选图后先弹裁剪弹窗（`.aup-crop-overlay`，遮罩+九宫格线+四角手柄），支持拖动裁剪框、拖四角缩放、比例预设 自由/1:1/4:3/16:9/3:4（Logo 默认 1:1、背景默认自由）、取消 / 原图上传 / 确认裁剪并上传；确认后按原图自然像素绘制 canvas，背景输出 WebP 0.9（失败回退 JPEG），Logo 输出 PNG 保留透明；之后仍走原有压缩与进度上传；取消不发起任何上传。验证：Edge CDP 实测弹窗打开、拖动/缩放、1:1 裁剪上传得到 1032×1032 WebP、取消不上传且按钮恢复、Logo 默认 1:1 输出 PNG，并截图检查弹窗布局 | 已推送，**待站长部署** |
 | `3d70111` | **登录/注册页背景图上传优化（进度 + 浏览器端压缩）**（`js/admin.js`，资源版本 `ec253f0e`→`8d38382f`）：①上传改用 XHR `upload.onprogress`，按钮显示「上传中… N%」；②新增 `compressBgImage()`：背景图大于 1.5MB 或长边超过 2560px 时在浏览器用 canvas 压缩，长边限 2560、输出 WebP 0.85，压缩后反而更大且无需缩放则保留原图，解码失败回退原图；Logo 不压缩；上传成功提示压缩前后体积（如 4.6MB → 314KB）。验证：本地 CDP 实测 4.6MB 测试图压缩为 314KB WebP，按钮依次显示「压缩中… / 上传中… 0% / 100%」；线上实测服务端可接收 4.6MB（3.9s）与 12MB（10.4s），瓶颈是用户上行带宽与无进度提示 | 已推送，**待站长部署** |
 | `73bd727` | **修复登录与注册页编辑器两处问题**（`css/pages.css`、`js/api.js`，资源版本 `d0a96646`→`ec253f0e`）：①显示开关错位——生成的 `<label class="ap-switch">` 在 `.ap-field` 内被 `.ap-field label { display:block }` 覆盖（优先级 0,1,1 高于 `.ap-switch` 的 0,1,0），滑块 span 变行内元素塌成白点压住「已开启」文字；改为 `.ap-field .ap-switch { display:flex; margin-bottom:0; padding-left:0; padding-right:0 }`；②上传背景图报「页面参数不正确」——`post(path, fd)` 走 `api()` 时把 `FormData` 当普通 body 执行 `JSON.stringify` 并带 JSON 头，`page/slot/file` 全丢；`api()` 改为自动识别 `body instanceof FormData`，不设 Content-Type 并按上传超时处理，`post()` 与 `api(...,{form})` 都可用（同时修复外观设计「背景图」上传的同类隐患）。验证：Edge CDP 实测开关行 `display:flex`、滑块 34×19、不与文字重叠；页面内用 `import('./js/api.js')` 的 `post('/api/admin/authpages/upload', fd)` 上传 canvas PNG 返回 `uploads/authpages/login-visual-...png` 成功 | 已推送，**待站长部署** |
@@ -276,12 +277,13 @@
 - 实测坑：①空验证码不能计入 `tries`（否则第 1 次错码提示少一次机会）——`consumeEmailCode` 先判空码；②login/register 共用 `js/auth.js`，`page` 取 `body[data-page]`；③本地联调用假 SMTP（明文 127.0.0.1:2525、无 AUTH）即可跑通 Mailer 全流程
 
 ### 登录与注册页编辑器（2026-12-18）
-- 配置存 `storage/authpages.json`（与外观 `appearance.json` 分开），结构与默认值见 `app/AuthPages.php`；`login` / `register` 各自一套字段，读取/保存都走 `sanitizePage()`（文案限长、`altHref/forgotHref/agreeHref` 链接白名单、`logo/visualMedia/cardMedia` 只认默认 Logo 或 `uploads/authpages/`、遮罩 0-90、`customCss` 去 `</?style` 大小写不敏感并限 8000 字）
-- 后台入口 `admin.html#authpages`（外观与素材 → 登录与注册页）：`renderAuthPages`（`js/admin.js`）左面板两页签 + 字段分组，右侧 iframe `login.html?preview=1` / `register.html?preview=1` 实时预览；每项带「恢复默认」，顶部有「恢复本页默认 / 保存并发布」；图片上传接口 `POST admin/authpages/upload`（`page=login|register`、`slot=logo|visual|card`，Logo ≤5MB 且只允许 png/jpg/webp，背景 ≤20MB 允许 png/jpg/webp/avif），存 `uploads/authpages/{page}-{slot}-{时间}-{随机}.{ext}`，同页同位置只留最新一张；上传后需点保存才写入配置
+- 配置存 `storage/authpages.json`（与外观 `appearance.json` 分开），结构与默认值见 `app/AuthPages.php`；`login` / `register` 各自一套字段，读取/保存都走 `sanitizePage()`（文案限长、`altHref/forgotHref/agreeHref` 链接白名单、`logo/bgMedia` 只认默认 Logo 或 `uploads/authpages/`、遮罩 0-90（`bgVeil` 默认 40）、`customCss` 去 `</?style` 大小写不敏感并限 8000 字）
+- 后台入口 `admin.html#authpages`（外观与素材 → 登录与注册页）：`renderAuthPages`（`js/admin.js`）左面板两页签 + 字段分组，右侧 iframe `login.html?preview=1` / `register.html?preview=1` 实时预览；每项带「恢复默认」，顶部有「恢复本页默认 / 保存并发布」；图片上传接口 `POST admin/authpages/upload`（`page=login|register`、`slot=logo|bg`，旧 `visual|card` 自动归到 `bg`，Logo ≤5MB 且只允许 png/jpg/webp，背景 ≤20MB 允许 png/jpg/webp/avif），存 `uploads/authpages/{page}-{slot}-{时间}-{随机}.{ext}`，同页同位置只留最新一张；上传后需点保存才写入配置
 - 前台 `js/auth-page.js`（`login.html`、`register.html` 在 `auth.js` 之前引入）：普通访问拉 `api.php?p=site/authpages&page=login|register` 应用；`?preview=1` 时由父窗口 postMessage 下发配置，父窗口监听 `authpage-ready`；因后台预览框常短于 980px，嵌入预览时给 `<html>` 加 `data-auth-preview`，在 ≥560px 时用紧凑两栏（`css/pages.css`）保证左侧宣传栏可见
 - 坑：①`.auth-feats` 的 `display:flex` 会盖过 UA 的 `[hidden]`，已在 `css/pages.css` 加 `.auth-wrap [hidden]{display:none!important}`（同时修复关闭注册时 `form.hidden` 不生效的问题）；②`auth.js` 在预览态必须跳过 `getMe()` 跳转与注册关闭提示/提交/发码请求，否则登录态下后台看不到预览；③独立新窗口打开 `?preview=1` 时 `auth-page.js` 会自己拉已保存配置并保持正常两栏布局；④`color-mix` 遮罩依赖较新浏览器（Edge/Chrome 111+），可随 `veil` 调深浅
 - 坑（2026-12-18 修复）：①后台开关放在 `.ap-field` 里会被 `.ap-field label` 的 `display:block` 覆盖成 block，必须用 `.ap-field .ap-switch { display:flex; ... }` 提权；②`api()` 必须识别 `body instanceof FormData`，否则 `post(path, fd)` 会把 FormData 序列化成 `{}` 导致后端拿不到 `page/slot/file` 参数（报「页面参数不正确」）。
 - 上传体验（2026-12-18 晚）：图片选择后先走 `openCropModal()` 裁剪弹窗（状态用归一化 x/y/w/h 存，拖动与四角缩放在显示像素上算再归一化；比例约束在像素空间按 `aspect` 约束宽高；确认时按 `naturalWidth/Height * 归一化坐标` 裁到 canvas，背景 WebP、Logo PNG），确认后才进 `compressBgImage()` 与 XHR 进度上传；`uploadWithProgress()` 用 `apiUrl()` 拼地址并带 cookie，5 分钟超时。注意本地 PHP 默认 `upload_max_filesize=2M`，测 >2MB Logo 时需 `-d upload_max_filesize=20M -d post_max_size=25M`（线上为 50M）。
+- 背景图合并（2026-12-18 晚）：编辑页原来左右各一张背景图（`visualMedia` 左侧宣传栏、`cardMedia` 登录/注册卡片）使用率低且容易只传一张，已合并为 `bgMedia` + `bgVeil`：前台同一张图、同一遮罩同时应用到 `.auth-visual` 与 `.auth-card`。`AuthPages::migrateLegacy()` 兼容旧 `storage/authpages.json`，旧字段不再写出；上传接口旧 `slot=visual|card` 映射到 `bg`，清理旧 `{page}-visual-*` / `{page}-card-*` 文件。新增背景图只需在后台上传一次，左侧与卡片会同步显示。
 
 ### 改静态资源的规矩
 - 改 `css/*.css`、`js/*.js` 后要更新 HTML/JS 内的 `?v=` 版本。线上部署会自动跑 `php app/AssetStamp.php`；本地无 PHP CLI 时可用 Python 复刻算法（收集 `css/*.css`、`js/*.js`、`appearance.php`，按 basename + 去 `?v=` 后内容 md5 汇总，取 8 位 hex，再替换 HTML 的 href/src 与 JS 的本地模块 import）
