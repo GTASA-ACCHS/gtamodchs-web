@@ -73,7 +73,7 @@ class ResourceController
                 {$orgJoin}";
     }
 
-    public static function map($r, ?array $viewer = null): array
+    public static function map($r, ?array $viewer = null, bool $detail = false): array
     {
         if (!$r) return [];
         $rating = ((int) $r['rating_count'] > 0) ? round((int) $r['rating_sum'] / (int) $r['rating_count'], 1) : 0;
@@ -103,6 +103,8 @@ class ResourceController
             'status'        => $r['status'],
             'rejectReason'  => $r['reject_reason'],
             'featured'      => (bool) $r['is_featured'],
+            'pinned'        => !empty($r['pinned']),
+            'commentsLocked'=> !empty($r['comments_locked']),
             'fileName'      => $r['file_name'],
             'fileSize'      => (int) $r['file_size'],
             'fileType'      => $r['file_type'],
@@ -150,6 +152,19 @@ class ResourceController
             $out['favorited'] = (bool) ($r['favorited'] ?? false);
             $out['downloaded'] = (bool) ($r['downloaded'] ?? false);
         }
+        if ($detail) {
+            // 仅详情页返回：订阅人数、更新历史、当前订阅渠道与邮件可用性（列表不查，避免 N+1）
+            $out['updates'] = ResourceSubscriptions::updatesForResource((int) $r['id']);
+            $out['subscriberCount'] = ResourceSubscriptions::countForResource((int) $r['id']);
+            if ($viewer) {
+                $sub = ResourceSubscriptions::find((int) $viewer['id'], (int) $r['id']);
+                $out['subscription'] = $sub ? [
+                    'site'  => (int) $sub['notify_site'] === 1,
+                    'email' => (int) $sub['notify_email'] === 1,
+                ] : null;
+                $out['canEmail'] = ResourceSubscriptions::canEmail($viewer);
+            }
+        }
         return $out;
     }
 
@@ -192,12 +207,13 @@ class ResourceController
         }
         if ($featured) $where[] = 'r.is_featured = 1';
 
+        // 置顶资源在任意排序下都排在最前（否则切换排序后置顶就「失效」）
         $orders = [
-            'latest'    => 'r.created_at DESC',
-            'hot'       => '(r.download_count * 2 + r.view_count * 0.2 + r.like_count * 8) DESC',
-            'downloads' => 'r.download_count DESC',
-            'rating'    => 'CASE WHEN r.rating_count > 0 THEN r.rating_sum * 1.0 / r.rating_count ELSE 0 END DESC, r.rating_count DESC',
-            'views'     => 'r.view_count DESC',
+            'latest'    => 'r.pinned DESC, r.created_at DESC',
+            'hot'       => 'r.pinned DESC, (r.download_count * 2 + r.view_count * 0.2 + r.like_count * 8) DESC',
+            'downloads' => 'r.pinned DESC, r.download_count DESC',
+            'rating'    => 'r.pinned DESC, CASE WHEN r.rating_count > 0 THEN r.rating_sum * 1.0 / r.rating_count ELSE 0 END DESC, r.rating_count DESC',
+            'views'     => 'r.pinned DESC, r.view_count DESC',
         ];
         $orderBy = $orders[$sort] ?? $orders['latest'];
         $whereSql = implode(' AND ', $where);
@@ -330,7 +346,7 @@ class ResourceController
             $relItems[] = $m;
         }
 
-        json_out(['resource' => self::map($r, $viewer), 'comments' => $cItems, 'related' => $relItems]);
+        json_out(['resource' => self::map($r, $viewer, true), 'comments' => $cItems, 'related' => $relItems]);
     }
 
     /* ---------- 下载人机验证（滑块拼图，无第三方依赖 / 无 GD） ---------- */
@@ -746,10 +762,35 @@ class ResourceController
             $dv = self::normalizeVideo((string) inp('demoVideo'), '演示视频');
             $data['demo_video'] = $dv !== '' ? $dv : null;
         }
+        if (inp('commentsLocked') !== null) {
+            $data['comments_locked'] = b_inp('commentsLocked') ? 1 : 0;
+        }
+
+        // 相对旧记录找出真正变化的字段；实质更新字段由 ResourceSubscriptions 判定并通知订阅者
+        $changed = [];
+        foreach ($data as $field => $value) {
+            if ($field === 'updated_at') continue;
+            $oldVal = $r[$field] ?? null;
+            if (in_array($field, ['points', 'category_id', 'comments_locked'], true)) {
+                if ((int) $oldVal !== (int) $value) $changed[] = $field;
+            } elseif ((string) ($oldVal ?? '') !== (string) ($value ?? '')) {
+                $changed[] = $field;
+            }
+        }
+        // 仅切换「关闭评论」不改变资源「更新于」时间，也不算更新通知
+        if ($changed === ['comments_locked']) unset($data['updated_at']);
 
         DB::update('resources', $data, 'id = ?', [$id]);
 
-        json_out(['ok' => true]);
+        $notify = ResourceSubscriptions::onResourceUpdated($r, array_merge($r, $data), $changed, (int) $u['id']);
+
+        json_out([
+            'ok'           => true,
+            'notified'     => (int) ($notify['notified'] ?? 0),
+            'updateId'     => (int) ($notify['updateId'] ?? 0),
+            'notifiedSite' => (int) ($notify['notifiedSite'] ?? 0),
+            'queuedMail'   => (int) ($notify['queuedMail'] ?? 0),
+        ]);
     }
 
     /** 删除 */
@@ -779,6 +820,7 @@ class ResourceController
         DownloadStats::purge('resource', $id);
         ViewStats::purge('resource', $id);
         DB::exec('DELETE FROM favorites WHERE resource_id = ?', [$id]);
+        ResourceSubscriptions::purgeResource($id);
         DB::exec("DELETE FROM likes WHERE target_type = 'resource' AND target_id = ?", [$id]);
         DB::exec('DELETE FROM resources WHERE id = ?', [$id]);
         DB::exec('UPDATE resource_categories SET resource_count = CASE WHEN resource_count > 0 THEN resource_count - 1 ELSE 0 END WHERE id = ?', [(int) $r['category_id']]);
@@ -841,11 +883,15 @@ class ResourceController
         $images = comment_images_from_input();
         if (mb_strlen($content, 'UTF-8') < 2 && !$images) fail('评论内容太短');
 
-        assert_daily_quota('resource_comments', (int) $u['id'], Settings::int('limit.comment_per_day', 50), '评论');
         $content = sensitive_filter($content);
 
-        $r = DB::one('SELECT id, user_id, title FROM resources WHERE id = ?', [$id]);
+        $r = DB::one('SELECT id, user_id, title, comments_locked FROM resources WHERE id = ?', [$id]);
         if (!$r) fail('资源不存在', 404);
+        if (!empty($r['comments_locked']) && !is_staff($u)) {
+            fail('作者已关闭该资源的评论，暂时无法发表评论与评分', 403);
+        }
+
+        assert_daily_quota('resource_comments', (int) $u['id'], Settings::int('limit.comment_per_day', 50), '评论');
 
         $rating = null;
         $rawRating = i_inp('rating', 0);

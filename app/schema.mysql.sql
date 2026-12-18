@@ -123,6 +123,8 @@ CREATE TABLE IF NOT EXISTS resources (
   changelog      TEXT,
   mirror_urls    TEXT,
   demo_video     VARCHAR(500) DEFAULT NULL,
+  comments_locked TINYINT NOT NULL DEFAULT 0,
+  pinned         TINYINT NOT NULL DEFAULT 0,
   version        VARCHAR(50) DEFAULT NULL,
   license        VARCHAR(80) DEFAULT NULL,
   points         INT NOT NULL DEFAULT 0,
@@ -520,4 +522,45 @@ CREATE TABLE IF NOT EXISTS email_codes (
   PRIMARY KEY (id),
   KEY idx_email_codes_email (email),
   KEY idx_email_codes_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS resource_subscriptions (
+  user_id       INT UNSIGNED NOT NULL,
+  resource_id   INT UNSIGNED NOT NULL,
+  notify_site   TINYINT NOT NULL DEFAULT 1,
+  notify_email  TINYINT NOT NULL DEFAULT 0,
+  created_at    DATETIME NOT NULL,
+  updated_at    DATETIME NOT NULL,
+  PRIMARY KEY (user_id, resource_id),
+  KEY idx_res_sub_resource (resource_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS resource_updates (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  resource_id    INT UNSIGNED NOT NULL,
+  version        VARCHAR(50) DEFAULT NULL,
+  changelog      TEXT,
+  changed_fields VARCHAR(255) NOT NULL DEFAULT '',
+  created_by     INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at     DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_res_updates_resource (resource_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS mail_queue (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  kind          VARCHAR(30) NOT NULL DEFAULT 'resource_update',
+  user_id       INT UNSIGNED NOT NULL DEFAULT 0,
+  to_email      VARCHAR(200) NOT NULL,
+  resource_id   INT UNSIGNED NOT NULL DEFAULT 0,
+  status        VARCHAR(16) NOT NULL DEFAULT 'pending',
+  attempts      TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  available_at  DATETIME NOT NULL,
+  sent_at       DATETIME DEFAULT NULL,
+  last_error    VARCHAR(255) DEFAULT NULL,
+  created_at    DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_mailq_due (status, available_at),
+  KEY idx_mailq_user_res (user_id, resource_id, status),
+  KEY idx_mailq_user_sent (user_id, kind, status, sent_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

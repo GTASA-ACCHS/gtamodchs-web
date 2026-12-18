@@ -840,10 +840,10 @@ class AdminController
         $whereSql = implode(' AND ', $where);
 
         $orderBy = match ($sort) {
-            'downloads' => 'r.download_count DESC',
-            'views'     => 'r.view_count DESC',
-            'oldest'    => 'r.id ASC',
-            default     => 'r.id DESC',
+            'downloads' => 'r.pinned DESC, r.download_count DESC',
+            'views'     => 'r.pinned DESC, r.view_count DESC',
+            'oldest'    => 'r.pinned DESC, r.id ASC',
+            default     => 'r.pinned DESC, r.id DESC',
         };
 
         $total = (int) DB::val("SELECT COUNT(*) FROM resources r LEFT JOIN users u ON u.id = r.user_id WHERE $whereSql", $params);
@@ -881,7 +881,8 @@ class AdminController
                 'bannerImageKey' => (string) ($r['banner_image'] ?? ''),
                 'demoVideo' => (string) ($r['demo_video'] ?? ''),
                 'downloads' => (int) $r['download_count'], 'views' => (int) $r['view_count'],
-                'featured' => (bool) $r['is_featured'], 'rejectReason' => $r['reject_reason'],
+                'featured' => (bool) $r['is_featured'], 'pinned' => !empty($r['pinned']),
+                'commentsLocked' => !empty($r['comments_locked']), 'rejectReason' => $r['reject_reason'],
                 'createdAt' => $r['created_at'],
                 'author' => ['username' => $r['username'] ?? '已注销', 'avatar' => $r['avatar'] ?? null],
                 'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon']],
@@ -986,6 +987,8 @@ class AdminController
         $objectKey = s_inp('objectKey', 300);
         $status = s_inp('status', 20) ?: 'approved';
         $featured = b_inp('featured') ? 1 : 0;
+        $pinned = b_inp('pinned') ? 1 : 0;
+        $commentsLocked = b_inp('commentsLocked') ? 1 : 0;
         $changelog = s_inp('changelog', 10000);
         try {
             $mirrorUrls = normalize_mirror_urls((string) ($_REQUEST['mirrorUrls'] ?? ''));
@@ -1026,7 +1029,7 @@ class AdminController
             'demo_video' => $demoVideo !== '' ? $demoVideo : null,
             'version' => s_inp('version', 40), 'license' => s_inp('license', 60),
             'points' => $points, 'tags' => s_inp('tags', 200),
-            'status' => $status, 'is_featured' => $featured,
+            'status' => $status, 'is_featured' => $featured, 'pinned' => $pinned, 'comments_locked' => $commentsLocked,
             'created_at' => now_str(), 'updated_at' => now_str(),
         ]);
         if ($status === 'approved') {
@@ -1097,6 +1100,8 @@ class AdminController
         $isAdmin = is_admin($me);
         $data = [];
         if (inp('featured') !== null) $data['is_featured'] = b_inp('featured') ? 1 : 0;
+        if (inp('pinned') !== null) $data['pinned'] = b_inp('pinned') ? 1 : 0;
+        if (inp('commentsLocked') !== null) $data['comments_locked'] = b_inp('commentsLocked') ? 1 : 0;
         if (inp('points') !== null) $data['points'] = max(0, min(999, i_inp('points', (int) $r['points'])));
         if (inp('title') !== null) {
             $v = s_inp('title', 100);
@@ -1179,6 +1184,17 @@ class AdminController
         }
 
         if (!$data) fail('没有需要更新的内容');
+
+        // 相对旧记录找出真正变化的字段（先于 updated_at 加入）
+        $changed = [];
+        foreach ($data as $field => $value) {
+            $oldVal = $r[$field] ?? null;
+            if (in_array($field, ['points', 'category_id', 'user_id', 'org_id', 'is_featured', 'pinned', 'comments_locked', 'status'], true)) {
+                if ((string) $oldVal !== (string) $value) $changed[] = $field;
+            } elseif ((string) ($oldVal ?? '') !== (string) ($value ?? '')) {
+                $changed[] = $field;
+            }
+        }
         $data['updated_at'] = now_str();
 
         $oldAuthor = (int) $r['user_id'];
@@ -1210,7 +1226,14 @@ class AdminController
         }
 
         audit_log('resource.update', 'resource:' . $id, json_encode(array_keys($data)));
-        json_out(['ok' => true]);
+        $notify = ResourceSubscriptions::onResourceUpdated($r, array_merge($r, $data), $changed, (int) $me['id']);
+        json_out([
+            'ok'           => true,
+            'notified'     => (int) ($notify['notified'] ?? 0),
+            'updateId'     => (int) ($notify['updateId'] ?? 0),
+            'notifiedSite' => (int) ($notify['notifiedSite'] ?? 0),
+            'queuedMail'   => (int) ($notify['queuedMail'] ?? 0),
+        ]);
     }
 
     public static function deleteResource(array $p): void
@@ -1901,6 +1924,8 @@ class AdminController
 
         if ($action === 'feature') { DB::update('resources', ['is_featured' => 1], 'id = ?', [$id]); return; }
         if ($action === 'unfeature') { DB::update('resources', ['is_featured' => 0], 'id = ?', [$id]); return; }
+        if ($action === 'pin') { DB::update('resources', ['pinned' => 1], 'id = ?', [$id]); return; }
+        if ($action === 'unpin') { DB::update('resources', ['pinned' => 0], 'id = ?', [$id]); return; }
 
         if ($action === 'delete') {
             if ($r['status'] === 'approved') {

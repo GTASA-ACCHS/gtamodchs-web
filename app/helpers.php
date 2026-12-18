@@ -40,6 +40,10 @@ function json_out($data, int $status = 200): void
         $json = json_encode(['error' => '数据序列化失败：' . json_last_error_msg()], $flags);
     }
     echo $json;
+    // 邮件队列低频兜底：有到期任务才注册响应后处理，不影响接口返回
+    if (class_exists('MailQueue', false)) {
+        try { MailQueue::kickIfDue(); } catch (Throwable $e) {}
+    }
     exit;
 }
 

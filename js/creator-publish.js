@@ -1,10 +1,10 @@
-import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=2eea24a2';
-import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=2eea24a2';
-import { attachMention } from './mention.js?v=2eea24a2';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=2eea24a2';
-import { sha256File } from './sha256.js?v=2eea24a2';
-import { compressImage } from './image-compress.js?v=2eea24a2';
-import { uploadVideoFile } from './video-upload.js?v=2eea24a2';
+import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=9228277e';
+import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=9228277e';
+import { attachMention } from './mention.js?v=9228277e';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=9228277e';
+import { sha256File } from './sha256.js?v=9228277e';
+import { compressImage } from './image-compress.js?v=9228277e';
+import { uploadVideoFile } from './video-upload.js?v=9228277e';
 
 const DRAFT_TTL = 7 * 86400 * 1000;
 const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';
@@ -947,7 +947,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     if (isEditing) {
       setBusy(true, '保存中…');
       try {
-        await patch('/api/resources/' + originalEditId, {
+        const saveRes = await patch('/api/resources/' + originalEditId, {
           title, summary, content, categoryId, points,
           tags: tagsInput.value.trim(),
           version: versionInput.value.trim(),
@@ -962,7 +962,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
         published = true;
         dirty = false;
         root.__cdLeaveGuard = null;
-        toast('资源已保存', 'success');
+        toast(saveRes && saveRes.notified > 0 ? `资源已保存，已通知 ${saveRes.notified} 位订阅者` : '资源已保存', 'success');
         onEditSaved?.({ id: originalEditId });
       } catch (err) {
         toast(err.message || '保存失败，请稍后重试', 'error', 4500);

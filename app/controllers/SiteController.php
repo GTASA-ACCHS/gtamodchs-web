@@ -92,7 +92,7 @@ class SiteController
              LEFT JOIN users u ON u.id = r.user_id
              {$orgJoinR}
              WHERE r.status = 'approved'
-             ORDER BY r.created_at DESC LIMIT 9"
+             ORDER BY r.pinned DESC, r.created_at DESC LIMIT 9"
         );
         $latestResources = [];
         foreach ($latestRows as $r) {
@@ -104,6 +104,7 @@ class SiteController
                 'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon'], 'color' => $r['cat_color']],
                 'author' => ['username' => $r['username'] ?? '已注销', 'avatar' => $r['avatar'] ?? null],
                 'org' => empty($r['org_name']) ? null : ['name' => $r['org_name'], 'slug' => $r['org_slug'], 'avatar' => $r['org_avatar'], 'color' => $r['org_color'], 'kind' => $r['org_kind'], 'kindLabel' => Orgs::kindLabel((string) $r['org_kind'])],
+                'pinned' => !empty($r['pinned']),
                 'createdAt' => $r['created_at'],
             ];
         }
@@ -111,14 +112,14 @@ class SiteController
         $hotResources = DB::all(
             "SELECT r.id, r.title, r.download_count, r.view_count, c.icon AS cat_icon, c.color AS cat_color
              FROM resources r JOIN resource_categories c ON c.id = r.category_id
-             WHERE r.status = 'approved' ORDER BY r.download_count DESC LIMIT 6"
+             WHERE r.status = 'approved' ORDER BY r.pinned DESC, r.download_count DESC LIMIT 6"
         );
 
         // 与论坛列表共用同一套查询与字段映射，首页「社区动态」卡片才不会和论坛页长得不一样
         $topicRows = DB::all(
             ForumController::topicSelect()
             . " WHERE t.status = 'published'"
-            . " ORDER BY COALESCE(t.last_reply_at, t.created_at) DESC LIMIT 8"
+            . " ORDER BY t.pinned DESC, COALESCE(t.last_reply_at, t.created_at) DESC LIMIT 8"
         );
         $latestTopics = [];
         foreach ($topicRows as $t) {

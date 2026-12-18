@@ -1,8 +1,8 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=2eea24a2';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=2eea24a2';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=2eea24a2';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=2eea24a2';
-import { uploadVideoFile } from './video-upload.js?v=2eea24a2';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=9228277e';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=9228277e';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=9228277e';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=9228277e';
+import { uploadVideoFile } from './video-upload.js?v=9228277e';
 
 const $ = (s) => document.querySelector(s);
 
@@ -92,7 +92,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=2eea24a2')
+import('./mode-toggle.js?v=9228277e')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -817,6 +817,8 @@ async function renderResources(host = main) {
       { action: 'approve', label: '批量通过', cls: 'ok' },
       { action: 'reject', label: '批量驳回', cls: 'danger', reason: true },
       { action: 'feature', label: '设精选' },
+      { action: 'pin', label: '批量置顶', cls: 'ok' },
+      { action: 'unpin', label: '取消置顶' },
       { action: 'hide', label: '批量隐藏' },
       { action: 'delete', label: '批量删除', cls: 'danger', confirm: '删除后不可恢复，文件与评论一并清除。' },
     ])}
@@ -865,7 +867,7 @@ async function renderResources(host = main) {
           <td class="tbl-check"><input type="checkbox" data-check-row="${r.id}"></td>
           <td style="max-width:300px">
             <a href="resource.html?id=${r.id}" target="_blank" style="font-weight:560;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(r.title)}</a>
-            <div class="text-3" style="font-size:11px">${r.hasFile ? escapeHtml(r.fileName || '文件') : r.externalUrl ? '外链' : '无文件'} · ${fmtNum(r.downloads)} 下载${r.featured ? ' · 精选' : ''}</div>
+            <div class="text-3" style="font-size:11px">${r.hasFile ? escapeHtml(r.fileName || '文件') : r.externalUrl ? '外链' : '无文件'} · ${fmtNum(r.downloads)} 下载${r.featured ? ' · 精选' : ''}${r.pinned ? ' · 置顶' : ''}${r.commentsLocked ? ' · 已关闭评论' : ''}</div>
           </td>
           <td class="text-2">${escapeHtml(r.author.username)}${r.org ? `<div class="text-3" style="font-size:10.5px">组织：${escapeHtml(r.org.name)}</div>` : ''}</td>
           <td class="text-3">${catIcon(r.category.icon, r.category)} ${escapeHtml(r.category.name)}</td>
@@ -877,6 +879,7 @@ async function renderResources(host = main) {
               ${r.status !== 'approved' ? `<button class="mini-btn ok" data-approve="${r.id}">通过</button>` : ''}
               ${r.status === 'pending' ? `<button class="mini-btn danger" data-reject="${r.id}">驳回</button>` : ''}
               ${isAdmin ? `<button class="mini-btn" data-edit-res="${r.id}">编辑</button>` : ''}
+              <button class="mini-btn" data-pin="${r.id}" data-cur="${r.pinned ? 1 : 0}">${r.pinned ? '取消置顶' : '置顶'}</button>
               <button class="mini-btn" data-feature="${r.id}" data-cur="${r.featured ? 1 : 0}">${r.featured ? '取消精选' : '设精选'}</button>
               ${isAdmin ? `<button class="mini-btn danger" data-del="${r.id}">删除</button>` : ''}
             </div>
@@ -888,6 +891,8 @@ async function renderResources(host = main) {
       { action: 'approve', label: '批量通过', cls: 'ok' },
       { action: 'reject', label: '批量驳回', cls: 'danger', reason: true },
       { action: 'feature', label: '设精选' },
+      { action: 'pin', label: '批量置顶', cls: 'ok' },
+      { action: 'unpin', label: '取消置顶' },
       { action: 'hide', label: '批量隐藏' },
       { action: 'delete', label: '批量删除', cls: 'danger', confirm: '删除后不可恢复，文件与评论一并清除。' },
     ], load);
@@ -910,6 +915,13 @@ async function renderResources(host = main) {
       try {
         await patch(`/api/admin/resources/${b.dataset.feature}`, { featured: b.dataset.cur !== '1' });
         toast('已更新精选状态', 'success'); load();
+      } catch (e) { toast(e.message, 'error'); }
+    }));
+    host.querySelectorAll('[data-pin]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        const pin = b.dataset.cur !== '1';
+        await patch(`/api/admin/resources/${b.dataset.pin}`, { pinned: pin });
+        toast(pin ? '已置顶，资源列表各排序下都会排在最前' : '已取消置顶', 'success'); load();
       } catch (e) { toast(e.message, 'error'); }
     }));
     host.querySelectorAll('[data-edit-res]').forEach((b) => b.addEventListener('click', () => {

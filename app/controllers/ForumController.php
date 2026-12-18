@@ -144,11 +144,12 @@ class ForumController
         }
         if ($user !== '') { $where[] = 'u.username = ?'; $params[] = $user; }
 
+        // 置顶主题在任意排序下都排在最前（此前只有 latest 优先置顶，切换排序后置顶就「失效」）
         $orders = [
             'latest' => 't.pinned DESC, COALESCE(t.last_reply_at, t.created_at) DESC',
-            'new'    => 't.created_at DESC',
-            'hot'    => '(t.views * 0.4 + t.like_count * 6 + t.reply_count * 10) DESC',
-            'views'  => 't.views DESC',
+            'new'    => 't.pinned DESC, t.created_at DESC',
+            'hot'    => 't.pinned DESC, (t.views * 0.4 + t.like_count * 6 + t.reply_count * 10) DESC',
+            'views'  => 't.pinned DESC, t.views DESC',
         ];
         $orderBy = $orders[$sort] ?? $orders['latest'];
         $whereSql = implode(' AND ', $where);
@@ -326,7 +327,7 @@ class ForumController
         $t = DB::one('SELECT * FROM topics WHERE id = ?', [$id]);
         if (!$t) fail('帖子不存在', 404);
         if ($t['status'] !== 'published') fail('该帖子已关闭', 403);
-        if ((int) $t['locked'] === 1) fail('该帖子已被锁定，无法回复', 403);
+        if ((int) $t['locked'] === 1) fail('该主题已关闭评论，暂时无法回复', 403);
 
         $replyTo = i_inp('replyTo', 0) ?: null;
         if ($replyTo && !DB::val('SELECT 1 FROM replies WHERE id = ? AND topic_id = ?', [$replyTo, $id])) {
@@ -465,10 +466,19 @@ class ForumController
             if (mb_strlen($content, 'UTF-8') < 10) fail('正文至少 10 个字');
             $data['content'] = $content;
         }
+        if (!$staff) {
+            foreach (['pinned', 'digest'] as $f) {
+                if (inp($f) !== null) fail($f === 'pinned' ? '仅管理团队可置顶帖子' : '仅管理团队可设置精华', 403);
+            }
+        }
         if ($staff) {
-            foreach (['pinned', 'digest', 'locked'] as $f) {
+            foreach (['pinned', 'digest'] as $f) {
                 if (inp($f) !== null) $data[$f] = b_inp($f) ? 1 : 0;
             }
+        }
+        // 置顶/加精仅管理团队；锁定（关闭评论）作者本人与管理人员都可以设置
+        if (($staff || $isOwner) && inp('locked') !== null) {
+            $data['locked'] = b_inp('locked') ? 1 : 0;
         }
         if (!$data) fail('没有可更新的内容');
         $data['updated_at'] = now_str();

@@ -104,6 +104,8 @@ CREATE TABLE IF NOT EXISTS resources (
   changelog      TEXT,
   mirror_urls    TEXT,
   demo_video     TEXT,
+  comments_locked INTEGER NOT NULL DEFAULT 0,
+  pinned         INTEGER NOT NULL DEFAULT 0,
   version        TEXT,
   license        TEXT,
   points         INTEGER NOT NULL DEFAULT 0,
@@ -463,3 +465,42 @@ CREATE TABLE IF NOT EXISTS email_codes (
 );
 CREATE INDEX IF NOT EXISTS idx_email_codes_email ON email_codes (email);
 CREATE INDEX IF NOT EXISTS idx_email_codes_created ON email_codes (created_at);
+
+CREATE TABLE IF NOT EXISTS resource_subscriptions (
+  user_id       INTEGER NOT NULL,
+  resource_id   INTEGER NOT NULL,
+  notify_site   INTEGER NOT NULL DEFAULT 1,
+  notify_email  INTEGER NOT NULL DEFAULT 0,
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL,
+  PRIMARY KEY (user_id, resource_id)
+);
+CREATE INDEX IF NOT EXISTS idx_res_sub_resource ON resource_subscriptions (resource_id);
+
+CREATE TABLE IF NOT EXISTS resource_updates (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  resource_id    INTEGER NOT NULL,
+  version        TEXT,
+  changelog      TEXT,
+  changed_fields TEXT NOT NULL DEFAULT '',
+  created_by     INTEGER NOT NULL DEFAULT 0,
+  created_at     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_res_updates_resource ON resource_updates (resource_id, id);
+
+CREATE TABLE IF NOT EXISTS mail_queue (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind          TEXT NOT NULL DEFAULT 'resource_update',
+  user_id       INTEGER NOT NULL DEFAULT 0,
+  to_email      TEXT NOT NULL,
+  resource_id   INTEGER NOT NULL DEFAULT 0,
+  status        TEXT NOT NULL DEFAULT 'pending',
+  attempts      INTEGER NOT NULL DEFAULT 0,
+  available_at  TEXT NOT NULL,
+  sent_at       TEXT,
+  last_error    TEXT,
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mailq_due ON mail_queue (status, available_at);
+CREATE INDEX IF NOT EXISTS idx_mailq_user_res ON mail_queue (user_id, resource_id, status);
+CREATE INDEX IF NOT EXISTS idx_mailq_user_sent ON mail_queue (user_id, kind, status, sent_at);

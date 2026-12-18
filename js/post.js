@@ -1,11 +1,11 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=2eea24a2';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=2eea24a2';
-import { attachMention } from './mention.js?v=2eea24a2';
-import { openReportDialog } from './report.js?v=2eea24a2';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=2eea24a2';
-import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=2eea24a2';
-import { recordView } from './history.js?v=2eea24a2';
-import { bindImageViewer } from './image-viewer.js?v=2eea24a2';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=9228277e';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=9228277e';
+import { attachMention } from './mention.js?v=9228277e';
+import { openReportDialog } from './report.js?v=9228277e';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=9228277e';
+import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=9228277e';
+import { recordView } from './history.js?v=9228277e';
+import { bindImageViewer } from './image-viewer.js?v=9228277e';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -100,6 +100,8 @@ function render(d) {
                 <button class="rf-act" data-mod="pinned">${icon('pin', 13)}${t.pinned ? '取消置顶' : '置顶'}</button>
                 <button class="rf-act" data-mod="digest">${icon('award', 13)}${t.digest ? '取消精华' : '设为精华'}</button>
                 <button class="rf-act" data-mod="locked">${icon('lock', 13)}${t.locked ? '解除锁定' : '锁定'}</button>` : ''}
+              ${(me && t.mine && !isStaff(me)) ? `
+                <button class="rf-act" data-mod="locked">${icon('lock', 13)}${t.locked ? '开启评论' : '关闭评论'}</button>` : ''}
               ${(me && (t.mine || isStaff(me))) ? `
                 <button class="rf-act" id="edit-topic">${icon('edit', 13)}编辑</button>
                 <button class="rf-act is-danger" id="del-topic">${icon('trash', 13)}删除</button>` : ''}
@@ -460,7 +462,7 @@ function bindTopicActions(t) {
     const cur = { pinned: t.pinned, digest: t.digest, locked: t.locked }[field];
     try {
       await patch(`/api/forum/topics/${t.id}`, { [field]: !cur });
-      toast('已更新', 'success');
+      toast(field === 'locked' ? (!cur ? '已关闭评论，其他用户暂时无法回复' : '已开启评论') : '已更新', 'success');
       const d = await get('/api/forum/topics/' + id);
       render(d);
     } catch (e) { toast(e.message, 'error'); }
@@ -511,7 +513,8 @@ function bindReplyForm(t) {
     return;
   }
   if (t.locked && !isStaff(me)) {
-    host.innerHTML = `<div class="rf-locked-note">${icon('lock', 15)}该主题已被锁定，无法回复。</div>`;
+    const mine = !!(me && t.mine);
+    host.innerHTML = `<div class="rf-locked-note">${icon('lock', 15)}${mine ? '你已关闭本帖评论，点击上方「开启评论」可重新开放。' : '作者已关闭本帖评论，暂时无法回复。'}</div>`;
     return;
   }
 

@@ -1,6 +1,6 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=2eea24a2';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=9228277e';
 // custom select (progressive enhancement): keep native select as data carrier, overlay an APG-compliant combobox
-import { initCustomSelects } from './select.js?v=2eea24a2';
+import { initCustomSelects } from './select.js?v=9228277e';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -8,7 +8,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=2eea24a2').catch((e) => {
+    themeModPromise = import('./theme.js?v=9228277e').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -521,7 +521,7 @@ export function boardIcon(board, size = 18) {
 const BADGE_DEFS = {
   pinned: { icon: 'pin', text: '置顶', cls: 'pin' },
   digest: { icon: 'award', text: '精华', cls: 'digest' },
-  locked: { icon: 'lock', text: '已锁定', cls: 'locked' },
+  locked: { icon: 'lock', text: '已关闭评论', cls: 'locked' },
   hidden: { icon: 'eyeOff', text: '已隐藏', cls: 'hidden' },
   hot: { icon: 'fire', text: '热门', cls: 'hot' },
   fresh: { icon: null, text: '新', cls: 'fresh' },
@@ -994,7 +994,7 @@ export async function initLayout(active = '') {
     }
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=2eea24a2')
+    import('./mode-toggle.js?v=9228277e')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1512,6 +1512,7 @@ export function defaultResCard(r) {
           ? `<img class="res-cover-img" src="${escapeHtml(r.coverImage)}" alt="" loading="lazy" decoding="async">`
           : `<span class="res-emoji">${catIcon(cat.icon, cat)}</span>`}
         <span class="res-badges">
+          ${r.pinned ? `<span class="res-pin">${icon('pin', 11)} 置顶</span>` : ''}
           <span class="res-price ${free ? 'free' : ''}">${free ? '免费' : r.points + ' 积分'}</span>
           <span class="res-cat">${escapeHtml(cat.name)}</span>
         </span>

@@ -1,7 +1,7 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=2eea24a2';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=2eea24a2';
-import { compressImage } from './image-compress.js?v=2eea24a2';
-import { getHistory, removeHistory, clearHistory } from './history.js?v=2eea24a2';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=9228277e';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=9228277e';
+import { compressImage } from './image-compress.js?v=9228277e';
+import { getHistory, removeHistory, clearHistory } from './history.js?v=9228277e';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -104,6 +104,7 @@ function renderShell() {
       ${isSelf ? `
         <button class="tab" data-tab="followers">粉丝 / 关注</button>
         <button class="tab" data-tab="favorites">收藏</button>
+        <button class="tab" data-tab="subscriptions">订阅</button>
         <button class="tab" data-tab="history">浏览历史</button>
         <button class="tab" data-tab="downloads">下载记录</button>
         <button class="tab" data-tab="points">积分明细</button>
@@ -168,7 +169,7 @@ async function loadTab(tab) {
   const host = $('#tab-content');
   host.innerHTML = `<div class="card card-pad"><div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div><div class="skeleton" style="height:12px;width:80%"></div></div>`;
 
-  if (!['resources', 'topics', 'followers', 'favorites', 'history', 'downloads', 'points', 'orgs', 'settings'].includes(tab)) tab = 'resources';
+  if (!['resources', 'topics', 'followers', 'favorites', 'subscriptions', 'history', 'downloads', 'points', 'orgs', 'settings'].includes(tab)) tab = 'resources';
   if (!isSelf && !['resources', 'topics'].includes(tab)) tab = 'resources';
 
   try {
@@ -271,6 +272,11 @@ async function loadTab(tab) {
         loadFav(b.dataset.ft);
       });
       return loadFav('resource');
+    }
+
+    if (tab === 'subscriptions') {
+      await loadSubscriptions(host);
+      return;
     }
 
     if (tab === 'history') {
@@ -464,6 +470,146 @@ async function loadOrgs(host) {
       loadTab('orgs');
     } catch (e) { toast(e.message, 'error'); }
   }));
+}
+
+/* ---------------- 我的订阅 ---------------- */
+async function loadSubscriptions(host) {
+  let page = 1;
+  let total = 0;
+  let canEmail = false;
+  let mailAvailable = true;
+  let items = [];
+
+  host.innerHTML = `<div class="card card-pad"><div class="skeleton" style="height:14px;width:40%;margin-bottom:10px"></div><div class="skeleton" style="height:12px;width:70%"></div></div>`;
+
+  function render() {
+    if (!items.length) {
+      host.innerHTML = `<div class="empty"><div class="empty-ico">${icon('bell', 22)}</div><div class="empty-title">还没有订阅资源</div><div>在资源详情页点「订阅更新」，有新版本时会通知你</div><a class="btn btn-primary btn-sm mt-16" href="resources.html">去逛资源库 →</a></div>`;
+      return;
+    }
+    const hasMail = items.some((x) => x.notifyEmail);
+    const mailNote = !canEmail
+      ? `<div class="sub-mail-note">${icon('info', 12)} ${mailAvailable ? '账号未绑定邮箱，暂时无法开启邮件通知。' : '站点暂未开启邮件通知，已开启的邮件订阅会先保留、暂停发送。'}</div>`
+      : '';
+    host.innerHTML = `
+      <div class="sub-mgr-head">
+        <div>
+          <div class="sub-mgr-title">我订阅的资源 <span class="text-3">(${items.length}${items.length < total ? ' / ' + total : ''})</span></div>
+          <div class="sub-mgr-desc">资源发布新版本或更新日志时按你选的渠道通知；只改标题、标签、封面等不会打扰。</div>
+        </div>
+        ${hasMail ? `<button type="button" class="btn btn-ghost btn-sm" id="sub-mail-off">关闭全部邮件通知</button>` : ''}
+      </div>
+      ${mailNote}
+      <div class="sub-list">
+        ${items.map((it) => `
+          <div class="sub-item card" data-sub-item="${it.id}">
+            <a class="sub-cover" href="resource.html?id=${it.id}" aria-hidden="true" tabindex="-1">
+              ${it.coverImage
+                ? `<img src="${escapeHtml(it.coverImage)}" alt="" loading="lazy" decoding="async">`
+                : `<span class="sub-cover-emoji">${catIcon(it.category?.icon || '', it.category)}</span>`}
+            </a>
+            <div class="sub-main">
+              <a class="sub-title" href="resource.html?id=${it.id}">${escapeHtml(it.title)}</a>
+              <div class="sub-meta">
+                <span>${escapeHtml(it.category?.name || '')}</span><span>·</span>
+                <span>作者 ${escapeHtml(it.author?.username || '已注销')}</span><span>·</span>
+                <span>订阅于 ${fmtDate(it.subscribedAt, true)}</span>
+                ${it.version ? `<span>·</span><span>当前 ${escapeHtml(it.version)}</span>` : ''}
+                ${it.status !== 'approved' ? `<span class="tag tag-amber" style="font-size:10px">${it.status === 'hidden' ? '已隐藏' : it.status === 'pending' ? '待审核' : '未通过'}</span>` : ''}
+              </div>
+              <div class="sub-latest">
+                ${it.latestUpdate
+                  ? `${icon('bell', 12)} 最近更新${it.latestUpdate.version ? `（${escapeHtml(it.latestUpdate.version)}）` : ''}：${escapeHtml(it.latestUpdate.excerpt || '资源内容有更新')} · <a href="resource.html?id=${it.id}#updates">查看更新</a>`
+                  : `${icon('bell', 12)} 暂时还没有更新记录，有新版本会第一时间通知你`}
+              </div>
+              <div class="sub-channels">
+                <span class="sub-chk-label">通知方式</span>
+                <label class="sub-chk"><input type="checkbox" data-sub-site="${it.id}" ${it.notifySite ? 'checked' : ''}> 站内消息</label>
+                <label class="sub-chk ${canEmail ? '' : 'is-disabled'}"><input type="checkbox" data-sub-email="${it.id}" ${it.notifyEmail ? 'checked' : ''} ${canEmail ? '' : 'disabled'}> 邮件通知</label>
+              </div>
+            </div>
+            <div class="sub-actions">
+              <a class="mini-btn" href="resource.html?id=${it.id}">查看</a>
+              <button type="button" class="mini-btn danger" data-sub-remove="${it.id}">取消订阅</button>
+            </div>
+          </div>`).join('')}
+      </div>
+      ${items.length < total ? `<div class="row" style="justify-content:center;margin-top:14px"><button type="button" class="btn btn-soft btn-sm" id="sub-more">加载更多</button></div>` : ''}`;
+    bind();
+  }
+
+  function bind() {
+    host.querySelectorAll('[data-sub-site],[data-sub-email]').forEach((cb) => cb.addEventListener('change', async () => {
+      const rid = Number(cb.dataset.subSite || cb.dataset.subEmail);
+      const it = items.find((x) => x.id === rid);
+      if (!it) return;
+      const siteBox = host.querySelector(`[data-sub-site="${rid}"]`);
+      const emailBox = host.querySelector(`[data-sub-email="${rid}"]`);
+      const site = siteBox ? siteBox.checked : false;
+      // 站点暂未开启邮件通知时，保留远程已有的邮件选择，不因切换站内开关而丢失
+      const email = canEmail ? (emailBox ? emailBox.checked : false) : it.notifyEmail;
+      if (!site && !email) {
+        if (siteBox) siteBox.checked = it.notifySite;
+        if (emailBox) emailBox.checked = it.notifyEmail;
+        toast('至少保留一种通知方式，或点击「取消订阅」', 'error');
+        return;
+      }
+      cb.disabled = true;
+      try {
+        const res = await post(`/api/resources/${rid}/subscribe`, { site, email });
+        it.notifySite = res.subscription.site;
+        it.notifyEmail = res.subscription.email;
+        render();
+        toast('通知方式已更新', 'success', 1600);
+      } catch (e) {
+        toast(e.message, 'error');
+        if (siteBox) siteBox.checked = it.notifySite;
+        if (emailBox) emailBox.checked = it.notifyEmail;
+      } finally {
+        if (siteBox) siteBox.disabled = false;
+        if (emailBox) emailBox.disabled = !canEmail;
+      }
+    }));
+    host.querySelectorAll('[data-sub-remove]').forEach((b) => b.addEventListener('click', async () => {
+      const rid = Number(b.dataset.subRemove);
+      const ok = await confirmDialog({ title: '取消订阅', message: '取消后将不再收到该资源的更新通知。', confirmText: '取消订阅', danger: true });
+      if (!ok) return;
+      b.disabled = true;
+      try {
+        await del(`/api/resources/${rid}/subscribe`);
+        items = items.filter((x) => x.id !== rid);
+        total = Math.max(0, total - 1);
+        render();
+        toast('已取消订阅', 'info', 1600);
+      } catch (e) { toast(e.message, 'error'); b.disabled = false; }
+    }));
+    host.querySelector('#sub-more')?.addEventListener('click', () => load(true));
+    host.querySelector('#sub-mail-off')?.addEventListener('click', async () => {
+      const ok = await confirmDialog({ title: '关闭全部邮件通知', message: '所有订阅将不再发送更新邮件；站内消息仍会保留，之后可随时重新勾选邮件通知。', confirmText: '确认关闭' });
+      if (!ok) return;
+      try {
+        const res = await post('/api/users/me/subscriptions/mail-off', {});
+        items.forEach((x) => { x.notifyEmail = false; });
+        render();
+        toast(res.changed > 0 ? `已关闭 ${res.changed} 个订阅的邮件通知` : '当前没有开启邮件通知的订阅', 'success');
+      } catch (e) { toast(e.message, 'error'); }
+    });
+  }
+
+  async function load(append = false) {
+    try {
+      if (append) page += 1;
+      const d = await get(`/api/users/me/subscriptions?page=${page}&pageSize=20`);
+      canEmail = !!d.canEmail;
+      mailAvailable = !!d.mailAvailable;
+      total = Number(d.total || 0);
+      items = append ? items.concat(d.items || []) : (d.items || []);
+      render();
+    } catch (e) {
+      host.innerHTML = `<div class="empty"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">加载失败</div><div>${escapeHtml(e.message || '')}</div></div>`;
+    }
+  }
+  await load(false);
 }
 
 function empty(host, title, sub, link) {

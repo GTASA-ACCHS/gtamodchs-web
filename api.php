@@ -18,7 +18,7 @@ $__controllers = [
     'BackgroundsController', 'VcsController', 'DmController', 'ReportController',
     'StickerController', 'CreatorController', 'CreatorDashboardController',
     'AdminReplyController', 'AdminDmController', 'AdminUploadController',
-    'LibraryController', 'AuthPagesController',
+    'LibraryController', 'AuthPagesController', 'SubscriptionController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -67,6 +67,7 @@ ensure_upload_ext_exe();
 ReportController::ensureSchema();
 LibraryController::ensureSchema();
 AuthController::ensureSchema();
+ResourceSubscriptions::ensureSchema();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，
@@ -78,6 +79,7 @@ if (Settings::bool('maintenance.enabled')) {
         || $path === 'site/stickers'
         || $path === 'site/asset'
         || $path === 'site/authpages'
+        || $path === 'unsubscribe'
         || str_starts_with($path, 'vcs/')
         || str_starts_with($path, 'auth/')
         || str_starts_with($path, 'admin/')
@@ -111,6 +113,8 @@ Router::post('auth/send-code', 'AuthController::sendCode');
 Router::get('auth/code-challenge', 'AuthController::codeChallenge');
 Router::post('auth/code-check', 'AuthController::codeCheck');
 Router::get('auth/check-username', 'AuthController::checkUsername');
+Router::get('unsubscribe', 'SubscriptionController::unsubscribePage');
+Router::post('unsubscribe', 'SubscriptionController::unsubscribeSubmit');
 
 /* ---------------- 资源（静态路径需先注册） ---------------- */
 Router::get('resources/categories', 'ResourceController::categories');
@@ -125,6 +129,8 @@ Router::get('verify/challenge', 'ResourceController::verifyChallenge');
 Router::post('verify/check', 'ResourceController::verifyCheck');
 Router::post('resources/{id}/like', 'ResourceController::like');
 Router::post('resources/{id}/favorite', 'ResourceController::favorite');
+Router::post('resources/{id}/subscribe', 'SubscriptionController::subscribe');
+Router::delete('resources/{id}/subscribe', 'SubscriptionController::unsubscribe');
 Router::post('resources/{id}/comments', 'ResourceController::commentCreate');
 Router::delete('resources/{id}/comments/{cid}', 'ResourceController::commentDelete');
 
@@ -161,6 +167,8 @@ Router::patch('users/me', 'UserController::updateMe');
 Router::post('users/me/avatar', 'UserController::avatar');
 Router::post('users/me/password', 'UserController::password');
 Router::get('users/me/notifications', 'UserController::notifications');
+Router::get('users/me/subscriptions', 'SubscriptionController::mine');
+Router::post('users/me/subscriptions/mail-off', 'SubscriptionController::mailOff');
 Router::post('users/me/notifications/read', 'UserController::readNotifications');
 Router::get('users/me/messages', 'UserController::messages');
 Router::post('users/me/messages/read', 'UserController::readMessages');

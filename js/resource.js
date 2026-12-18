@@ -1,12 +1,12 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=2eea24a2';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=2eea24a2';
-import { slideVerify } from './slide-verify.js?v=2eea24a2';
-import { attachMention } from './mention.js?v=2eea24a2';
-import { openReportDialog } from './report.js?v=2eea24a2';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=2eea24a2';
-import { attachCommentImages } from './comment-images.js?v=2eea24a2';
-import { recordView } from './history.js?v=2eea24a2';
-import { bindImageViewer } from './image-viewer.js?v=2eea24a2';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=9228277e';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=9228277e';
+import { slideVerify } from './slide-verify.js?v=9228277e';
+import { attachMention } from './mention.js?v=9228277e';
+import { openReportDialog } from './report.js?v=9228277e';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=9228277e';
+import { attachCommentImages } from './comment-images.js?v=9228277e';
+import { recordView } from './history.js?v=9228277e';
+import { bindImageViewer } from './image-viewer.js?v=9228277e';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -62,6 +62,7 @@ function render(d) {
             ${r.version ? `<span>版本 ${escapeHtml(r.version)}</span><span>·</span>` : ''}
             ${r.license ? `<span>${escapeHtml(r.license)}</span><span>·</span>` : ''}
             <span>更新于 ${fmtDate(r.updatedAt || r.createdAt)}</span>
+            ${r.pinned ? `<span class="tag tag-brand">${icon('pin', 11)} 置顶</span>` : ''}
             ${pending ? `<span class="tag tag-amber">${r.status === 'pending' ? '待审核' : r.status === 'rejected' ? '未通过' : '已隐藏'}</span>` : ''}
           </div>
           ${r.tags.length ? `<div class="row gap-6 wrap mt-12">${r.tags.map((t) => `<a class="tag" href="resources.html?tag=${encodeURIComponent(t)}"># ${escapeHtml(t)}</a>`).join('')}</div>` : ''}
@@ -90,14 +91,13 @@ function render(d) {
           <div class="md-body">${renderStickersInHtml(linkifyMentionsHtml(md(r.content || r.summary || '作者还没有填写详细说明。')))}</div>
         </div>
 
-        ${r.changelog ? `
-        <div class="card card-pad">
-          <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>更新日志</div>
-          <div class="md-body">${renderStickersInHtml(linkifyMentionsHtml(md(r.changelog)))}</div>
-        </div>` : ''}
+        ${renderUpdates(r)}
 
         <div class="card card-pad" id="comments-card">
-          <div class="section-title" style="font-size:16px;margin-bottom:6px"><span class="bar"></span>评论与评分 <span class="text-3" style="font-size:13px;font-weight:400">(${r.commentCount})</span></div>
+          <div class="res-comment-head">
+            <div class="section-title" style="font-size:16px;margin:0"><span class="bar"></span>评论与评分 <span class="text-3" style="font-size:13px;font-weight:400">(${r.commentCount})</span></div>
+            ${(me && (r.mine || isStaff(me))) ? `<button type="button" class="btn btn-ghost btn-sm" id="toggle-comments">${icon('lock', 13)} ${r.commentsLocked ? '开启评论' : '关闭评论'}</button>` : ''}
+          </div>
           <div id="comment-form-wrap"></div>
           <div id="comment-list"></div>
         </div>
@@ -144,6 +144,11 @@ function render(d) {
             <button class="btn btn-soft" id="fav-btn" title="收藏" style="width:44px;padding:0">${icon('heart', 17)}</button>
             <button class="btn btn-soft" id="like-btn" title="点赞" style="width:44px;padding:0">${icon('star', 17)}</button>
           </div>
+          <button class="btn btn-soft btn-block sub-btn ${r.subscription ? 'is-on' : ''}" id="sub-btn" type="button" aria-haspopup="dialog" aria-pressed="${r.subscription ? 'true' : 'false'}">
+            ${icon('bell', 16)}
+            <span id="sub-btn-label">${r.subscription ? '已订阅更新' : '订阅更新'}</span>
+            <span class="sub-count" id="sub-count">· ${fmtNum(r.subscriberCount || 0)} 人订阅</span>
+          </button>
           ${r.sha256 ? `
           <div class="dl-sha">
             <div class="dl-sha-head"><span>SHA-256 校验和</span><button type="button" class="dl-copy" id="sha-copy">复制</button></div>
@@ -206,6 +211,7 @@ function render(d) {
   renderComments(d.comments);
   bindCommentForm();
   observeReveal();
+  jumpToUpdatesFromHash();
 }
 
 function mirrorHost(u) {
@@ -223,9 +229,205 @@ function relCard(x) {
     </a>`;
 }
 
-/* ---------------- 下载 / 点赞 / 收藏 ---------------- */
+/* ---------------- 更新历史 / 订阅 / 关闭评论 ---------------- */
+function updateFieldsText(fields) {
+  const map = {
+    version: '版本号', changelog: '更新日志', content: '详细说明', external_url: '外链地址',
+    demo_video: '演示视频', mirror_urls: '备用链接', file_path: '下载文件', file_name: '下载文件',
+    file_size: '下载文件', file_sha256: '下载文件',
+  };
+  const names = [...new Set((fields || []).map((f) => map[f] || f).filter(Boolean))];
+  return names.length ? `更新了${names.join('、')}` : '资源内容有更新';
+}
+
+function renderUpdates(r) {
+  const ups = Array.isArray(r.updates) ? r.updates : [];
+  if (ups.length) {
+    return `<div class="card card-pad res-updates" id="updates" tabindex="-1">
+      <div class="res-updates-head">
+        <div class="section-title" style="font-size:16px;margin:0"><span class="bar"></span>更新历史</div>
+        <span class="res-updates-count">共 ${ups.length} 次更新</span>
+      </div>
+      <ol class="res-updates-list">
+        ${ups.map((u, i) => `
+          <li class="res-update-item${i === 0 ? ' is-latest' : ''}">
+            <div class="res-update-meta">
+              <span class="res-update-ver">${u.version ? escapeHtml(u.version) : '更新'}</span>
+              ${i === 0 ? '<span class="res-update-latest">最新</span>' : ''}
+              <span class="res-update-time">${fmtDate(u.createdAt, true)}</span>
+            </div>
+            ${u.changelog
+              ? `<div class="md-body res-update-body">${renderStickersInHtml(linkifyMentionsHtml(md(u.changelog)))}</div>`
+              : `<div class="res-update-body res-update-empty">${escapeHtml(updateFieldsText(u.changedFields))}</div>`}
+          </li>`).join('')}
+      </ol>
+    </div>`;
+  }
+  // 兼容旧数据：没有更新历史记录时仍按原来的「更新日志」展示
+  if (r.changelog) {
+    return `<div class="card card-pad" id="updates">
+      <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>更新日志</div>
+      <div class="md-body">${renderStickersInHtml(linkifyMentionsHtml(md(r.changelog)))}</div>
+    </div>`;
+  }
+  return '';
+}
+
+function jumpToUpdatesFromHash() {
+  if (location.hash !== '#updates') return;
+  setTimeout(() => {
+    const el = document.getElementById('updates');
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.remove('is-target');
+    void el.offsetWidth;
+    el.classList.add('is-target');
+    clearTimeout(el._targetTimer);
+    el._targetTimer = setTimeout(() => el.classList.remove('is-target'), 2600);
+  }, 120);
+}
+
+function trapSubFocus(mask, e) {
+  const items = [...mask.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]')]
+    .filter((el) => el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
+function updateSubUi() {
+  const r = data.resource;
+  const btn = $('#sub-btn');
+  const label = $('#sub-btn-label');
+  const cnt = $('#sub-count');
+  if (btn) {
+    btn.classList.toggle('is-on', !!r.subscription);
+    btn.setAttribute('aria-pressed', r.subscription ? 'true' : 'false');
+  }
+  if (label) label.textContent = r.subscription ? '已订阅更新' : '订阅更新';
+  if (cnt) cnt.textContent = `· ${fmtNum(r.subscriberCount || 0)} 人订阅`;
+}
+
+function openSubscribeModal() {
+  const r = data.resource;
+  if (!me) {
+    location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search);
+    return;
+  }
+  const sub = r.subscription;
+  const canEmail = !!r.canEmail;
+  const siteOn = sub ? !!sub.site : true;           // 默认仅站内，邮件需用户主动勾选
+  const emailOn = sub ? !!sub.email : false;
+  const emailText = canEmail
+    ? `发送到 ${escapeHtml(me.email || '')}；同一资源 10 分钟内的多次更新会合并成一封`
+    : (me.email ? '站点暂未开启邮件通知，暂时无法选择' : '账号未绑定邮箱，无法开启邮件通知');
+
+  document.getElementById('sub-modal')?.remove();
+  const mask = document.createElement('div');
+  mask.className = 'sub-modal-mask';
+  mask.id = 'sub-modal';
+  mask.innerHTML = `
+    <div class="sub-modal" role="dialog" aria-modal="true" aria-labelledby="sub-modal-title">
+      <div class="sub-modal-head">
+        <h2 id="sub-modal-title">${sub ? '订阅设置' : '订阅更新'}</h2>
+        <button type="button" class="icon-btn sub-modal-x" data-sub-close aria-label="关闭">${icon('close', 16)}</button>
+      </div>
+      <div class="sub-modal-desc">《${escapeHtml(r.title)}》发布新版本或更新日志时通知你。</div>
+      <label class="sub-opt">
+        <input type="checkbox" id="sub-site" ${siteOn ? 'checked' : ''}>
+        <span><b>站内消息</b><em>在消息中心「系统通知」里提醒</em></span>
+      </label>
+      <label class="sub-opt ${canEmail ? '' : 'is-disabled'}">
+        <input type="checkbox" id="sub-email" ${emailOn ? 'checked' : ''} ${canEmail ? '' : 'disabled'}>
+        <span><b>邮件通知</b><em>${emailText}</em></span>
+      </label>
+      <p class="sub-modal-tip">${icon('info', 12)} 只有版本号、更新日志、下载文件、演示视频、备用链接或详细说明变化时才通知；改标题、标签、封面等不会打扰。</p>
+      <div class="sub-modal-foot">
+        ${sub ? '<button type="button" class="btn btn-danger btn-sm" id="sub-cancel">取消订阅</button>' : ''}
+        <span class="grow"></span>
+        <button type="button" class="btn btn-soft btn-sm" data-sub-close>关闭</button>
+        <button type="button" class="btn btn-primary btn-sm" id="sub-save">${sub ? '保存设置' : '确认订阅'}</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+  const prevFocus = document.activeElement;
+  const close = () => {
+    mask.remove();
+    document.removeEventListener('keydown', onKey);
+    prevFocus?.focus?.();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Tab') trapSubFocus(mask, e);
+  };
+  document.addEventListener('keydown', onKey);
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  mask.querySelectorAll('[data-sub-close]').forEach((b) => b.addEventListener('click', close));
+  setTimeout(() => mask.querySelector('#sub-site')?.focus(), 40);
+
+  $('#sub-save')?.addEventListener('click', async () => {
+    const site = $('#sub-site').checked;
+    const email = canEmail ? $('#sub-email').checked : (sub ? !!sub.email : false);
+    if (!site && !email) return toast('请至少选择一种通知方式，或点击「取消订阅」', 'error');
+    const btn = $('#sub-save');
+    btn.disabled = true;
+    try {
+      const res = await post(`/api/resources/${r.id}/subscribe`, { site, email });
+      r.subscription = res.subscription;
+      r.subscriberCount = res.subscriberCount;
+      updateSubUi();
+      close();
+      toast(sub ? '通知方式已更新' : '已订阅更新', 'success');
+    } catch (e) {
+      toast(e.message, 'error');
+      btn.disabled = false;
+    }
+  });
+  $('#sub-cancel')?.addEventListener('click', async () => {
+    const btn = $('#sub-cancel');
+    btn.disabled = true;
+    try {
+      const res = await del(`/api/resources/${r.id}/subscribe`);
+      r.subscription = null;
+      r.subscriberCount = res.subscriberCount;
+      updateSubUi();
+      close();
+      toast('已取消订阅', 'info');
+    } catch (e) {
+      toast(e.message, 'error');
+      btn.disabled = false;
+    }
+  });
+}
+
+async function toggleResourceComments() {
+  const r = data.resource;
+  const btn = $('#toggle-comments');
+  if (btn) btn.disabled = true;
+  try {
+    const next = !r.commentsLocked;
+    await patch('/api/resources/' + r.id, { commentsLocked: next });
+    r.commentsLocked = next;
+    const nb = $('#toggle-comments');
+    if (nb) {
+      nb.innerHTML = `${icon('lock', 13)} ${next ? '开启评论' : '关闭评论'}`;
+      nb.disabled = false;
+    }
+    bindCommentForm();
+    toast(next ? '已关闭评论，其他用户暂时无法评论与评分' : '已开启评论', 'success');
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    toast(e.message, 'error');
+  }
+}
+
+/* ---------------- 下载 / 点赞 / 收藏 / 订阅 ---------------- */
 function bindActions(d) {
   const r = d.resource;
+
+  $('#sub-btn')?.addEventListener('click', openSubscribeModal);
+  $('#toggle-comments')?.addEventListener('click', toggleResourceComments);
 
   $('#sha-copy')?.addEventListener('click', async () => {
     if (!r.sha256) return;
@@ -308,12 +510,12 @@ function bindActions(d) {
       ],
       onSubmit: async (v) => {
         if (v.title.length < 4) throw new Error('标题至少 4 个字');
-        await patch('/api/resources/' + r.id, {
+        const res = await patch('/api/resources/' + r.id, {
           title: v.title, summary: v.summary, content: v.content, points: Number(v.points) || 0,
           coverImage: v.coverImage || '', bannerImage: v.bannerImage || '',
           changelog: v.changelog || '', mirrorUrls: v.mirrorUrls || '',
         });
-        toast('已保存', 'success');
+        toast(res && res.notified > 0 ? `已保存，已通知 ${res.notified} 位订阅者` : '已保存', 'success');
         const nd = await get('/api/resources/' + r.id);
         data = nd;
         render(nd);
@@ -395,7 +597,7 @@ function jumpToCommentFromHash() {
   el._targetTimer = setTimeout(() => el.classList.remove('is-target'), 2600);
 }
 
-window.addEventListener('hashchange', jumpToCommentFromHash);
+window.addEventListener('hashchange', () => { jumpToCommentFromHash(); jumpToUpdatesFromHash(); });
 
 function bindCommentForm() {
   const host = $('#comment-form-wrap');
@@ -403,6 +605,15 @@ function bindCommentForm() {
   commentMention = null;
   commentImages?.destroy();
   commentImages = null;
+  const resLocked = !!(data && data.resource && data.resource.commentsLocked);
+  if (resLocked && !isStaff(me)) {
+    const mine = !!(data && data.resource && data.resource.mine);
+    const txt = mine
+      ? '你已关闭本资源的评论，其他用户暂时无法发表评论与评分；点击上方「开启评论」可重新开放。'
+      : (me ? '作者已关闭该资源的评论，暂时无法发表评论与评分。' : '作者已关闭该资源的评论。');
+    host.innerHTML = `<div class="comment-closed-note">${icon('lock', 15)}<span>${txt}</span></div>`;
+    return;
+  }
   if (!me) {
     host.innerHTML = `<div class="card" style="padding:16px;margin:14px 0;background:rgba(255,255,255,.03)">
       <span class="text-2" style="font-size:13px">登录后可以发表评论与评分 · </span>
