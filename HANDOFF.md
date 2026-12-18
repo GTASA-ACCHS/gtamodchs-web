@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-18 23:46（全站顶栏统一玻璃质感：透明+高斯模糊、滚动加深与细节动效，资源版本 `93e4b27b`→`7bfe993c`；上一条为登录/注册页背景图合并为一个，资源版本 `53c613f0`→`93e4b27b`；随后登录/注册页背景图最终改为**整页铺一张**（`.auth-wrap.has-bg`），左侧宣传栏透明露出背景，右侧卡片改为 90% 表面色 + `backdrop-filter: blur(18px)` 磨砂面板；并支持**动态 PNG（APNG）**：检测 `acTL` 块后跳过裁剪/压缩原图上传保留动画（`.png/.apng` 均允许）；资源版本 `7bfe993c`→`2736aaf6`）
+> 最后更新：2026-12-18 23:57（顶栏内容全站统一并补充创作中心入口，资源版本 `2736aaf6`→`4421cfea`；此前 23:46 全站顶栏统一玻璃质感：透明+高斯模糊、滚动加深与细节动效，资源版本 `93e4b27b`→`7bfe993c`；上一条为登录/注册页背景图合并为一个，资源版本 `53c613f0`→`93e4b27b`；随后登录/注册页背景图最终改为**整页铺一张**（`.auth-wrap.has-bg`），左侧宣传栏透明露出背景，右侧卡片改为 90% 表面色 + `backdrop-filter: blur(18px)` 磨砂面板；并支持**动态 PNG（APNG）**：检测 `acTL` 块后跳过裁剪/压缩原图上传保留动画（`.png/.apng` 均允许）；资源版本 `7bfe993c`→`2736aaf6`）
 
 ## 1. 项目速览
 
@@ -38,6 +38,7 @@
 | 提交 | 内容 | 状态 |
 |---|---|---|
 
+| `0ce9747` | **顶栏内容全站统一 + 头像下拉新增创作中心**（`css/refine.css`、`js/ui.js`，资源版本 `2736aaf6`→`4421cfea`）：删除首页专属「精简」规则（游客首页隐藏顶部搜索、首页隐藏积分 chip、桌面端首页分隔线与 gap 特例），并移除下拉菜单的 `onHome` 判断——消息中心/私信在所有页面都出现在头像下拉里；同一登录态下各页顶栏现在完全一致（品牌 / 主导航 / 搜索 / 操作区 / 明暗切换）。头像下拉与移动抽屉各新增「创作中心」（`creator.html`，笔形图标），主导航入口保留。验证：CDP 游客 6 页、会员 8 页顶栏内容签名完全一致（游客均为登录/注册+搜索，会员均为积分+消息+私信+头像+下拉九项），下拉实测含创作中心，`node --check` 与 wcag-audit 0 项；因远端期间新增整页背景提交，已先快进到 `4f9d257` 再提交 | 已推送，**待站长部署** |
 | `7c1034c` | **全站顶栏统一玻璃质感**（`css/base.css`、`css/motion.css`、`css/handmade.css`、`css/tone.css`、`themes/sakura/theme.css`、`css/creator.css`、`css/dm.css`、`css/mobile.css`、`js/ui.js`，资源版本 `93e4b27b`→`7bfe993c`）：根因是 `css/handmade.css` 用 `:root:root` 把全站 `--nav-blur` 强制成 `none`，樱花主题虽写了模糊也被更高优先级盖掉，顶栏一直是不透明渐变；现改为顶栏保留轻透+高斯模糊、卡片仍保持纸感无模糊。①统一材质令牌 `--nav-glass/--nav-glass-scrolled/--nav-blur-scrolled/--nav-sheen`，`.nav` 半透明底 + `blur(18px) saturate(155%)` + 顶部高光细线，滚动后底色加深、模糊升到 `blur(22px)` 并加轻阴影；`tone.css` 首页/资源/论坛/帖子/发帖的粉→白→蓝淡染改为半透明覆层，保留色调但透出背景；sakura 主题 `--chrome` 0.9→0.78（深色 0.86→0.76）。②细节动效：顶栏底 2px 阅读进度随滚动生长、导航激活条生长与 hover 细线、搜索聚焦图标轻动+光晕、品牌标记悬停光晕增强、菜单图标切换微旋；只动 transform/opacity/颜色，保留 reduced-motion 降级。③其它顶栏同步玻璃：后台移动顶栏、创作中心移动吸顶 Tab、私信会话头。验证：`node --check`、CSS 括号/CRLF、AssetStamp 幂等、`tools/wcag-audit.php` 0 项；无头 Edge 实测首页明暗/资源滚动/后台与创作中心 390/私信：模糊 18px→22px、`nav-scrolled` 与进度 0.5159/scaleX 正确、无 JS 报错，320px 无页面级横向溢出 | 已推送，**待站长部署** |
 | `4a5f40e` | **整页背景 + 卡片磨砂面板 + 动态 PNG 支持**（`css/pages.css`、`js/auth-page.js`、`js/admin.js`、`app/controllers/AuthPagesController.php`，资源版本 `93e4b27b`→`2736aaf6`）：①背景图从分别铺在 `.auth-visual` 与 `.auth-card` 改为整页只铺一次在 `.auth-wrap`（`has-bg`，`background-size: cover`，遮罩用 `var(--bg)` mix），左侧宣传栏不再铺图、透明露出整页背景；`.auth-card.has-media` 去掉背景图，改为 `var(--surface)` 90% 透明 + `backdrop-filter: blur(18px) saturate(1.12)` 磨砂面板 + 边框阴影；`auth-page.js` 只给 wrap 设 `bgLayers()`、给 card 切 `has-media`，清掉 visual/card 的行内背景；后台背景图提示改为「整页铺一张：左侧宣传栏透出背景，登录卡片为磨砂面板」；②动态 PNG（APNG）：后台新增 `isAnimatedPng()` 读前 1MB 解析 PNG chunk，在 `IDAT` 前发现 `acTL` 即判定为 APNG，跳过裁剪弹窗与 `compressBgImage()` 直接原图上传，toast 提示「动态 PNG 已原图上传（保留动画，不裁剪不压缩）」；`input.accept` 加 `image/apng,.apng`；上传接口背景/Logo 允许扩展名加 `apng`（APNG 仍按图片签名校验，`.png` 扩展名也可）。验证：本地 API 上传 `.png` APNG 成功；Edge CDP 实测 APNG 上传不弹裁剪框且返回 `login-bg-*.png`、toast 正确；布局实测 `.auth-wrap.has-bg` 整页背景含文件与 40% 遮罩、`.auth-visual`/`.auth-card` 无行内背景、卡片 `backdrop-filter: blur(18px) saturate(1.12)`，截图复核前台与后台预览显示正常 | 已推送，**待站长部署** |
 | `bdba3b0` | **登录/注册页背景图合并为一个**（`app/AuthPages.php`、`app/controllers/AuthPagesController.php`、`js/auth-page.js`、`js/admin.js`，资源版本 `53c613f0`→`93e4b27b`）：默认配置改为 `bgMedia`（统一背景图）+ `bgVeil`（遮罩 0-90，默认 40），移除 `visualMedia/cardMedia/visualVeil/cardVeil`；`AuthPages::migrateLegacy()` 读取/保存时把旧配置迁移为 `bgMedia`（优先左侧图，否则卡片图）与 `bgVeil`（优先左侧遮罩）；上传接口 `slot` 只认 `logo|bg`，旧 `visual|card` 自动映射为 `bg` 并清理旧前缀文件；前台 `auth-page.js` 将同一 `bgMedia + bgVeil` 同时应用到 `.auth-visual`（`has-bg`）与 `.auth-card`（`has-media`）；后台只保留一个「背景图」上传项（裁剪/压缩/进度/遮罩逻辑不变）。验证：本地接口断言通过（旧配置迁移 login 左侧图+25、register 卡片图+55、旧字段清理、仅保存统一字段、slot bg/visual/card 均落到 `-bg-` 且旧文件清掉、单页重置默认）；Edge CDP 实测前台左侧与卡片 `backgroundImage` 完全一致且含 55%，后台字段仅「背景图」、上传项为 `logo/bgMedia`、iframe 预览同步 | 已推送，**待站长部署** |
@@ -144,7 +145,8 @@
 9. **WCAG 本地工具（tools/，不入库）**：`php tools/wcag-audit.php` 静态审计（当前 0 项，`--json` 输出结构化）；`php tools/wcag-fix.php --dry-run` 预览批量修复、`php tools/wcag-fix.php` 实际写入（幂等、保持 CRLF）。改样式后仍需跑 `app/AssetStamp.php` 刷指纹。
 10. **WCAG 2.2 待人工/辅助工具复核项**：部署后建议用 axe DevTools、NVDA/VoiceOver 复核：屏幕阅读器播报（dialog 名称、滑块 `aria-valuenow`、状态消息）、完整键盘走查（Tab/Shift+Tab、Esc 关窗、方向键）、1.4.11 非文本对比度（输入框边框、浅色主题/自定义主题下的对比度）、浏览器 200%/400% 缩放、移动端触控目标；本地 `.workbuddy/tools/wcag22-audit.mjs` 可复测 320px 重排/目标尺寸/焦点遮挡；后台移动端重点复核真机 320/390/768 宽下的导航抽屉、卡片表格、底部弹窗与文件编辑页（本地演示环境在线文件编辑开关关闭，文件树展开态未实测）。
 11. **后台新管理模块复核（上线后）**：①「回复与评论」逐项验证帖子回复 / 资源评论的含图内容、隐藏→恢复、删除后计数（主题回复数 / 资源评论数与评分）与图片引用释放；②「私信管理」仅 admin 可见，确认会话搜索、对话弹窗图片消息、隐藏后前台不展示正文；③「上传文件」连接真实对象存储后点「刷新清单」核对列举、筛选、预览/下载与未引用文件删除；删除仅对无使用中引用的文件开放，引用中的文件需先在来源内容移除引用。
-12. **顶栏玻璃复核（部署后）**：①首页/资源库/论坛等页顶栏在浅色/深色主题下都能看到背景透出与 18px 模糊，滚动后加深到 22px 且底部 2px 阅读进度线随滚动生长；②创作中心 390px 移动吸顶 Tab、后台移动顶栏、私信会话头材质与主站一致；③ `prefers-reduced-motion` 下无 hover 微动、焦点框仍清晰；④清 CDN 缓存后确认 `?v=7bfe993c` 已生效。
+12. **顶栏玻璃复核（部署后）**：①首页/资源库/论坛等页顶栏在浅色/深色主题下都能看到背景透出与 18px 模糊，滚动后加深到 22px 且底部 2px 阅读进度线随滚动生长；②创作中心 390px 移动吸顶 Tab、后台移动顶栏、私信会话头材质与主站一致；③ `prefers-reduced-motion` 下无 hover 微动、焦点框仍清晰；④清 CDN 缓存后确认 `?v=4421cfea` 已生效。
+13. **顶栏内容统一复核（部署后）**：游客首页顶部也显示搜索框与登录/注册按钮；会员各页顶栏均有积分、消息、私信、头像及下拉菜单（含创作中心/消息中心/私信）；移动抽屉含创作中心；清 CDN 后确认 `?v=4421cfea`。
 
 ## 5. 关键实现与坑
 
