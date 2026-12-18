@@ -98,6 +98,7 @@ function seo_robots(): void
         '/publish.html',
         '/new-topic.html',
         '/creator.html',
+        '/library.html',
         '/user.html',
         '/maintenance.html',
         '/search.html',

@@ -1,9 +1,9 @@
-import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=993ab589';
-import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=993ab589';
-import { openReportDialog } from './report.js?v=993ab589';
-import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=993ab589';
-import { compressImage } from './image-compress.js?v=993ab589';
-import { bindImageViewer } from './image-viewer.js?v=993ab589';
+import { get, post, del, escapeHtml, timeAgo, toast } from './api.js?v=f2b99adf';
+import { initLayout, icon, userAvatarLink, orgAvatarLink, orgAvatarHtml, avatarHtml, pagination, confirmDialog, refreshNavUnread } from './ui.js?v=f2b99adf';
+import { openReportDialog } from './report.js?v=f2b99adf';
+import { loadStickers, renderStickerText, attachStickerPicker } from './stickers.js?v=f2b99adf';
+import { compressImage } from './image-compress.js?v=f2b99adf';
+import { bindImageViewer } from './image-viewer.js?v=f2b99adf';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);

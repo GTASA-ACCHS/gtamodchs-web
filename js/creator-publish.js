@@ -1,9 +1,9 @@
-import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=993ab589';
-import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=993ab589';
-import { attachMention } from './mention.js?v=993ab589';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=993ab589';
-import { sha256File } from './sha256.js?v=993ab589';
-import { compressImage } from './image-compress.js?v=993ab589';
+import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=f2b99adf';
+import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=f2b99adf';
+import { attachMention } from './mention.js?v=f2b99adf';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=f2b99adf';
+import { sha256File } from './sha256.js?v=f2b99adf';
+import { compressImage } from './image-compress.js?v=f2b99adf';
 
 const DRAFT_TTL = 7 * 86400 * 1000;
 const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';

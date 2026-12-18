@@ -333,9 +333,16 @@ class LibraryController
         }
 
         $key = $kind === 'image' ? Storage::makeImageKey($ext) : Storage::makeKey($ext, 'library/' . date('Y-m'));
-        $bytes = @file_get_contents($tmp);
-        if ($bytes === false) fail('读取上传文件失败', 500);
-        if (!Storage::put($key, $bytes, self::mime($ext))) fail('保存文件失败：' . Storage::lastError(), 500);
+        if (Storage::isRemote()) {
+            $bytes = @file_get_contents($tmp);
+            if ($bytes === false) fail('读取上传文件失败', 500);
+            if (!Storage::put($key, $bytes, self::mime($ext))) fail('保存文件失败：' . Storage::lastError(), 500);
+        } else {
+            // 本地存储：与 UploadController::uploadImage 一致，直接落到 uploads/<key>，
+            // 保证预览(imageUrl)、下载(download)、删除(deleteByPath) 读写同一路径。
+            $dest = upload_dir(dirname($key)) . '/' . basename($key);
+            if (!@move_uploaded_file($tmp, $dest)) fail('保存文件失败，请检查 uploads 目录写入权限', 500);
+        }
 
         $source = self::normalizeSource(s_inp('source', 24));
         $sha = strtolower(s_inp('sha256', 64));

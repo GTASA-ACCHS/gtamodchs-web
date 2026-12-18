@@ -1,6 +1,7 @@
-import { api, escapeHtml, fmtNum, fmtDate, toast } from './api.js?v=993ab589';
-import { initLayout, pagination, avatarUrl, icon, confirmDialog } from './ui.js?v=993ab589';
-import { initPublishResource, initPublishTopic } from './creator-publish.js?v=993ab589';
+import { api, escapeHtml, fmtNum, fmtDate, toast } from './api.js?v=f2b99adf';
+import { initLayout, pagination, avatarUrl, icon, confirmDialog } from './ui.js?v=f2b99adf';
+import { initPublishResource, initPublishTopic } from './creator-publish.js?v=f2b99adf';
+import { initCreatorLibrary } from './creator-library.js?v=f2b99adf';
 
 // 模块顶层不允许 return；用 async IIFE 包裹，未登录时才能提前结束
 (async () => {
@@ -8,12 +9,13 @@ import { initPublishResource, initPublishTopic } from './creator-publish.js?v=99
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const LEVEL_THRESHOLDS = [0, 100, 500, 2000, 5000, 15000];
-const PANES = ['overview', 'publish-resource', 'publish-topic', 'content', 'level'];
+const PANES = ['overview', 'publish-resource', 'publish-topic', 'content', 'library', 'level'];
 const PANE_LABELS = {
   overview: '数据概览',
   'publish-resource': '发布资源',
   'publish-topic': '发布主题',
   content: '内容管理',
+  library: '我的资源库',
   level: '创作等级',
   guest: '登录',
 };
@@ -90,6 +92,7 @@ let editingResource = editId > 0 && startPane === 'publish-resource';
 let editingTopic = editId > 0 && startPane === 'publish-topic';
 let publishResourceApi = null;
 let publishTopicApi = null;
+let creatorLibraryApi = null;
 
 let overviewData = null;
 let trendDays = 7;
@@ -203,7 +206,7 @@ window.addEventListener('popstate', () => {
 
 function showPane(key, { focusHeading = false } = {}) {
   syncNavActive(key);
-  const all = ['overview', 'publish-resource', 'publish-topic', 'content', 'level', 'guest'];
+  const all = ['overview', 'publish-resource', 'publish-topic', 'content', 'library', 'level', 'guest'];
   all.forEach((p) => {
     const el = document.getElementById('pane-' + p);
     if (!el) return;
@@ -214,6 +217,7 @@ function showPane(key, { focusHeading = false } = {}) {
   if (key === 'overview') loadOverview();
   else if (key === 'level') loadLevel();
   else if (key === 'content') loadContent();
+  else if (key === 'library') ensureCreatorLibrary();
   else if (key === 'publish-resource') ensurePublishResource();
   else if (key === 'publish-topic') ensurePublishTopic();
 
@@ -249,6 +253,11 @@ function ensurePublishResource() {
     },
     onPublished: () => { editingResource = false; },
   });
+}
+
+function ensureCreatorLibrary() {
+  if (!creatorLibraryApi) creatorLibraryApi = initCreatorLibrary({ root: $('#pane-library'), me });
+  creatorLibraryApi.refresh();
 }
 
 function ensurePublishTopic() {

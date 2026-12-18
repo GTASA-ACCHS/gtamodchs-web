@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, toast, levelOf } from './api.js?v=993ab589';
-import { initLayout, avatarHtml, icon } from './ui.js?v=993ab589';
+import { get, escapeHtml, fmtNum, toast, levelOf } from './api.js?v=f2b99adf';
+import { initLayout, avatarHtml, icon } from './ui.js?v=f2b99adf';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('leaderboard');
