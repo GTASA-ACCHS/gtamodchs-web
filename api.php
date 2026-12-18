@@ -18,7 +18,7 @@ $__controllers = [
     'BackgroundsController', 'VcsController', 'DmController', 'ReportController',
     'StickerController', 'CreatorController', 'CreatorDashboardController',
     'AdminReplyController', 'AdminDmController', 'AdminUploadController',
-    'LibraryController',
+    'LibraryController', 'AuthPagesController',
 ];
 foreach ($__controllers as $__c) {
     $__file = ROOT . '/app/controllers/' . $__c . '.php';
@@ -77,6 +77,7 @@ if (Settings::bool('maintenance.enabled')) {
         || $path === 'site/backgrounds'
         || $path === 'site/stickers'
         || $path === 'site/asset'
+        || $path === 'site/authpages'
         || str_starts_with($path, 'vcs/')
         || str_starts_with($path, 'auth/')
         || str_starts_with($path, 'admin/')
@@ -368,6 +369,12 @@ Router::post('admin/appearance/cursor-zip', 'AppearanceController::uploadZipCurs
 Router::post('admin/appearance/cursor-library/rename', 'AppearanceController::renameCursor');
 Router::post('admin/appearance/cursor-library/delete', 'AppearanceController::deleteCursor');
 
+/* ---------------- 登录与注册页 ---------------- */
+Router::get('admin/authpages', 'AuthPagesController::adminGet');
+Router::post('admin/authpages', 'AuthPagesController::adminSave');
+Router::post('admin/authpages/reset', 'AuthPagesController::adminReset');
+Router::post('admin/authpages/upload', 'AuthPagesController::upload');
+
 /* ---------------- 主题 ---------------- */
 Router::get('admin/themes', 'ThemeController::index');
 Router::post('admin/themes/activate', 'ThemeController::activate');
@@ -395,6 +402,7 @@ Router::post('upload/image', 'UploadController::uploadImage');
 Router::get('upload/storage', 'UploadController::storage');
 Router::get('image', 'UploadController::image');
 Router::get('site/appearance', 'AppearanceController::show');
+Router::get('site/authpages', 'AuthPagesController::show');
 Router::get('pages/{slug}', 'PageController::publicShow');
 Router::get('site/meta', 'SiteController::meta');
 Router::get('site/icons', 'IconController::publicIndex');

@@ -746,6 +746,37 @@ textarea.is-dragover {
 .auth-form { display: flex; flex-direction: column; gap: 16px; }
 .auth-alt { text-align: center; font-size: 14px; color: var(--text-3); margin-top: 22px; }
 .auth-alt a { color: var(--text-brand); font-weight: 600; display: inline-flex; align-items: center; min-height: 24px; padding-inline: 2px; }
+/* 登录/注册页可编辑外观：隐藏左侧宣传栏、背景图与卡片背景 */
+.auth-wrap [hidden] { display: none !important; }
+.auth-wrap.no-visual { grid-template-columns: 1fr; }
+.auth-wrap.no-visual .auth-visual { display: none; }
+.auth-visual { background-size: cover; background-position: center; background-repeat: no-repeat; }
+.auth-visual.has-bg::before, .auth-visual.has-bg::after { opacity: .35; }
+.auth-card { transition: padding .2s, border-radius .2s, box-shadow .2s; }
+.auth-card.has-media {
+  max-width: 420px;
+  padding: 30px 26px;
+  border-radius: var(--radius-lg, 20px);
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: 0 22px 60px rgb(0 0 0 / .14);
+}
+@media (max-width: 420px) {
+  .auth-card.has-media { padding: 24px 18px; }
+}
+/* 后台实时预览：预览框较窄时也保持紧凑两栏，左侧宣传栏才能看见 */
+@media (min-width: 560px) {
+  html[data-auth-preview] .auth-wrap { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
+  html[data-auth-preview] .auth-visual { display: flex; padding: 34px 26px; }
+  html[data-auth-preview] .auth-quote h2 { font-size: 30px; }
+  html[data-auth-preview] .auth-quote p { font-size: 13.5px; line-height: 1.7; }
+  html[data-auth-preview] .auth-feats { gap: 10px; margin-top: 22px; }
+  html[data-auth-preview] .auth-feat { font-size: 12.5px; }
+  html[data-auth-preview] .auth-panel { padding: 28px 22px; }
+}
 .demo-accounts { margin-top: 26px; padding-top: 20px; border-top: 1px dashed var(--border); }
 .demo-title { font-size: 12.5px; color: var(--text-3); margin-bottom: 10px; letter-spacing: .04em; }
 .demo-btns { display: flex; gap: 7px; }
@@ -1923,6 +1954,26 @@ textarea.is-dragover {
   font-size: 12.5px; color: var(--text-3);
 }
 .ap-preview iframe { flex: 1; width: 100%; border: none; background: #fff; }
+
+/* 登录与注册页编辑器 */
+.ap-tabs { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
+.ap-tab {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
+  border-radius: 9px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text-2); font-size: 13px; font-weight: 500;
+  cursor: var(--cursor-pointer, pointer); transition: all .15s;
+}
+.ap-tab:hover { border-color: var(--border-strong); color: var(--text); }
+.ap-tab.active { border-color: var(--brand); color: var(--brand); background: rgb(var(--brand-rgb) / .08); font-weight: 600; }
+.ap-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.ap-field-head label { margin-bottom: 0; }
+.ap-reset-one {
+  flex: none; border: none; background: transparent; padding: 0; font-size: 11.5px;
+  color: var(--text-3); display: inline-flex; align-items: center; gap: 3px;
+  cursor: var(--cursor-pointer, pointer);
+}
+.ap-reset-one:hover { color: var(--brand); }
+.ap-field .ap-switch { padding-left: 0; padding-right: 0; }
 
 @media (max-width: 1100px) {
   .ap-shell { grid-template-columns: 1fr; height: auto; }

@@ -1,11 +1,12 @@
-import { post, get, toast, qs } from './api.js?v=e0e44367';
-import { getMe, setMe, bootTheme, getSiteMeta } from './ui.js?v=e0e44367';
-import { slideVerify } from './slide-verify.js?v=e0e44367';
+import { post, get, toast, qs } from './api.js?v=d0a96646';
+import { getMe, setMe, bootTheme, getSiteMeta } from './ui.js?v=d0a96646';
+import { slideVerify } from './slide-verify.js?v=d0a96646';
 
 const page = document.body.dataset.page;
 const form = document.getElementById('auth-form');
 const btn = document.getElementById('submit-btn');
 const next = qs('next') || 'index.html';
+const previewMode = new URLSearchParams(location.search).has('preview');
 const UNAME_RE = /^[a-zA-Z0-9_\u4e00-\u9fa5]{3,20}$/;
 // 注册页是否需要邮箱验证码；meta 取回后再按后端开关修正
 let verifyEmail = page === 'register';
@@ -13,6 +14,7 @@ let verifyEmail = page === 'register';
 /* ---------- 提交（必须放在任何 await 之前注册：防止脚本未加载完时原生提交到静态页导致 405） ---------- */
 form?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (previewMode) return;
   const fd = new FormData(form);
   const data = Object.fromEntries(fd.entries());
 
@@ -56,13 +58,15 @@ form?.addEventListener('submit', async (e) => {
 
 await bootTheme();
 
-// 已登录直接跳走
-const exist = await getMe();
-if (exist) location.replace(next);
+// 已登录直接跳走（后台预览页不跳，否则登录状态下会看不到登录页预览）
+if (!previewMode) {
+  const exist = await getMe();
+  if (exist) location.replace(next);
+}
 
 /* ---------- 注册页：关闭注册提示 / 是否需要邮箱验证 ---------- */
 let meta = null;
-if (page === 'register') {
+if (page === 'register' && !previewMode) {
   try { meta = await getSiteMeta(); } catch (_) {}
   if (meta && meta.flags && meta.flags.register === false) {
     const closed = document.getElementById('auth-closed');
@@ -126,6 +130,7 @@ if (page === 'register' && uname && unameHint) {
     unameHint.style.color = state === 'ok' ? 'var(--green, #34d399)' : state === 'err' ? 'var(--danger, #e74c3c)' : '';
   };
   uname.addEventListener('blur', async () => {
+    if (previewMode) return;
     const v = uname.value.trim();
     if (!v) return showUname('', '');
     if (!UNAME_RE.test(v)) return showUname('用户名需 3-20 位，仅限中英文、数字、下划线', 'err');
@@ -146,7 +151,7 @@ let codeTimer = null;
 
 function resetSendBtn() {
   if (codeTimer) { clearInterval(codeTimer); codeTimer = null; }
-  if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '获取验证码'; }
+  if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = sendBtn.dataset.codeLabel || '获取验证码'; }
 }
 function startCountdown(sec) {
   if (!sendBtn) return;
@@ -162,6 +167,7 @@ function startCountdown(sec) {
 }
 
 sendBtn?.addEventListener('click', async () => {
+  if (previewMode) return;
   const email = (emailInput?.value || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     toast('请先填写正确的邮箱', 'error');

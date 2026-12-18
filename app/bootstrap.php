@@ -13,6 +13,7 @@ require_once ROOT . '/app/Auth.php';
 require_once ROOT . '/app/Settings.php';
 require_once ROOT . '/app/Storage.php';
 require_once ROOT . '/app/Appearance.php';
+require_once ROOT . '/app/AuthPages.php';
 require_once ROOT . '/app/Pages.php';
 require_once ROOT . '/app/Mailer.php';
 require_once ROOT . '/app/Backup.php';

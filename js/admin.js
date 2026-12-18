@@ -1,7 +1,7 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=e0e44367';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=e0e44367';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=e0e44367';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=e0e44367';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=d0a96646';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=d0a96646';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=d0a96646';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=d0a96646';
 
 const $ = (s) => document.querySelector(s);
 
@@ -91,7 +91,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=e0e44367')
+import('./mode-toggle.js?v=d0a96646')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -142,6 +142,7 @@ const VIEWS = {
   deploy: renderDeploy,
   files: renderFiles,
   appearance: renderAppearance,
+  authpages: renderAuthPages,
   vcs: renderVcs,
   downloads: renderDownloadStats,
 };
@@ -8003,6 +8004,337 @@ async function renderAppearance() {
       renderAppearance();
     } catch (e) { toast(e.message, 'error'); }
   });
+}
+
+/* ---------------- 登录与注册页 ---------------- */
+async function renderAuthPages() {
+  const data = await get('/api/admin/authpages');
+  let cfg = JSON.parse(JSON.stringify(data.config || {}));
+  const defs = data.defaults || {};
+  const PAGES = ['login', 'register'];
+  const PAGE_NAMES = { login: '登录页', register: '注册页' };
+  PAGES.forEach((pg) => { cfg[pg] = Object.assign({}, defs[pg] || {}, cfg[pg] || {}); });
+  let cur = 'login';
+  let frameReady = false;
+
+  const text = (k, label, hint = '') => ({ k, label, hint, type: 'text' });
+  const area = (k, label, hint = '', rows = 3, cls = '') => ({ k, label, hint, type: 'textarea', rows, cls });
+  const sw = (k, label, hint = '') => ({ k, label, hint, type: 'switch' });
+  const link = (k, label, hint = '') => ({ k, label, hint, type: 'url' });
+  const img = (k, label, slot, hint = '', veilKey = '') => ({ k, label, slot, hint, type: 'image', veilKey });
+
+  const COMMON_VISUAL = [
+    area('visualTitle', '左侧大标题', '支持换行，每行会自动折行', 2),
+    area('visualDesc', '左侧说明文字', '支持换行', 3),
+    area('feats', '亮点列表', '每行一条，最多 6 条', 4, 'aup-list'),
+    text('brandMain', '品牌名前半', '如：GTAmod'),
+    text('brandAccent', '品牌名强调词', '如：中文组'),
+  ];
+
+  const FIELDS = {
+    login: [
+      { title: '基础文案', fields: [
+        text('title', '页面标题'), text('subtitle', '副标题'), text('submitText', '提交按钮文字'), text('copyright', '版权文字'),
+      ] },
+      { title: '左侧宣传栏', note: '大标题与宣传语', fields: COMMON_VISUAL },
+      { title: '表单文案', fields: [
+        text('accountLabel', '账号标签'), text('accountPlaceholder', '账号输入框提示'),
+        text('passwordLabel', '密码标签'), text('passwordPlaceholder', '密码输入框提示'),
+        text('rememberText', '记住登录文字'), text('forgotText', '忘记密码文字'), link('forgotHref', '忘记密码链接'),
+      ] },
+      { title: '底部跳转', fields: [
+        text('altText', '引导文字'), text('altLinkText', '链接文字'), link('altHref', '链接地址'),
+      ] },
+      { title: '显示开关', fields: [
+        sw('showVisual', '显示左侧宣传栏', '关闭后隐藏左侧整块（品牌、宣传语与亮点）'),
+        sw('showFeats', '显示亮点列表', '仅左侧宣传栏显示时有效'),
+        sw('showRemember', '显示「记住登录状态」'),
+        sw('showForgot', '显示「忘记密码」入口', '同时隐藏表单右侧与底部的入口'),
+        sw('showAlt', '显示底部跳转链接'),
+      ] },
+      { title: '背景与图片', fields: [
+        img('logo', '页面 Logo', 'logo', '默认 gta-logo.png；建议透明背景 PNG'),
+        img('visualMedia', '左侧背景图', 'visual', '显示在左侧宣传栏背后', 'visualVeil'),
+        img('cardMedia', '卡片背景图', 'card', '显示在登录卡片背后', 'cardVeil'),
+      ] },
+      { title: '自定义 CSS', note: '进阶', fields: [
+        area('customCss', '只作用于登录页', '留空则使用默认样式；不能写 </style> 标签', 6, 'ap-css'),
+      ] },
+    ],
+    register: [
+      { title: '基础文案', fields: [
+        text('title', '页面标题'), text('subtitle', '副标题'), text('submitText', '提交按钮文字'), text('copyright', '版权文字'),
+      ] },
+      { title: '左侧宣传栏', note: '大标题与宣传语', fields: COMMON_VISUAL },
+      { title: '表单文案', fields: [
+        text('usernameLabel', '用户名标签'), text('usernamePlaceholder', '用户名输入框提示'),
+        text('emailLabel', '邮箱标签'), text('emailPlaceholder', '邮箱输入框提示'),
+        text('codeLabel', '验证码标签'), text('codePlaceholder', '验证码输入框提示'), text('codeBtnText', '获取验证码按钮文字'),
+        text('passwordLabel', '密码标签'), text('passwordPlaceholder', '密码输入框提示'),
+        text('password2Label', '确认密码标签'), text('passwordPlaceholder2', '确认密码输入框提示'),
+        text('agreeBefore', '协议前缀文字'), text('agreeLinkText', '协议链接文字'), link('agreeHref', '协议链接地址'),
+      ] },
+      { title: '底部跳转', fields: [
+        text('altText', '引导文字'), text('altLinkText', '链接文字'), link('altHref', '链接地址'),
+      ] },
+      { title: '显示开关', fields: [
+        sw('showVisual', '显示左侧宣传栏', '关闭后隐藏左侧整块（品牌、宣传语与亮点）'),
+        sw('showFeats', '显示亮点列表', '仅左侧宣传栏显示时有效'),
+        sw('showAlt', '显示底部跳转链接'),
+      ] },
+      { title: '背景与图片', fields: [
+        img('logo', '页面 Logo', 'logo', '默认 gta-logo.png；建议透明背景 PNG'),
+        img('visualMedia', '左侧背景图', 'visual', '显示在左侧宣传栏背后', 'visualVeil'),
+        img('cardMedia', '卡片背景图', 'card', '显示在注册卡片背后', 'cardVeil'),
+      ] },
+      { title: '自定义 CSS', note: '进阶', fields: [
+        area('customCss', '只作用于注册页', '留空则使用默认样式；不能写 </style> 标签', 6, 'ap-css'),
+      ] },
+    ],
+  };
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <h2 class="admin-title">登录与注册页</h2>
+        <div class="admin-sub">登录页与注册页分别配置文案、图片、显示开关与自定义 CSS，右侧实时预览</div>
+      </div>
+      <div class="row gap-8">
+        <button class="btn btn-ghost" id="aup-reset">恢复本页默认</button>
+        <button class="btn btn-primary" id="aup-save">保存并发布</button>
+      </div>
+    </div>
+    <div class="ap-tabs" role="tablist" aria-label="选择要编辑的页面">
+      <button type="button" class="ap-tab active" role="tab" aria-selected="true" data-aup-tab="login">登录页</button>
+      <button type="button" class="ap-tab" role="tab" aria-selected="false" data-aup-tab="register">注册页</button>
+    </div>
+    <div class="ap-shell">
+      <aside class="ap-panel" id="aup-panel"></aside>
+      <section class="ap-preview">
+        <div class="ap-preview-bar">
+          <span id="aup-preview-label">实时预览 · 登录页</span>
+          <div class="row gap-8">
+            <button class="btn btn-ghost btn-sm" id="aup-refresh">刷新预览</button>
+            <a class="btn btn-ghost btn-sm" id="aup-open" href="login.html?preview=1" target="_blank" rel="noopener">新窗口预览</a>
+          </div>
+        </div>
+        <iframe id="aup-frame" title="登录页预览"></iframe>
+      </section>
+    </div>`;
+
+  const panel = $('#aup-panel');
+  const frame = $('#aup-frame');
+  const cloneVal = (v) => (Array.isArray(v) ? v.slice() : v);
+
+  function fieldHtml(f, c) {
+    const k = f.k;
+    const head = `<div class="ap-field-head"><label>${escapeHtml(f.label)}${f.hint ? `<em>${escapeHtml(f.hint)}</em>` : ''}</label><button type="button" class="ap-reset-one" data-aup-reset-field="${escapeHtml(k)}" title="恢复该项默认值">恢复默认</button></div>`;
+
+    if (f.type === 'switch') {
+      return `<div class="ap-field">${head}
+        <label class="ap-switch"><input type="checkbox" data-aup-bool="${escapeHtml(k)}" aria-label="${escapeHtml(f.label)}"${c[k] !== false ? ' checked' : ''}><span class="ap-switch-ui"></span><span class="ap-switch-txt"><span data-aup-state="${escapeHtml(k)}">${c[k] !== false ? '已开启' : '已关闭'}</span></span></label>
+      </div>`;
+    }
+    if (f.type === 'image') {
+      const val = c[k] || '';
+      const prev = val ? `<img src="${escapeHtml(val)}" alt="">` : '<span>未设置</span>';
+      const clearLabel = f.slot === 'logo' ? '恢复默认' : '移除';
+      const veil = f.veilKey ? `
+        <div class="ap-row">
+          <label>遮罩深浅 <b data-aup-numval="${f.veilKey}">${Number(c[f.veilKey]) || 0}%</b></label>
+          <input type="range" min="0" max="90" step="5" data-aup-num="${f.veilKey}" value="${Number(c[f.veilKey]) || 0}" aria-label="${escapeHtml(f.label)}遮罩深浅">
+        </div>` : '';
+      return `<div class="ap-field">${head}
+        <div class="ap-hero">
+          <div class="ap-hero-preview" data-aup-imgprev="${escapeHtml(k)}">${prev}</div>
+          <div class="row gap-8">
+            <button type="button" class="btn btn-soft btn-sm" data-aup-upload="${escapeHtml(k)}" data-slot="${f.slot}">上传图片</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-aup-clear="${escapeHtml(k)}">${clearLabel}</button>
+          </div>
+        </div>${veil}
+      </div>`;
+    }
+    if (f.type === 'textarea' || f.type === 'list') {
+      const val = f.type === 'list' ? (Array.isArray(c[k]) ? c[k].join('\n') : '') : (c[k] || '');
+      return `<div class="ap-field">${head}<textarea class="input${f.cls ? ' ' + f.cls : ''}" data-aup-${f.type === 'list' ? 'list' : 'text'}="${escapeHtml(k)}" rows="${f.rows || 3}" aria-label="${escapeHtml(f.label)}">${escapeHtml(val)}</textarea></div>`;
+    }
+    return `<div class="ap-field">${head}<input class="input" type="text" data-aup-text="${escapeHtml(k)}" value="${escapeHtml(c[k] || '')}" aria-label="${escapeHtml(f.label)}"${f.type === 'url' ? ' placeholder="如 help.html 或 https://..."' : ''}></div>`;
+  }
+
+  function renderPanel(keepScroll = false) {
+    const st = keepScroll ? panel.scrollTop : 0;
+    const c = cfg[cur];
+    panel.innerHTML = (FIELDS[cur] || []).map((g) => `
+      <div class="ap-group">
+        <div class="ap-group-title">${escapeHtml(g.title)}${g.note ? `<em>${escapeHtml(g.note)}</em>` : ''}</div>
+        ${g.fields.map((f) => fieldHtml(f, c)).join('')}
+      </div>`).join('');
+    bindPanel();
+    panel.scrollTop = st;
+  }
+
+  function bindPanel() {
+    panel.querySelectorAll('[data-aup-text]').forEach((el) => {
+      el.addEventListener('input', () => { cfg[cur][el.dataset.aupText] = el.value; update(); });
+    });
+    panel.querySelectorAll('[data-aup-list]').forEach((el) => {
+      el.addEventListener('input', () => {
+        cfg[cur][el.dataset.aupList] = el.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+        update();
+      });
+    });
+    panel.querySelectorAll('[data-aup-bool]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const k = el.dataset.aupBool;
+        cfg[cur][k] = el.checked;
+        const st = panel.querySelector(`[data-aup-state="${k}"]`);
+        if (st) st.textContent = el.checked ? '已开启' : '已关闭';
+        update();
+      });
+    });
+    panel.querySelectorAll('[data-aup-num]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const k = el.dataset.aupNum;
+        cfg[cur][k] = Number(el.value);
+        const b = panel.querySelector(`[data-aup-numval="${k}"]`);
+        if (b) b.textContent = cfg[cur][k] + '%';
+        update();
+      });
+    });
+    panel.querySelectorAll('[data-aup-upload]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.aupUpload;
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/png,image/jpeg,image/webp,image/avif';
+        input.addEventListener('change', async () => {
+          const file = input.files && input.files[0];
+          if (!file) return;
+          const fd = new FormData();
+          fd.append('file', file);
+          fd.append('page', cur);
+          fd.append('slot', btn.dataset.slot || 'visual');
+          const old = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = '上传中…';
+          try {
+            const r = await post('/api/admin/authpages/upload', fd);
+            cfg[cur][key] = r.path || '';
+            const prev = panel.querySelector(`[data-aup-imgprev="${key}"]`);
+            if (prev) prev.innerHTML = r.path ? `<img src="${escapeHtml(r.path)}" alt="">` : '<span>未设置</span>';
+            toast('图片已上传，记得点「保存并发布」', 'success');
+            update();
+          } catch (e) {
+            toast(e.message || '上传失败', 'error');
+          }
+          btn.disabled = false;
+          btn.textContent = old;
+        });
+        input.click();
+      });
+    });
+    panel.querySelectorAll('[data-aup-clear]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.aupClear;
+        cfg[cur][key] = key === 'logo' ? (defs[cur].logo || 'gta-logo.png') : '';
+        const prev = panel.querySelector(`[data-aup-imgprev="${key}"]`);
+        if (prev) prev.innerHTML = cfg[cur][key] ? `<img src="${escapeHtml(cfg[cur][key])}" alt="">` : '<span>未设置</span>';
+        update();
+      });
+    });
+    panel.querySelectorAll('[data-aup-reset-field]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.aupResetField;
+        if (!(key in (defs[cur] || {}))) return;
+        cfg[cur][key] = cloneVal(defs[cur][key]);
+        renderPanel(true);
+        update();
+      });
+    });
+  }
+
+  function update() {
+    if (!frameReady || !frame || !frame.contentWindow) return;
+    try {
+      frame.contentWindow.postMessage({ type: 'authpage-preview', page: cur, config: cfg[cur] }, '*');
+    } catch (_) {}
+  }
+
+  function loadFrame() {
+    frameReady = false;
+    frame.src = cur + '.html?preview=1&t=' + Date.now();
+    $('#aup-open').href = cur + '.html?preview=1';
+    $('#aup-preview-label').textContent = '实时预览 · ' + PAGE_NAMES[cur];
+    frame.title = PAGE_NAMES[cur] + '预览';
+  }
+
+  frame.addEventListener('load', () => { frameReady = true; update(); });
+  window.addEventListener('message', (ev) => {
+    if (!ev.data || ev.data.type !== 'authpage-ready') return;
+    if (!frame.isConnected || ev.source !== frame.contentWindow) return;
+    frameReady = true;
+    update();
+  });
+
+  main.querySelectorAll('[data-aup-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.aupTab;
+      if (next === cur || !PAGES.includes(next)) return;
+      cur = next;
+      main.querySelectorAll('[data-aup-tab]').forEach((x) => {
+        const on = x === btn;
+        x.classList.toggle('active', on);
+        x.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      renderPanel();
+      loadFrame();
+    });
+  });
+
+  $('#aup-refresh').addEventListener('click', loadFrame);
+
+  $('#aup-save').addEventListener('click', async () => {
+    const btn = $('#aup-save');
+    btn.disabled = true;
+    btn.textContent = '保存中…';
+    try {
+      const r = await post('/api/admin/authpages', { config: { login: cfg.login, register: cfg.register } });
+      if (r && r.config) {
+        PAGES.forEach((pg) => { cfg[pg] = Object.assign({}, defs[pg] || {}, r.config[pg] || cfg[pg]); });
+      }
+      toast('登录与注册页已保存，前台刷新后生效', 'success', 4000);
+      renderPanel(true);
+      update();
+    } catch (e) {
+      toast(e.message, 'error', 5000);
+    }
+    btn.disabled = false;
+    btn.textContent = '保存并发布';
+  });
+
+  $('#aup-reset').addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: `恢复默认（${PAGE_NAMES[cur]}）`,
+      message: `${PAGE_NAMES[cur]}的文案、图片、开关与自定义 CSS 将全部回到默认，不影响另一页。`,
+      confirmText: '恢复默认',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const r = await post('/api/admin/authpages/reset', { page: cur });
+      if (r && r.config && r.config[cur]) {
+        cfg[cur] = Object.assign({}, defs[cur] || {}, r.config[cur]);
+      } else {
+        cfg[cur] = JSON.parse(JSON.stringify(defs[cur] || {}));
+      }
+      renderPanel();
+      update();
+      toast('已恢复本页默认', 'success');
+    } catch (e) { toast(e.message, 'error'); }
+  });
+
+  renderPanel();
+  loadFrame();
 }
 
 /* ---------------- VCS 周年庆典包 ---------------- */
