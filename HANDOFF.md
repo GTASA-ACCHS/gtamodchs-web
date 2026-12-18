@@ -1,7 +1,7 @@
 # 工作交接（HANDOFF）— GTAmod 中文组站点
 
 > 给接手的 AI / 协作者：开始前先读完本文件，再动代码。每次完成部署或提交后，更新「当前状态」「待办」「最近提交」三节。
-> 最后更新：2026-12-18 23:45（登录/注册页背景图合并为一个：`visualMedia + cardMedia` → `bgMedia`，`visualVeil + cardVeil` → `bgVeil`，左侧宣传栏与卡片共用同一张背景图与遮罩；旧 `storage/authpages.json` 自动迁移、旧上传位置 `visual/card` 自动归到 `bg` 并清理旧文件；后台「背景与图片」只保留一个「背景图」；资源版本 `53c613f0`→`93e4b27b`）
+> 最后更新：2026-12-18 23:46（全站顶栏统一玻璃质感：透明+高斯模糊、滚动加深与细节动效，资源版本 `93e4b27b`→`7bfe993c`；上一条为登录/注册页背景图合并为一个，资源版本 `53c613f0`→`93e4b27b`）
 
 ## 1. 项目速览
 
@@ -38,6 +38,7 @@
 | 提交 | 内容 | 状态 |
 |---|---|---|
 
+| `7c1034c` | **全站顶栏统一玻璃质感**（`css/base.css`、`css/motion.css`、`css/handmade.css`、`css/tone.css`、`themes/sakura/theme.css`、`css/creator.css`、`css/dm.css`、`css/mobile.css`、`js/ui.js`，资源版本 `93e4b27b`→`7bfe993c`）：根因是 `css/handmade.css` 用 `:root:root` 把全站 `--nav-blur` 强制成 `none`，樱花主题虽写了模糊也被更高优先级盖掉，顶栏一直是不透明渐变；现改为顶栏保留轻透+高斯模糊、卡片仍保持纸感无模糊。①统一材质令牌 `--nav-glass/--nav-glass-scrolled/--nav-blur-scrolled/--nav-sheen`，`.nav` 半透明底 + `blur(18px) saturate(155%)` + 顶部高光细线，滚动后底色加深、模糊升到 `blur(22px)` 并加轻阴影；`tone.css` 首页/资源/论坛/帖子/发帖的粉→白→蓝淡染改为半透明覆层，保留色调但透出背景；sakura 主题 `--chrome` 0.9→0.78（深色 0.86→0.76）。②细节动效：顶栏底 2px 阅读进度随滚动生长、导航激活条生长与 hover 细线、搜索聚焦图标轻动+光晕、品牌标记悬停光晕增强、菜单图标切换微旋；只动 transform/opacity/颜色，保留 reduced-motion 降级。③其它顶栏同步玻璃：后台移动顶栏、创作中心移动吸顶 Tab、私信会话头。验证：`node --check`、CSS 括号/CRLF、AssetStamp 幂等、`tools/wcag-audit.php` 0 项；无头 Edge 实测首页明暗/资源滚动/后台与创作中心 390/私信：模糊 18px→22px、`nav-scrolled` 与进度 0.5159/scaleX 正确、无 JS 报错，320px 无页面级横向溢出 | 已推送，**待站长部署** |
 | `bdba3b0` | **登录/注册页背景图合并为一个**（`app/AuthPages.php`、`app/controllers/AuthPagesController.php`、`js/auth-page.js`、`js/admin.js`，资源版本 `53c613f0`→`93e4b27b`）：默认配置改为 `bgMedia`（统一背景图）+ `bgVeil`（遮罩 0-90，默认 40），移除 `visualMedia/cardMedia/visualVeil/cardVeil`；`AuthPages::migrateLegacy()` 读取/保存时把旧配置迁移为 `bgMedia`（优先左侧图，否则卡片图）与 `bgVeil`（优先左侧遮罩）；上传接口 `slot` 只认 `logo|bg`，旧 `visual|card` 自动映射为 `bg` 并清理旧前缀文件；前台 `auth-page.js` 将同一 `bgMedia + bgVeil` 同时应用到 `.auth-visual`（`has-bg`）与 `.auth-card`（`has-media`）；后台只保留一个「背景图」上传项（裁剪/压缩/进度/遮罩逻辑不变）。验证：本地接口断言通过（旧配置迁移 login 左侧图+25、register 卡片图+55、旧字段清理、仅保存统一字段、slot bg/visual/card 均落到 `-bg-` 且旧文件清掉、单页重置默认）；Edge CDP 实测前台左侧与卡片 `backgroundImage` 完全一致且含 55%，后台字段仅「背景图」、上传项为 `logo/bgMedia`、iframe 预览同步 | 已推送，**待站长部署** |
 | `5555df9` | **登录/注册页图片上传前裁剪**（`js/admin.js`、`css/pages.css`，资源版本 `8d38382f`→`53c613f0`）：选图后先弹裁剪弹窗（`.aup-crop-overlay`，遮罩+九宫格线+四角手柄），支持拖动裁剪框、拖四角缩放、比例预设 自由/1:1/4:3/16:9/3:4（Logo 默认 1:1、背景默认自由）、取消 / 原图上传 / 确认裁剪并上传；确认后按原图自然像素绘制 canvas，背景输出 WebP 0.9（失败回退 JPEG），Logo 输出 PNG 保留透明；之后仍走原有压缩与进度上传；取消不发起任何上传。验证：Edge CDP 实测弹窗打开、拖动/缩放、1:1 裁剪上传得到 1032×1032 WebP、取消不上传且按钮恢复、Logo 默认 1:1 输出 PNG，并截图检查弹窗布局 | 已推送，**待站长部署** |
 | `3d70111` | **登录/注册页背景图上传优化（进度 + 浏览器端压缩）**（`js/admin.js`，资源版本 `ec253f0e`→`8d38382f`）：①上传改用 XHR `upload.onprogress`，按钮显示「上传中… N%」；②新增 `compressBgImage()`：背景图大于 1.5MB 或长边超过 2560px 时在浏览器用 canvas 压缩，长边限 2560、输出 WebP 0.85，压缩后反而更大且无需缩放则保留原图，解码失败回退原图；Logo 不压缩；上传成功提示压缩前后体积（如 4.6MB → 314KB）。验证：本地 CDP 实测 4.6MB 测试图压缩为 314KB WebP，按钮依次显示「压缩中… / 上传中… 0% / 100%」；线上实测服务端可接收 4.6MB（3.9s）与 12MB（10.4s），瓶颈是用户上行带宽与无进度提示 | 已推送，**待站长部署** |
@@ -142,6 +143,7 @@
 9. **WCAG 本地工具（tools/，不入库）**：`php tools/wcag-audit.php` 静态审计（当前 0 项，`--json` 输出结构化）；`php tools/wcag-fix.php --dry-run` 预览批量修复、`php tools/wcag-fix.php` 实际写入（幂等、保持 CRLF）。改样式后仍需跑 `app/AssetStamp.php` 刷指纹。
 10. **WCAG 2.2 待人工/辅助工具复核项**：部署后建议用 axe DevTools、NVDA/VoiceOver 复核：屏幕阅读器播报（dialog 名称、滑块 `aria-valuenow`、状态消息）、完整键盘走查（Tab/Shift+Tab、Esc 关窗、方向键）、1.4.11 非文本对比度（输入框边框、浅色主题/自定义主题下的对比度）、浏览器 200%/400% 缩放、移动端触控目标；本地 `.workbuddy/tools/wcag22-audit.mjs` 可复测 320px 重排/目标尺寸/焦点遮挡；后台移动端重点复核真机 320/390/768 宽下的导航抽屉、卡片表格、底部弹窗与文件编辑页（本地演示环境在线文件编辑开关关闭，文件树展开态未实测）。
 11. **后台新管理模块复核（上线后）**：①「回复与评论」逐项验证帖子回复 / 资源评论的含图内容、隐藏→恢复、删除后计数（主题回复数 / 资源评论数与评分）与图片引用释放；②「私信管理」仅 admin 可见，确认会话搜索、对话弹窗图片消息、隐藏后前台不展示正文；③「上传文件」连接真实对象存储后点「刷新清单」核对列举、筛选、预览/下载与未引用文件删除；删除仅对无使用中引用的文件开放，引用中的文件需先在来源内容移除引用。
+12. **顶栏玻璃复核（部署后）**：①首页/资源库/论坛等页顶栏在浅色/深色主题下都能看到背景透出与 18px 模糊，滚动后加深到 22px 且底部 2px 阅读进度线随滚动生长；②创作中心 390px 移动吸顶 Tab、后台移动顶栏、私信会话头材质与主站一致；③ `prefers-reduced-motion` 下无 hover 微动、焦点框仍清晰；④清 CDN 缓存后确认 `?v=7bfe993c` 已生效。
 
 ## 5. 关键实现与坑
 
