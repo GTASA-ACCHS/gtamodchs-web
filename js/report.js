@@ -2,7 +2,7 @@
  * 前台举报弹窗：帖子 / 回复 / 资源 / 资源评论共用。
  * 登录检查由调用方处理；提交后返回 Promise<boolean>。
  */
-import { post, toast, escapeHtml } from './api.js?v=e628144e';
+import { post, toast, escapeHtml } from './api.js?v=b51a131b';
 
 export const REPORT_REASONS = [
   ['spam', '垃圾广告 / 引流'],
