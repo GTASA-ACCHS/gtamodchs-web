@@ -1,12 +1,12 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=21edd0a7';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=21edd0a7';
-import { slideVerify } from './slide-verify.js?v=21edd0a7';
-import { attachMention } from './mention.js?v=21edd0a7';
-import { openReportDialog } from './report.js?v=21edd0a7';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=21edd0a7';
-import { attachCommentImages } from './comment-images.js?v=21edd0a7';
-import { recordView } from './history.js?v=21edd0a7';
-import { bindImageViewer } from './image-viewer.js?v=21edd0a7';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=6c22a59e';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=6c22a59e';
+import { slideVerify } from './slide-verify.js?v=6c22a59e';
+import { attachMention } from './mention.js?v=6c22a59e';
+import { openReportDialog } from './report.js?v=6c22a59e';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=6c22a59e';
+import { attachCommentImages } from './comment-images.js?v=6c22a59e';
+import { recordView } from './history.js?v=6c22a59e';
+import { bindImageViewer } from './image-viewer.js?v=6c22a59e';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -325,10 +325,10 @@ function openSubscribeModal() {
 
   document.getElementById('sub-modal')?.remove();
   const mask = document.createElement('div');
-  mask.className = 'sub-modal-mask';
+  mask.className = 'modal-mask';
   mask.id = 'sub-modal';
   mask.innerHTML = `
-    <div class="sub-modal" role="dialog" aria-modal="true" aria-labelledby="sub-modal-title">
+    <div class="modal sub-modal" role="dialog" aria-modal="true" aria-labelledby="sub-modal-title">
       <div class="sub-modal-head">
         <h2 id="sub-modal-title">${sub ? '订阅设置' : '订阅更新'}</h2>
         <button type="button" class="icon-btn sub-modal-x" data-sub-close aria-label="关闭">${icon('close', 16)}</button>

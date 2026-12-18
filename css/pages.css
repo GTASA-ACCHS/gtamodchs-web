@@ -2695,17 +2695,10 @@ textarea.is-dragover {
 .res-update-empty { color: var(--text-3); }
 
 /* 订阅弹窗（资源详情页） */
-.sub-modal-mask {
-  position: fixed; inset: 0; z-index: 3200; display: flex; align-items: center; justify-content: center;
-  padding: 18px; background: var(--overlay, rgb(4 6 12 / .58));
-}
+/* 复用站内通用弹窗 .modal-mask + .modal（居中遮罩、主题配色、移动端底部抽屉、焦点管理），这里只收窄宽度与内边距 */
 .sub-modal {
-  width: 100%; max-width: 430px; max-height: 90vh; overflow: auto;
-  border-radius: 18px; padding: 20px 20px 16px;
-  background: var(--chrome-solid, #141722); color: var(--text);
-  border: 1px solid var(--border-strong, var(--border));
-  box-shadow: var(--shadow, 0 26px 70px rgb(0 0 0 / .45));
-  animation: modalIn .22s ease;
+  max-width: 430px;
+  padding: 20px 20px 16px;
 }
 .sub-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .sub-modal-head h2 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4; }
