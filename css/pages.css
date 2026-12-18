@@ -1973,7 +1973,8 @@ textarea.is-dragover {
   cursor: var(--cursor-pointer, pointer);
 }
 .ap-reset-one:hover { color: var(--brand); }
-.ap-field .ap-switch { padding-left: 0; padding-right: 0; }
+/* 开关本身也是 label，会被 .ap-field label 的 display:block 盖掉，需要更高优先级恢复 flex */
+.ap-field .ap-switch { display: flex; margin-bottom: 0; padding-left: 0; padding-right: 0; }
 
 @media (max-width: 1100px) {
   .ap-shell { grid-template-columns: 1fr; height: auto; }

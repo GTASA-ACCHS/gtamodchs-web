@@ -34,8 +34,12 @@ export async function api(path, options = {}) {
   const { method = 'GET', body, form, headers = {}, timeout } = options;
   const cfg = { method, credentials: 'same-origin', headers: { ...headers } };
 
+  // FormData 直接交给浏览器自动设置 multipart 边界（post(path, fd) 也能正常上传）
+  const isForm = !!form || (typeof FormData !== 'undefined' && body instanceof FormData);
   if (form) {
     cfg.body = form;
+  } else if (isForm) {
+    cfg.body = body;
   } else if (body !== undefined) {
     cfg.headers['Content-Type'] = 'application/json';
     cfg.body = JSON.stringify(body);
@@ -44,10 +48,10 @@ export async function api(path, options = {}) {
   // 默认超时：上传（有 FormData）5 分钟，普通请求 20 秒；可由调用方显式覆盖
   const effectiveTimeout = timeout !== undefined
     ? timeout
-    : (form ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS);
+    : (isForm ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS);
 
   const url = apiUrl(path);
-  const canRetry = method === 'GET' && !form;  // 上传请求不自动重试，避免重复提交
+  const canRetry = method === 'GET' && !isForm;  // 上传请求不自动重试，避免重复提交
   let attempt = 0;
 
   while (true) {

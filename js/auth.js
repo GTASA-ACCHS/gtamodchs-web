@@ -1,6 +1,6 @@
-import { post, get, toast, qs } from './api.js?v=d0a96646';
-import { getMe, setMe, bootTheme, getSiteMeta } from './ui.js?v=d0a96646';
-import { slideVerify } from './slide-verify.js?v=d0a96646';
+import { post, get, toast, qs } from './api.js?v=ec253f0e';
+import { getMe, setMe, bootTheme, getSiteMeta } from './ui.js?v=ec253f0e';
+import { slideVerify } from './slide-verify.js?v=ec253f0e';
 
 const page = document.body.dataset.page;
 const form = document.getElementById('auth-form');
