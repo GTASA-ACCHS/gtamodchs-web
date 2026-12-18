@@ -8,8 +8,8 @@
    · 草稿存取：localStorage 轻量封装（异常降级不报错）
    只做交互增强，不改变业务接口约定。
    ========================================================================== */
-import { apiUrl, escapeHtml, toast } from './api.js?v=2134240c';
-import { icon } from './ui.js?v=2134240c';
+import { apiUrl, escapeHtml, toast } from './api.js?v=398fc8e9';
+import { icon } from './ui.js?v=398fc8e9';
 
 /* ---------------- 图片字段 ---------------- */
 

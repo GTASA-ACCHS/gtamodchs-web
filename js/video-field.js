@@ -1,12 +1,13 @@
 /**
- * 多视频字段公共交互：上传按钮（可多选）+ 可编辑列表（每行 标题$视频地址）
+ * 多视频字段公共交互：上传按钮（可多选）+ 可编辑列表（每行 标题$视频地址）+ 已添加视频列表
  *
  * · 点上传按钮选一个或多个 MP4 / WebM，逐个上传后自动以「标题$videos/…」追加到列表；
  * · 列表本身就是普通 textarea，用户可自由粘贴视频直链 / 对象键，或删除、改名；
+ * · 同时把列表解析成可视化条目（序号 + 标题 + 地址 + 预览 / 移除），上传或手动编辑后即时刷新；
  * · 只操作 DOM 值，不负责保存；保存时由页面把 textarea 的值作为 demoVideo 提交。
  */
-import { toast } from './api.js?v=2134240c';
-import { uploadVideoFile } from './video-upload.js?v=2134240c';
+import { apiUrl, toast } from './api.js?v=398fc8e9';
+import { uploadVideoFile } from './video-upload.js?v=398fc8e9';
 
 const MAX_VIDEOS = 20;
 
@@ -20,7 +21,53 @@ function lineCount(text) {
   return String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length;
 }
 
-export function initVideoUploader({ textarea, button, status = null, mount = null } = {}) {
+/** 视频地址是否可播放：http(s) 直链或 videos/ 下 mp4/webm 对象键（与后端校验保持一致） */
+export function videoPlayHref(url) {
+  const v = String(url || '').trim();
+  if (!v || v.includes('..') || v.includes('\0')) return '';
+  if (/^https?:\/\//i.test(v)) return v;
+  if (/^videos\/.+\.(mp4|webm)([?#].*)?$/i.test(v)) return apiUrl('/api/video?key=' + v);
+  return '';
+}
+
+function titleFromUrl(url) {
+  const clean = String(url || '').split(/[?#]/)[0];
+  const seg = clean.split('/').filter(Boolean).pop() || '';
+  let name = seg;
+  try { name = decodeURIComponent(seg); } catch (_) {}
+  return name.replace(/\.(mp4|webm)$/i, '').replace(/[$＄]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+
+/** 把多行文本解析为已添加视频条目；标题为空时用文件名兜底（仅用于展示，不改写原文） */
+export function parseVideoLines(raw) {
+  const out = [];
+  String(raw == null ? '' : raw).replace(/\r\n?/g, '\n').split('\n').forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (!line) return;
+    const p1 = line.indexOf('$');
+    const p2 = line.indexOf('＄');
+    let pos = -1;
+    if (p1 >= 0 && p2 >= 0) pos = Math.min(p1, p2);
+    else if (p1 >= 0) pos = p1;
+    else if (p2 >= 0) pos = p2;
+    let title = '';
+    let url = line;
+    if (pos >= 0) {
+      title = line.slice(0, pos).trim();
+      url = line.slice(pos + 1).trim();
+    }
+    out.push({
+      raw: line,
+      title: title || titleFromUrl(url) || '演示视频',
+      hasTitle: !!title,
+      url,
+      playUrl: videoPlayHref(url),
+    });
+  });
+  return out;
+}
+
+export function initVideoUploader({ textarea, button, status = null, preview = null, count = null, mount = null } = {}) {
   if (!textarea || !button) return null;
   const host = mount || button.closest('.field, .adm-field') || document.body;
   const defaultStatus = status ? status.textContent : '';
@@ -39,6 +86,70 @@ export function initVideoUploader({ textarea, button, status = null, mount = nul
     status.textContent = text;
     status.classList.remove('is-ok', 'is-error');
     if (kind) status.classList.add(kind);
+  }
+
+  function renderList() {
+    const items = parseVideoLines(textarea.value);
+    if (count) {
+      count.textContent = `共 ${items.length} / ${MAX_VIDEOS} 个`;
+      count.classList.toggle('is-bad', items.length > MAX_VIDEOS);
+    }
+    if (!preview) return;
+    preview.textContent = '';
+    if (!items.length) { preview.hidden = true; return; }
+    const list = document.createElement('ul');
+    list.className = 'vlp-list';
+    items.forEach((item, idx) => {
+      const li = document.createElement('li');
+      li.className = 'vlp-item';
+      const num = document.createElement('span');
+      num.className = 'vlp-num';
+      num.textContent = String(idx + 1);
+      const main = document.createElement('span');
+      main.className = 'vlp-main';
+      const title = document.createElement('span');
+      title.className = 'vlp-title';
+      title.textContent = item.title;
+      const url = document.createElement('code');
+      url.className = 'vlp-url';
+      url.textContent = item.url || '（缺少视频地址）';
+      main.append(title, url);
+      li.append(num, main);
+      if (item.playUrl) {
+        const open = document.createElement('a');
+        open.className = 'vlp-btn';
+        open.href = item.playUrl;
+        open.target = '_blank';
+        open.rel = 'noopener';
+        open.textContent = '预览';
+        open.title = '在新窗口打开播放';
+        li.append(open);
+      }
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'vlp-btn vlp-btn-danger';
+      rm.dataset.videoRemove = String(idx);
+      rm.textContent = '移除';
+      rm.title = '从列表移除这个视频';
+      li.append(rm);
+      list.append(li);
+    });
+    preview.append(list);
+    preview.hidden = false;
+  }
+
+  function removeVideoAt(index) {
+    const rawLines = String(textarea.value || '').replace(/\r\n?/g, '\n').split('\n');
+    let seen = -1;
+    const kept = [];
+    rawLines.forEach((l) => {
+      const t = l.trim();
+      if (!t) return;
+      seen++;
+      if (seen !== index) kept.push(t);
+    });
+    textarea.value = kept.join('\n');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   function appendVideo(title, key) {
@@ -121,6 +232,16 @@ export function initVideoUploader({ textarea, button, status = null, mount = nul
     }
   });
 
+  // 列表内容变化时同步刷新可视化条目（程序追加 / 手动编辑 / 移除都走 input 事件）
+  textarea.addEventListener('input', renderList);
+
+  // 预览列表里的「移除」按钮
+  preview?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-video-remove]');
+    if (!btn) return;
+    removeVideoAt(Number(btn.dataset.videoRemove));
+  });
+
   // 用户手动编辑列表时，把状态恢复为默认提示，避免残留「已上传」误导
   textarea.addEventListener('input', () => {
     if (busy || !status) return;
@@ -130,9 +251,12 @@ export function initVideoUploader({ textarea, button, status = null, mount = nul
     }
   });
 
+  renderList();
+
   return {
     fileInput,
     appendVideo,
+    refresh: renderList,
     get count() { return lineCount(textarea.value); },
     resetStatus() { setStatus(defaultStatus); },
   };

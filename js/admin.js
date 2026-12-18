@@ -1,8 +1,8 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=2134240c';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=2134240c';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=2134240c';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=2134240c';
-import { initVideoUploader } from './video-field.js?v=2134240c';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=398fc8e9';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=398fc8e9';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=398fc8e9';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=398fc8e9';
+import { initVideoUploader } from './video-field.js?v=398fc8e9';
 
 const $ = (s) => document.querySelector(s);
 
@@ -92,7 +92,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=2134240c')
+import('./mode-toggle.js?v=398fc8e9')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -1154,6 +1154,21 @@ function openResourceEditor(item, afterSave, cats = []) {
                 </div>
               </div>
             </section>
+
+            <section class="adm-panel" aria-labelledby="admr-video-panel-title">
+              <h3 class="adm-panel-title" id="admr-video-panel-title"><span class="bar"></span>演示 / 教程视频列表</h3>
+              <div class="adm-fields">
+                <div class="adm-field" data-field-wrap="demoVideo">
+                  <div class="adm-field-head">
+                    <label class="adm-field-label" for="admr-demo-video">已添加的视频</label>
+                    <span class="adm-count" data-video-count></span>
+                  </div>
+                  <textarea class="textarea video-list-input" id="admr-demo-video" data-f="demoVideo" rows="6" maxlength="12000" spellcheck="false" placeholder="每行一条，格式：标题$视频地址（也可只填视频地址）">${escapeHtml(item?.demoVideo || '')}</textarea>
+                  <div class="video-list-preview" data-video-preview hidden></div>
+                  <div class="adm-field-hint">每行一个：标题$视频地址；可直接粘贴视频直链或 videos/ 对象路径，标题可自行修改，最多 20 个。右侧「上传视频」会按文件名自动追加到这里。</div>
+                </div>
+              </div>
+            </section>
           </div>
 
           <aside class="adm-col adm-col-side">
@@ -1226,14 +1241,13 @@ function openResourceEditor(item, afterSave, cats = []) {
                   ${admImageField({ name: 'bannerImage', label: '横幅图', value: bannerKey, url: item?.bannerImage || '', shape: 'banner' })}
                   <div class="adm-field-hint">资源详情页顶部大图；建议 21:9 横图</div>
                 </div>
-                <div class="adm-field" data-field-wrap="demoVideo">
-                  <label class="adm-field-label" for="admr-demo-video">演示 / 教程视频</label>
+                <div class="adm-field" data-video-upload-field>
+                  <span class="adm-field-label">演示 / 教程视频</span>
                   <div class="video-field-top">
                     <button type="button" class="btn btn-soft btn-sm" data-res-video-upload>上传视频</button>
-                    <span class="adm-field-hint video-field-status" data-res-video-status>支持 MP4 / WebM，可多选，自动追加到列表</span>
+                    <span class="adm-field-hint video-field-status" data-res-video-status>支持 MP4 / WebM，可多选，自动追加到左侧列表</span>
                   </div>
-                  <textarea class="textarea video-list-input" id="admr-demo-video" data-f="demoVideo" rows="4" maxlength="12000" spellcheck="false" placeholder="每行一条，格式：标题$视频地址（也可只填视频地址）">${escapeHtml(item?.demoVideo || '')}</textarea>
-                  <div class="adm-field-hint">每行一个：标题$视频地址；可直接粘贴视频直链或 videos/ 对象键，标题可自行修改，最多 20 个。</div>
+                  <div class="adm-field-hint">上传后自动按「标题$视频地址」追加到左侧「演示 / 教程视频列表」，可改标题或移除。</div>
                 </div>
               </div>
             </section>
@@ -1458,9 +1472,16 @@ function openResourceEditor(item, afterSave, cats = []) {
   const admVideoInput = getEl('demoVideo');
   const admVideoBtn = q('[data-res-video-upload]');
   const admVideoStatus = q('[data-res-video-status]');
-  if (admVideoBtn && admVideoInput) {
-    initVideoUploader({ textarea: admVideoInput, button: admVideoBtn, status: admVideoStatus, mount: mask });
-  }
+  const admVideoUploader = (admVideoBtn && admVideoInput)
+    ? initVideoUploader({
+        textarea: admVideoInput,
+        button: admVideoBtn,
+        status: admVideoStatus,
+        preview: q('[data-video-preview]'),
+        count: q('[data-video-count]'),
+        mount: mask,
+      })
+    : null;
 
   function applyData(d) {
     if (!d || typeof d !== 'object') return;
@@ -1487,6 +1508,7 @@ function openResourceEditor(item, afterSave, cats = []) {
     refreshTagChips();
     if (previewOpen) renderPreview();
     clearInvalidAll();
+    admVideoUploader?.refresh?.();
   }
 
   mask.addEventListener('input', (e) => {

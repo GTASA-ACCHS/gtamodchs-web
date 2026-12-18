@@ -1,10 +1,10 @@
-import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=2134240c';
-import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=2134240c';
-import { attachMention } from './mention.js?v=2134240c';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=2134240c';
-import { sha256File } from './sha256.js?v=2134240c';
-import { compressImage } from './image-compress.js?v=2134240c';
-import { initVideoUploader } from './video-field.js?v=2134240c';
+import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=398fc8e9';
+import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=398fc8e9';
+import { attachMention } from './mention.js?v=398fc8e9';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=398fc8e9';
+import { sha256File } from './sha256.js?v=398fc8e9';
+import { compressImage } from './image-compress.js?v=398fc8e9';
+import { initVideoUploader } from './video-field.js?v=398fc8e9';
 
 const DRAFT_TTL = 7 * 86400 * 1000;
 const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';
@@ -141,6 +141,9 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
   const videoUploadBtn = $('#pr-video-upload-btn');
   const videoStatus = $('#pr-video-status');
   const videoStatusDefault = videoStatus ? videoStatus.textContent : '';
+  const videoPreview = $('[data-video-preview]');
+  const videoCount = $('[data-video-count]');
+  let videoUploader = null;
   const fileInput = $('#pr-file-input');
   const dropzone = $('#pr-dropzone');
   const uploadArea = $('[data-pr-file-upload]');
@@ -326,6 +329,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
         demoVideoInput.value = d.demoVideo;
         if (videoStatus) { videoStatus.textContent = `已从草稿恢复 ${countVideoLines(d.demoVideo)} 个视频`; videoStatus.classList.add('is-ok'); }
       }
+      videoUploader?.refresh?.();
     } finally { applyingDraft = false; }
     updateCounters();
     renderTagChips();
@@ -350,6 +354,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     externalUrlInput.value = '';
     if (demoVideoInput) demoVideoInput.value = '';
     if (videoStatus) { videoStatus.textContent = videoStatusDefault; videoStatus.classList.remove('is-ok', 'is-error'); }
+    videoUploader?.refresh?.();
     catSel.value = '';
     if (orgSel && [...orgSel.options].some((o) => o.value === '')) orgSel.value = '';
     pickers.cover?.set('', '');
@@ -775,6 +780,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
         videoStatus.classList.toggle('is-ok', vn > 0);
         videoStatus.classList.remove('is-error');
       }
+      videoUploader?.refresh?.();
       pickers.cover?.set(r.coverImageKey || '', r.coverImage || '');
       pickers.banner?.set(r.bannerImageKey || '', r.bannerImage || '');
       if (r.org && r.org.id) {
@@ -840,6 +846,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     externalUrlInput.value = '';
     if (demoVideoInput) demoVideoInput.value = '';
     if (videoStatus) { videoStatus.textContent = videoStatusDefault; videoStatus.classList.remove('is-ok', 'is-error'); }
+    videoUploader?.refresh?.();
     if (catSel && [...catSel.options].some((o) => o.value === '')) catSel.value = '';
     if (orgSel && [...orgSel.options].some((o) => o.value === '')) orgSel.value = '';
     pickers.cover?.set('', '');
@@ -1043,10 +1050,12 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
 
   /* ---------- 演示视频上传（多选，自动追加到 标题$地址 列表） ---------- */
   if (demoVideoInput && videoUploadBtn) {
-    initVideoUploader({
+    videoUploader = initVideoUploader({
       textarea: demoVideoInput,
       button: videoUploadBtn,
       status: videoStatus,
+      preview: videoPreview,
+      count: videoCount,
       mount: demoVideoInput.closest('.field') || root,
     });
   }
