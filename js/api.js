@@ -1,5 +1,5 @@
 /* API 客户端 + 通用工具 */
-import './video-player.js?v=6c22a59e';
+import './video-player.js?v=2134240c';
 
 export class ApiError extends Error {
   constructor(message, status) {

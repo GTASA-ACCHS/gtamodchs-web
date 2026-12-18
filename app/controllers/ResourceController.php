@@ -29,22 +29,108 @@ class ResourceController
     }
 
     /**
-     * 校验演示/教程视频字段：允许空、http(s) 外链，或 videos/ 前缀对象键（MP4/WebM）。
+     * 校验单个演示/教程视频地址：允许空、http(s) 外链，或 videos/ 前缀对象键（MP4/WebM）。
      * 对象键只能指向公开播放的 videos/，避免把付费资源 files/ 暴露成可播放地址。
+     * $label 用于批量校验时附加「演示视频第 N 行」定位。
      */
-    public static function normalizeVideo(?string $raw, string $field = '演示视频'): string
+    public static function normalizeVideo(?string $raw, string $field = '演示视频', string $label = ''): string
     {
+        $label = $label !== '' ? $label : $field;
         $v = trim((string) $raw);
         if ($v === '') return '';
-        if (mb_strlen($v, 'UTF-8') > 500) fail($field . ' 地址过长');
-        if (str_contains($v, '..') || str_contains($v, "\0")) fail($field . ' 地址无效');
+        if (mb_strlen($v, 'UTF-8') > 500) fail($label . ' 地址过长');
+        if (str_contains($v, '..') || str_contains($v, "\0")) fail($label . ' 地址无效');
         if (preg_match('#^https?://#i', $v)) return $v;
         if (Storage::isVideoKey($v)) {
             $ext = strtolower(pathinfo($v, PATHINFO_EXTENSION));
             if (in_array($ext, ['mp4', 'webm'], true)) return $v;
         }
-        fail($field . ' 需为 http(s) 视频链接，或 videos/ 开头的 MP4 / WebM 对象键');
+        fail($label . ' 需为 http(s) 视频链接，或 videos/ 开头的 MP4 / WebM 对象键');
         return '';
+    }
+
+    /**
+     * 校验「演示 / 教程视频」多行列表并规范化为存储文本。
+     * 每行一条，格式：`标题$视频地址`（也可只写视频地址）；兼容旧版单条地址。
+     * 最多 20 个视频，整体长度限制 12000 字符；返回以 \n 连接的规范文本（空则返回 ''）。
+     */
+    public static function normalizeVideoList(?string $raw, string $field = '演示视频'): string
+    {
+        $raw = str_replace(["\r\n", "\r"], "\n", trim((string) $raw));
+        if ($raw === '') return '';
+        if (mb_strlen($raw, 'UTF-8') > 12000) fail($field . '列表内容过长（最多 12000 字）');
+        $lines = explode("\n", $raw);
+        $out = [];
+        $count = 0;
+        foreach ($lines as $i => $line) {
+            $line = trim($line);
+            if ($line === '') continue;
+            $count++;
+            if ($count > 20) fail($field . '最多添加 20 个视频');
+            $label = $field . '第 ' . $count . ' 条';
+            // 支持半角 / 全角美元符号分隔，取最靠前的分隔符；标题里不允许再出现分隔符
+            $p1 = strpos($line, '$');
+            $p2 = strpos($line, '＄');
+            $pos = false;
+            if ($p1 !== false && $p2 !== false) $pos = min($p1, $p2);
+            elseif ($p1 !== false) $pos = $p1;
+            elseif ($p2 !== false) $pos = $p2;
+            $title = '';
+            $url = $line;
+            if ($pos !== false) {
+                // $pos 是字节偏移；按分隔符本身长度切分，避免把全角 ＄ 切坏或中文标题偏移错位
+                $sep = $line[$pos] === '$' ? '$' : '＄';
+                $title = trim(substr($line, 0, $pos));
+                $url = trim(substr($line, $pos + strlen($sep)));
+            }
+            $url = self::normalizeVideo($url, $field, $label);
+            if ($url === '') fail($label . '缺少视频地址');
+            $title = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $title);
+            $title = trim(str_replace(['$', '＄'], ' ', (string) $title));
+            if (mb_strlen($title, 'UTF-8') > 60) $title = mb_substr($title, 0, 60, 'UTF-8');
+            if ($title !== '') $title = sensitive_filter($title);
+            $out[] = $title !== '' ? $title . '$' . $url : $url;
+        }
+        return implode("\n", $out);
+    }
+
+    /**
+     * 把存储的多行视频文本解析为前端使用的数组。
+     * 返回 [['title' => string, 'url' => string, 'playUrl' => string], ...]（跳过无效/未公开项）。
+     */
+    public static function parseVideoList(string $raw): array
+    {
+        $raw = str_replace(["\r\n", "\r"], "\n", trim($raw));
+        if ($raw === '') return [];
+        $out = [];
+        foreach (explode("\n", $raw) as $line) {
+            $line = trim($line);
+            if ($line === '') continue;
+            $p1 = strpos($line, '$');
+            $p2 = strpos($line, '＄');
+            $pos = false;
+            if ($p1 !== false && $p2 !== false) $pos = min($p1, $p2);
+            elseif ($p1 !== false) $pos = $p1;
+            elseif ($p2 !== false) $pos = $p2;
+            $title = '';
+            $url = $line;
+            if ($pos !== false) {
+                $sep = $line[$pos] === '$' ? '$' : '＄';
+                $title = trim(substr($line, 0, $pos));
+                $url = trim(substr($line, $pos + strlen($sep)));
+            }
+            if ($url === '' || str_contains($url, '..') || str_contains($url, "\0")) continue;
+            $play = '';
+            if (preg_match('#^https?://#i', $url)) {
+                $play = $url;
+            } elseif (Storage::isVideoKey($url)) {
+                $ext = strtolower(pathinfo($url, PATHINFO_EXTENSION));
+                if (in_array($ext, ['mp4', 'webm'], true)) $play = self::videoPlayUrl($url);
+            }
+            if ($play === '') continue;
+            $out[] = ['title' => $title, 'url' => $url, 'playUrl' => $play];
+        }
+        return $out;
     }
 
     /** 演示视频解析为可播放地址：外链原样返回，videos/ 对象键走 /api/video 302 签名播放 */
@@ -84,6 +170,8 @@ class ResourceController
                 if ($t !== '') $tags[] = $t;
             }
         }
+        $demoVideoRaw = (string) ($r['demo_video'] ?? '');
+        $demoVideos = self::parseVideoList($demoVideoRaw);
         $out = [
             'id'            => (int) $r['id'],
             'title'         => $r['title'],
@@ -94,8 +182,9 @@ class ResourceController
             'bannerImage'   => UploadController::imageUrl((string) ($r['banner_image'] ?? '')),
             'coverImageKey'  => (string) ($r['cover_image'] ?? ''),
             'bannerImageKey' => (string) ($r['banner_image'] ?? ''),
-            'demoVideo'      => (string) ($r['demo_video'] ?? ''),
-            'demoVideoUrl'   => self::videoPlayUrl((string) ($r['demo_video'] ?? '')),
+            'demoVideo'      => $demoVideoRaw,
+            'demoVideos'     => $demoVideos,
+            'demoVideoUrl'   => (string) ($demoVideos[0]['playUrl'] ?? ''),
             'version'       => $r['version'],
             'license'       => $r['license'],
             'points'        => (int) $r['points'],
@@ -548,7 +637,7 @@ class ResourceController
         $externalUrl = s_inp('externalUrl', 500);
         $coverImage = self::normalizeImage(inp('coverImage'), '封面图');
         $bannerImage = self::normalizeImage(inp('bannerImage'), '横幅图');
-        $demoVideo = self::normalizeVideo(inp('demoVideo'), '演示视频');
+        $demoVideo = self::normalizeVideoList((string) (inp('demoVideo') ?? ''), '演示视频');
         $changelog = s_inp('changelog', 10000);
         try {
             $mirrorUrls = normalize_mirror_urls((string) ($_REQUEST['mirrorUrls'] ?? ''));
@@ -759,7 +848,7 @@ class ResourceController
             $data['mirror_urls'] = $mu !== '' ? $mu : null;
         }
         if (inp('demoVideo') !== null) {
-            $dv = self::normalizeVideo((string) inp('demoVideo'), '演示视频');
+            $dv = self::normalizeVideoList((string) inp('demoVideo'), '演示视频');
             $data['demo_video'] = $dv !== '' ? $dv : null;
         }
         if (inp('commentsLocked') !== null) {

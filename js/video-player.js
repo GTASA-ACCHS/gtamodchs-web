@@ -5,8 +5,9 @@
  * · 初始化失败或脚本不可用时保留占位里的原生 <video controls>，不影响播放；
  * · 通过 MutationObserver 自动接管稍后渲染（Markdown 正文、资源详情、资源库弹窗）出来的视频。
  */
-const ART_URL = 'js/vendor/artplayer.js?v=6c22a59e';
+const ART_URL = 'js/vendor/artplayer.js?v=2134240c';
 let artPromise = null;
+const artInstances = new WeakMap();
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
@@ -78,8 +79,9 @@ async function enhanceOne(el) {
   holder.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   try {
     el.appendChild(holder);
-    const art = await mountArtPlayer(holder, { url: src, poster });
+    const art = await mountArtPlayer(holder, { url: src, poster, autoplay: el.dataset.videoAutoplay === '1' });
     if (!art) throw new Error('init failed');
+    artInstances.set(el, art);
     if (native) native.remove();
     el.classList.add('is-artplayer');
     el.dataset.videoReady = '1';
@@ -88,6 +90,27 @@ async function enhanceOne(el) {
     // 保留原生 video 兜底，避免重复尝试
     el.dataset.videoReady = 'fallback';
   }
+}
+
+/**
+ * 切换同一个视频容器里的播放源（资源详情页多视频列表用）：
+ * 销毁旧 ArtPlayer 实例、恢复占位 <video> 再重新增强；失败时保留原生 video 兜底。
+ */
+export function switchVideoPlayer(el, { url, poster = '', autoplay = true } = {}) {
+  if (!el || !url) return;
+  const old = artInstances.get(el);
+  if (old) {
+    try { old.destroy(false); } catch (_) {}
+    artInstances.delete(el);
+  }
+  el.classList.remove('is-artplayer');
+  el.dataset.videoReady = '';
+  el.dataset.videoSrc = url;
+  el.dataset.videoAutoplay = autoplay ? '1' : '';
+  if (poster) el.dataset.videoPoster = poster;
+  else delete el.dataset.videoPoster;
+  el.innerHTML = `<video controls playsinline preload="metadata" src="${esc(url)}"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
+  enhanceOne(el);
 }
 
 /** 扫描并升级容器内所有视频占位 */

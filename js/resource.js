@@ -1,12 +1,13 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=6c22a59e';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=6c22a59e';
-import { slideVerify } from './slide-verify.js?v=6c22a59e';
-import { attachMention } from './mention.js?v=6c22a59e';
-import { openReportDialog } from './report.js?v=6c22a59e';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=6c22a59e';
-import { attachCommentImages } from './comment-images.js?v=6c22a59e';
-import { recordView } from './history.js?v=6c22a59e';
-import { bindImageViewer } from './image-viewer.js?v=6c22a59e';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=2134240c';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=2134240c';
+import { slideVerify } from './slide-verify.js?v=2134240c';
+import { attachMention } from './mention.js?v=2134240c';
+import { openReportDialog } from './report.js?v=2134240c';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=2134240c';
+import { attachCommentImages } from './comment-images.js?v=2134240c';
+import { recordView } from './history.js?v=2134240c';
+import { bindImageViewer } from './image-viewer.js?v=2134240c';
+import { switchVideoPlayer } from './video-player.js?v=2134240c';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -79,13 +80,7 @@ function render(d) {
 
     <div class="detail-grid mt-24">
       <div class="stack gap-24" style="min-width:0">
-        ${r.demoVideoUrl ? `
-        <div class="card card-pad">
-          <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>演示 / 教程视频</div>
-          <div class="video-player" data-video-player data-video-src="${escapeHtml(r.demoVideoUrl)}"${r.coverImage ? ` data-video-poster="${escapeHtml(r.coverImage)}"` : ''}>
-            <video controls playsinline preload="metadata" src="${escapeHtml(r.demoVideoUrl)}"${r.coverImage ? ` poster="${escapeHtml(r.coverImage)}"` : ''}></video>
-          </div>
-        </div>` : ''}
+        ${renderVideoCard(r)}
         <div class="card card-pad">
           <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>资源说明</div>
           <div class="md-body">${renderStickersInHtml(linkifyMentionsHtml(md(r.content || r.summary || '作者还没有填写详细说明。')))}</div>
@@ -422,9 +417,66 @@ async function toggleResourceComments() {
   }
 }
 
+/* ---------------- 演示视频（多个时可切换） ---------------- */
+function videoItems(r) {
+  if (Array.isArray(r.demoVideos) && r.demoVideos.length) {
+    return r.demoVideos
+      .filter((v) => v && v.playUrl)
+      .map((v, i) => ({ title: v.title || `视频 ${i + 1}`, playUrl: v.playUrl }));
+  }
+  if (r.demoVideoUrl) return [{ title: '演示视频', playUrl: r.demoVideoUrl }];
+  return [];
+}
+
+function renderVideoCard(r) {
+  const vids = videoItems(r);
+  if (!vids.length) return '';
+  const first = vids[0];
+  const multi = vids.length > 1;
+  const poster = r.coverImage || '';
+  return `<div class="card card-pad res-video-card" id="res-videos">
+    <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>演示 / 教程视频${multi ? ` <span class="text-3" style="font-size:12.5px;font-weight:400">（共 ${vids.length} 个）</span>` : ''}</div>
+    <div class="res-video-wrap${multi ? ' has-list' : ''}">
+      <div class="res-video-main">
+        <div class="video-player" id="res-video-player" data-video-player data-video-src="${escapeHtml(first.playUrl)}"${poster ? ` data-video-poster="${escapeHtml(poster)}"` : ''}>
+          <video controls playsinline preload="metadata" src="${escapeHtml(first.playUrl)}"${poster ? ` poster="${escapeHtml(poster)}"` : ''}></video>
+        </div>
+        <div class="res-video-now" id="res-video-now"><span class="res-video-now-idx">${multi ? `1 / ${vids.length}` : '视频'}</span><span class="res-video-now-title">${escapeHtml(first.title)}</span></div>
+      </div>
+      ${multi ? `<ol class="res-video-list" aria-label="演示视频列表">${vids.map((v, i) => `<li><button type="button" class="res-video-item${i === 0 ? ' is-active' : ''}" data-video-index="${i}" aria-pressed="${i === 0 ? 'true' : 'false'}"><span class="res-video-num">${i + 1}</span><span class="res-video-name">${escapeHtml(v.title)}</span><span class="res-video-play">${icon('film', 13)}</span></button></li>`).join('')}</ol>` : ''}
+    </div>
+  </div>`;
+}
+
+function bindVideoCard(r) {
+  const vids = videoItems(r);
+  const list = document.querySelector('.res-video-list');
+  if (!list || vids.length < 2) return;
+  list.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-video-index]');
+    if (!btn) return;
+    const idx = Number(btn.dataset.videoIndex);
+    const v = vids[idx];
+    if (!v) return;
+    switchVideoPlayer(document.getElementById('res-video-player'), {
+      url: v.playUrl,
+      poster: r.coverImage || '',
+      autoplay: true,
+    });
+    list.querySelectorAll('.res-video-item').forEach((b, i) => {
+      b.classList.toggle('is-active', i === idx);
+      b.setAttribute('aria-pressed', i === idx ? 'true' : 'false');
+    });
+    const now = document.getElementById('res-video-now');
+    if (now) now.innerHTML = `<span class="res-video-now-idx">${idx + 1} / ${vids.length}</span><span class="res-video-now-title">${escapeHtml(v.title)}</span>`;
+  });
+}
+
 /* ---------------- 下载 / 点赞 / 收藏 / 订阅 ---------------- */
 function bindActions(d) {
   const r = d.resource;
+
+  bindVideoCard(r);
 
   $('#sub-btn')?.addEventListener('click', openSubscribeModal);
   $('#toggle-comments')?.addEventListener('click', toggleResourceComments);

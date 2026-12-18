@@ -880,6 +880,7 @@ class AdminController
                 'coverImageKey' => (string) ($r['cover_image'] ?? ''),
                 'bannerImageKey' => (string) ($r['banner_image'] ?? ''),
                 'demoVideo' => (string) ($r['demo_video'] ?? ''),
+                'demoVideos' => ResourceController::parseVideoList((string) ($r['demo_video'] ?? '')),
                 'downloads' => (int) $r['download_count'], 'views' => (int) $r['view_count'],
                 'featured' => (bool) $r['is_featured'], 'pinned' => !empty($r['pinned']),
                 'commentsLocked' => !empty($r['comments_locked']), 'rejectReason' => $r['reject_reason'],
@@ -997,7 +998,7 @@ class AdminController
         }
         $coverImage = ResourceController::normalizeImage(inp('coverImage'), '封面图');
         $bannerImage = ResourceController::normalizeImage(inp('bannerImage'), '横幅图');
-        $demoVideo = ResourceController::normalizeVideo(inp('demoVideo'), '演示视频');
+        $demoVideo = ResourceController::normalizeVideoList((string) (inp('demoVideo') ?? ''), '演示视频');
 
         if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
         if (mb_strlen($summary, 'UTF-8') < 10) fail('简介至少 10 个字');
@@ -1171,8 +1172,8 @@ class AdminController
             }
             if (inp('demoVideo') !== null) {
                 $rawDv = trim((string) inp('demoVideo'));
-                if ($rawDv !== (string) ($r['demo_video'] ?? '')) {
-                    $dv = ResourceController::normalizeVideo($rawDv, '演示视频');
+                if (str_replace(["\r\n", "\r"], "\n", $rawDv) !== (string) ($r['demo_video'] ?? '')) {
+                    $dv = ResourceController::normalizeVideoList($rawDv, '演示视频');
                     $data['demo_video'] = $dv !== '' ? $dv : null;
                 }
             }

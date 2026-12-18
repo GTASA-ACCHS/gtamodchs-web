@@ -1,8 +1,8 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=6c22a59e';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=6c22a59e';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=6c22a59e';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=6c22a59e';
-import { uploadVideoFile } from './video-upload.js?v=6c22a59e';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=2134240c';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=2134240c';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=2134240c';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=2134240c';
+import { initVideoUploader } from './video-field.js?v=2134240c';
 
 const $ = (s) => document.querySelector(s);
 
@@ -92,7 +92,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=6c22a59e')
+import('./mode-toggle.js?v=2134240c')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -1228,11 +1228,12 @@ function openResourceEditor(item, afterSave, cats = []) {
                 </div>
                 <div class="adm-field" data-field-wrap="demoVideo">
                   <label class="adm-field-label" for="admr-demo-video">演示 / 教程视频</label>
-                  <div class="video-url-row">
-                    <input class="input" id="admr-demo-video" data-f="demoVideo" maxlength="500" placeholder="videos/… 或 https://…mp4" value="${escapeHtml(item?.demoVideo || '')}">
+                  <div class="video-field-top">
                     <button type="button" class="btn btn-soft btn-sm" data-res-video-upload>上传视频</button>
+                    <span class="adm-field-hint video-field-status" data-res-video-status>支持 MP4 / WebM，可多选，自动追加到列表</span>
                   </div>
-                  <div class="adm-field-hint" data-res-video-status>支持 MP4 / WebM；上传后自动填入 videos/ 对象键，也可粘贴视频直链</div>
+                  <textarea class="textarea video-list-input" id="admr-demo-video" data-f="demoVideo" rows="4" maxlength="12000" spellcheck="false" placeholder="每行一条，格式：标题$视频地址（也可只填视频地址）">${escapeHtml(item?.demoVideo || '')}</textarea>
+                  <div class="adm-field-hint">每行一个：标题$视频地址；可直接粘贴视频直链或 videos/ 对象键，标题可自行修改，最多 20 个。</div>
                 </div>
               </div>
             </section>
@@ -1453,43 +1454,12 @@ function openResourceEditor(item, afterSave, cats = []) {
     scheduleDraft();
   }
 
-  /* 演示视频上传：上传到 videos/ 后自动填入输入框 */
+  /* 演示视频上传：可多选，自动按「标题$地址」追加到下方列表 */
   const admVideoInput = getEl('demoVideo');
   const admVideoBtn = q('[data-res-video-upload]');
   const admVideoStatus = q('[data-res-video-status]');
   if (admVideoBtn && admVideoInput) {
-    const admVideoFile = document.createElement('input');
-    admVideoFile.type = 'file';
-    admVideoFile.accept = 'video/mp4,video/webm,.mp4,.webm';
-    admVideoFile.hidden = true;
-    mask.appendChild(admVideoFile);
-    admVideoBtn.addEventListener('click', () => {
-      if (admVideoBtn.disabled) return;
-      admVideoFile.click();
-    });
-    admVideoFile.addEventListener('change', async () => {
-      const f = admVideoFile.files && admVideoFile.files[0];
-      admVideoFile.value = '';
-      if (!f) return;
-      if (!/\.(mp4|webm)$/i.test(f.name || '')) return toast('仅支持 MP4 / WebM 视频', 'error');
-      const oldLabel = admVideoBtn.textContent;
-      admVideoBtn.disabled = true;
-      admVideoBtn.textContent = '上传中…';
-      try {
-        const out = await uploadVideoFile(f, (pct) => { admVideoBtn.textContent = `上传中 ${pct}%`; });
-        if (!out.key) throw new Error('上传成功但未返回视频地址');
-        admVideoInput.value = out.key;
-        if (admVideoStatus) admVideoStatus.textContent = `已上传：${f.name}（${fmtSize(f.size)}），保存后生效`;
-        markEdited();
-        toast('视频已上传，记得保存', 'success');
-      } catch (e) {
-        if (admVideoStatus) admVideoStatus.textContent = '上传失败：' + (e.message || e);
-        toast(e.message || '视频上传失败', 'error', 4200);
-      } finally {
-        admVideoBtn.disabled = false;
-        admVideoBtn.textContent = oldLabel;
-      }
-    });
+    initVideoUploader({ textarea: admVideoInput, button: admVideoBtn, status: admVideoStatus, mount: mask });
   }
 
   function applyData(d) {

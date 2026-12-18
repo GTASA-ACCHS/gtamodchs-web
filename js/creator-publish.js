@@ -1,10 +1,10 @@
-import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=6c22a59e';
-import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=6c22a59e';
-import { attachMention } from './mention.js?v=6c22a59e';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=6c22a59e';
-import { sha256File } from './sha256.js?v=6c22a59e';
-import { compressImage } from './image-compress.js?v=6c22a59e';
-import { uploadVideoFile } from './video-upload.js?v=6c22a59e';
+import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=2134240c';
+import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=2134240c';
+import { attachMention } from './mention.js?v=2134240c';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=2134240c';
+import { sha256File } from './sha256.js?v=2134240c';
+import { compressImage } from './image-compress.js?v=2134240c';
+import { initVideoUploader } from './video-field.js?v=2134240c';
 
 const DRAFT_TTL = 7 * 86400 * 1000;
 const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';
@@ -19,6 +19,9 @@ function fmtDraftTime(ts) {
   const d = new Date(ts || Date.now());
   if (isNaN(d.getTime())) return '之前';
   return `${d.getMonth() + 1}/${d.getDate()} ${fmtClock(ts)}`;
+}
+function countVideoLines(text) {
+  return String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length;
 }
 function readDraft(storeKey) {
   try {
@@ -321,7 +324,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       if (d.bannerImage) pickers.banner?.set(d.bannerImage || '', d.bannerImageUrl || '');
       if (demoVideoInput && d.demoVideo) {
         demoVideoInput.value = d.demoVideo;
-        if (videoStatus) { videoStatus.textContent = `已从草稿恢复视频地址：${d.demoVideo}`; videoStatus.classList.add('is-ok'); }
+        if (videoStatus) { videoStatus.textContent = `已从草稿恢复 ${countVideoLines(d.demoVideo)} 个视频`; videoStatus.classList.add('is-ok'); }
       }
     } finally { applyingDraft = false; }
     updateCounters();
@@ -766,7 +769,12 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       mirrorsInput.value = Array.isArray(r.mirrorUrls) ? r.mirrorUrls.join('\n') : (r.mirrorUrls || '');
       externalUrlInput.value = r.externalUrl || '';
       if (demoVideoInput) demoVideoInput.value = r.demoVideo || '';
-      if (videoStatus && r.demoVideo) { videoStatus.textContent = '已设置视频；可留空后保存以移除'; videoStatus.classList.add('is-ok'); }
+      if (videoStatus) {
+        const vn = countVideoLines(r.demoVideo || '');
+        videoStatus.textContent = vn ? `已设置 ${vn} 个视频；可在列表增删后保存` : videoStatusDefault;
+        videoStatus.classList.toggle('is-ok', vn > 0);
+        videoStatus.classList.remove('is-error');
+      }
       pickers.cover?.set(r.coverImageKey || '', r.coverImage || '');
       pickers.banner?.set(r.bannerImageKey || '', r.bannerImage || '');
       if (r.org && r.org.id) {
@@ -1033,43 +1041,15 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
   });
   window.addEventListener('pagehide', () => { if (!isEditing && !published) flushDraft(); });
 
-  /* ---------- 演示视频上传 ---------- */
-  const demoVideoFile = document.createElement('input');
-  demoVideoFile.type = 'file';
-  demoVideoFile.accept = 'video/mp4,video/webm,.mp4,.webm';
-  demoVideoFile.className = 'hidden';
-  root.appendChild(demoVideoFile);
-  videoUploadBtn?.addEventListener('click', () => {
-    if (videoUploadBtn.disabled) return;
-    demoVideoFile.click();
-  });
-  demoVideoFile.addEventListener('change', async () => {
-    const f = demoVideoFile.files && demoVideoFile.files[0];
-    demoVideoFile.value = '';
-    if (!f) return;
-    if (!/\.(mp4|webm)$/i.test(f.name || '')) return toast('仅支持 MP4 / WebM 视频', 'error');
-    const oldLabel = videoUploadBtn.textContent;
-    videoUploadBtn.disabled = true;
-    videoUploadBtn.textContent = '上传中…';
-    if (videoStatus) { videoStatus.textContent = '正在上传视频…'; videoStatus.classList.remove('is-ok', 'is-error'); }
-    try {
-      const out = await uploadVideoFile(f, (pct) => {
-        videoUploadBtn.textContent = `上传中 ${pct}%`;
-        if (videoStatus) videoStatus.textContent = `正在上传 ${f.name}：${pct}%`;
-      });
-      if (!out.key) throw new Error('上传成功但未返回视频地址');
-      demoVideoInput.value = out.key;
-      if (videoStatus) { videoStatus.textContent = `已上传：${f.name}（${fmtSize(f.size)}），保存后生效`; videoStatus.classList.add('is-ok'); }
-      toast('视频已上传，保存后详情页会显示播放器', 'success', 3600);
-      markEdited();
-    } catch (e) {
-      if (videoStatus) { videoStatus.textContent = '上传失败：' + (e.message || e); videoStatus.classList.add('is-error'); }
-      toast(e.message || '视频上传失败', 'error', 4200);
-    } finally {
-      videoUploadBtn.disabled = false;
-      videoUploadBtn.textContent = oldLabel;
-    }
-  });
+  /* ---------- 演示视频上传（多选，自动追加到 标题$地址 列表） ---------- */
+  if (demoVideoInput && videoUploadBtn) {
+    initVideoUploader({
+      textarea: demoVideoInput,
+      button: videoUploadBtn,
+      status: videoStatus,
+      mount: demoVideoInput.closest('.field') || root,
+    });
+  }
 
   /* ---------- 初始 ---------- */
   setupPicker('cover');

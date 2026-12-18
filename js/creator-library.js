@@ -1,7 +1,7 @@
-import { api, get, post, patch, del, toast, fmtNum, fmtSize, fmtDate, escapeHtml } from './api.js?v=6c22a59e';
-import { icon, formModal, confirmDialog } from './ui.js?v=6c22a59e';
-import { openImageViewer } from './image-viewer.js?v=6c22a59e';
-import { openVideoModal } from './video-player.js?v=6c22a59e';
+import { api, get, post, patch, del, toast, fmtNum, fmtSize, fmtDate, escapeHtml } from './api.js?v=2134240c';
+import { icon, formModal, confirmDialog } from './ui.js?v=2134240c';
+import { openImageViewer } from './image-viewer.js?v=2134240c';
+import { openVideoModal } from './video-player.js?v=2134240c';
 
 const MODE_KEY = 'nebula.lib.mode';
 const MAX_UPLOAD_TIMEOUT = 5 * 60 * 1000;

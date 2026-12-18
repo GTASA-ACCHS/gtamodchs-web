@@ -9,19 +9,19 @@
 <title>创作中心 — GTAmod中文组</title>
 <meta name="description" content="创作中心：发布资源、发布主题、管理你发布的内容，查看数据概览、互动与创作等级。">
 <link rel="icon" href="favicon.php">
-<link rel="stylesheet" href="css/base.css?v=6c22a59e">
-<link rel="stylesheet" href="css/pages.css?v=6c22a59e">
-<link rel="stylesheet" href="css/refine.css?v=6c22a59e">
-<link rel="stylesheet" href="css/handmade.css?v=6c22a59e">
-<link rel="stylesheet" href="css/tone.css?v=6c22a59e">
-<link rel="stylesheet" href="css/creator.css?v=6c22a59e">
-<link rel="stylesheet" href="css/library.css?v=6c22a59e">
-<link rel="stylesheet" href="css/image-viewer.css?v=6c22a59e">
-<link rel="stylesheet" href="css/mobile.css?v=6c22a59e">
+<link rel="stylesheet" href="css/base.css?v=2134240c">
+<link rel="stylesheet" href="css/pages.css?v=2134240c">
+<link rel="stylesheet" href="css/refine.css?v=2134240c">
+<link rel="stylesheet" href="css/handmade.css?v=2134240c">
+<link rel="stylesheet" href="css/tone.css?v=2134240c">
+<link rel="stylesheet" href="css/creator.css?v=2134240c">
+<link rel="stylesheet" href="css/library.css?v=2134240c">
+<link rel="stylesheet" href="css/image-viewer.css?v=2134240c">
+<link rel="stylesheet" href="css/mobile.css?v=2134240c">
 <link rel="stylesheet" href="theme-boot.php">
 
-  <link rel="stylesheet" href="css/motion.css?v=6c22a59e">
-<script src="js/focus-ring.js?v=6c22a59e" defer></script>
+  <link rel="stylesheet" href="css/motion.css?v=2134240c">
+<script src="js/focus-ring.js?v=2134240c" defer></script>
 </head>
 <body><a class="skip-link" href="#main-content">跳转到主内容</a>
 <div id="site-nav"></div>
@@ -250,14 +250,15 @@
             </section>
 
             <section class="cd-form-section" aria-labelledby="pr-sec-video">
-              <h3 class="cd-form-title" id="pr-sec-video">演示 / 教程视频 <span class="text-3" style="font-weight:400;font-size:12px">（可选）</span></h3>
-              <div class="field">
-                <label class="label" for="pr-demo-video">视频地址</label>
-                <div class="video-url-row">
-                  <input class="input" id="pr-demo-video" name="demoVideo" maxlength="500" placeholder="videos/… 或 https://example.com/demo.mp4" inputmode="url" autocomplete="off">
+              <h3 class="cd-form-title" id="pr-sec-video">演示 / 教程视频 <span class="text-3" style="font-weight:400;font-size:12px">（可选，可添加多个）</span></h3>
+              <div class="field" data-video-field>
+                <div class="video-field-top">
                   <button type="button" class="btn btn-soft btn-sm" id="pr-video-upload-btn">上传视频</button>
+                  <span class="hint video-field-status" id="pr-video-status">支持 MP4 / WebM，可一次选择多个文件</span>
                 </div>
-                <span class="hint" id="pr-video-status">支持 MP4 / WebM。可直接上传（存到 B2 的 videos/ 目录），也可粘贴已有的 B2 对象键或视频直链；资源详情页会用播放器展示。</span>
+                <label class="label" for="pr-demo-video">视频列表 <span class="text-3" style="font-weight:400">（每行一个：标题$视频地址）</span></label>
+                <textarea class="input video-list-input" id="pr-demo-video" name="demoVideo" rows="4" maxlength="12000" spellcheck="false" placeholder="每行一条，格式：标题$视频地址（也可只填视频地址）"></textarea>
+                <span class="hint">点「上传视频」可多选，上传完会自动按「标题$视频地址」追加到列表；也可直接粘贴视频直链或 videos/ 对象键，标题可自行修改，最多 20 个。资源详情页会用播放器展示。</span>
               </div>
             </section>
 
@@ -646,6 +647,6 @@
 </main>
 
 <div id="site-footer"></div>
-<script type="module" src="js/creator.js?v=6c22a59e"></script>
+<script type="module" src="js/creator.js?v=2134240c"></script>
 </body>
 </html>

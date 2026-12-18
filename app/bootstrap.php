@@ -152,34 +152,45 @@ function ensure_resource_meta_columns(): void
     if ($done) return;
     $done = true;
     try {
-        if (Settings::get('db.resource_meta_v3', '') === '1') return;
+        if (Settings::get('db.resource_meta_v4', '') === '1') return;
         $driver = DB::driver();
-        $defs = [
-            'file_sha256'    => $driver === 'sqlite' ? 'TEXT' : 'VARCHAR(64) DEFAULT NULL',
-            'changelog'      => 'TEXT',
-            'mirror_urls'    => 'TEXT',
-            'demo_video'     => $driver === 'sqlite' ? 'TEXT' : 'VARCHAR(500) DEFAULT NULL',
-            'comments_locked'=> $driver === 'sqlite' ? 'INTEGER NOT NULL DEFAULT 0' : 'TINYINT NOT NULL DEFAULT 0',
-            'pinned'         => $driver === 'sqlite' ? 'INTEGER NOT NULL DEFAULT 0' : 'TINYINT NOT NULL DEFAULT 0',
-        ];
-        if ($driver === 'sqlite') {
-            $cols = [];
-            foreach (DB::all('PRAGMA table_info(resources)') as $c) $cols[] = $c['name'] ?? '';
-            foreach ($defs as $col => $type) {
-                if (!in_array($col, $cols, true)) {
-                    DB::conn()->exec("ALTER TABLE resources ADD COLUMN {$col} {$type}");
+        if (Settings::get('db.resource_meta_v3', '') !== '1') {
+            $defs = [
+                'file_sha256'    => $driver === 'sqlite' ? 'TEXT' : 'VARCHAR(64) DEFAULT NULL',
+                'changelog'      => 'TEXT',
+                'mirror_urls'    => 'TEXT',
+                'demo_video'     => $driver === 'sqlite' ? 'TEXT' : 'MEDIUMTEXT NULL',
+                'comments_locked'=> $driver === 'sqlite' ? 'INTEGER NOT NULL DEFAULT 0' : 'TINYINT NOT NULL DEFAULT 0',
+                'pinned'         => $driver === 'sqlite' ? 'INTEGER NOT NULL DEFAULT 0' : 'TINYINT NOT NULL DEFAULT 0',
+            ];
+            if ($driver === 'sqlite') {
+                $cols = [];
+                foreach (DB::all('PRAGMA table_info(resources)') as $c) $cols[] = $c['name'] ?? '';
+                foreach ($defs as $col => $type) {
+                    if (!in_array($col, $cols, true)) {
+                        DB::conn()->exec("ALTER TABLE resources ADD COLUMN {$col} {$type}");
+                    }
+                }
+            } else {
+                foreach ($defs as $col => $type) {
+                    if (!DB::val("SHOW COLUMNS FROM resources LIKE '{$col}'")) {
+                        DB::conn()->exec("ALTER TABLE resources ADD COLUMN {$col} {$type}");
+                    }
                 }
             }
-        } else {
-            foreach ($defs as $col => $type) {
-                if (!DB::val("SHOW COLUMNS FROM resources LIKE '{$col}'")) {
-                    DB::conn()->exec("ALTER TABLE resources ADD COLUMN {$col} {$type}");
-                }
+            Settings::put('db.resource_meta_v1', '1');
+            Settings::put('db.resource_meta_v2', '1');
+            Settings::put('db.resource_meta_v3', '1');
+        }
+        // v4：演示视频支持多条（每行一条 标题$地址），MySQL 旧列 VARCHAR(500) 扩为 MEDIUMTEXT
+        if ($driver !== 'sqlite') {
+            try {
+                DB::conn()->exec('ALTER TABLE resources MODIFY demo_video MEDIUMTEXT NULL');
+            } catch (Throwable $e) {
+                app_log('ensure_resource_meta_columns demo_video MEDIUMTEXT failed (可手动执行): ' . $e->getMessage());
             }
         }
-        Settings::put('db.resource_meta_v1', '1');
-        Settings::put('db.resource_meta_v2', '1');
-        Settings::put('db.resource_meta_v3', '1');
+        Settings::put('db.resource_meta_v4', '1');
     } catch (Throwable $e) {
         app_log('ensure_resource_meta_columns failed: ' . $e->getMessage());
     }

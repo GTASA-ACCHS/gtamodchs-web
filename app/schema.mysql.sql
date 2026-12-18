@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS resources (
   file_sha256    VARCHAR(64) DEFAULT NULL,
   changelog      TEXT,
   mirror_urls    TEXT,
-  demo_video     VARCHAR(500) DEFAULT NULL,
+  demo_video     MEDIUMTEXT,
   comments_locked TINYINT NOT NULL DEFAULT 0,
   pinned         TINYINT NOT NULL DEFAULT 0,
   version        VARCHAR(50) DEFAULT NULL,
