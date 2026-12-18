@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, plainText } from './api.js?v=0151904c';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, siteName } from './ui.js?v=0151904c';
+import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, plainText } from './api.js?v=2eea24a2';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, siteName } from './ui.js?v=2eea24a2';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');
@@ -23,24 +23,20 @@ function boardChip(b) {
   const active = state.board === b.slug;
   const count = fmtNum(b.topicCount);
   const label = `${b.name}，${count} 个主题${b.description ? '：' + plainText(b.description) : ''}`;
-  return `<button type="button" class="rf-board-chip${active ? ' is-active' : ''}" data-b="${escapeHtml(b.slug)}" style="--c:${escapeHtml(b.color || '')}" aria-pressed="${active}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
-    <span class="rf-board-chip-ico" aria-hidden="true">${boardIcon(b, 16)}</span>
-    <span class="rf-board-chip-name">${escapeHtml(b.name)}</span>
-    <span class="rf-board-chip-count" aria-hidden="true">${count}</span>
+  return `<button type="button" class="chip${active ? ' active' : ''}" data-b="${escapeHtml(b.slug)}" aria-pressed="${active}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
+    ${boardIcon(b, 13)} ${escapeHtml(b.name)} <span class="n" aria-hidden="true">${count}</span>
   </button>`;
 }
 
 function renderBoards() {
   const allActive = !state.board;
-  const all = `<button type="button" class="rf-board-chip rf-board-chip-all${allActive ? ' is-active' : ''}" data-b="" aria-pressed="${allActive}" aria-label="全部板块，共 ${boards.length} 个">
-    <span class="rf-board-chip-ico" aria-hidden="true">${icon('grid', 16)}</span>
-    <span class="rf-board-chip-name">全部</span>
-    <span class="rf-board-chip-count" aria-hidden="true">${boards.length}</span>
+  const all = `<button type="button" class="chip${allActive ? ' active' : ''}" data-b="" aria-pressed="${allActive}" aria-label="全部板块，共 ${boards.length} 个">
+    全部 <span class="n" aria-hidden="true">${boards.length}</span>
   </button>`;
   const rail = $('#board-grid');
   rail.innerHTML = all + boards.map(boardChip).join('');
   // 窄屏横滑时，让当前选中的板块保持可见（只滚筛选条，不带动页面）
-  const activeChip = rail.querySelector('.rf-board-chip.is-active');
+  const activeChip = rail.querySelector('.chip.active');
   if (activeChip && rail.scrollWidth > rail.clientWidth) {
     rail.scrollLeft = Math.max(0, activeChip.offsetLeft - (rail.clientWidth - activeChip.offsetWidth) / 2);
   }
@@ -48,7 +44,7 @@ function renderBoards() {
 renderBoards();
 
 $('#board-grid').addEventListener('click', (e) => {
-  const chip = e.target.closest('.rf-board-chip');
+  const chip = e.target.closest('.chip');
   if (!chip) return;
   const slug = chip.dataset.b || '';
   // 点「全部」回到未筛选；再点当前板块也取消筛选
