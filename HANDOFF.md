@@ -517,3 +517,23 @@ php -l app/controllers/SiteController.php
   5. 本项目高发风险点（固定毛玻璃顶栏焦点遮挡、胶囊筛选目标与状态、弹窗焦点陷阱、未读红点、登录/注册/找回、发布上传表单、音视频、用户内容与代码块、后台批量操作、动效、拖拽替代）。
 - `.trae/rules/00-project-handoff.md`：新增一条强制规则，要求所有界面改动遵守上述章节全文并在交付前逐项自检、浏览器实测。
 - 纯规则文档改动，不涉及 CSS/JS/PHP 运行代码，资源版本保持 `7d57b658` 不变；提交 `768fcf1` 已自动推送；`git diff --check` 通过，`AGENTS.md` 保持原有 LF 行尾，无整篇行尾 diff。
+
+## 15. 全站 Markdown 编辑器统一（2026-12-19）
+
+用户要求总览全站、把用到 md 编辑器的地方功能全部同步。经确认采用「全部位置 + 完全对齐创作页 + 抽公共模块」方案。
+
+- **新增 `js/md-editor.js`**：统一编辑器模块。导出 `mdToolbarHtml()`（11 个动作按钮：标题/加粗/列表/代码/引用/图片/B站/YouTube/视频/折叠/提示）、`mdEditorHtml()`（工具栏+textarea+预览+草稿提示+字数的完整块）、`mountMdEditor()`（挂载行为）、`MD_ACTS`。能力：正文插图压缩后走 `/api/upload/image` 插入 `![name](objectKey)`、实时预览（md+@链接化+表情）、@提及、字数、本地草稿（7 天，重开时提示恢复、编辑场景不静默覆盖）、Ctrl/⌘+S 保存。依赖 api/mention/image-compress/stickers，不反向依赖 ui.js（避免循环）。
+- **接入位置（6 处）**：
+  - `js/resource.js` 前台编辑资源弹窗：用 `mdEditorHtml` 替换纯 textarea，`formModal.onMount` 挂载，草稿键带资源 id。
+  - `js/post.js` 前台编辑主题弹窗：同上，草稿键带主题 id。
+  - `js/admin.js` 后台页面编辑器：工具栏换成全套（保留 HTML/Markdown 双格式切换与独立预览），挂模块只接管按钮插入/图片/@提及，草稿键 `nebula.draft.pagecontent.*`。
+  - `js/admin.js` 后台资源编辑器：content 加全套工具栏，挂模块接管按钮/图片/@提及；预览沿用 `data-preview-toggle`、草稿沿用本弹窗整表单草稿（不双草稿）。
+  - `js/admin.js` 后台主题编辑弹窗：`mdEditorHtml` 替换纯 textarea，挂模块（保留原字数统计）。
+  - `js/admin.js` 后台新建帖子：`mdEditorHtml`（`draftTip:false`），`openFormModal.onMount` 挂载。
+- **创作页（资源/主题发布）保持原实现**：本身已是能力超集且深度集成表单草稿/图片库存入/文件直传，改它风险高收益低，未动。
+- **未改 `formModal` / `fieldBox` 核心**：复用已有 `fields[].html` + `onMount`，避免 ui.js 引入 md-editor 造成循环依赖（md-editor → mention → ui.js）。
+- `css/pages.css`：预览按钮改用稳定 class `.md-preview-btn` 保持 `margin-left:auto`；新增 `.md-draft-tip` 草稿提示条样式。
+- **关键修复**：`mountMdEditor` 里预览面板选择器原用 `[data-md-preview]`，会先命中同属性的预览按钮导致预览失效；改为 `.md-preview` 定位。已用 jsdom 实测发现并修复。
+- 资源指纹 `7d57b658` → `450755ec`（58 文件 / 304 处），Python 等价 AssetStamp 连跑两次第二次 0 改动。
+
+验证：`node --check` 全部 JS 通过；jsdom 运行时测试 14 项全过（工具栏 11 按钮、图片/预览按钮、初值、字数、加粗/B站/折叠插入、预览切换、textarea 显隐、aria-pressed、草稿写入与清除）；`git -c core.whitespace=cr-at-eol diff --check` 通过。本机无 PHP CLI，未做端到端运行验证。
