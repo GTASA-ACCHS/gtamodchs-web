@@ -1,9 +1,9 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, LEVELS, DEFAULT_LEVELS, refreshLevelConfig, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=30bb9e0a';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=30bb9e0a';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=30bb9e0a';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=30bb9e0a';
-import { initVideoUploader } from './video-field.js?v=30bb9e0a';
-import { mdEditorHtml, mdToolbarHtml, mountMdEditor } from './md-editor.js?v=30bb9e0a';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, LEVELS, DEFAULT_LEVELS, refreshLevelConfig, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=41832bb5';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=41832bb5';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=41832bb5';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=41832bb5';
+import { initVideoUploader } from './video-field.js?v=41832bb5';
+import { mdEditorHtml, mdToolbarHtml, mountMdEditor } from './md-editor.js?v=41832bb5';
 
 const $ = (s) => document.querySelector(s);
 
@@ -93,7 +93,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=30bb9e0a')
+import('./mode-toggle.js?v=41832bb5')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);

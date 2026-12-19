@@ -1,5 +1,5 @@
 /* API 客户端 + 通用工具 */
-import './video-player.js?v=30bb9e0a';
+import { embedVideoUrl } from './video-player.js?v=41832bb5';
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -482,8 +482,15 @@ export function looksLikeVideoUrl(line) {
 
 /** 识别整行视频链接，返回播放器/ iframe HTML；不是视频返回空串 */
 function videoEmbed(line) {
-  // 直链视频：video: <地址/对象键>（任意 http(s) 或 videos/ 对象键，强制作为播放器），或整行视频链接自动识别
   const vm = line.match(/^video[:：]\s*(.+)$/i);
+  // B 站 / YouTube 只支持官方 iframe：即便写了 video: 前缀也按嵌入平台处理，别塞进 <video> 报 400
+  const embed = embedVideoUrl(vm ? vm[1].trim() : line);
+  if (embed) {
+    const isYt = embed.includes('youtube');
+    return `<div class="md-video"><iframe src="${escapeHtml(embed)}" scrolling="no" frameborder="0" allow="${isYt ? 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture' : 'autoplay; fullscreen; encrypted-media'}" allowfullscreen="true" referrerpolicy="${isYt ? 'strict-origin-when-cross-origin' : 'no-referrer'}"></iframe></div>`;
+  }
+
+  // 直链视频：video: <地址/对象键>（任意 http(s) 或 videos/ 对象键，强制作为播放器），或整行视频链接自动识别
   if (vm) {
     const url = safeVideoUrl(vm[1].trim());
     if (url) return videoTagHtml(url);
@@ -491,22 +498,6 @@ function videoEmbed(line) {
   if (looksLikeVideoUrl(line)) {
     const url = safeVideoUrl(line);
     if (url) return videoTagHtml(url);
-  }
-
-  // 哔哩哔哩：bilibili:BV号 或完整/短链接
-  const bili =
-    line.match(/^bilibili[:：]\s*(BV[0-9A-Za-z]{10})/i) ||
-    line.match(/bilibili\.com\/video\/(BV[0-9A-Za-z]{10})/i) ||
-    line.match(/b23\.tv\/(BV[0-9A-Za-z]{10})/i);
-  if (bili) {
-    const bv = bili[1];
-    return `<div class="md-video"><iframe src="https://player.bilibili.com/player.html?bvid=${bv}&page=1&high_quality=1" scrolling="no" frameborder="0" allowfullscreen="true" referrerpolicy="no-referrer"></iframe></div>`;
-  }
-  // YouTube：watch?v= / youtu.be/ / embed/
-  const yt =
-    line.match(/(?:youtube\.com\/watch\?(?:[^#\s]*&)?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/i);
-  if (yt) {
-    return `<div class="md-video"><iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
   }
   return '';
 }

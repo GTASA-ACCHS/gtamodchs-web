@@ -1,15 +1,15 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=30bb9e0a';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=30bb9e0a';
-import { slideVerify } from './slide-verify.js?v=30bb9e0a';
-import { attachMention } from './mention.js?v=30bb9e0a';
-import { openReportDialog } from './report.js?v=30bb9e0a';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=30bb9e0a';
-import { attachCommentImages } from './comment-images.js?v=30bb9e0a';
-import { recordView } from './history.js?v=30bb9e0a';
-import { bindImageViewer } from './image-viewer.js?v=30bb9e0a';
-import { switchVideoPlayer } from './video-player.js?v=30bb9e0a';
-import { initVideoUploader } from './video-field.js?v=30bb9e0a';
-import { mdEditorHtml, mountMdEditor } from './md-editor.js?v=30bb9e0a';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=41832bb5';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=41832bb5';
+import { slideVerify } from './slide-verify.js?v=41832bb5';
+import { attachMention } from './mention.js?v=41832bb5';
+import { openReportDialog } from './report.js?v=41832bb5';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=41832bb5';
+import { attachCommentImages } from './comment-images.js?v=41832bb5';
+import { recordView } from './history.js?v=41832bb5';
+import { bindImageViewer } from './image-viewer.js?v=41832bb5';
+import { switchVideoPlayer, embedVideoUrl } from './video-player.js?v=41832bb5';
+import { initVideoUploader } from './video-field.js?v=41832bb5';
+import { mdEditorHtml, mountMdEditor } from './md-editor.js?v=41832bb5';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -459,14 +459,18 @@ function renderVideoCard(r) {
   const first = vids[0];
   const multi = vids.length > 1;
   const poster = r.coverImage || '';
-  // 跨域视频先不写 <video src>，由 video-player.js 换成同源 video-frame.html（no-referrer）加载，避免预加载带 Referer
-  const firstExternal = isCrossOriginHttpUrl(first.playUrl);
+  // B 站 / YouTube 必须走官方 iframe；其他跨域视频先不写 <video src>，由 video-player.js 换同源承载页（no-referrer）
+  const firstEmbed = embedVideoUrl(first.playUrl);
+  const firstExternal = !firstEmbed && isCrossOriginHttpUrl(first.playUrl);
+  const playerInner = firstEmbed
+    ? `<iframe class="video-frame" src="${escapeHtml(firstEmbed)}" title="视频播放器" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="no-referrer"></iframe>`
+    : `<video controls playsinline preload="${firstExternal ? 'none' : 'metadata'}"${firstExternal ? '' : ` src="${escapeHtml(first.playUrl)}"`}${poster ? ` poster="${escapeHtml(poster)}"` : ''}></video>`;
   return `<div class="card card-pad res-video-card" id="res-videos">
     <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>演示 / 教程视频${multi ? ` <span class="text-3" style="font-size:12.5px;font-weight:400">（共 ${vids.length} 个）</span>` : ''}</div>
     <div class="res-video-wrap${multi ? ' has-list' : ''}">
       <div class="res-video-main">
-        <div class="video-player" id="res-video-player" data-video-player data-video-src="${escapeHtml(first.playUrl)}"${poster ? ` data-video-poster="${escapeHtml(poster)}"` : ''}>
-          <video controls playsinline preload="${firstExternal ? 'none' : 'metadata'}"${firstExternal ? '' : ` src="${escapeHtml(first.playUrl)}"`}${poster ? ` poster="${escapeHtml(poster)}"` : ''}></video>
+        <div class="video-player${firstEmbed ? ' is-frame-player' : ''}" id="res-video-player" data-video-player data-video-src="${escapeHtml(first.playUrl)}"${firstEmbed ? ' data-video-ready="1"' : ''}${poster ? ` data-video-poster="${escapeHtml(poster)}"` : ''}>
+          ${playerInner}
         </div>
         <div class="res-video-now" id="res-video-now"><span class="res-video-now-idx">${multi ? `1 / ${vids.length}` : '视频'}</span><span class="res-video-now-title">${escapeHtml(first.title)}</span></div>
       </div>

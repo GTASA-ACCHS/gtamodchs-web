@@ -5,7 +5,7 @@
  * · 本地存储模式：POST /api/upload/video（multipart 兜底）。
  * 返回 { key, url, name, size }；key 即 videos/ 开头的对象键，后端播放时再签名。
  */
-import { get, post, api } from './api.js?v=30bb9e0a';
+import { get, post, api } from './api.js?v=41832bb5';
 
 const MAX_TIMEOUT = 10 * 60 * 1000;
 
