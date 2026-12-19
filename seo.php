@@ -162,6 +162,15 @@ function seo_render(string $file, int $id, string $slug = ''): void
 
     $html = str_replace('</head>', $head . "\n</head>", $html);
 
+    // 正文直出：静态页的详情容器只有骨架屏，爬虫不执行 JS 就看不到任何正文。
+    // 这里把服务端已查到的标题/摘要/正文填进同一个容器；真实用户加载 JS 后
+    // 前端会用 innerHTML 整体覆盖它，所以视觉与交互完全不受影响。
+    $bodyHtml = seo_body_html($file, $id, $slug);
+    if ($bodyHtml !== '') {
+        $marker = $file === 'post.html' ? 'id="post-root"' : 'id="detail-root"';
+        $html = seo_inject_container($html, $marker, $bodyHtml);
+    }
+
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: public, max-age=60');
     echo $html;
@@ -610,4 +619,188 @@ function seo_collection_page(array $out): array
         'description' => (string) ($out['description'] ?? ''),
         'url'         => (string) ($out['canonical'] ?? ''),
     ];
+}
+
+/* ============================================================
+   正文直出：让不执行 JS 的爬虫也能读到详情内容
+   ============================================================ */
+
+/**
+ * 把 HTML 里带指定 id 的 <div> 容器的内部内容整体替换为 $inner。
+ * 用 div 栈配平找闭合标签，避免骨架屏嵌套多层时替换错位。
+ */
+function seo_inject_container(string $html, string $marker, string $inner): string
+{
+    $pos = strpos($html, $marker);
+    if ($pos === false) return $html;
+
+    // 回退到 marker 所属 <div 的起点
+    $start = strrpos(substr($html, 0, $pos), '<div');
+    if ($start === false) return $html;
+
+    // 从起点逐标签扫描，配平 div 深度
+    $len = strlen($html);
+    $i = $start;
+    $depth = 0;
+    $closeEnd = false;
+    while ($i < $len) {
+        $open = strpos($html, '<div', $i);
+        $close = strpos($html, '</div>', $i);
+        if ($close === false) break;
+        if ($open !== false && $open < $close) {
+            $depth++;
+            $i = $open + 4;
+        } else {
+            $depth--;
+            $i = $close + 6;
+            if ($depth === 0) {
+                $closeEnd = $i;
+                break;
+            }
+        }
+    }
+    if ($closeEnd === false) return $html;
+
+    // 保留容器自身的开标签（<div id="xxx" ...>），只替换其内部
+    $openTagEnd = strpos($html, '>', $start);
+    if ($openTagEnd === false) return $html;
+    $openTagEnd++;
+
+    return substr($html, 0, $openTagEnd) . "\n" . $inner . "\n  " . substr($html, $closeEnd - strlen('</div>'));
+}
+
+/**
+ * 按页面类型取详情正文，生成对爬虫友好的语义 HTML（article > h1 + 元信息 + 正文）。
+ * 只处理公开可收录的详情页；列表页/无 id 返回空串。
+ */
+function seo_body_html(string $file, int $id, string $slug): string
+{
+    $e = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    $site = site_meta();
+    $name = (string) $site['name'];
+
+    if ($file === 'resource.html' && $id > 0) {
+        try {
+            $r = DB::one(
+                "SELECT r.*, c.name AS cat_name, u.username
+                 FROM resources r
+                 LEFT JOIN resource_categories c ON c.id = r.category_id
+                 LEFT JOIN users u ON u.id = r.user_id
+                 WHERE r.id = ? AND r.status = 'approved'",
+                [$id]
+            );
+            if (!$r) return '';
+            $content = seo_plain_content((string) ($r['content'] ?? ''));
+            $summary = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($r['summary'] ?? ''))));
+            $parts = [];
+            $parts[] = '<article itemscope itemtype="https://schema.org/DigitalDocument">';
+            $parts[] = '<h1 itemprop="name">' . $e($r['title']) . '</h1>';
+            if ($summary !== '') $parts[] = '<p itemprop="description">' . $e($summary) . '</p>';
+            $metaBits = [];
+            if (!empty($r['cat_name'])) $metaBits[] = '分类：' . $e($r['cat_name']);
+            if (!empty($r['username'])) $metaBits[] = '作者：' . $e($r['username']);
+            if (!empty($r['version'])) $metaBits[] = '版本：' . $e($r['version']);
+            $metaBits[] = '来源：' . $e($name);
+            $parts[] = '<p class="seo-meta">' . implode(' · ', $metaBits) . '</p>';
+            if ($content !== '') $parts[] = '<div itemprop="text">' . $content . '</div>';
+            $parts[] = '<p><a href="' . $e(rtrim(site_base_url(), '/') . '/resources.html') . '">返回资源库</a></p>';
+            $parts[] = '</article>';
+            return implode("\n", $parts);
+        } catch (Throwable $e) {
+            return '';
+        }
+    }
+
+    if ($file === 'post.html' && $id > 0) {
+        try {
+            $t = DB::one(
+                "SELECT t.*, u.username, b.name AS board_name
+                 FROM topics t
+                 LEFT JOIN users u ON u.id = t.user_id
+                 LEFT JOIN boards b ON b.id = t.board_id
+                 WHERE t.id = ? AND t.status = 'published'",
+                [$id]
+            );
+            if (!$t) return '';
+            $content = seo_plain_content((string) ($t['content'] ?? ''));
+            $parts = [];
+            $parts[] = '<article itemscope itemtype="https://schema.org/DiscussionForumPosting">';
+            $parts[] = '<h1 itemprop="headline">' . $e($t['title']) . '</h1>';
+            $metaBits = [];
+            if (!empty($t['board_name'])) $metaBits[] = '板块：' . $e($t['board_name']);
+            if (!empty($t['username'])) $metaBits[] = '作者：' . $e($t['username']);
+            if (!empty($t['created_at'])) $metaBits[] = '发布于：' . $e(substr((string) $t['created_at'], 0, 10));
+            $metaBits[] = '来源：' . $e($name);
+            $parts[] = '<p class="seo-meta">' . implode(' · ', $metaBits) . '</p>';
+            if ($content !== '') $parts[] = '<div itemprop="text">' . $content . '</div>';
+            $parts[] = '<p><a href="' . $e(rtrim(site_base_url(), '/') . '/forum.html') . '">返回社区论坛</a></p>';
+            $parts[] = '</article>';
+            return implode("\n", $parts);
+        } catch (Throwable $e) {
+            return '';
+        }
+    }
+
+    return '';
+}
+
+/**
+ * 把 Markdown 正文转成对爬虫友好的 HTML：
+ * 去掉脚本/样式等危险标签，保留段落、标题、列表、链接与代码块文本，
+ * 并控制总长度，避免超长正文拖慢 SEO 入口响应。
+ */
+function seo_plain_content(string $content): string
+{
+    $content = str_replace("\r\n", "\n", $content);
+    // 去掉 script/style/iframe 整块
+    $content = preg_replace('#<(script|style|iframe)\b[^>]*>.*?</\1>#is', '', $content) ?? $content;
+    // 去掉 HTML 注释
+    $content = preg_replace('#<!--.*?-->#s', '', $content) ?? $content;
+
+    $lines = explode("\n", $content);
+    $out = [];
+    $inCode = false;
+    $buf = [];
+    $limit = 12000; // 正文字符上限，够爬虫理解主题即可
+
+    $flush = static function () use (&$out, &$buf) {
+        $text = trim(implode(' ', $buf));
+        if ($text !== '') $out[] = '<p>' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</p>';
+        $buf = [];
+    };
+
+    foreach ($lines as $line) {
+        $line = rtrim($line);
+        if (preg_match('/^\s*```/', $line)) {
+            $flush();
+            $inCode = !$inCode;
+            continue;
+        }
+        if ($inCode) {
+            $buf[] = $line;
+            continue;
+        }
+        if (trim($line) === '') {
+            $flush();
+            continue;
+        }
+        // Markdown 标题：保留文字，用 h2 呈现
+        if (preg_match('/^(#{1,6})\s+(.*)$/', $line, $m)) {
+            $flush();
+            $out[] = '<h2>' . htmlspecialchars(trim($m[2]), ENT_QUOTES, 'UTF-8') . '</h2>';
+            continue;
+        }
+        // Markdown 图片：跳过（爬虫读不到图，保留 alt 即可）
+        if (preg_match('/^!\[([^\]]*)\]\([^)]*\)\s*$/', $line, $m)) {
+            $buf[] = trim($m[1]);
+            continue;
+        }
+        // 链接 [文字](地址) → 文字（地址），裸 HTML 标签一律当文本转义
+        $line = preg_replace('/\[([^\]]+)\]\(([^)]+)\)/u', '$1（$2）', $line) ?? $line;
+        $buf[] = $line;
+        if (array_sum(array_map('mb_strlen', $buf)) >= $limit) break;
+    }
+    $flush();
+
+    return implode("\n", $out);
 }
