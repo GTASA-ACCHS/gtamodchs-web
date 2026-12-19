@@ -413,3 +413,38 @@
 - **图标/Logo 素材**（工作区根目录）：`gtamod-icon-cn.png` / `gtamod-icon-chs.png`（1052×1010，紫粉渐变+棕榈叶+柔光双枪，白色 n=3 超椭圆 `|x|³+|y|³=1` 边框，下方手写体署名）；另有 `-crisp`（锐利字）、`-inner80` / `-text70` / `-both`、`-guns-only` / `-guns-nobottom` / `-guns-smallbottom` 等实验变体。
 - **GTA 片头 Logo 工具**（`D:\Work Buddy\2026-12-11-21-26-49\gta-intro-tool\`）：Python + tkinter GUI，PyInstaller 单文件 exe（内置 ffmpeg）；分发副本 `GTAmod-LOGO动画修改工具.exe`（`GTA片头工具.exe` 是同内容旧名副本）。自动探测原 `movies/Logo.mpg` 分辨率/fps/音轨，生成 3 秒追加片段（时长/淡入淡出/缩放/高度/偏移可调），支持 GTA III / VC / SA（`Logo.mpg`）与 VCS 20 周年版（同时处理 `LogoW.mpg`）；安装前备份到 `movies/_gtamod_backup/`；中文目录用 ASCII 临时路径中转；安装已去掉生成 `START_GAME.bat` 的功能。
 - **本机 VCS 片头改动**：`D:\GTA Vice City Stories 20th Anniversary Edition\Movies` 与 `D:\GTA VCS20th快速修复版（64位）\Movies` 曾用上述工具改片头，原文件备份在各自 `_gtamod_backup/`；VCS 20 周年版有防盗版启动器，改文件后启动器报 F02 文件校验失败，需直接运行 `gta_vcs.exe`（目录里遗留的 `START_GAME.bat` 为历史生成）；`manifest.bin` 的 Ed25519 签名不能重签，已保持原样。
+
+## 9. 后端加载速度优化（2026-12-19）
+
+已实施（未实施压缩、服务端结果缓存、邮件队列降频，留待后续确认）：
+
+- `api.php`：删掉每次请求全量 `require_once` 28 个控制器（约 580KB）的循环，改由自动加载器按需加载；老库迁移集中到 `if (Settings::get('db.schema_v2') !== '1')` 块，只跑一次后写标记。需要强制重跑迁移时，在后台设置里把 `db.schema_v2` 清空即可。
+- `app/bootstrap.php`：注册控制器自动加载器，只加载 `*Controller.php`；文件缺失时抛 `ApiError`，仍明确提示缺哪个文件。
+- `app/Router.php`：`add/get/post/patch/delete` 的 handler 故意**不声明 `callable`**，否则字符串 `'XxxController::method'` 在注册阶段就触发自动加载，等于白改；真正加载发生在 `dispatch()` 调用时。
+- `app/Settings.php`：新增默认值 `db.schema_v2`。
+- `app/controllers/ResourceController.php`：`baseSelect(bool $withHeavy = true)`，列表与相关推荐传 `false`，只取 `SUBSTR(r.content,1,600) AS content_excerpt`，不再把 `content` / `demo_video` 两个 MEDIUMTEXT 从 MySQL 拖到 PHP；`map()` 兼容 `content_excerpt`，详情页仍读完整内容。
+- `app/controllers/ForumController.php`：`topicSelect(bool $withHeavy = true)` 同样处理 `t.content`；`mapTopic()` 兼容 `content_excerpt`。
+- `app/controllers/SiteController.php`：首页聚合的论坛列表改用 `topicSelect(false)`。
+
+**站长部署后必须做（否则第一项收益拿不到）**：在服务器 PHP 配置里开启 OPcache，生产建议：
+
+```ini
+opcache.enable=1
+opcache.memory_consumption=128
+opcache.max_accelerated_files=10000
+opcache.validate_timestamps=0
+```
+
+`validate_timestamps=0` 时，每次走后台「立即部署」后需要 reload PHP-FPM / Apache（或调 `opcache_reset()`），否则新代码不会生效。共享主机不能改 ini 的，至少确认面板里 OPcache 已打开。
+
+本机没有 PHP CLI，无法跑 `php -l`；部署前请在服务器或本地 PHP 环境执行：
+
+```bat
+php -l api.php
+php -l app/bootstrap.php
+php -l app/Router.php
+php -l app/Settings.php
+php -l app/controllers/ResourceController.php
+php -l app/controllers/ForumController.php
+php -l app/controllers/SiteController.php
+```
