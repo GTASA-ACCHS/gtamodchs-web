@@ -1,8 +1,9 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=7d57b658';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=7d57b658';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=7d57b658';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=7d57b658';
-import { initVideoUploader } from './video-field.js?v=7d57b658';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=450755ec';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=450755ec';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=450755ec';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=450755ec';
+import { initVideoUploader } from './video-field.js?v=450755ec';
+import { mdEditorHtml, mdToolbarHtml, mountMdEditor } from './md-editor.js?v=450755ec';
 
 const $ = (s) => document.querySelector(s);
 
@@ -92,7 +93,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=7d57b658')
+import('./mode-toggle.js?v=450755ec')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -1131,8 +1132,11 @@ function openResourceEditor(item, afterSave, cats = []) {
                       <button type="button" class="adm-inline-btn" data-preview-toggle aria-pressed="false">${icon('eye', 13)} 预览</button>
                     </span>
                   </div>
-                  <textarea class="textarea" id="admr-content" data-f="content" rows="11" maxlength="30000" placeholder="支持 Markdown：标题、列表、代码块、图片等">${escapeHtml(item?.content || '')}</textarea>
-                  <div class="adm-preview-pane md-body" data-content-preview hidden></div>
+                  <div class="md-editor" data-md-editor>
+                    <div class="editor-bar" role="group" aria-label="Markdown 编辑工具">${mdToolbarHtml({ idPrefix: 'admr', withPreview: false })}</div>
+                    <textarea class="textarea" id="admr-content" data-f="content" rows="11" maxlength="30000" placeholder="支持 Markdown：标题、列表、代码块、图片、视频等">${escapeHtml(item?.content || '')}</textarea>
+                    <div class="adm-preview-pane md-body" data-content-preview data-md-preview hidden></div>
+                  </div>
                 </div>
               </div>
             </section>
@@ -1445,6 +1449,17 @@ function openResourceEditor(item, afterSave, cats = []) {
   }
   previewBtn?.addEventListener('click', () => setPreview(!previewOpen));
   contentInput?.addEventListener('input', () => { if (previewOpen) renderPreview(); });
+
+  // 统一 Markdown 工具栏：只接管按钮插入 / 图片上传 / @ 提及；
+  // 预览沿用本页 data-preview-toggle，草稿沿用本弹窗的整表单草稿，避免双草稿冲突
+  mountMdEditor({
+    root: mask,
+    toolbar: q('[data-md-editor] .editor-bar'),
+    textarea: contentInput,
+    preview: previewPane,
+    draftKey: '',
+    onChange: () => { if (previewOpen) renderPreview(); },
+  });
 
   function clearInvalid(name) {
     const w = q(`[data-field-wrap="${name}"]`);
@@ -2413,7 +2428,7 @@ function openTopicCreator(afterSave, boards) {
     title: '新建帖子',
     fields: [
       { name: 'title', label: '标题', placeholder: '至少 6 个字' },
-      { name: 'content', label: '正文', type: 'textarea', placeholder: '至少 10 个字' },
+      { name: 'content', label: '正文', type: 'html', html: mdEditorHtml({ attr: 'data-f="content"', rows: 11, idPrefix: 'adm-newtopic', placeholder: '支持 Markdown：标题、列表、代码块、图片、视频等', draftTip: false }) },
       { name: 'boardId', label: '板块', type: 'select', options: boardOpts },
       { name: 'authorId', label: '发布人', type: 'user', selected: { id: me.id, username: me.username, orgId: 0, orgName: '' }, hint: '可搜索用户名或已认证组织；选组织后再选该组织成员作为实际发布人' },
       { name: 'tags', label: '标签', placeholder: '多个标签用逗号分隔' },
@@ -2421,6 +2436,13 @@ function openTopicCreator(afterSave, boards) {
       { name: 'pinned', label: '置顶', type: 'checkbox', hint: '设为置顶' },
       { name: 'digest', label: '精华', type: 'checkbox', hint: '设为精华' },
     ],
+    onMount: (mask) => {
+      mountMdEditor({
+        root: mask,
+        draftKey: 'nebula.draft.admnewtopic.' + (me?.username || 'guest'),
+        onSave: () => mask.querySelector('[data-ok]')?.click(),
+      });
+    },
     onSubmit: async (v) => {
       await post('/api/admin/topics', {
         title: v.title, content: v.content, boardId: Number(v.boardId),
@@ -2473,7 +2495,7 @@ async function openTopicEditor(id, afterSave) {
             </div>
             <div class="field">
               <label class="label">正文 * <span class="text-3" style="font-weight:400">支持 Markdown</span></label>
-              <textarea class="textarea" data-edit="content" rows="11">${escapeHtml(t.content)}</textarea>
+              ${mdEditorHtml({ attr: 'data-edit="content"', value: t.content || '', rows: 11, idPrefix: 'adm-topic', placeholder: '支持 Markdown：标题、列表、代码块、图片、视频等；输入 @ 可提及用户', counter: false })}
               <span class="hint">至少 10 字，当前 <b data-count="content">${t.content.length}</b> 字</span>
             </div>
           </section>
@@ -2535,6 +2557,14 @@ async function openTopicEditor(id, afterSave) {
     const contentInput = mask.querySelector('[data-edit="content"]');
     titleInput.addEventListener('input', () => { mask.querySelector('[data-count="title"]').textContent = titleInput.value.length; });
     contentInput.addEventListener('input', () => { mask.querySelector('[data-count="content"]').textContent = contentInput.value.length; });
+
+    mountMdEditor({
+      root: mask,
+      textarea: contentInput,
+      draftKey: '',
+      onChange: () => { mask.querySelector('[data-count="content"]').textContent = contentInput.value.length; },
+      onSave: () => mask.querySelector('[data-ok]')?.click(),
+    });
 
     const close = () => mask.remove();
     mask.querySelector('[data-x]').onclick = close;
@@ -4202,13 +4232,8 @@ function openPageEditor(pg) {
         <div class="text-3" id="format-hint" style="font-size:11px;margin:-2px 0 10px">${contentFormat === 'html' ? 'HTML 将原样输出，可粘贴完整 HTML 文档或片段；仅粘贴可信内容。' : '用 Markdown 编写正文，支持标题、列表、代码块、表格等。'}</div>
         <div class="md-editor">
           <div class="editor-bar" id="md-toolbar" style="${contentFormat === 'html' ? 'display:none' : ''}">
-            <button type="button" data-md="h2" title="二级标题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5v14M12 5v14M4 12h8"/><path d="M16 9h5m-2.5-2v6"/></svg><span>标题</span></button>
-            <button type="button" data-md="bold" title="加粗"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 5h6a4 4 0 0 1 0 8H7zM7 13h7a4 4 0 0 1 0 8H7z"/></svg><span>加粗</span></button>
-            <button type="button" data-md="list" title="无序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>列表</span></button>
-            <button type="button" data-md="code" title="代码块"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg><span>代码</span></button>
-            <button type="button" data-md="quote" title="引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11H5V7h6v6c0 3-2 5-5 5"/><path d="M20 11h-5V7h6v6c0 3-2 5-5 5"/></svg><span>引用</span></button>
-            <span class="sep"></span>
-            <button type="button" id="md-preview-btn" title="切换预览"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>预览</span></button>
+            ${mdToolbarHtml({ idPrefix: 'page', withPreview: false })}
+            <button type="button" id="md-preview-btn" class="md-preview-btn" title="切换预览"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>预览</span></button>
           </div>
           <textarea name="content" id="page-content-input" class="md-input" rows="14" aria-labelledby="content-title" aria-describedby="format-hint" placeholder="${contentFormat === 'html' ? '粘贴 HTML 代码，支持完整文档（含 head/body）或 HTML 片段…' : '用 Markdown 编写页面正文，支持标题、列表、代码块、表格等…'}">${escapeHtml(p.content || '')}</textarea>
           <div class="md-preview md-body" id="md-preview" style="display:none;padding:16px;min-height:240px"></div>
@@ -4277,24 +4302,10 @@ function openPageEditor(pg) {
   $('#page-back')?.addEventListener('click', renderPages);
   $('#page-cancel')?.addEventListener('click', renderPages);
 
-  // Markdown 工具栏
+  // Markdown 工具栏：统一由 md-editor 模块接管按钮插入 / 图片上传 / @ 提及；
+  // 预览切换与 HTML 格式切换保留本页原有逻辑（HTML 分支不走 Markdown 预览）
   const ta = $('[name=content]');
-  const applyMd = (kind) => {
-    const start = ta.selectionStart, end = ta.selectionEnd;
-    let sel = ta.value.slice(start, end);
-    let insert = '', caret = 0;
-    if (kind === 'h2') { insert = '## ' + sel; caret = 3 + sel.length; }
-    else if (kind === 'bold') { if (!sel) sel = '粗体文字'; insert = '**' + sel + '**'; caret = 2 + sel.length; }
-    else if (kind === 'list') { insert = sel.split('\n').map((l) => '- ' + l).join('\n'); caret = insert.length; }
-    else if (kind === 'code') { if (!sel) sel = '代码'; insert = '```\n' + sel + '\n```'; caret = 4; }
-    else if (kind === 'quote') { insert = sel.split('\n').map((l) => '> ' + l).join('\n'); caret = insert.length; }
-    ta.value = ta.value.slice(0, start) + insert + ta.value.slice(end);
-    ta.focus();
-    ta.setSelectionRange(start + caret, start + caret);
-    if (ta.style.display === 'none') renderPreview();
-  };
-  main.querySelectorAll('[data-md]').forEach((b) => b.addEventListener('click', () => applyMd(b.dataset.md)));
-
+  let pageMdEditor = null;
   const isPreviewing = () => ta.style.display === 'none';
   const renderPreview = () => {
     if (contentFormat === 'html') {
@@ -4343,6 +4354,16 @@ function openPageEditor(pg) {
       : '用 Markdown 编写页面正文，支持标题、列表、代码块、表格等…';
     if (isPreviewing()) renderPreview();
   }));
+
+  pageMdEditor = mountMdEditor({
+    root: main,
+    toolbar: $('#md-toolbar'),
+    textarea: ta,
+    preview: $('#md-preview'),
+    draftKey: 'nebula.draft.pagecontent.' + (isNew ? 'new' : p.id),
+    onChange: () => { if (isPreviewing()) renderPreview(); },
+    onSave: () => $('#page-form')?.requestSubmit(),
+  });
 
   $('#page-form')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();

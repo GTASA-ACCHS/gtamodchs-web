@@ -1,11 +1,12 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=7d57b658';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=7d57b658';
-import { attachMention } from './mention.js?v=7d57b658';
-import { openReportDialog } from './report.js?v=7d57b658';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=7d57b658';
-import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=7d57b658';
-import { recordView } from './history.js?v=7d57b658';
-import { bindImageViewer } from './image-viewer.js?v=7d57b658';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=450755ec';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=450755ec';
+import { attachMention } from './mention.js?v=450755ec';
+import { openReportDialog } from './report.js?v=450755ec';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=450755ec';
+import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=450755ec';
+import { recordView } from './history.js?v=450755ec';
+import { bindImageViewer } from './image-viewer.js?v=450755ec';
+import { mdEditorHtml, mountMdEditor } from './md-editor.js?v=450755ec';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -474,8 +475,17 @@ function bindTopicActions(t) {
       subtitle: '修改标题与正文，保存后立即生效',
       fields: [
         { name: 'title', label: '标题', value: t.title },
-        { name: 'content', label: '正文（Markdown）', type: 'textarea', rows: 14, value: t.content },
+        { name: 'content', html: `
+          <label class="label">正文（Markdown）</label>
+          ${mdEditorHtml({ attr: 'data-f="content"', value: t.content || '', rows: 14, idPrefix: 'post-edit', placeholder: '支持 Markdown：标题、列表、代码块、图片、视频等；输入 @ 可提及用户', counter: true })}` },
       ],
+      onMount: (mask) => {
+        mountMdEditor({
+          root: mask,
+          draftKey: 'nebula.draft.topiccontent.' + (me?.username || 'guest') + '.' + t.id,
+          onSave: () => mask.querySelector('[data-ok]')?.click(),
+        });
+      },
       onSubmit: async (v) => {
         if (v.title.length < 6) throw new Error('标题至少 6 个字');
         if (v.content.length < 10) throw new Error('正文至少 10 个字');

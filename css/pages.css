@@ -2122,7 +2122,14 @@ textarea.is-dragover {
 .md-editor .editor-bar button:hover { background: var(--surface-2); color: var(--brand); border-color: var(--border); }
 .md-editor .editor-bar button:hover svg { opacity: 1; }
 .md-editor .editor-bar .sep { width: 1px; height: 16px; background: var(--border); margin: 0 5px; }
-.md-editor .editor-bar #md-preview-btn { margin-left: auto; }
+.md-editor .editor-bar #md-preview-btn,
+.md-editor .editor-bar .md-preview-btn { margin-left: auto; }
+.md-draft-tip {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 8px 12px; font-size: 12px; color: var(--text-2);
+  background: rgb(var(--brand-rgb) / .08); border-bottom: 1px solid var(--border);
+}
+.md-draft-tip-acts { display: inline-flex; align-items: center; gap: 6px; }
 .md-editor textarea {
   display: block; width: 100%; min-height: 240px;
   border: none; border-radius: 0; box-shadow: none !important;

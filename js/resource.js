@@ -1,14 +1,15 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=7d57b658';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=7d57b658';
-import { slideVerify } from './slide-verify.js?v=7d57b658';
-import { attachMention } from './mention.js?v=7d57b658';
-import { openReportDialog } from './report.js?v=7d57b658';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=7d57b658';
-import { attachCommentImages } from './comment-images.js?v=7d57b658';
-import { recordView } from './history.js?v=7d57b658';
-import { bindImageViewer } from './image-viewer.js?v=7d57b658';
-import { switchVideoPlayer } from './video-player.js?v=7d57b658';
-import { initVideoUploader } from './video-field.js?v=7d57b658';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=450755ec';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=450755ec';
+import { slideVerify } from './slide-verify.js?v=450755ec';
+import { attachMention } from './mention.js?v=450755ec';
+import { openReportDialog } from './report.js?v=450755ec';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=450755ec';
+import { attachCommentImages } from './comment-images.js?v=450755ec';
+import { recordView } from './history.js?v=450755ec';
+import { bindImageViewer } from './image-viewer.js?v=450755ec';
+import { switchVideoPlayer } from './video-player.js?v=450755ec';
+import { initVideoUploader } from './video-field.js?v=450755ec';
+import { mdEditorHtml, mountMdEditor } from './md-editor.js?v=450755ec';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -592,7 +593,9 @@ function bindActions(d) {
       fields: [
         { name: 'title', label: '标题', value: r.title },
         { name: 'summary', label: '一句话简介', value: r.summary || '' },
-        { name: 'content', label: '详细说明（Markdown）', type: 'textarea', rows: 12, value: r.content || '' },
+        { name: 'content', html: `
+          <label class="label">详细说明（Markdown）</label>
+          ${mdEditorHtml({ attr: 'data-f="content"', value: r.content || '', rows: 12, idPrefix: 'res-edit', placeholder: '支持 Markdown：标题、列表、代码块、图片、视频等', counter: true })}` },
         { name: 'demoVideo', html: `
           <label class="label" for="res-edit-demo-video">演示 / 教程视频 <span class="text-3" style="font-weight:400">（可选，可添加多个）</span></label>
           <div class="video-editor">
@@ -620,6 +623,11 @@ function bindActions(d) {
         { name: 'mirrorUrls', label: '备用下载链接（每行一个 http(s) 链接，最多 5 条）', type: 'textarea', rows: 3, value: (r.mirrorUrls || []).join('\n') },
       ],
       onMount: (mask) => {
+        mountMdEditor({
+          root: mask,
+          draftKey: 'nebula.draft.rescontent.' + (me?.username || 'guest') + '.' + r.id,
+          onSave: () => mask.querySelector('[data-ok]')?.click(),
+        });
         const ta = mask.querySelector('#res-edit-demo-video');
         const btn = mask.querySelector('#res-edit-video-upload');
         if (!ta || !btn) return;
