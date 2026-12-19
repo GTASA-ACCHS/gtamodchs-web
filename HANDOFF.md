@@ -488,3 +488,7 @@ php -l app/controllers/SiteController.php
   curl -s https://gtamodchs.cn/ | grep -o '<meta name="description"[^>]*>'
   ```
   应能看到后台填写的简介。之后在 Bing Webmaster Tools 请求重新抓取，摘要会逐步朝这段文本收敛（搜索引擎仍可能改写，不保证逐字一致）。
+
+## 12. 移除页脚「管理后台」入口（2026-12-19）
+
+用户反馈首页页脚「关于」栏的「管理后台」链接不该展示给普通访客。`js/ui.js` 页脚模板删掉该固定链接；管理员入口仍保留在头像下拉与用户页（仅 isStaff 可见），后台使用不受影响。静态资源指纹 `971fe996` → `61685e33`（57 个文件 / 297 处引用），Python 等价 AssetStamp 连跑两次第二次 0 改动，幂等验证通过。
