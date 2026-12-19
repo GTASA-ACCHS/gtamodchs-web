@@ -664,10 +664,15 @@ html[data-mode="light"] select { color-scheme: light; }
   transition: opacity .16s ease, transform .18s cubic-bezier(.22,.8,.25,1), visibility .16s;
 }
 .cs-list[hidden] { display: none !important; }
-.cs.is-open .cs-list {
+/* 弹层被挂到 body 时不再受 .cs.is-open 祖先选择器约束，用自身类名控制展开态 */
+.cs-list.cs-portal { position: fixed; right: auto; top: 0; left: 0; z-index: 300; }
+.cs.is-open .cs-list,
+.cs-list.is-open {
   opacity: 1; visibility: visible; pointer-events: auto;
   transform: translateY(0) scale(1);
 }
+.cs-list.is-flipped { transform-origin: bottom right; transform: translateY(6px) scale(.99); }
+.cs-list.is-open.is-flipped { transform: translateY(0) scale(1); }
 .cs-list::-webkit-scrollbar { width: 6px; }
 .cs-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 28%, transparent); border-radius: 99px; }
 .cs-opt {

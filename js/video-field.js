@@ -6,8 +6,8 @@
  * · 同时把列表解析成可视化条目（序号 + 标题 + 地址 + 预览 / 移除），上传或手动编辑后即时刷新；
  * · 只操作 DOM 值，不负责保存；保存时由页面把 textarea 的值作为 demoVideo 提交。
  */
-import { apiUrl, toast } from './api.js?v=4183215c';
-import { uploadVideoFile } from './video-upload.js?v=4183215c';
+import { apiUrl, toast } from './api.js?v=30bb9e0a';
+import { uploadVideoFile } from './video-upload.js?v=30bb9e0a';
 
 const MAX_VIDEOS = 20;
 

@@ -105,7 +105,7 @@ export function enhanceSelect(sel) {
   sel.tabIndex = -1;
   sel.dataset.csEnhanced = '1';
 
-  const state = { sel, cs, control, list, listId, opts: [], active: 0, open: false, typeBuf: '', typeTimer: 0, buildOptions, syncValue, destroyed: false };
+  const state = { sel, cs, control, list, listId, opts: [], active: 0, open: false, typeBuf: '', typeTimer: 0, lastWheel: 0, wheelAcc: 0, buildOptions, syncValue, destroyed: false };
 
   function buildOptions() {
     const frag = document.createDocumentFragment();
@@ -203,25 +203,97 @@ export function enhanceSelect(sel) {
   selObserver.observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['selected', 'disabled', 'value'] });
   state.selObserver = selObserver;
 
+  /* 弹层挂到 body，避免被 .modal / 表格等 overflow 容器裁切；关闭时放回原位 */
+  function portList() {
+    if (list.parentNode !== document.body) {
+      document.body.appendChild(list);
+      list.classList.add('cs-portal');
+    }
+  }
+  function restoreList() {
+    if (list.parentNode !== cs) cs.appendChild(list);
+    list.classList.remove('cs-portal', 'is-flipped', 'is-open');
+    ['left', 'top', 'bottom', 'min-width', 'max-height'].forEach((p) => list.style.removeProperty(p));
+  }
+  function positionList() {
+    if (state.destroyed || !state.open) return;
+    const margin = 6;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const vw = window.innerWidth || document.documentElement.clientWidth;
+    const r = control.getBoundingClientRect();
+    list.style.minWidth = Math.round(r.width) + 'px';
+    const probeH = list.offsetHeight || 240;
+    const flip = (r.bottom + margin + probeH > vh) && (r.top - margin - probeH > 0);
+    list.classList.toggle('is-flipped', flip);
+    const avail = flip ? (r.top - margin * 2) : (vh - r.bottom - margin * 2);
+    list.style.maxHeight = Math.max(120, Math.min(320, Math.round(avail))) + 'px';
+    const lw = list.offsetWidth || r.width;
+    const left = Math.max(margin, Math.min(vw - lw - margin, r.right - lw));
+    list.style.left = Math.round(left) + 'px';
+    if (flip) {
+      list.style.top = 'auto';
+      list.style.bottom = Math.round(vh - r.top + margin) + 'px';
+    } else {
+      list.style.bottom = 'auto';
+      list.style.top = Math.round(r.bottom + margin) + 'px';
+    }
+  }
+  function onViewportChange() { positionList(); }
+  function step(dir) {
+    if (sel.disabled || state.opts.length < 2) return;
+    setActive(state.active + dir);
+    commitActive();
+  }
+  function onWheel(e) {
+    if (sel.disabled || state.opts.length < 2) return;
+    e.preventDefault();
+    const raw = e.deltaY || 0;
+    if (!raw) return;
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (window.innerHeight || 800) : 1;
+    const d = raw * unit;
+    const now = Date.now();
+    if (now - state.lastWheel < 60) return;
+    if (Math.sign(d) !== Math.sign(state.wheelAcc)) state.wheelAcc = 0;
+    state.wheelAcc += d;
+    if (Math.abs(state.wheelAcc) < 12) return;
+    const dir = state.wheelAcc > 0 ? 1 : -1;
+    state.wheelAcc = 0;
+    state.lastWheel = now;
+    step(dir);
+  }
+
   function openList() {
     if (state.open || sel.disabled || !state.opts.length) return;
     state.open = true;
+    state.wheelAcc = 0;
     list.hidden = false;
+    portList();
+    list.classList.add('is-open');
     control.setAttribute('aria-expanded', 'true');
     cs.classList.add('is-open');
     syncValue();
     setActive(state.active, false);
-    requestAnimationFrame(() => state.opts[state.active]?.el.scrollIntoView({ block: 'nearest' }));
+    requestAnimationFrame(() => {
+      if (!state.open) return;
+      positionList();
+      state.opts[state.active]?.el.scrollIntoView({ block: 'nearest' });
+    });
+    window.addEventListener('scroll', onViewportChange, true);
+    window.addEventListener('resize', onViewportChange);
   }
 
   function closeList({ focus = true, commitOnClose = false } = {}) {
     if (!state.open) return;
     if (commitOnClose) commitActive();
     state.open = false;
+    state.wheelAcc = 0;
+    window.removeEventListener('scroll', onViewportChange, true);
+    window.removeEventListener('resize', onViewportChange);
     list.hidden = true;
     control.setAttribute('aria-expanded', 'false');
     control.removeAttribute('aria-activedescendant');
     cs.classList.remove('is-open');
+    restoreList();
     state.opts.forEach((o) => o.el.classList.remove('is-active'));
     if (focus) control.focus({ preventScroll: true });
   }
@@ -283,6 +355,10 @@ export function enhanceSelect(sel) {
     control.focus({ preventScroll: true });
     state.open ? closeList() : openList();
   });
+
+  // 滚轮像原生 select 一样直接切换选项；展开时保持弹层打开并同步高亮
+  control.addEventListener('wheel', onWheel, { passive: false });
+  list.addEventListener('wheel', onWheel, { passive: false });
 
   list.addEventListener('pointermove', (e) => {
     const o = e.target.closest?.('.cs-opt');
