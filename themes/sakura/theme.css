@@ -261,32 +261,7 @@
 }
 [data-theme="sakura"] .cat-ico svg { width: 18px; height: 18px; }
 
-/* ---------- 资源卡：封面去艳色 ---------- */
-[data-theme="sakura"] .res-cover {
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-}
-[data-theme="sakura"] .res-emoji { filter: grayscale(1); opacity: 0.35; }
-[data-theme="sakura"] .res-emoji svg {
-  width: 44px; height: 44px;
-  color: var(--brand);
-  opacity: 1;
-  filter: none;
-}
-[data-theme="sakura"] .res-emoji.is-svg { filter: none; opacity: 1; }
-[data-theme="sakura"] .res-price {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  border-radius: 5px;
-}
-[data-theme="sakura"] .res-price.free { color: #2f8f6b; border-color: rgb(var(--green-rgb) / 0.3); }
-[data-theme="sakura"][data-mode="dark"] .res-price.free { color: #6ee7b7; }
-[data-theme="sakura"] .res-cat {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-}
+/* ---------- 资源卡：封面/标签由卡片基础样式统一（分类淡彩 + 图标铭牌） ---------- */
 
 /* ---------- 精选卡 ---------- */
 [data-theme="sakura"] .feat-card {

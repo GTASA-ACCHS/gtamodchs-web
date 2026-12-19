@@ -1,6 +1,6 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=41832bb5';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=7a6272d0';
 // custom select (progressive enhancement): keep native select as data carrier, overlay an APG-compliant combobox
-import { initCustomSelects } from './select.js?v=41832bb5';
+import { initCustomSelects } from './select.js?v=7a6272d0';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -8,7 +8,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=41832bb5').catch((e) => {
+    themeModPromise = import('./theme.js?v=7a6272d0').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -994,7 +994,7 @@ export async function initLayout(active = '') {
     }
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=41832bb5')
+    import('./mode-toggle.js?v=7a6272d0')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1509,17 +1509,19 @@ export function defaultResCard(r) {
       <div class="res-cover${r.coverImage ? ' has-img' : ''}">
         ${r.coverImage
           ? `<img class="res-cover-img" src="${escapeHtml(r.coverImage)}" alt="" loading="lazy" decoding="async">`
-          : `<span class="res-emoji">${catIcon(cat.icon, cat)}</span>`}
+          : `<span class="res-emoji" aria-hidden="true">${catIcon(cat.icon, cat)}</span>`}
         <span class="res-badges">
-          ${r.pinned ? `<span class="res-pin">${icon('pin', 11)} 置顶</span>` : ''}
+          <span class="res-badges-left">
+            ${r.pinned ? `<span class="res-pin">${icon('pin', 11)} 置顶</span>` : ''}
+            <span class="res-cat"><i aria-hidden="true"></i><b>${escapeHtml(cat.name)}</b></span>
+          </span>
           <span class="res-price ${free ? 'free' : ''}">${free ? '免费' : r.points + ' 积分'}</span>
-          <span class="res-cat">${escapeHtml(cat.name)}</span>
         </span>
       </div>
       <div class="res-body">
         <div class="res-title">${escapeHtml(r.title)}</div>
         <div class="res-summary">${escapeHtml(r.summary || '')}</div>
-        ${(r.tags && r.tags.length) ? `<div class="res-tags">${r.tags.slice(0, 3).map((t) => `<span class="tag" style="font-size:10.5px;padding:2px 7px">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+        ${(r.tags && r.tags.length) ? `<div class="res-tags">${r.tags.slice(0, 3).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
       </div>
       <div class="res-foot">
         <span class="res-author">

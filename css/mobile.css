@@ -215,8 +215,8 @@
   .crumbs { font-size: 12.5px; }
   /* 卡片内边距整体收紧一档，让单列内容更宽 */
   .card-pad { padding: 14px; }
-  .res-card .res-body { padding: 14px 14px 0; }
-  .res-foot { padding: 10px 14px; }
+  .res-card .res-body { padding: 14px 14px 13px; }
+  .res-foot { padding: 10px 14px 11px; }
   /* 分页按钮保持可点 */
   .pagination { gap: 6px; }
   .page-btn { min-width: 36px; height: 36px; }

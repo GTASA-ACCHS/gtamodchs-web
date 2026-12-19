@@ -667,7 +667,7 @@ a.rf-chip { min-height: 24px; }
 
 /* 分类卡 / 精选卡 / 资源封面：统一图标尺寸 */
 .cat-ico svg, .feat-ico svg { width: 20px; height: 20px; }
-.res-emoji svg { width: 40px; height: 40px; }
+.res-emoji svg { width: 28px; height: 28px; }
 .empty-ico svg { width: 22px; height: 22px; opacity: .8; }
 .noti-ico svg { width: 17px; height: 17px; color: var(--text-2); }
 .detail-ico svg, .res-row-ico svg { width: 22px; height: 22px; color: color-mix(in srgb, var(--c, var(--brand)) 70%, var(--text)); }

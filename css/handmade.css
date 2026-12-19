@@ -58,7 +58,7 @@ body::after {
        .admin-nav-item.active .nav-label, .chart-stack i.b1,
        .chart-stack i.b2, .chart-stack i.b3, .user-rank .rank-n,
        .nav-link.active::after, .checkin-card::after, .cat-card::after,
-       .feature-card::before, .detail-hero::before, .res-cover::before,
+       .feature-card::before, .detail-hero::before,
        .orb, .float-card .fc-bars i, .podium-block) {
   background-image: none !important;
 }
@@ -109,7 +109,7 @@ body::after {
 
 /* 列表页的小标注、筛选标签、工具条：同属「标签层」，一并取消描边
    （工具条只保留一条底线，避免"搜索框外再套一个框"） */
-.res-price, .res-cat, .res-foot, .chip, .rf-board-ico, .rf-board-last,
+.res-foot, .chip, .rf-board-ico, .rf-board-last,
 .rf-tip-ico, .rf-mini, .rf-reply-floor, .rf-post-author, .rf-replies-head,
 .badge-pin, .badge-digest, .floor-badge, .rf-target, .rf-locked-note,
 .file-status, .rf-sort {
@@ -124,8 +124,6 @@ body::after {
 .chip { background: var(--surface-2) !important; }
 .rf-board-last, .rf-mini, .rf-reply-floor { background: transparent !important; }
 .rf-board-ico { background: var(--ink-wash) !important; }
-/* 封面上的分类字需要一块浅底才读得清（不描边） */
-.res-cat { background: color-mix(in srgb, var(--bg) 62%, transparent) !important; }
 /* 帖子里的作者条：不再用比卡片更白的底，改成稍深一档 */
 .rf-post-author { background: color-mix(in srgb, var(--text) 5%, transparent) !important; }
 .page-btn.active {
@@ -220,7 +218,7 @@ html.nav-scrolled .nav { background: var(--nav-glass-scrolled, var(--surface)) !
 
 /* ---------------- 区块标题：靠字重与图标成形，不加竖线 ---------------- */
 .rf-sec, .section-head { border-left: none; padding-left: 0; }
-.rf-sec-ico, .rf-quick-ico, .rf-stat-ico, .cat-ico, .res-emoji {
+.rf-sec-ico, .rf-quick-ico, .rf-stat-ico, .cat-ico {
   border: none !important;
   background: var(--ink-wash) !important;
   box-shadow: none !important;
@@ -244,11 +242,6 @@ html.nav-scrolled .nav { background: var(--nav-glass-scrolled, var(--surface)) !
   background: var(--tile-fill) !important;
 }
 .cat-card::after { opacity: .04 !important; }
-.res-cover {
-  background: color-mix(in srgb, var(--c, var(--brand)) 18%, var(--surface)) !important;
-  border-bottom: none;
-}
-.res-cover::before { opacity: .08 !important; }
 .checkin-card {
   border-left: 3px solid var(--amber) !important;
 }
