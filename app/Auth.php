@@ -363,7 +363,8 @@ function public_user(?array $u): ?array
         'replyCount'    => (int) ($u['reply_count'] ?? 0),
         'resourceCount' => (int) ($u['resource_count'] ?? 0),
         'createdAt'     => $u['created_at'] ?? null,
-        'level'         => level_of($u['points'] ?? 0),
+        'levelOverride' => (int) ($u['level_override'] ?? 0) ?: null,
+        'level'         => level_of($u['points'] ?? 0, $u['level_override'] ?? null),
     ];
 }
 
@@ -376,8 +377,9 @@ function author_brief(?array $u): array
         'username'  => $u['username'],
         'avatar'    => $u['avatar'],
         'role'      => $u['role'],
-        'points'    => (int) $u['points'],
-        'signature' => $u['signature'] ?? null,
+        'points'        => (int) $u['points'],
+        'levelOverride' => (int) ($u['level_override'] ?? 0) ?: null,
+        'signature'     => $u['signature'] ?? null,
     ];
 }
 

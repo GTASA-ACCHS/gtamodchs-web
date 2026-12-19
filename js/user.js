@@ -1,7 +1,7 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, LEVELS, md } from './api.js?v=450755ec';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=450755ec';
-import { compressImage } from './image-compress.js?v=450755ec';
-import { getHistory, removeHistory, clearHistory } from './history.js?v=450755ec';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, levelByPoints, LEVELS, md } from './api.js?v=4183215c';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=4183215c';
+import { compressImage } from './image-compress.js?v=4183215c';
+import { getHistory, removeHistory, clearHistory } from './history.js?v=4183215c';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -29,9 +29,13 @@ try {
 
 function renderShell() {
   const p = profile;
-  const LV = levelOf(p.points || 0);
-  const nextLv = LEVELS.find((l) => l.lv === LV.lv + 1);
-  const progress = nextLv ? Math.min(100, Math.round(((p.points - LV.min) / (nextLv.min - LV.min)) * 100)) : 100;
+  // 徽章用手动指定等级；升级进度条始终按真实积分计算，两者互不干扰
+  const LV = levelOf(p);
+  const LV_BY_POINTS = levelByPoints(p.points || 0);
+  const nextLv = LEVELS.find((l) => l.lv === LV_BY_POINTS.lv + 1);
+  const progress = nextLv
+    ? Math.min(100, Math.max(0, Math.round(((p.points - LV_BY_POINTS.min) / (nextLv.min - LV_BY_POINTS.min)) * 100)))
+    : 100;
   document.title = `${p.username} 的主页 — ${siteName()}`;
   $('#profile-root').innerHTML = `
     <div class="profile-hero">
@@ -45,7 +49,8 @@ function renderShell() {
           <div class="profile-name">
             ${escapeHtml(p.username)}
             ${p.role === 'admin' ? '<span class="tag tag-red">管理员</span>' : p.role === 'moderator' ? '<span class="tag tag-cyan">版主</span>' : ''}
-            <span class="tag tag-lv" style="color:${LV.color};background:${LV.color}18">Lv${LV.lv} ${LV.name}</span>
+            <span class="tag tag-lv" style="color:${LV.color};background:${LV.color}18" ${LV.desc ? `title="${escapeHtml(LV.desc)}"` : ''}>Lv${LV.lv} ${LV.name}</span>
+            ${p.levelOverride || p.level_override ? '<span class="text-3" style="font-size:10px">管理员指定</span>' : ''}
           </div>
           <div class="profile-bio">${escapeHtml(p.bio || (isSelf ? '还没有填写个人简介' : '这个人很神秘，什么也没写'))}</div>
           ${p.signature ? `<div class="profile-sign">“${escapeHtml(p.signature)}”</div>` : ''}
@@ -93,6 +98,7 @@ function renderShell() {
           <span class="profile-lv-cur">Lv${LV.lv} ${LV.name}</span>
           <span>距 Lv${nextLv.lv} ${nextLv.name} 还差 ${fmtNum(Math.max(0, nextLv.min - p.points))} 积分</span>
         </div>
+        ${LV.desc ? `<div class="text-3" style="font-size:11px;margin-bottom:6px">${escapeHtml(LV.desc)}</div>` : ''}
         <div class="progress profile-lv-bar"><i style="width:${progress}%"></i></div>
       </div>` : ''}
     </div>

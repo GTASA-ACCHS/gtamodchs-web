@@ -537,3 +537,18 @@ php -l app/controllers/SiteController.php
 - 资源指纹 `7d57b658` → `450755ec`（58 文件 / 304 处），Python 等价 AssetStamp 连跑两次第二次 0 改动。
 
 验证：`node --check` 全部 JS 通过；jsdom 运行时测试 14 项全过（工具栏 11 按钮、图片/预览按钮、初值、字数、加粗/B站/折叠插入、预览切换、textarea 显隐、aria-pressed、草稿写入与清除）；`git -c core.whitespace=cr-at-eol diff --check` 通过。本机无 PHP CLI，未做端到端运行验证。
+
+
+## 16. 用户等级后台编辑页（2026-12-19）
+
+用户反馈个人主页的「Lv5 传奇」等级在后台没有编辑入口。实施前已确认范围：等级规则可改、等级数量可增删、带说明/权益文字、可给单个用户手动指定等级（徽章以手动为准、进度条仍按积分），入口放在后台「用户与组织 → 用户等级」。
+
+- **配置存储**：新增 `app/Levels.php`，等级规则存 `settings.levels.config`（JSON），手动指定存 `settings.levels.overrides`（JSON）；内置 5 级作为兜底与「恢复默认」数据源。`level_of()` 改为委托 `Levels::of()`，后端统一支持第二参数 `$overrideLv`。
+- **数据库**：`users.level_override` 新列，两套 schema 同步补充；`ensure_user_level_override_column()` 用独立标记 `db.user_level_v1`，独立于旧的 `db.schema_v2`，老站升级也能补列；删除账号时清理对应手动等级。
+- **接口**：`GET /api/site/levels`（公开、no-store、带时间戳绕 CDN）；`GET/POST /api/admin/levels`（规则整表读写）；`POST /api/admin/users/level`（批量指定/取消，level=0 为自动）；用户批量操作新增 `setLevel`。维护模式下 `site/levels` 加入白名单。
+- **后台页面**：`admin.html` 新增「用户等级」导航，`js/admin.js` 新增 `renderLevels()`：表格逐行编辑等级名称/门槛/颜色/说明，支持上移/下移/增删（1–30 级）、保存与恢复默认；下方提供用户搜索、单个指定/取消、当前手动指定名单。用户管理列表每行新增「指定等级」按钮，批量栏新增「批量指定等级」。
+- **前端统一**：`js/api.js` 的 `LEVELS` 改为动态：`ensureLevelConfig()` 在任意 API 请求前拉取配置（失败回退内置默认），`refreshLevelConfig()` 供后台保存后刷新；`levelOf()` 现在接受积分或用户对象，按 `levelOverride`/`level_override`/全局 overrides 优先取手动等级；新增 `levelByPoints()` 供用户主页进度条按真实积分计算。`levelBadge()`、排行榜、帖子/资源页、用户主页等 10 处调用全部改为传用户对象；被手动指定的用户主页会标注「管理员指定」，等级说明/权益文字在徽章 tooltip 与升级进度区展示。
+- **payload 补充**：`public_user()`、`author_brief()`、用户主页/后台用户列表与详情、首页活跃用户、排行榜查询均补 `levelOverride`（排行榜为原始 `level_override` 字段），保证各展示点都能识别手动等级。
+- 资源指纹 `450755ec` → `4183215c`（Python 等价 AssetStamp；最终内容复算一致）。
+
+验证：8 个修改过的 JS 通过 `node --check`；11 个修改过的 PHP 通过 tree-sitter 语法树检查（无 ERROR/missing）；Node 运行时测试 9 项全过（默认等级、后台配置覆盖、新门槛、手动指定优先、进度条不受影响、用户对象显式等级、业务接口可用、配置只拉一次）；`git -c core.whitespace=cr-at-eol diff --check` 通过。本机无 PHP CLI，未做端到端运行验证。

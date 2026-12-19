@@ -50,12 +50,15 @@ if (Settings::get('db.schema_v2', '') !== '1') {
     ResourceSubscriptions::ensureSchema();
     Settings::put('db.schema_v2', '1');
 }
+// 用户等级手动指定列：独立标记，老站升级也能补上
+ensure_user_level_override_column();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，
    这样站长仍能登录后台关掉它，普通访客看到的是维护页。 */
 if (Settings::bool('maintenance.enabled')) {
     $allowPath = $path === 'site/meta'
+        || $path === 'site/levels'
         || $path === 'site/icons'
         || $path === 'site/backgrounds'
         || $path === 'site/stickers'
@@ -234,6 +237,9 @@ Router::get('admin/users', 'AdminController::users');Router::post('admin/users',
 Router::get('admin/users/{id}/detail', 'AdminController::userDetail');
 Router::patch('admin/users/{id}', 'AdminController::updateUser');
 Router::delete('admin/users/{id}', 'AdminController::deleteUser');
+Router::get('admin/levels', 'AdminController::levels');
+Router::post('admin/levels', 'AdminController::saveLevels');
+Router::post('admin/users/level', 'AdminController::setUserLevel');
 Router::post('admin/upload', 'AdminController::uploadAsset');
 Router::get('admin/resources', 'AdminController::resources');
 Router::post('admin/resources', 'AdminController::createResource');
@@ -398,6 +404,7 @@ Router::get('site/appearance', 'AppearanceController::show');
 Router::get('site/authpages', 'AuthPagesController::show');
 Router::get('pages/{slug}', 'PageController::publicShow');
 Router::get('site/meta', 'SiteController::meta');
+Router::get('site/levels', 'SiteController::levels');
 Router::get('site/icons', 'IconController::publicIndex');
 Router::get('site/backgrounds', 'BackgroundsController::publicIndex');
 Router::get('site/stickers', 'StickerController::publicIndex');

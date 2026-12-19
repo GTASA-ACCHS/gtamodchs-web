@@ -1,6 +1,6 @@
-import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=450755ec';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=450755ec';
-import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=450755ec';
+import { api, get, post, escapeHtml, fmtNum, timeAgo, toast, sanitizeHtml } from './api.js?v=4183215c';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, observeReveal, resCard, catIcon, boardIcon, topicBadges, getAssets, levelBadge, backgroundById, backgroundsByIds, skeletonCards, refreshNavUnread } from './ui.js?v=4183215c';
+import { packCardLayers, packVars, packCarouselLayers, initPackCards, initPackCarousels } from './packcard.js?v=4183215c';
 
 const $ = (s) => document.querySelector(s);
 /* 通知类型 → 图标：必须早于 setupDashboard 调用（下方会立即拉通知） */
@@ -265,7 +265,7 @@ function setupDashboard(user) {
         ${userAvatarLink(user, 'lg')}
         <div class="dash-user-meta">
           <div class="dash-hi">欢迎回来，<b>${escapeHtml(user.username)}</b></div>
-          <div class="dash-sub">${levelBadge(user.points)} <span class="dash-points">${fmtNum(user.points)} 积分</span></div>
+          <div class="dash-sub">${levelBadge(user)} <span class="dash-points">${fmtNum(user.points)} 积分</span></div>
         </div>
       </div>
       <a class="dash-head-link" href="messages.html">消息中心 ${icon('arrowRight', 14)}</a>

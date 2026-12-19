@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, toast, levelOf } from './api.js?v=450755ec';
-import { initLayout, avatarHtml, icon } from './ui.js?v=450755ec';
+import { get, escapeHtml, fmtNum, toast, levelOf } from './api.js?v=4183215c';
+import { initLayout, avatarHtml, icon } from './ui.js?v=4183215c';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('leaderboard');
@@ -52,7 +52,7 @@ async function load() {
             <tbody>${rest.map((u, i) => `<tr>
               <td class="mono text-3">#${i + 4}</td>
               <td><a class="row gap-8" href="user.html?u=${encodeURIComponent(u.username)}">${avatarHtml(u, 'sm')}<span style="font-weight:560">${escapeHtml(u.username)}</span></a></td>
-              <td><span class="tag" style="font-size:10px;color:${levelOf(u.points).color}">Lv${levelOf(u.points).lv} ${levelOf(u.points).name}</span></td>
+              <td><span class="tag" style="font-size:10px;color:${levelOf(u).color}">Lv${levelOf(u).lv} ${levelOf(u).name}</span></td>
               <td class="mono">${u.resource_count ?? u.resourceCount ?? 0}</td>
               <td class="mono">${u.topic_count ?? u.topicCount ?? 0}</td>
               <td class="mono">${u.reply_count ?? u.replyCount ?? 0}</td>

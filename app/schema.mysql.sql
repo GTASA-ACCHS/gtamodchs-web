@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   signature      VARCHAR(255) DEFAULT NULL,
   role           VARCHAR(20)  NOT NULL DEFAULT 'user',
   points         INT          NOT NULL DEFAULT 0,
+  level_override INT UNSIGNED DEFAULT NULL,
   status         VARCHAR(20)  NOT NULL DEFAULT 'active',
   ban_reason     VARCHAR(255) DEFAULT NULL,
   topic_count    INT NOT NULL DEFAULT 0,

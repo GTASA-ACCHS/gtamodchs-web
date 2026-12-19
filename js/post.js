@@ -1,12 +1,12 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=450755ec';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=450755ec';
-import { attachMention } from './mention.js?v=450755ec';
-import { openReportDialog } from './report.js?v=450755ec';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=450755ec';
-import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=450755ec';
-import { recordView } from './history.js?v=450755ec';
-import { bindImageViewer } from './image-viewer.js?v=450755ec';
-import { mdEditorHtml, mountMdEditor } from './md-editor.js?v=450755ec';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=4183215c';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=4183215c';
+import { attachMention } from './mention.js?v=4183215c';
+import { openReportDialog } from './report.js?v=4183215c';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=4183215c';
+import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=4183215c';
+import { recordView } from './history.js?v=4183215c';
+import { bindImageViewer } from './image-viewer.js?v=4183215c';
+import { mdEditorHtml, mountMdEditor } from './md-editor.js?v=4183215c';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -70,7 +70,7 @@ function render(d) {
                 <span class="tag tag-brand">${escapeHtml(t.org.kindLabel || '组织')}</span>
                 <span class="tag" title="实际发布者">由 @${escapeHtml(t.author.username)} 发布</span>` : `
                 <a href="user.html?u=${encodeURIComponent(t.author.username)}" style="font-weight:640;font-size:13.5px">${escapeHtml(t.author.username)}</a>
-                <span class="tag">${escapeHtml(levelOf(t.author.points).name)}</span>
+                <span class="tag">${escapeHtml(levelOf(t.author).name)}</span>
                 ${t.author.role !== 'user' ? `<span class="tag tag-brand">${t.author.role === 'admin' ? '管理员' : '版主'}</span>` : ''}`}
               </div>
               <div class="text-3" style="font-size:11.5px">发表于 ${fmtDate(t.createdAt, true)}</div>
@@ -156,7 +156,7 @@ function render(d) {
             ${userAvatarLink(t.author, 'lg')}
             <div style="min-width:0">
               <a href="user.html?u=${encodeURIComponent(t.author.username)}" style="font-weight:650">${escapeHtml(t.author.username)}</a>
-              <div class="text-3" style="font-size:11.5px">${escapeHtml(levelOf(t.author.points).name)} · ${fmtNum(t.author.points)} 积分</div>
+              <div class="text-3" style="font-size:11.5px">${escapeHtml(levelOf(t.author).name)} · ${fmtNum(t.author.points)} 积分</div>
             </div>
           </div>
           ${t.author.signature ? `<div class="text-3" style="font-size:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);line-height:1.7">“${escapeHtml(t.author.signature)}”</div>` : ''}`}
@@ -287,7 +287,7 @@ function renderReplies() {
       <div class="rf-reply-main">
         <div class="rf-reply-head">
           <a class="rf-reply-name" href="user.html?u=${encodeURIComponent(r.user.username)}">${escapeHtml(r.user.username)}</a>
-          <span class="tag">${escapeHtml(levelOf(r.user.points).name)}</span>
+          <span class="tag">${escapeHtml(levelOf(r.user).name)}</span>
           ${isOp ? badge('op') : ''}
           ${r.user.role !== 'user' ? `<span class="tag tag-brand">${r.user.role === 'admin' ? '管理员' : '版主'}</span>` : ''}
           <span class="rf-reply-time">${icon('clock', 11)}${timeAgo(r.createdAt)}</span>

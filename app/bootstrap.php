@@ -11,6 +11,7 @@ require_once ROOT . '/app/Database.php';
 require_once ROOT . '/app/Router.php';
 require_once ROOT . '/app/Auth.php';
 require_once ROOT . '/app/Settings.php';
+require_once ROOT . '/app/Levels.php';
 require_once ROOT . '/app/Storage.php';
 require_once ROOT . '/app/Appearance.php';
 require_once ROOT . '/app/AuthPages.php';
@@ -122,6 +123,34 @@ function ensure_resource_images_columns(): void
         }
     } catch (Throwable $e) {
         app_log('ensure_resource_images_columns failed: ' . $e->getMessage());
+    }
+}
+
+/**
+ * 老库升级：用户表补手动等级列（level_override）。
+ * 与 db.schema_v2 分开，使用独立标记，避免已升级过的站点跳过后永远缺列。
+ */
+function ensure_user_level_override_column(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (Settings::get('db.user_level_v1', '') === '1') return;
+        if (DB::driver() === 'sqlite') {
+            $cols = [];
+            foreach (DB::all('PRAGMA table_info(users)') as $c) $cols[] = $c['name'] ?? '';
+            if (!in_array('level_override', $cols, true)) {
+                DB::conn()->exec('ALTER TABLE users ADD COLUMN level_override INTEGER DEFAULT NULL');
+            }
+        } else {
+            if (!DB::val("SHOW COLUMNS FROM users LIKE 'level_override'")) {
+                DB::conn()->exec('ALTER TABLE users ADD COLUMN level_override INT UNSIGNED DEFAULT NULL AFTER points');
+            }
+        }
+        Settings::put('db.user_level_v1', '1');
+    } catch (Throwable $e) {
+        app_log('ensure_user_level_override_column failed: ' . $e->getMessage());
     }
 }
 

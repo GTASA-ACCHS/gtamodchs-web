@@ -1,15 +1,15 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=450755ec';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=450755ec';
-import { slideVerify } from './slide-verify.js?v=450755ec';
-import { attachMention } from './mention.js?v=450755ec';
-import { openReportDialog } from './report.js?v=450755ec';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=450755ec';
-import { attachCommentImages } from './comment-images.js?v=450755ec';
-import { recordView } from './history.js?v=450755ec';
-import { bindImageViewer } from './image-viewer.js?v=450755ec';
-import { switchVideoPlayer } from './video-player.js?v=450755ec';
-import { initVideoUploader } from './video-field.js?v=450755ec';
-import { mdEditorHtml, mountMdEditor } from './md-editor.js?v=450755ec';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=4183215c';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=4183215c';
+import { slideVerify } from './slide-verify.js?v=4183215c';
+import { attachMention } from './mention.js?v=4183215c';
+import { openReportDialog } from './report.js?v=4183215c';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=4183215c';
+import { attachCommentImages } from './comment-images.js?v=4183215c';
+import { recordView } from './history.js?v=4183215c';
+import { bindImageViewer } from './image-viewer.js?v=4183215c';
+import { switchVideoPlayer } from './video-player.js?v=4183215c';
+import { initVideoUploader } from './video-field.js?v=4183215c';
+import { mdEditorHtml, mountMdEditor } from './md-editor.js?v=4183215c';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -186,7 +186,7 @@ function render(d) {
             ${userAvatarLink(r.author, 'lg')}
             <div class="detail-author-info">
               <a class="detail-author-name" href="user.html?u=${encodeURIComponent(r.author.username)}">${escapeHtml(r.author.username)}</a>
-              <div class="detail-author-sub text-3">${levelOf(r.author.points).name} · ${fmtNum(r.author.points)} 积分</div>
+              <div class="detail-author-sub text-3">${levelOf(r.author).name} · ${fmtNum(r.author.points)} 积分</div>
             </div>
           </div>
           <div class="divider detail-author-divider"></div>
@@ -685,7 +685,7 @@ function renderComments(list) {
       <div class="comment-main">
         <div class="comment-head">
           <a class="comment-name" href="user.html?u=${encodeURIComponent(c.user.username)}">${escapeHtml(c.user.username)}</a>
-          <span class="tag" style="font-size:10px;padding:1px 6px">${levelOf(c.user.points).name}</span>
+          <span class="tag" style="font-size:10px;padding:1px 6px">${levelOf(c.user).name}</span>
           ${c.rating ? `<span style="color:var(--text-amber);display:inline-flex;align-items:center;gap:3px">${icon('star', 13)} ${c.rating}</span>` : ''}
           <span class="comment-time">${timeAgo(c.createdAt)}</span>
         </div>

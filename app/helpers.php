@@ -184,21 +184,9 @@ function hours_ago(int $hours): string
 }
 
 /** 积分等级（与前端 levelOf 对齐） */
-function level_of($points): array
+function level_of($points, $overrideLv = null): array
 {
-    $points = (int) $points;
-    $levels = [
-        ['lv' => 1, 'name' => '新星', 'min' => 0, 'color' => '#94a3b8'],
-        ['lv' => 2, 'name' => '探索者', 'min' => 300, 'color' => '#38bdf8'],
-        ['lv' => 3, 'name' => '贡献者', 'min' => 1000, 'color' => '#a78bfa'],
-        ['lv' => 4, 'name' => '专家', 'min' => 3000, 'color' => '#fbbf24'],
-        ['lv' => 5, 'name' => '传奇', 'min' => 8000, 'color' => '#f472b6'],
-    ];
-    $cur = $levels[0];
-    foreach ($levels as $l) {
-        if ($points >= $l['min']) $cur = $l;
-    }
-    return $cur;
+    return Levels::of($points, $overrideLv);
 }
 
 /** Markdown 转纯文本摘要 */

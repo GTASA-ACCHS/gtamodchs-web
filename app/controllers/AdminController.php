@@ -315,7 +315,7 @@ class AdminController
 
         $total = (int) DB::val("SELECT COUNT(*) FROM users WHERE $whereSql", $params);
         $rows = DB::all(
-            "SELECT id, username, email, avatar, bio, signature, role, points, status, ban_reason,
+            "SELECT id, username, email, avatar, bio, signature, role, points, level_override, status, ban_reason,
                     topic_count, reply_count, resource_count, created_at, last_login_at
              FROM users WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . ' OFFSET ' . (int) $offset,
             $params
@@ -331,10 +331,77 @@ class AdminController
                 'topicCount' => (int) $u['topic_count'], 'replyCount' => (int) $u['reply_count'],
                 'resourceCount' => (int) $u['resource_count'],
                 'createdAt' => $u['created_at'], 'lastLoginAt' => $u['last_login_at'],
-                'level' => level_of($u['points']),
+                'levelOverride' => (int) ($u['level_override'] ?? 0) ?: null,
+                'level' => level_of($u['points'], $u['level_override'] ?? null),
             ];
         }
         json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => $size, 'pages' => max(1, (int) ceil($total / $size))]);
+    }
+
+    /* ---------------- 用户等级 ---------------- */
+    /** 等级规则 + 当前手动指定名单（后台编辑页用） */
+    public static function levels(array $p): void
+    {
+        require_admin();
+
+        $map = Levels::overrides();
+        $list = [];
+        if ($map) {
+            $ids = array_keys($map);
+            $ph = implode(',', array_fill(0, count($ids), '?'));
+            foreach (DB::all("SELECT id, username, points FROM users WHERE id IN ($ph) ORDER BY id DESC", $ids) as $u) {
+                $uid = (int) $u['id'];
+                $lv = (int) $map[$uid];
+                $list[] = [
+                    'id' => $uid, 'username' => $u['username'], 'points' => (int) $u['points'],
+                    'level' => $lv, 'levelName' => Levels::of(0, $lv)['name'],
+                ];
+            }
+        }
+        json_out(['levels' => Levels::config(), 'overrides' => $list]);
+    }
+
+    /** 保存等级规则（整表覆盖） */
+    public static function saveLevels(array $p): void
+    {
+        require_admin();
+        $raw = inp('levels', []);
+        if (!is_array($raw)) fail('参数格式不正确');
+        if (count($raw) < 1 || count($raw) > 30) fail('等级数量需在 1 到 30 之间');
+
+        $levels = Levels::setConfig($raw);
+        audit_log('levels.save', '', count($levels) . ' 个等级');
+        json_out(['ok' => true, 'levels' => $levels]);
+    }
+
+    /** 批量指定 / 取消用户等级：level = 0 或空表示按积分自动 */
+    public static function setUserLevel(array $p): void
+    {
+        require_admin();
+        $ids = inp('ids', []);
+        if (!is_array($ids)) fail('参数格式不正确');
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($v) => $v > 0)));
+        if (!$ids) fail('请先选择用户');
+        if (count($ids) > 200) fail('单次最多处理 200 个用户');
+
+        $raw = inp('level', null);
+        $lv = ($raw === null || $raw === '' || (int) $raw === 0) ? null : (int) $raw;
+        if ($lv !== null) {
+            $valid = false;
+            foreach (Levels::config() as $l) {
+                if ($l['lv'] === $lv) { $valid = true; break; }
+            }
+            if (!$valid) fail('等级不合法');
+        }
+
+        $n = 0;
+        foreach ($ids as $uid) {
+            if (!DB::val('SELECT 1 FROM users WHERE id = ?', [$uid])) continue;
+            Levels::setOverride($uid, $lv);
+            $n++;
+        }
+        audit_log('levels.override', '', $n . ' 人 → ' . ($lv === null ? '按积分自动' : 'Lv' . $lv));
+        json_out(['ok' => true, 'affected' => $n]);
     }
 
     /**
@@ -421,7 +488,9 @@ class AdminController
                 'avatar' => $u['avatar'], 'bio' => $u['bio'], 'signature' => $u['signature'],
                 'role' => $u['role'], 'points' => (int) $u['points'], 'status' => $u['status'],
                 'banReason' => $u['ban_reason'], 'createdAt' => $u['created_at'],
-                'lastLoginAt' => $u['last_login_at'], 'level' => level_of($u['points']),
+                'lastLoginAt' => $u['last_login_at'],
+                'levelOverride' => (int) ($u['level_override'] ?? 0) ?: null,
+                'level' => level_of($u['points'], $u['level_override'] ?? null),
                 'topicCount' => (int) $u['topic_count'], 'replyCount' => (int) $u['reply_count'],
                 'resourceCount' => (int) $u['resource_count'],
             ],
@@ -577,6 +646,7 @@ class AdminController
         DB::exec('DELETE FROM point_logs WHERE user_id = ?', [$id]);
         DB::exec('DELETE FROM checkins WHERE user_id = ?', [$id]);
         DB::exec('DELETE FROM users WHERE id = ?', [$id]);
+        Levels::removeUser($id);
 
         audit_log('user.delete', 'user:' . $id, $u['username']);
         json_out(['ok' => true]);
@@ -1993,6 +2063,12 @@ class AdminController
             $delta = (int) $value;
             if ($delta === 0) return;
             add_points($id, $delta, '管理员批量调整');
+            return;
+        }
+        if ($action === 'setLevel') {
+            $lv = (int) $value;
+            if ($lv !== 0 && !in_array($lv, array_column(Levels::config(), 'lv'), true)) fail('等级不合法');
+            Levels::setOverride($id, $lv ?: null);
             return;
         }
         if ($action === 'delete') {

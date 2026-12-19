@@ -1,6 +1,6 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=450755ec';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=4183215c';
 // custom select (progressive enhancement): keep native select as data carrier, overlay an APG-compliant combobox
-import { initCustomSelects } from './select.js?v=450755ec';
+import { initCustomSelects } from './select.js?v=4183215c';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -8,7 +8,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=450755ec').catch((e) => {
+    themeModPromise = import('./theme.js?v=4183215c').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -672,8 +672,8 @@ export function bylineHtml(author, org, { compact = false } = {}) {
     + `<span>${escapeHtml(author?.username || '匿名')}</span></span>`;
 }
 
-export function levelBadge(points) {
-  const lv = levelOf(points);
+export function levelBadge(user, overrideLv) {
+  const lv = levelOf(user, overrideLv);
   return `<span class="tag" style="color:${lv.color};border-color:${lv.color}33;background:${lv.color}14">Lv${lv.lv} ${lv.name}</span>`;
 }
 
@@ -994,7 +994,7 @@ export async function initLayout(active = '') {
     }
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=450755ec')
+    import('./mode-toggle.js?v=4183215c')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1103,7 +1103,7 @@ function renderActions(me) {
         <div class="dropdown" id="user-dropdown">
           <div class="dropdown-head">
             <div style="font-weight:650">${escapeHtml(me.username)}</div>
-            <div class="text-3" style="font-size:12px">${levelBadge(me.points)}</div>
+            <div class="text-3" style="font-size:12px">${levelBadge(me)}</div>
           </div>
           <a class="dropdown-item" href="user.html">${icon('user', 16)} 个人中心</a>
           <a class="dropdown-item" href="creator.html">${icon('pen', 16)} 创作中心</a>

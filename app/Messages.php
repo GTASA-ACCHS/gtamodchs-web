@@ -283,7 +283,7 @@ class Messages
                             'points'    => (int) $r['points'],
                             'bio'       => $r['bio'],
                             'signature' => $r['signature'],
-                            'level'     => level_of((int) $r['points']),
+                            'level'     => level_of((int) $r['points'], $r['level_override'] ?? null),
                             'at'        => (string) $r['created_at'],
                         ];
                     }
@@ -314,7 +314,7 @@ class Messages
                 'points'    => (int) $r['points'],
                 'bio'       => $r['bio'],
                 'signature' => $r['signature'],
-                'level'     => level_of((int) $r['points']),
+                'level'     => level_of((int) $r['points'], $r['level_override'] ?? null),
                 'at'        => (string) $r['created_at'],
             ];
         }

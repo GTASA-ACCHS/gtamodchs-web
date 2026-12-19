@@ -62,6 +62,10 @@ class Settings
             'resource.auto_approve' => '0',      // 1 = 投稿直接上线
             'resource.need_points'  => '0',      // 1 = 发布资源必须设积分
 
+            /* ---------- 用户等级 ---------- */
+            'levels.config'    => '',           // JSON：等级规则（名称/门槛/颜色/说明），空 = 用 Levels::defaults()
+            'levels.overrides' => '',           // JSON：手动指定等级 {uid: lv}，空 = 全部按积分自动
+
             /* ---------- 签到 / 积分 ---------- */
             'checkin.enabled' => '1',
             'points.enabled'  => '1',

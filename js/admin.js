@@ -1,9 +1,9 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=450755ec';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=450755ec';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=450755ec';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=450755ec';
-import { initVideoUploader } from './video-field.js?v=450755ec';
-import { mdEditorHtml, mdToolbarHtml, mountMdEditor } from './md-editor.js?v=450755ec';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, LEVELS, DEFAULT_LEVELS, refreshLevelConfig, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=4183215c';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=4183215c';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=4183215c';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=4183215c';
+import { initVideoUploader } from './video-field.js?v=4183215c';
+import { mdEditorHtml, mdToolbarHtml, mountMdEditor } from './md-editor.js?v=4183215c';
 
 const $ = (s) => document.querySelector(s);
 
@@ -93,7 +93,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=450755ec')
+import('./mode-toggle.js?v=4183215c')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -129,6 +129,7 @@ const VIEWS = {
   resources: () => renderContent('resources'),
   topics: () => renderContent('topics'),
   users: renderUsers,
+  levels: renderLevels,
   categories: renderCategories,
   boards: renderBoards,
   assets: renderAssets,
@@ -1662,6 +1663,269 @@ function statusTag(s) {
   return `<span class="tag ${map[0]}">${map[1]}</span>`;
 }
 
+/* ---------------- 用户等级 ---------------- */
+
+/** 等级选择弹窗：null = 取消，0 = 按积分自动，其余为等级编号 */
+function levelPickerModal(current = null, title = '指定用户等级', name = '') {
+  return new Promise((resolve) => {
+    const opts = ['<option value="0">按积分自动</option>']
+      .concat(LEVELS.map((l) => `<option value="${l.lv}" ${Number(current) === l.lv ? 'selected' : ''}>Lv${l.lv} ${escapeHtml(l.name)}（${fmtNum(l.min)} 积分）</option>`))
+      .join('');
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = `
+      <div class="modal" style="max-width:420px">
+        <div class="modal-title">${escapeHtml(title)}</div>
+        <div class="modal-sub">${name ? escapeHtml(name) + ' · ' : ''}手动指定后前台徽章以这里为准，升级进度条仍按真实积分显示。</div>
+        <select class="input input-lg" id="lv-pick" aria-label="选择用户等级">${opts}</select>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" data-x>取消</button>
+          <button class="btn btn-primary" data-ok>确认</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+    const sel = mask.querySelector('#lv-pick');
+    sel.focus();
+    const done = (v) => {
+      mask.remove();
+      resolve(v === null ? null : Number(v) || 0);
+    };
+    mask.querySelector('[data-x]').onclick = () => done(null);
+    mask.querySelector('[data-ok]').onclick = () => done(sel.value);
+    mask.addEventListener('click', (e) => { if (e.target === mask) done(null); });
+  });
+}
+
+async function renderLevels() {
+  if (!isAdmin) {
+    main.innerHTML = `<div class="empty" style="margin-top:60px"><div class="empty-ico">${icon('lock', 22)}</div><div class="empty-title">需要管理员权限</div><div>只有超级管理员可以修改用户等级规则</div></div>`;
+    return;
+  }
+
+  let d;
+  try {
+    d = await get('/api/admin/levels');
+  } catch (e) {
+    main.innerHTML = `<div class="empty" style="margin-top:60px"><div class="empty-ico">${icon('alert', 22)}</div><div class="empty-title">${escapeHtml(e.message)}</div></div>`;
+    return;
+  }
+
+  let levels = (d.levels || []).map((l) => ({ ...l }));
+  let overrides = d.overrides || [];
+  let searchTimer = null;
+
+  main.innerHTML = `
+    <div class="admin-head">
+      <div>
+        <h2 class="admin-title">用户等级</h2>
+        <div class="admin-sub">等级名称、积分门槛、徽章颜色与说明全站生效；也可为单个用户手动指定等级</div>
+      </div>
+      <div class="row gap-8">
+        <button class="btn btn-ghost btn-sm" id="lv-reset">恢复默认</button>
+        <button class="btn btn-primary btn-sm" id="lv-save">保存修改</button>
+      </div>
+    </div>
+
+    <div class="adm-panel" style="padding:16px">
+      <div class="row gap-8 wrap" style="justify-content:space-between">
+        <div class="text-3" style="font-size:12px">按积分从低到高排列；重复或倒序的门槛保存时会自动校正。</div>
+        <button class="mini-btn" id="lv-add">+ 添加等级</button>
+      </div>
+      <div class="table-wrap mt-12">
+        <table class="table">
+          <thead><tr>
+            <th style="width:56px">等级</th><th style="width:130px">名称</th><th style="width:130px">最低积分</th>
+            <th style="width:170px">徽章颜色</th><th>说明 / 权益</th><th style="width:110px;text-align:right">操作</th>
+          </tr></thead>
+          <tbody id="lv-rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="adm-panel" style="padding:16px;margin-top:16px">
+      <div class="row gap-8 wrap" style="justify-content:space-between">
+        <div><div style="font-weight:600">手动指定等级</div><div class="text-3" style="font-size:11.5px">指定后徽章不再随积分变化；清空即恢复自动计算。</div></div>
+        <input class="input" id="lv-u-q" placeholder="搜索用户名 / 邮箱 / ID" aria-label="搜索用户" style="height:34px;width:220px;font-size:12.5px">
+      </div>
+      <div id="lv-u-results" class="mt-12"></div>
+      <div class="text-3 mt-16" style="font-size:11.5px">已手动指定：<b id="lv-count">0</b> 人</div>
+      <div id="lv-override-list" class="mt-8"></div>
+    </div>`;
+
+  function renderRows() {
+    main.querySelector('#lv-rows').innerHTML = levels.map((l, i) => `
+      <tr data-lv-row="${i}">
+        <td class="mono" style="font-weight:600">Lv${i + 1}</td>
+        <td><input class="input lv-name" data-f="name" maxlength="12" value="${escapeHtml(l.name)}" aria-label="等级名称" style="height:30px;width:110px;font-size:12px"></td>
+        <td><input class="input lv-min" data-f="min" type="number" min="0" max="100000000" value="${Number(l.min) || 0}" aria-label="最低积分" style="height:30px;width:110px;font-size:12px"></td>
+        <td>
+          <div class="row gap-6">
+            <input type="color" class="lv-color" data-f="color" value="${escapeHtml(l.color)}" aria-label="徽章颜色" style="width:32px;height:30px;padding:0;border:0;background:none">
+            <input class="input lv-color-txt" maxlength="7" value="${escapeHtml(l.color)}" aria-label="徽章颜色值" style="height:30px;width:92px;font-size:12px">
+          </div>
+        </td>
+        <td><input class="input lv-desc" data-f="desc" maxlength="100" value="${escapeHtml(l.desc || '')}" placeholder="例如：解锁专属标识" aria-label="等级说明" style="height:30px;width:100%;font-size:12px"></td>
+        <td style="white-space:nowrap;text-align:right">
+          <button class="mini-btn" data-lv-up="${i}" ${i === 0 ? 'disabled' : ''} title="上移">↑</button>
+          <button class="mini-btn" data-lv-down="${i}" ${i === levels.length - 1 ? 'disabled' : ''} title="下移">↓</button>
+          <button class="mini-btn danger" data-lv-del="${i}" ${levels.length <= 1 ? 'disabled' : ''} title="删除">×</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  function syncFromRow(tr) {
+    const i = Number(tr.dataset.lvRow);
+    tr.querySelectorAll('[data-f]').forEach((el) => {
+      const f = el.dataset.f;
+      if (f === 'min') levels[i].min = Math.max(0, Number(el.value) || 0);
+      else levels[i][f] = el.value;
+    });
+  }
+
+  main.querySelector('#lv-rows').addEventListener('input', (e) => {
+    const tr = e.target.closest('[data-lv-row]');
+    if (!tr) return;
+    syncFromRow(tr);
+    if (e.target.classList.contains('lv-color')) {
+      tr.querySelector('.lv-color-txt').value = e.target.value;
+    } else if (e.target.classList.contains('lv-color-txt')) {
+      const v = e.target.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(v)) tr.querySelector('.lv-color').value = v;
+    }
+  });
+
+  main.querySelector('#lv-rows').addEventListener('click', (e) => {
+    const up = e.target.closest('[data-lv-up]');
+    const down = e.target.closest('[data-lv-down]');
+    const del = e.target.closest('[data-lv-del]');
+    if (up) {
+      const i = Number(up.dataset.lvUp);
+      [levels[i - 1], levels[i]] = [levels[i], levels[i - 1]];
+      renderRows();
+    } else if (down) {
+      const i = Number(down.dataset.lvDown);
+      [levels[i + 1], levels[i]] = [levels[i], levels[i + 1]];
+      renderRows();
+    } else if (del) {
+      const i = Number(del.dataset.lvDel);
+      if (levels.length <= 1) return;
+      levels.splice(i, 1);
+      renderRows();
+    }
+  });
+
+  main.querySelector('#lv-add').addEventListener('click', () => {
+    if (levels.length >= 30) return toast('最多 30 个等级', 'error');
+    const last = levels[levels.length - 1];
+    levels.push({
+      lv: levels.length + 1,
+      name: '新等级',
+      min: (Number(last?.min) || 0) + 1000,
+      color: '#94a3b8',
+      desc: '',
+    });
+    renderRows();
+    main.querySelector('#lv-rows').lastElementChild?.scrollIntoView({ block: 'nearest' });
+  });
+
+  main.querySelector('#lv-save').addEventListener('click', async () => {
+    try {
+      const payload = levels.map((l, i) => ({
+        lv: i + 1, name: l.name, min: Number(l.min) || 0,
+        color: /^#[0-9a-fA-F]{6}$/.test(l.color || '') ? l.color : '#94a3b8',
+        desc: l.desc || '',
+      }));
+      const d2 = await post('/api/admin/levels', { levels: payload });
+      levels = (d2.levels || payload).map((l) => ({ ...l }));
+      refreshLevelConfig();
+      renderRows();
+      toast('等级规则已保存，全站立即生效', 'success');
+    } catch (e) { toast(e.message, 'error'); }
+  });
+
+  main.querySelector('#lv-reset').addEventListener('click', async () => {
+    const ok = await confirmDialog({ title: '恢复默认等级', message: '等级名称、门槛、颜色和说明会恢复为 5 级默认配置；已手动指定的用户等级不受影响。', confirmText: '恢复默认', danger: true });
+    if (!ok) return;
+    try {
+      const d2 = await post('/api/admin/levels', { levels: DEFAULT_LEVELS });
+      levels = (d2.levels || DEFAULT_LEVELS).map((l) => ({ ...l }));
+      refreshLevelConfig();
+      renderRows();
+      toast('已恢复默认等级', 'success');
+    } catch (e) { toast(e.message, 'error'); }
+  });
+
+  async function loadUsers(q) {
+    const box = main.querySelector('#lv-u-results');
+    if (!q) { box.innerHTML = ''; return; }
+    try {
+      const p = new URLSearchParams({ q, page: '1', pageSize: '8' });
+      const d2 = await get('/api/admin/users?' + p.toString());
+      if (!d2.items.length) { box.innerHTML = `<div class="text-3" style="font-size:12px">没有匹配的用户</div>`; return; }
+      box.innerHTML = `<div class="table-wrap"><table class="table"><tbody>${d2.items.map((u) => `
+        <tr>
+          <td style="max-width:220px"><b>${escapeHtml(u.username)}</b><div class="text-3" style="font-size:10.5px">#${u.id} · ${fmtNum(u.points)} 积分</div></td>
+          <td>${escapeHtml(u.level?.name || '')}${u.levelOverride ? '（手动）' : ''}</td>
+          <td style="text-align:right"><button class="mini-btn" data-lv-set="${u.id}" data-name="${escapeHtml(u.username)}" data-cur="${u.levelOverride || 0}">指定</button></td>
+        </tr>`).join('')}</tbody></table></div>`;
+    } catch (e) { box.innerHTML = `<div class="text-3" style="font-size:12px">${escapeHtml(e.message)}</div>`; }
+  }
+
+  async function loadOverrides() {
+    const d2 = await get('/api/admin/levels');
+    overrides = d2.overrides || [];
+    main.querySelector('#lv-count').textContent = String(overrides.length);
+    main.querySelector('#lv-override-list').innerHTML = overrides.length
+      ? `<div class="table-wrap"><table class="table"><tbody>${overrides.map((o) => `
+          <tr>
+            <td><b>${escapeHtml(o.username)}</b> <span class="text-3" style="font-size:10.5px">#${o.id} · ${fmtNum(o.points)} 积分</span></td>
+            <td><span class="tag tag-amber">Lv${o.level} ${escapeHtml(o.levelName || '')}</span></td>
+            <td style="text-align:right"><button class="mini-btn" data-lv-clear="${o.id}" data-name="${escapeHtml(o.username)}">取消指定</button></td>
+          </tr>`).join('')}</tbody></table></div>`
+      : '<div class="text-3" style="font-size:12px">暂无手动指定的用户</div>';
+  }
+
+  async function applyLevel(ids, current, label) {
+    const lv = await levelPickerModal(current, '指定用户等级', label);
+    if (lv === null) return;
+    try {
+      await post('/api/admin/users/level', { ids, level: lv });
+      refreshLevelConfig();
+      toast(lv ? '等级已指定' : '已恢复按积分自动', 'success');
+      await loadOverrides();
+      await loadUsers(main.querySelector('#lv-u-q').value.trim());
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  main.querySelector('#lv-u-q').addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    const q = e.target.value.trim();
+    searchTimer = setTimeout(() => loadUsers(q), 300);
+  });
+
+  main.querySelector('#lv-u-results').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lv-set]');
+    if (b) applyLevel([Number(b.dataset.lvSet)], Number(b.dataset.cur) || null, b.dataset.name);
+  });
+
+  main.querySelector('#lv-override-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-lv-clear]');
+    if (!b) return;
+    const ok = await confirmDialog({ title: '取消手动等级', message: `取消后「${b.dataset.name}」的等级将重新按积分自动计算。`, confirmText: '取消指定' });
+    if (!ok) return;
+    try {
+      await post('/api/admin/users/level', { ids: [Number(b.dataset.lvClear)], level: 0 });
+      refreshLevelConfig();
+      toast('已恢复按积分自动', 'success');
+      await loadOverrides();
+      await loadUsers(main.querySelector('#lv-u-q').value.trim());
+    } catch (err) { toast(err.message, 'error'); }
+  });
+
+  renderRows();
+  await loadOverrides();
+}
+
 /* ---------------- 用户管理 ---------------- */
 async function renderUsers() {
   let page = 1, q = '', role = '', status = '';
@@ -1700,6 +1964,7 @@ async function renderUsers() {
     ${batchBarHTML([
       { action: 'setRole', label: '批量设角色', cls: 'batch-prompt', prompt: { title: '批量设置角色', label: '输入角色：user / moderator / admin', value: 'user' } },
       { action: 'addPoints', label: '批量加减积分', cls: 'batch-prompt', prompt: { title: '批量调整积分', label: '输入增量（可为负数）', value: '10', type: 'number' } },
+      { action: 'setLevel', label: '批量指定等级', cls: 'batch-prompt', prompt: { title: '批量指定等级', label: '输入等级 Lv（0 = 按积分自动）', value: '5', type: 'number' } },
       { action: 'ban', label: '批量封禁', cls: 'danger', confirm: '所选账号将被禁止登录，已发布内容保留。' },
       { action: 'unban', label: '批量解封', cls: 'ok' },
       { action: 'delete', label: '批量删除', cls: 'danger', confirm: '账号及其全部内容会被删除，不可恢复。' },
@@ -1769,7 +2034,8 @@ async function renderUsers() {
               ${u.status === 'active'
                 ? `<button class="mini-btn danger" data-ban="${u.id}">封禁</button>`
                 : `<button class="mini-btn ok" data-unban="${u.id}">解封</button>`}
-              ${isAdmin ? `<button class="mini-btn" data-points="${u.id}" data-cur="${u.points}">调积分</button>
+              ${isAdmin ? `<button class="mini-btn" data-lvset="${u.id}" data-cur="${u.levelOverride || 0}" data-name="${escapeHtml(u.username)}">指定等级</button>
+              <button class="mini-btn" data-points="${u.id}" data-cur="${u.points}">调积分</button>
               <button class="mini-btn" data-pwd="${u.id}" data-name="${escapeHtml(u.username)}">重置密码</button>
               <button class="mini-btn danger" data-udel="${u.id}" data-name="${escapeHtml(u.username)}">删除</button>` : ''}
             </div>
@@ -1780,6 +2046,7 @@ async function renderUsers() {
     initBatch(main, 'users', [
       { action: 'setRole', label: '批量设角色', cls: 'batch-prompt', prompt: { title: '批量设置角色', label: '输入角色：user / moderator / admin', value: 'user' } },
       { action: 'addPoints', label: '批量加减积分', cls: 'batch-prompt', prompt: { title: '批量调整积分', label: '输入增量（可为负数）', value: '10', type: 'number' } },
+      { action: 'setLevel', label: '批量指定等级', cls: 'batch-prompt', prompt: { title: '批量指定等级', label: '输入等级 Lv（0 = 按积分自动）', value: '5', type: 'number' } },
       { action: 'ban', label: '批量封禁', cls: 'danger', confirm: '所选账号将被禁止登录，已发布内容保留。' },
       { action: 'unban', label: '批量解封', cls: 'ok' },
       { action: 'delete', label: '批量删除', cls: 'danger', confirm: '账号及其全部内容会被删除，不可恢复。' },
@@ -1814,6 +2081,17 @@ async function renderUsers() {
     main.querySelectorAll('[data-unban]').forEach((b) => b.addEventListener('click', async () => {
       try { await patch(`/api/admin/users/${b.dataset.unban}`, { status: 'active' }); toast('已解封', 'success'); load(); }
       catch (e) { toast(e.message, 'error'); }
+    }));
+
+    main.querySelectorAll('[data-lvset]').forEach((b) => b.addEventListener('click', async () => {
+      const lv = await levelPickerModal(Number(b.dataset.cur) || null, '指定用户等级', b.dataset.name);
+      if (lv === null) return;
+      try {
+        await post('/api/admin/users/level', { ids: [Number(b.dataset.lvset)], level: lv });
+        refreshLevelConfig();
+        toast(lv ? '等级已指定' : '已恢复按积分自动', 'success');
+        load();
+      } catch (e) { toast(e.message, 'error'); }
     }));
 
     main.querySelectorAll('[data-points]').forEach((b) => b.addEventListener('click', async () => {

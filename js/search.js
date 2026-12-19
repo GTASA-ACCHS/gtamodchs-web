@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, timeAgo, toast, qs } from './api.js?v=450755ec';
-import { initLayout, resCard, icon, boardIcon } from './ui.js?v=450755ec';
+import { get, escapeHtml, fmtNum, timeAgo, toast, qs } from './api.js?v=4183215c';
+import { initLayout, resCard, icon, boardIcon } from './ui.js?v=4183215c';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('');

@@ -15,6 +15,20 @@ class SiteController
         json_cache_out($data, 30);
     }
 
+    /**
+     * 等级配置（公开）：前端切等级规则/手动指定后无需重新部署。
+     * 必须 no-store：CDN 缓存会让后台改完前台还是旧等级。
+     */
+    public static function levels(array $p): void
+    {
+        require_installed();
+        header('Cache-Control: no-store, max-age=0');
+        json_out([
+            'levels'    => Levels::config(),
+            'overrides' => Levels::overrides(),
+        ]);
+    }
+
     /** 输出站点素材图片（带长缓存，URL 内含版本号） */
     public static function asset(array $p): void
     {
@@ -127,7 +141,7 @@ class SiteController
         }
 
         $userRows = DB::all(
-            "SELECT id, username, avatar, points, resource_count, topic_count, reply_count,
+            "SELECT id, username, avatar, points, level_override, resource_count, topic_count, reply_count,
                     (resource_count * 3 + topic_count * 2 + reply_count) AS score
              FROM users WHERE status = 'active'
              ORDER BY score DESC, points DESC LIMIT 6"
@@ -136,7 +150,9 @@ class SiteController
         foreach ($userRows as $u) {
             $activeUsers[] = [
                 'id' => (int) $u['id'], 'username' => $u['username'], 'avatar' => $u['avatar'],
-                'points' => (int) $u['points'], 'resourceCount' => (int) $u['resource_count'],
+                'points' => (int) $u['points'],
+                'levelOverride' => (int) ($u['level_override'] ?? 0) ?: null,
+                'resourceCount' => (int) $u['resource_count'],
                 'topicCount' => (int) $u['topic_count'], 'replyCount' => (int) $u['reply_count'],
             ];
         }
@@ -278,7 +294,7 @@ class SiteController
         }
 
         $rows = DB::all(
-            "SELECT id, username, avatar, points, resource_count, topic_count, reply_count,
+            "SELECT id, username, avatar, points, level_override, resource_count, topic_count, reply_count,
                     (resource_count * 3 + topic_count * 2 + reply_count) AS score
              FROM users WHERE status = 'active'
              ORDER BY score DESC, points DESC LIMIT 20"

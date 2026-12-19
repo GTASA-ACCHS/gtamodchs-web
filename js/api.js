@@ -1,5 +1,5 @@
 /* API 客户端 + 通用工具 */
-import './video-player.js?v=450755ec';
+import './video-player.js?v=4183215c';
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -32,6 +32,8 @@ const API_RETRY_DELAY_MS = 450;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function api(path, options = {}) {
+  // 等级规则先加载：页面拿到业务数据时，levelOf 已经能用后台配置
+  await ensureLevelConfig();
   const { method = 'GET', body, form, headers = {}, timeout } = options;
   const cfg = { method, credentials: 'same-origin', headers: { ...headers } };
 
@@ -694,18 +696,99 @@ export function md(src) {
   return sanitizeHtml(html);
 }
 
-export const LEVELS = [
-  { lv: 1, name: '新星', min: 0, color: '#94a3b8' },
-  { lv: 2, name: '探索者', min: 300, color: '#38bdf8' },
-  { lv: 3, name: '贡献者', min: 1000, color: '#a78bfa' },
-  { lv: 4, name: '专家', min: 3000, color: '#fbbf24' },
-  { lv: 5, name: '传奇', min: 8000, color: '#f472b6' },
+/** 内置默认等级：后端配置不可用时的兜底，也是后台「恢复默认」的数据源 */
+export const DEFAULT_LEVELS = [
+  { lv: 1, name: '新星', min: 0, color: '#94a3b8', desc: '' },
+  { lv: 2, name: '探索者', min: 300, color: '#38bdf8', desc: '' },
+  { lv: 3, name: '贡献者', min: 1000, color: '#a78bfa', desc: '' },
+  { lv: 4, name: '专家', min: 3000, color: '#fbbf24', desc: '' },
+  { lv: 5, name: '传奇', min: 8000, color: '#f472b6', desc: '' },
 ];
 
-export function levelOf(points) {
-  let cur = LEVELS[0];
-  for (const l of LEVELS) if ((Number(points) || 0) >= l.min) cur = l;
+/** 当前等级规则与手动指定映射（模块实时绑定，保存后可整体替换） */
+export let LEVELS = DEFAULT_LEVELS.map((l) => ({ ...l }));
+export let LEVEL_OVERRIDES = {};
+
+let levelsReady = null;
+
+function applyLevelConfig(levels, overrides) {
+  if (Array.isArray(levels) && levels.length) {
+    LEVELS = levels.map((l, i) => ({
+      lv: Number(l.lv) || i + 1,
+      name: String(l.name || `等级 ${i + 1}`),
+      min: Math.max(0, Number(l.min) || 0),
+      color: /^#[0-9a-fA-F]{6}$/.test(l.color || '') ? l.color : '#94a3b8',
+      desc: String(l.desc || ''),
+    }));
+  }
+  const map = {};
+  if (overrides && typeof overrides === 'object') {
+    Object.keys(overrides).forEach((k) => {
+      const uid = Number(k);
+      const lv = Number(overrides[k]);
+      if (uid > 0 && lv > 0) map[uid] = lv;
+    });
+  }
+  LEVEL_OVERRIDES = map;
+}
+
+/** 纯按积分算等级（用户主页的升级进度条用它，不受手动指定影响） */
+export function levelByPoints(points) {
+  const p = Number(points) || 0;
+  let cur = LEVELS[0] || DEFAULT_LEVELS[0];
+  for (const l of LEVELS) if (p >= l.min) cur = l;
   return cur;
+}
+
+/**
+ * 取用户等级。input 可传积分数字，也可传用户对象（会读取 levelOverride / level_override / id）。
+ * 手动指定优先；指定的等级若已被后台删除，自动回退到按积分计算。
+ */
+export function levelOf(input, overrideLv) {
+  const user = input && typeof input === 'object' ? input : null;
+  const points = user ? (user.points ?? 0) : Number(input) || 0;
+  let ov = overrideLv;
+  if (ov === undefined || ov === null || ov === '') {
+    ov = user
+      ? (user.levelOverride ?? user.level_override ?? LEVEL_OVERRIDES[user.id] ?? 0)
+      : 0;
+  }
+  const lv = Number(ov) || 0;
+  if (lv > 0) {
+    const found = LEVELS.find((l) => l.lv === lv);
+    if (found) return found;
+  }
+  return levelByPoints(points);
+}
+
+/** 首次任意 API 请求前加载等级配置，避免首屏用内置规则闪一下 */
+export function ensureLevelConfig() {
+  if (levelsReady) return levelsReady;
+  levelsReady = (async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      // 时间戳绕开 CDN 缓存：后台改完等级，前台刷新必须立刻看到新规则
+      const res = await fetch(apiUrl('/api/site/levels?_=' + Date.now()), {
+        credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal,
+      });
+      if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
+        const d = await res.json();
+        applyLevelConfig(d?.levels, d?.overrides);
+      }
+    } catch (_) {
+      // 网络异常/接口未部署：保留内置默认等级，不影响其他接口
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+  return levelsReady;
+}
+
+/** 后台保存等级后调用，立即丢掉旧配置重新拉取 */
+export function refreshLevelConfig() {
+  levelsReady = null;
+  return ensureLevelConfig();
 }
 
 export function excerpt(mdText, len = 120) {
