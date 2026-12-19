@@ -7,7 +7,7 @@
  * · 跨域 http(s) 视频改由同源 video-frame.html 承载（该页 <meta name="referrer" content="no-referrer">），
  *   只让播放器发出的请求不带 Referer（部分网盘/防盗链校验会拒绝带 Referer 的请求），详情页自身请求不受影响。
  */
-const ART_URL = 'js/vendor/artplayer.js?v=971fe996';
+const ART_URL = 'js/vendor/artplayer.js?v=61685e33';
 let artPromise = null;
 const artInstances = new WeakMap();
 
