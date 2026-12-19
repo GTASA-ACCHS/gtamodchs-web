@@ -117,7 +117,7 @@ class SiteController
 
         // 与论坛列表共用同一套查询与字段映射，首页「社区动态」卡片才不会和论坛页长得不一样
         $topicRows = DB::all(
-            ForumController::topicSelect()
+            ForumController::topicSelect(false)
             . " WHERE t.status = 'published'"
             . " ORDER BY t.pinned DESC, COALESCE(t.last_reply_at, t.created_at) DESC LIMIT 8"
         );

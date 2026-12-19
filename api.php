@@ -6,35 +6,9 @@
 
 require __DIR__ . '/app/bootstrap.php';
 
-/* 逐个加载控制器。
-   以前直接 require_once：只要有一个文件没上传成功（覆盖升级时最常见），
-   PHP 立刻致命错误，整站所有接口都返回空白 500，连登录都进不去，还看不出原因。
-   现在缺文件时直接告诉你是哪个，省得靠猜。 */
-$__controllers = [
-    'AuthController', 'ResourceController', 'ForumController', 'UserController',
-    'AdminController', 'SiteController', 'InstallController', 'ThemeController',
-    'SettingsController', 'UploadController', 'DeployController', 'FileController',
-    'AppearanceController', 'PageController', 'IconController', 'OrgController',
-    'BackgroundsController', 'VcsController', 'DmController', 'ReportController',
-    'StickerController', 'CreatorController', 'CreatorDashboardController',
-    'AdminReplyController', 'AdminDmController', 'AdminUploadController',
-    'LibraryController', 'AuthPagesController', 'SubscriptionController',
-];
-foreach ($__controllers as $__c) {
-    $__file = ROOT . '/app/controllers/' . $__c . '.php';
-    if (!is_file($__file)) {
-        http_response_code(500);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode([
-            'error'     => "安装不完整：缺少 app/controllers/{$__c}.php。请把压缩包完整覆盖（app/ 与 js/ 目录整个替换），不要只传部分文件。",
-            'missing'   => "app/controllers/{$__c}.php",
-            'incomplete' => true,
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-    require_once $__file;
-}
-unset($__controllers, $__c, $__file);
+/* 控制器不再全量 require：bootstrap.php 注册了自动加载器，
+   Router 调用到哪个 'XxxController::method' 才加载哪个文件（约省 580KB/请求）。
+   缺文件时自动加载器会抛 ApiError，仍会明确告诉你是哪个文件。 */
 
 $path = trim((string) ($_GET['p'] ?? ''), '/');
 $method = $_SERVER['REQUEST_METHOD'];
@@ -55,20 +29,27 @@ if (str_starts_with($path, 'install/')) {
 }
 
 require_installed();
-ensure_resource_images_columns();
-ensure_comment_images_columns();
-ensure_resource_meta_columns();
-ensure_org_schema();
-ensure_background_schema();
-ensure_messages_schema();
-ensure_dm_schema();
-ensure_db_indexes();
-ensure_upload_ext_exe();
-ReportController::ensureSchema();
-LibraryController::ensureSchema();
-AuthController::ensureSchema();
-ensure_auth_tokens_schema();
-ResourceSubscriptions::ensureSchema();
+
+/* 老库升级 / 建表检查：只在首次请求（或站长手动清掉 db.schema_v2 后）跑一遍。
+   以前每请求都要执行下面 14 个 ensure_*，其中 Dm/Messages/Orgs/Report 每次都会发
+   CREATE TABLE IF NOT EXISTS / SHOW COLUMNS，共享主机上这些元数据查询很拖速度。 */
+if (Settings::get('db.schema_v2', '') !== '1') {
+    ensure_resource_images_columns();
+    ensure_comment_images_columns();
+    ensure_resource_meta_columns();
+    ensure_org_schema();
+    ensure_background_schema();
+    ensure_messages_schema();
+    ensure_dm_schema();
+    ensure_db_indexes();
+    ensure_upload_ext_exe();
+    ReportController::ensureSchema();
+    LibraryController::ensureSchema();
+    AuthController::ensureSchema();
+    ensure_auth_tokens_schema();
+    ResourceSubscriptions::ensureSchema();
+    Settings::put('db.schema_v2', '1');
+}
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，

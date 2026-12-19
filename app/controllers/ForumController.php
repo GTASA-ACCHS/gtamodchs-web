@@ -5,13 +5,18 @@
 class ForumController
 {
     /** 主题列表通用查询（首页聚合 / 组织主页复用，保证卡片字段一致） */
-    public static function topicSelect(): string
+    public static function topicSelect(bool $withHeavy = true): string
     {
         // 组织署名：组织正常（active）时带出，停用/解散后自动回落成个人署名
         // 组织表未就绪时退化成纯个人署名，不影响论坛本身可用
         $orgCols = Orgs::orgCols();
         $orgJoin = Orgs::join('t');
-        return "SELECT t.*, u.username AS author_username, u.avatar AS author_avatar, u.role AS author_role,
+        $cols = $withHeavy
+            ? 't.*'
+            : 't.id, t.board_id, t.user_id, t.org_id, t.title, SUBSTR(t.content, 1, 400) AS content_excerpt, '
+                . 't.tags, t.status, t.pinned, t.digest, t.locked, t.views, t.like_count, t.reply_count, '
+                . 't.last_reply_at, t.created_at, t.updated_at';
+        return "SELECT {$cols}, u.username AS author_username, u.avatar AS author_avatar, u.role AS author_role,
                        u.points AS author_points, u.signature AS author_signature,
                        b.name AS board_name, b.slug AS board_slug, b.icon AS board_icon, b.color AS board_color,
                        {$orgCols}
@@ -24,10 +29,12 @@ class ForumController
     /** 主题结构：列表 / 详情 / 组织主页共用同一套字段 */
     public static function mapTopic(array $t, ?array $viewer = null, bool $withContent = false): array
     {
+        // 列表只带 content_excerpt（前 400 字）；详情仍用完整 content
+        $content = (string) ($t['content_excerpt'] ?? $t['content'] ?? '');
         $out = [
             'id'        => (int) $t['id'],
             'title'     => $t['title'],
-            'excerpt'   => plain_text($t['content'], 160),
+            'excerpt'   => plain_text($content, 160),
             'views'     => (int) $t['views'],
             'likes'     => (int) $t['like_count'],
             'replies'   => (int) $t['reply_count'],
@@ -63,7 +70,7 @@ class ForumController
             ],
             'mine'      => $viewer ? ((int) $viewer['id'] === (int) $t['user_id']) : false,
         ];
-        if ($withContent) $out['content'] = $t['content'];
+        if ($withContent) $out['content'] = $content;
         if ($viewer && isset($t['liked'])) $out['liked'] = (bool) $t['liked'];
         if ($viewer && isset($t['favorited'])) $out['favorited'] = (bool) $t['favorited'];
         return $out;
@@ -160,7 +167,7 @@ class ForumController
         );
 
         $rows = DB::all(
-            self::topicSelect() . " WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . " OFFSET " . (int) $offset,
+            self::topicSelect(false) . " WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . " OFFSET " . (int) $offset,
             $params
         );
 

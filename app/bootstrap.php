@@ -38,6 +38,20 @@ require_once ROOT . '/app/DmCrypto.php';
 require_once ROOT . '/app/ResourceSubscriptions.php';
 require_once ROOT . '/app/MailQueue.php';
 
+/* 控制器按需加载：api.php 不再一次性 require 全部 28 个控制器（约 580KB）。
+   Router 的处理器写成 'XxxController::method'，PHP 调用时才会触发这里。 */
+spl_autoload_register(function (string $class): void {
+    if (!str_ends_with($class, 'Controller')) return;
+    $file = ROOT . '/app/controllers/' . $class . '.php';
+    if (!is_file($file)) {
+        throw new ApiError(
+            "安装不完整：缺少 app/controllers/{$class}.php。请把 app/ 目录整个覆盖上传，不要只传部分文件。",
+            500
+        );
+    }
+    require_once $file;
+});
+
 // ---------- 配置 ----------
 $configFile = ROOT . '/config/config.php';
 $GLOBALS['__need_install'] = !file_exists($configFile);

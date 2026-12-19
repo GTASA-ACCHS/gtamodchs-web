@@ -6,16 +6,18 @@ class Router
 {
     private static array $routes = [];
 
-    public static function add(string $method, string $pattern, callable $handler): void
+    /* 处理器故意不声明 callable：字符串 'XxxController::method' 在类型检查时
+       就会触发自动加载，等于每个请求又把控制器全载进来。真正调用时在 dispatch。 */
+    public static function add(string $method, string $pattern, $handler): void
     {
         $regex = '#^' . preg_replace('/\{([a-zA-Z_]+)\}/', '(?P<$1>[^/]+)', trim($pattern, '/')) . '$#';
         self::$routes[] = ['method' => strtoupper($method), 'regex' => $regex, 'handler' => $handler, 'pattern' => $pattern];
     }
 
-    public static function get(string $p, callable $h): void { self::add('GET', $p, $h); }
-    public static function post(string $p, callable $h): void { self::add('POST', $p, $h); }
-    public static function patch(string $p, callable $h): void { self::add('PATCH', $p, $h); }
-    public static function delete(string $p, callable $h): void { self::add('DELETE', $p, $h); }
+    public static function get(string $p, $h): void { self::add('GET', $p, $h); }
+    public static function post(string $p, $h): void { self::add('POST', $p, $h); }
+    public static function patch(string $p, $h): void { self::add('PATCH', $p, $h); }
+    public static function delete(string $p, $h): void { self::add('DELETE', $p, $h); }
 
     public static function dispatch(string $method, string $path): void
     {

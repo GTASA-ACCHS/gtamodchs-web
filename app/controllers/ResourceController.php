@@ -143,13 +143,26 @@ class ResourceController
         return '';
     }
 
-    private static function baseSelect(): string
+    /**
+     * 资源查询公共 SELECT。
+     * 列表/相关推荐传 false：只取摘要片段，不把 content / demo_video 两个 MEDIUMTEXT
+     * 从 MySQL 拖到 PHP（旧代码 SELECT r.* 后再 unset，传输和内存已经浪费了）。
+     */
+    private static function baseSelect(bool $withHeavy = true): string
     {
         // 组织署名的内容：org 仅在组织正常（active）时带出，组织被停用/解散后自动回落到个人署名
         // 组织表未就绪时 Orgs::join() 返回空、orgCols() 返回同名 NULL，查询退化成纯个人署名
         $orgCols = Orgs::orgCols();
         $orgJoin = Orgs::join('r');
-        return "SELECT r.*, c.name AS cat_name, c.slug AS cat_slug, c.icon AS cat_icon, c.color AS cat_color,
+        $cols = $withHeavy
+            ? 'r.*'
+            : 'r.id, r.title, r.summary, SUBSTR(r.content, 1, 600) AS content_excerpt, '
+                . 'r.version, r.license, r.points, r.tags, r.status, r.reject_reason, '
+                . 'r.is_featured, r.pinned, r.comments_locked, r.file_name, r.file_size, r.file_type, '
+                . 'r.file_path, r.external_url, r.download_count, r.view_count, r.like_count, '
+                . 'r.comment_count, r.rating_count, r.rating_sum, r.created_at, r.updated_at, '
+                . 'r.user_id, r.category_id, r.cover_image, r.banner_image';
+        return "SELECT {$cols}, c.name AS cat_name, c.slug AS cat_slug, c.icon AS cat_icon, c.color AS cat_color,
                        u.username AS author_username, u.avatar AS author_avatar, u.role AS author_role,
                        u.points AS author_points, u.signature AS author_signature,
                        {$orgCols}
@@ -172,12 +185,14 @@ class ResourceController
         }
         $demoVideoRaw = (string) ($r['demo_video'] ?? '');
         $demoVideos = self::parseVideoList($demoVideoRaw);
+        // 列表查询只带 content_excerpt（前 600 字）；详情页仍是完整 content
+        $content = (string) ($r['content_excerpt'] ?? $r['content'] ?? '');
         $out = [
             'id'            => (int) $r['id'],
             'title'         => $r['title'],
             'summary'       => $r['summary'],
-            'content'       => $r['content'],
-            'excerpt'       => plain_text($r['content'] ?: $r['summary'], 150),
+            'content'       => $content,
+            'excerpt'       => plain_text($content ?: $r['summary'], 150),
             'coverImage'    => UploadController::imageUrl((string) ($r['cover_image'] ?? '')),
             'bannerImage'   => UploadController::imageUrl((string) ($r['banner_image'] ?? '')),
             'coverImageKey'  => (string) ($r['cover_image'] ?? ''),
@@ -313,7 +328,7 @@ class ResourceController
         );
 
         $rows = DB::all(
-            self::baseSelect() . " WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . " OFFSET " . (int) $offset,
+            self::baseSelect(false) . " WHERE $whereSql ORDER BY $orderBy LIMIT " . (int) $size . " OFFSET " . (int) $offset,
             $params
         );
 
@@ -425,7 +440,7 @@ class ResourceController
         }
 
         $related = DB::all(
-            self::baseSelect() . " WHERE r.status = 'approved' AND r.category_id = ? AND r.id <> ? ORDER BY r.download_count DESC LIMIT 4",
+            self::baseSelect(false) . " WHERE r.status = 'approved' AND r.category_id = ? AND r.id <> ? ORDER BY r.download_count DESC LIMIT 4",
             [$r['category_id'], $id]
         );
         $relItems = [];
