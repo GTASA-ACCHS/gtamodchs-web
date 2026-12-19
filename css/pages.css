@@ -2696,6 +2696,21 @@ textarea.is-dragover {
 .res-update-body > :last-child { margin-bottom: 0; }
 .res-update-empty { color: var(--text-3); }
 
+/* 侧栏紧凑版更新历史（下载卡片内、订阅按钮下方）：默认 3 条，可展开 */
+.res-updates-mini { scroll-margin-top: 86px; margin-top: 2px; padding-top: 12px; border-top: 1px solid var(--border); border-radius: 6px; transition: box-shadow .3s; }
+.res-updates-mini.is-target { box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / .16); }
+.res-updates-mini-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.res-updates-mini-title { font-size: 12.5px; font-weight: 700; color: var(--text-2); }
+.res-updates-mini-count { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.res-updates-mini-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.res-updates-mini-item { display: flex; align-items: baseline; gap: 7px; min-width: 0; font-size: 11.5px; line-height: 1.5; }
+.res-updates-mini-time { flex: none; font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.res-updates-mini-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.res-updates-mini-item.is-latest .res-updates-mini-text { color: var(--text-brand); font-weight: 650; }
+.res-updates-mini-item[hidden] { display: none; }
+.res-updates-mini-more { display: block; width: 100%; margin-top: 9px; padding: 4px 0; border: 0; background: none; color: var(--text-brand); font-size: 11.5px; text-align: left; cursor: pointer; }
+.res-updates-mini-more:hover { text-decoration: underline; }
+
 /* 订阅弹窗（资源详情页） */
 /* 复用站内通用弹窗 .modal-mask + .modal（居中遮罩、主题配色、移动端底部抽屉、焦点管理），这里只收窄宽度与内边距 */
 .sub-modal {

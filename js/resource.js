@@ -1,14 +1,14 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=61685e33';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=61685e33';
-import { slideVerify } from './slide-verify.js?v=61685e33';
-import { attachMention } from './mention.js?v=61685e33';
-import { openReportDialog } from './report.js?v=61685e33';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=61685e33';
-import { attachCommentImages } from './comment-images.js?v=61685e33';
-import { recordView } from './history.js?v=61685e33';
-import { bindImageViewer } from './image-viewer.js?v=61685e33';
-import { switchVideoPlayer } from './video-player.js?v=61685e33';
-import { initVideoUploader } from './video-field.js?v=61685e33';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=7d57b658';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=7d57b658';
+import { slideVerify } from './slide-verify.js?v=7d57b658';
+import { attachMention } from './mention.js?v=7d57b658';
+import { openReportDialog } from './report.js?v=7d57b658';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=7d57b658';
+import { attachCommentImages } from './comment-images.js?v=7d57b658';
+import { recordView } from './history.js?v=7d57b658';
+import { bindImageViewer } from './image-viewer.js?v=7d57b658';
+import { switchVideoPlayer } from './video-player.js?v=7d57b658';
+import { initVideoUploader } from './video-field.js?v=7d57b658';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
@@ -87,8 +87,6 @@ function render(d) {
           <div class="md-body">${renderStickersInHtml(linkifyMentionsHtml(md(r.content || r.summary || '作者还没有填写详细说明。')))}</div>
         </div>
 
-        ${renderUpdates(r)}
-
         <div class="card card-pad" id="comments-card">
           <div class="res-comment-head">
             <div class="section-title" style="font-size:16px;margin:0"><span class="bar"></span>评论与评分 <span class="text-3" style="font-size:13px;font-weight:400">(${r.commentCount})</span></div>
@@ -145,6 +143,7 @@ function render(d) {
             <span id="sub-btn-label">${r.subscription ? '已订阅更新' : '订阅更新'}</span>
             <span class="sub-count" id="sub-count">· ${fmtNum(r.subscriberCount || 0)} 人订阅</span>
           </button>
+          ${renderUpdates(r)}
           ${r.sha256 ? `
           <div class="dl-sha">
             <div class="dl-sha-head"><span>SHA-256 校验和</span><button type="button" class="dl-copy" id="sha-copy">复制</button></div>
@@ -236,37 +235,52 @@ function updateFieldsText(fields) {
   return names.length ? `更新了${names.join('、')}` : '资源内容有更新';
 }
 
+/** 侧栏紧凑版：一条更新压成一行「时间 + 简述」，changelog 取纯文本，不渲染完整 Markdown */
+function updateBrief(u) {
+  if (u.changelog) {
+    const txt = String(u.changelog)
+      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/[#*`>\-_\[\]()!]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (txt) return txt;
+  }
+  return updateFieldsText(u.changedFields);
+}
+
 function renderUpdates(r) {
   const ups = Array.isArray(r.updates) ? r.updates : [];
-  if (ups.length) {
-    return `<div class="card card-pad res-updates" id="updates" tabindex="-1">
-      <div class="res-updates-head">
-        <div class="section-title" style="font-size:16px;margin:0"><span class="bar"></span>更新历史</div>
-        <span class="res-updates-count">共 ${ups.length} 次更新</span>
-      </div>
-      <ol class="res-updates-list">
-        ${ups.map((u, i) => `
-          <li class="res-update-item${i === 0 ? ' is-latest' : ''}">
-            <div class="res-update-meta">
-              <span class="res-update-ver">${u.version ? escapeHtml(u.version) : '更新'}</span>
-              ${i === 0 ? '<span class="res-update-latest">最新</span>' : ''}
-              <span class="res-update-time">${fmtDate(u.createdAt, true)}</span>
-            </div>
-            ${u.changelog
-              ? `<div class="md-body res-update-body">${renderStickersInHtml(linkifyMentionsHtml(md(u.changelog)))}</div>`
-              : `<div class="res-update-body res-update-empty">${escapeHtml(updateFieldsText(u.changedFields))}</div>`}
-          </li>`).join('')}
-      </ol>
-    </div>`;
-  }
-  // 兼容旧数据：没有更新历史记录时仍按原来的「更新日志」展示
-  if (r.changelog) {
-    return `<div class="card card-pad" id="updates">
-      <div class="section-title" style="font-size:16px;margin-bottom:14px"><span class="bar"></span>更新日志</div>
-      <div class="md-body">${renderStickersInHtml(linkifyMentionsHtml(md(r.changelog)))}</div>
-    </div>`;
-  }
-  return '';
+  const rows = ups.length
+    ? ups.map((u, i) => {
+        const full = fmtDate(u.createdAt, true);
+        const short = full.length > 11 ? full.slice(-11) : full;
+        const brief = updateBrief(u);
+        const tip = [u.version ? '版本号 ' + u.version : '', full, brief].filter(Boolean).join(' · ');
+        return `<li class="res-updates-mini-item${i === 0 ? ' is-latest' : ''}"${i >= 3 ? ' hidden data-extra' : ''} title="${escapeHtml(tip)}">
+          <span class="res-updates-mini-time">${escapeHtml(short)}</span>
+          <span class="res-updates-mini-text">${escapeHtml(brief.length > 22 ? brief.slice(0, 22) + '…' : brief)}</span>
+        </li>`;
+      }).join('')
+    : r.changelog
+      ? (() => {
+          const brief = String(r.changelog).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          return `<li class="res-updates-mini-item is-latest" title="${escapeHtml(brief.slice(0, 120))}">
+            <span class="res-updates-mini-time">日志</span>
+            <span class="res-updates-mini-text">${escapeHtml(brief.length > 22 ? brief.slice(0, 22) + '…' : brief)}</span>
+          </li>`;
+        })()
+      : '';
+  if (!rows) return '';
+  const total = ups.length || 1;
+  return `<div class="res-updates-mini" id="updates" tabindex="-1">
+    <div class="res-updates-mini-head">
+      <span class="res-updates-mini-title">${ups.length ? '更新历史' : '更新日志'}</span>
+      <span class="res-updates-mini-count">共 ${total} 次</span>
+    </div>
+    <ul class="res-updates-mini-list">${rows}</ul>
+    ${ups.length > 3 ? `<button type="button" class="res-updates-mini-more" id="updates-more" aria-expanded="false">查看全部 ${ups.length} 次 ▾</button>` : ''}
+  </div>`;
 }
 
 function jumpToUpdatesFromHash() {
@@ -492,6 +506,19 @@ function bindActions(d) {
 
   $('#sub-btn')?.addEventListener('click', openSubscribeModal);
   $('#toggle-comments')?.addEventListener('click', toggleResourceComments);
+
+  // 侧栏更新历史：默认 3 条，点按钮展开/收起其余记录
+  $('#updates-more')?.addEventListener('click', (ev) => {
+    const btn = ev.currentTarget;
+    const box = btn.closest('#updates');
+    if (!box) return;
+    const extra = [...box.querySelectorAll('[data-extra]')];
+    const open = btn.getAttribute('aria-expanded') === 'true';
+    extra.forEach((el) => { el.hidden = open; });
+    btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+    const total = box.querySelectorAll('.res-updates-mini-item').length;
+    btn.textContent = open ? `查看全部 ${total} 次 ▾` : '收起 ▴';
+  });
 
   $('#sha-copy')?.addEventListener('click', async () => {
     if (!r.sha256) return;
