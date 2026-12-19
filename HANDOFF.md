@@ -448,3 +448,20 @@ php -l app/controllers/ResourceController.php
 php -l app/controllers/ForumController.php
 php -l app/controllers/SiteController.php
 ```
+
+## 10. 详情页正文直出，解决搜索引擎收录（2026-12-19）
+
+问题：前台是静态 HTML + JS 渲染，百度/必应爬虫不执行 JS，抓详情页只看到骨架屏（实测可见文字仅 37 字），正文读不到 → 收录差。
+
+`seo.php` 改动：
+
+- `seo_render()`：注入 head 后，若页面是 resource/post 详情且有 id，调用 `seo_body_html()` 取正文，注入到 `#detail-root` / `#post-root` 容器。前端 JS 加载后会用 `innerHTML` 整体覆盖该容器，所以真实用户视觉/交互完全不受影响，只有爬虫读到直出正文。
+- `seo_inject_container()`：用 div 栈配平找到容器闭合标签，只替换容器内部，保留容器本身，避免骨架屏多层嵌套导致替换错位（已用 Python 等价算法在 resource.html / post.html 真实结构上验证：容器保留、骨架清除、main/footer 完整、div 标签配平）。
+- `seo_body_html()`：按页类型查库（仅 status=approved / published），生成 `article > h1 + 元信息 + 正文 div` 的语义 HTML，带 schema.org microdata。
+- `seo_plain_content()`：正文 Markdown → 爬虫友好 HTML，剥掉 script/style/iframe，标题转 h2、链接转「文字（地址）」，正文上限 12000 字符。
+
+验证：tree-sitter PHP 语法解析 0 错误；`git diff --check` 通过（CRLF 由 autocrlf 归一化，diff 为纯新增）。
+
+待办：
+- 部署后实测：`curl -s https://gtamodchs.cn/resource.html?id=6 | grep -o '<h1>[^<]*</h1>'` 应能看到标题+正文，可见文字数应从 37 显著提升。
+- 主动推送（用户自行在站长后台操作）：百度搜索资源平台加站点验证拿 token，填「设置→SEO→百度推送 Token」；Bing 访问 bing.com/indexnow/getstarted 生成 8-128 位 key，填「设置→SEO→IndexNow Key」。两边配好后点后台「SEO 推送」按钮主动提交 URL。本站 Rewrite 已支持 `{key}.txt` 自动验证，无需手动传文件。
