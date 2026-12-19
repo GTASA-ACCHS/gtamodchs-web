@@ -171,6 +171,21 @@ function seo_render(string $file, int $id, string $slug = ''): void
         $html = seo_inject_container($html, $marker, $bodyHtml);
     }
 
+    // 首页站点简介直出：后台「设置 → 基本 → 站点简介」由服务端写进容器，
+    // 爬虫不跑 JS 也能读到这段权威文本；留空时容器保持空，不显示区块。
+    if ($file === 'index.html') {
+        $introHtml = seo_intro_html((string) ($meta['intro'] ?? ''));
+        if ($introHtml !== '') {
+            $siteInfo = site_meta();
+            $siteName = htmlspecialchars((string) $siteInfo['name'], ENT_QUOTES, 'UTF-8');
+            $inner = '<div style="margin-top:18px;padding:18px 20px;border:1px solid var(--line, rgba(127,127,127,.22));border-radius:14px;background:var(--panel, rgba(127,127,127,.06))">'
+                . '<h2 style="margin:0 0 8px;font-size:18px;line-height:1.5">关于' . $siteName . '</h2>'
+                . '<div style="font-size:14px;line-height:1.9;opacity:.88">' . $introHtml . '</div>'
+                . '</div>';
+            $html = seo_inject_container($html, 'id="site-intro"', $inner);
+        }
+    }
+
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: public, max-age=60');
     echo $html;
@@ -185,8 +200,12 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
     $name = $site['name'];
 
     $out = [
-        'title'       => $file === 'index.html' ? ($site['seo']['title'] ?: $name) : $name,
+        // 首页标题留空时别退化成光秃秃的站点名，保留原来的完整描述性标题
+        'title'       => $file === 'index.html'
+            ? ($site['seo']['title'] ?: ($name . ' — GTA MOD 资源下载与技术社区'))
+            : $name,
         'description' => $site['seo']['description'] ?: $site['description'],
+        'intro'       => (string) ($site['intro'] ?? ''),
         'keywords'    => $site['seo']['keywords'] ?? '',
         'canonical'   => $base . ($file === 'index.html' ? '/' : '/' . $file),
         'type'        => 'website',
@@ -215,6 +234,18 @@ function seo_meta_for(string $file, int $id, string $slug = ''): array
                 'query-input' => 'required name=search_term_string',
             ],
         ];
+        // 站点简介作为唯一的权威描述同时喂给 Organization 结构化数据，
+        // 让搜索引擎有明确文本可引用，减少自行拼接摘要时的偏差。
+        $introPlain = seo_intro_plain((string) ($site['intro'] ?? ''));
+        if ($introPlain !== '') {
+            $out['jsonld'][] = [
+                '@context'    => 'https://schema.org',
+                '@type'       => 'Organization',
+                'name'        => $name,
+                'url'         => $base . '/',
+                'description' => $introPlain,
+            ];
+        }
         return $out;
     }
 
@@ -629,6 +660,49 @@ function seo_collection_page(array $out): array
  * 把 HTML 里带指定 id 的 <div> 容器的内部内容整体替换为 $inner。
  * 用 div 栈配平找闭合标签，避免骨架屏嵌套多层时替换错位。
  */
+/**
+ * 后台「站点简介」→ 首页可直接展示的安全 HTML。
+ * 只保留少量排版标签；链接仅限 http(s)，其余属性一律剥掉，避免后台文案变成 XSS 入口。
+ */
+function seo_intro_html(string $text): string
+{
+    $text = trim(str_replace(["\r\n", "\r"], "\n", $text));
+    if ($text === '') return '';
+    $text = function_exists('mb_substr') ? mb_substr($text, 0, 2000, 'UTF-8') : substr($text, 0, 2000);
+
+    // 整块删掉危险内容与注释
+    $text = preg_replace('#<(script|style|iframe|object|embed|form)\b[^>]*>.*?</\1>#is', '', $text) ?? $text;
+    $text = preg_replace('#<!--.*?-->#s', '', $text) ?? $text;
+
+    // 只留允许的标签，并剥掉它们身上的所有属性
+    $text = strip_tags($text, '<b><strong><em><i><u><br><p><a><ul><ol><li><h2><h3><code>');
+    $text = preg_replace('#<(b|strong|em|i|u|br|p|ul|ol|li|h2|h3|code)\b[^>]*>#i', '<$1>', $text) ?? $text;
+
+    // a 标签单独重建：只接受 http/https 的 href，去掉所有 on* 事件属性
+    $text = preg_replace_callback('#<a\b[^>]*>|</a\s*>#i', static function (array $m): string {
+        if (strpos($m[0], '</') === 0) return '</a>';
+        if (preg_match('#href\s*=\s*(["\'])(.*?)\1#is', $m[0], $h)) {
+            $url = trim($h[2]);
+            if (preg_match('~^https?://~i', $url)) {
+                return '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '" rel="noopener noreferrer" target="_blank">';
+            }
+        }
+        return '<a>';
+    }, $text) ?? $text;
+
+    return trim(nl2br($text, false));
+}
+
+/** 站点简介 → 纯文本，用于 meta description 与结构化数据 */
+function seo_intro_plain(string $text): string
+{
+    $text = str_replace(["\r\n", "\r"], "\n", $text);
+    $text = preg_replace('#<(script|style|iframe|object|embed)\b[^>]*>.*?</\1>#is', '', $text) ?? $text;
+    $text = html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8');
+    $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+    return trim($text);
+}
+
 function seo_inject_container(string $html, string $marker, string $inner): string
 {
     $pos = strpos($html, $marker);

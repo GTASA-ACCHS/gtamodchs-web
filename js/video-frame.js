@@ -3,7 +3,7 @@
  * 该页 meta referrer=no-referrer，所以页面内视频播放器发出的请求不带 Referer；
  * 供 js/video-player.js 通过 iframe 承载跨域 http(s) 视频（部分网盘/防盗链会校验 Referer）。
  */
-import { mountArtPlayer } from './video-player.js?v=ba49996c';
+import { mountArtPlayer } from './video-player.js?v=971fe996';
 
 const q = new URLSearchParams(location.search);
 const raw = (q.get('src') || '').trim();

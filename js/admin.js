@@ -1,8 +1,8 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=ba49996c';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=ba49996c';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=ba49996c';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=ba49996c';
-import { initVideoUploader } from './video-field.js?v=ba49996c';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=971fe996';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=971fe996';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=971fe996';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=971fe996';
+import { initVideoUploader } from './video-field.js?v=971fe996';
 
 const $ = (s) => document.querySelector(s);
 
@@ -92,7 +92,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=ba49996c')
+import('./mode-toggle.js?v=971fe996')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -6019,7 +6019,8 @@ const SETTING_TABS = [
     fields: [
       ['text', 'site.name', '站点名称', '显示在导航、浏览器标题、页脚。留空则沿用安装时填的名字'],
       ['text', 'site.slogan', '站点标语', '首页大图下方可用的短句'],
-      ['textarea', 'site.desc', '站点简介', '一句话说明这个站是做什么的，会用于 SEO 描述兜底', 2],
+      ['textarea', 'site.desc', '站点简介（旧版短句）', '一句话说明这个站是做什么的，仅作 SEO 描述兜底；推荐改用下面的「站点简介」', 2],
+      ['textarea', 'site.intro', '站点简介', '显示在首页「关于我们」区块，并作为搜索引擎摘要的来源。支持换行与少量 HTML（b/strong/em/i/a/br/p），清空则隐藏该区块', 6],
       ['text', 'site.copyright', '版权信息', '留空自动生成「© 年份 站点名 · 保留所有权利」'],
       ['text', 'site.icp', 'ICP 备案号', '如 京ICP备12345678号，会显示在页脚'],
       ['text', 'site.email', '联系邮箱', '显示在页脚，也用于接收系统通知'],

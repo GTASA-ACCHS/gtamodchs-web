@@ -98,4 +98,9 @@ ErrorDocument 404 /404.html
   # 列表页：分类/板块/分页/搜索的服务端标题、描述、canonical 与 prev/next
   RewriteRule ^resources\.html$ seo.php?type=render&file=resources.html [L,QSA]
   RewriteRule ^forum\.html$ seo.php?type=render&file=forum.html [L,QSA]
+
+  # 首页：站点简介由后台编辑、服务端直出给爬虫，所以 / 与 /index.html 也走 seo.php。
+  # 未启用重写时会退回纯静态首页（只是少了动态简介与 meta），站点仍可用。
+  RewriteRule ^index\.html$ seo.php?type=render&file=index.html [L,QSA]
+  RewriteRule ^$ seo.php?type=render&file=index.html [L,QSA]
 </IfModule>

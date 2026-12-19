@@ -21,6 +21,7 @@ class Settings
             'site.name'        => '',            // 空 = 回退 config
             'site.slogan'      => '',
             'site.desc'        => '',
+            'site.intro'       => 'GTAmod中文组是面向 GTA MOD 玩家与创作者的中文社区，提供 GTA5 模组、插件、地图、载具、脚本等资源下载，以及安装教程、问题解答与技术交流。', // 首页展示的站点简介（支持少量安全 HTML），同时作为 SEO 描述兜底；清空即隐藏该区块
             'site.copyright'   => '',            // 空 = 「© 年份 站点名」
             'site.icp'         => '',            // 备案号
             'site.email'       => '',            // 联系邮箱

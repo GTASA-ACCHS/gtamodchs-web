@@ -400,6 +400,7 @@ function site_meta(): array{
         'name'        => $name,
         'slogan'      => Settings::get('site.slogan') ?: ($cfg['site']['slogan'] ?? '资源无限 · 思想有声'),
         'description' => Settings::get('site.desc') ?: ($cfg['site']['desc'] ?? '高质量资源下载与技术社区'),
+        'intro'       => Settings::get('site.intro', ''),
         'copyright'   => Settings::get('site.copyright') ?: ('© ' . date('Y') . ' ' . $name . ' · 保留所有权利'),
         'icp'         => Settings::get('site.icp', ''),
         'email'       => Settings::get('site.email', ''),
@@ -408,7 +409,11 @@ function site_meta(): array{
         'seo'         => [
             'title'       => Settings::get('seo.title', '') ?: $name,
             'keywords'    => Settings::get('seo.keywords', ''),
-            'description' => Settings::get('seo.description', '') ?: Settings::get('site.desc', ''),
+            // SEO 描述优先级：专门填的 SEO 描述 > 站点简介 > 站点简介（旧版一句话） > 安装时的默认描述
+            'description' => Settings::get('seo.description', '')
+                ?: Settings::get('site.intro', '')
+                ?: Settings::get('site.desc', '')
+                ?: ($cfg['site']['desc'] ?? ''),
         ],
         'notice'      => Settings::bool('notice.enabled') ? [
             'title'   => Settings::get('notice.title', ''),
