@@ -465,3 +465,26 @@ php -l app/controllers/SiteController.php
 待办：
 - 部署后实测：`curl -s https://gtamodchs.cn/resource.html?id=6 | grep -o '<h1>[^<]*</h1>'` 应能看到标题+正文，可见文字数应从 37 显著提升。
 - 主动推送（用户自行在站长后台操作）：百度搜索资源平台加站点验证拿 token，填「设置→SEO→百度推送 Token」；Bing 访问 bing.com/indexnow/getstarted 生成 8-128 位 key，填「设置→SEO→IndexNow Key」。两边配好后点后台「SEO 推送」按钮主动提交 URL。本站 Rewrite 已支持 `{key}.txt` 自动验证，无需手动传文件。
+
+## 11. 后台可编辑「站点简介」+ 首页直出（2026-12-19）
+
+背景：Bing 搜索结果里的站点描述是搜索引擎自行拼接的摘要，后台没有对应字段可改。新增一个权威简介源，首页可见区域、meta 描述、结构化数据共用同一份文本，站长可自主编辑并影响摘要。
+
+改动：
+- `Settings` 新增 `site.intro`，默认值为原首页 meta description 全文（清空则隐藏首页区块，SEO 描述回退旧短句）。
+- `site_meta()` 输出 `intro`，`seo.description` 兜底顺序改为「SEO 描述 > site.intro > site.desc > 安装默认值」；首页标题留空时保持完整描述性标题，不退化成光秃秃的站点名。
+- `js/admin.js` 设置页「基本」新增 textarea「站点简介」（支持换行与少量 HTML：b/strong/em/i/a/br/p，链接仅 http(s)）。
+- `index.html` hero 后新增 `<div id="site-intro">` 容器；`.htaccess` 新增 `/` 与 `/index.html` 重写到 `seo.php?type=render&file=index.html`，动态简介与 meta 因此对爬虫可见（未启用重写时退回纯静态首页）。
+- `seo.php`：首页 JSON-LD 增加 `Organization.description`；`seo_render()` 用 `seo_inject_container()` 把简介注入首页容器；新增 `seo_intro_html()`（剥危险标签与属性、只留安全标签、a 仅 http(s)）与 `seo_intro_plain()`（纯文本，供 meta / 结构化数据）。
+- 静态资源指纹：因改了 `js/admin.js`，本地无 PHP CLI，用 Python 等价复刻 `app/AssetStamp.php` 算法刷新全站 `?v=`：`ba49996c` → `971fe996`（57 个文件、297 处引用）；连跑两次第二次 0 改动，幂等。
+
+验证：tree-sitter 解析 `seo.php` / `bootstrap.php` / `Settings.php` 零语法错误；用等价算法在 `index.html` 上验证容器注入（容器保留、hero/footer/main 完整、div 配平 48/48）；`git -c core.whitespace=cr-at-eol diff --check` 通过。
+
+注意：
+- 首页现在经 `seo.php` 输出，`Cache-Control: public, max-age=60`，改完简介最多约 1 分钟生效（CDN 另计）；维护模式开启时首页会由 seo.php 返回 503 文本，而非原来的 JS 跳转维护页。
+- 部署后验证：
+  ```bash
+  curl -s https://gtamodchs.cn/ | grep -o '关于[^<]*</h2>' | head -1
+  curl -s https://gtamodchs.cn/ | grep -o '<meta name="description"[^>]*>'
+  ```
+  应能看到后台填写的简介。之后在 Bing Webmaster Tools 请求重新抓取，摘要会逐步朝这段文本收敛（搜索引擎仍可能改写，不保证逐字一致）。
