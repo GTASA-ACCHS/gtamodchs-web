@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, plainText } from './api.js?v=7748896d';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, siteName } from './ui.js?v=7748896d';
+import { get, escapeHtml, fmtNum, timeAgo, debounce, toast, plainText } from './api.js?v=ba49996c';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, pagination, icon, boardIcon, topicBadges, getSiteMeta, siteName } from './ui.js?v=ba49996c';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('forum');

@@ -514,6 +514,10 @@ class AdminController
 
         if (!$data) fail('没有需要更新的内容');
         DB::update('users', $data, 'id = ?', [$id]);
+        // 封禁或由管理员重置密码后，立即作废该用户的全部「记住登录」
+        if (($data['status'] ?? '') === 'banned' || isset($data['password'])) {
+            remember_forget_all($id);
+        }
 
         $oldAvatar = (string) ($u['avatar'] ?? '');
         $newAvatar = array_key_exists('avatar', $data) ? (string) ($data['avatar'] ?? '') : $oldAvatar;
@@ -1972,6 +1976,7 @@ class AdminController
         if ($action === 'ban') {
             if ($u['role'] === 'admin') fail('不能封禁管理员');
             DB::update('users', ['status' => 'banned', 'ban_reason' => '批量封禁'], 'id = ?', [$id]);
+            remember_forget_all($id);
             return;
         }
         if ($action === 'unban') {

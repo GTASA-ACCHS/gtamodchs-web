@@ -564,3 +564,17 @@ CREATE TABLE IF NOT EXISTS mail_queue (
   KEY idx_mailq_user_res (user_id, resource_id, status),
   KEY idx_mailq_user_sent (user_id, kind, status, sent_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id      INT UNSIGNED NOT NULL,
+  selector     VARCHAR(32) NOT NULL,
+  token_hash   VARCHAR(64) NOT NULL,
+  expires_at   DATETIME NOT NULL,
+  created_at   DATETIME NOT NULL,
+  last_used_at DATETIME DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_auth_tokens_selector (selector),
+  KEY idx_auth_tokens_user (user_id),
+  KEY idx_auth_tokens_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

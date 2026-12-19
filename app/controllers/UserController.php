@@ -122,6 +122,8 @@ class UserController
             fail('新密码需 8 位以上且含字母与数字');
         }
         DB::update('users', ['password' => password_hash($newPwd, PASSWORD_BCRYPT)], 'id = ?', [(int) $u['id']]);
+        // 改密后作废全部「记住登录」，其它设备下次需重新登录
+        remember_forget_all((int) $u['id']);
         json_out(['ok' => true]);
     }
 

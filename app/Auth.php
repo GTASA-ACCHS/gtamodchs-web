@@ -3,11 +3,24 @@
  * 会话与权限
  */
 
+const REMEMBER_COOKIE = 'nebula_remember';
+const REMEMBER_DAYS = 7;
+
+/** 当前请求是否走 HTTPS（含反代） */
+function auth_is_https(): bool
+{
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+}
+
 function session_boot(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) return;
-    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $secure = auth_is_https();
+    // 会话文件保留 7 天：勾选「7 天内免登录」时持久会话 Cookie 才能持续命中同一会话
+    if ((int) ini_get('session.gc_maxlifetime') < REMEMBER_DAYS * 86400) {
+        @ini_set('session.gc_maxlifetime', (string) (REMEMBER_DAYS * 86400));
+    }
     session_name('nebula_sid');
     session_set_cookie_params([
         'lifetime' => 0,
@@ -27,6 +40,12 @@ function current_user(bool $fresh = false): ?array
 
     $uid = (int) ($_SESSION['uid'] ?? 0);
     if (!$uid) {
+        // 会话 Cookie 已丢失（如关闭浏览器重开）时，尝试用「记住登录」Cookie 自动恢复
+        $u = remember_login();
+        if ($u) {
+            $cache = $u;
+            return $u;
+        }
         $cache = null;
         return null;
     }
@@ -40,21 +59,254 @@ function current_user(bool $fresh = false): ?array
     return $u;
 }
 
-function login_user(int $uid): void
+function login_user(int $uid, bool $remember = false): void
 {
     session_regenerate_id(true);
     $_SESSION['uid'] = $uid;
     DB::exec('UPDATE users SET last_login_at = ? WHERE id = ?', [now_str(), $uid]);
+    try {
+        if ($remember) {
+            remember_issue($uid);
+        } else {
+            remember_revoke_current();
+        }
+    } catch (Throwable $e) {
+        app_log('remember on login failed: ' . $e->getMessage());
+    }
 }
 
 function logout_user(): void
 {
+    try {
+        remember_revoke_current();
+    } catch (Throwable $e) {
+        app_log('remember on logout failed: ' . $e->getMessage());
+    }
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $p = session_get_cookie_params();
         setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
     }
     @session_destroy();
+}
+
+/* ============================================================
+   记住登录（7 天免登录）
+   Cookie 保存 selector:validator，库里只存 validator 的 SHA-256；
+   关闭浏览器后会话 Cookie 丢失，current_user() 会用该 Cookie 自动恢复登录。
+   ============================================================ */
+
+/** 幂等建表：auth_tokens（老站升级无需手动 SQL） */
+function ensure_auth_tokens_schema(): void
+{
+    static $done = false;
+    if ($done || !empty($GLOBALS['__need_install'])) return;
+    $done = true;
+    try {
+        if (Settings::get('db.auth_tokens_v1', '') === '1') return;
+        if (DB::driver() === 'sqlite') {
+            DB::conn()->exec('CREATE TABLE IF NOT EXISTS auth_tokens (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id      INTEGER NOT NULL,
+                selector     TEXT NOT NULL UNIQUE,
+                token_hash   TEXT NOT NULL,
+                expires_at   TEXT NOT NULL,
+                created_at   TEXT NOT NULL,
+                last_used_at TEXT
+            )');
+            DB::conn()->exec('CREATE INDEX IF NOT EXISTS idx_auth_tokens_user ON auth_tokens (user_id)');
+            DB::conn()->exec('CREATE INDEX IF NOT EXISTS idx_auth_tokens_expires ON auth_tokens (expires_at)');
+        } else {
+            DB::conn()->exec('CREATE TABLE IF NOT EXISTS auth_tokens (
+                id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                user_id      INT UNSIGNED NOT NULL,
+                selector     VARCHAR(32) NOT NULL,
+                token_hash   VARCHAR(64) NOT NULL,
+                expires_at   DATETIME NOT NULL,
+                created_at   DATETIME NOT NULL,
+                last_used_at DATETIME DEFAULT NULL,
+                PRIMARY KEY (id),
+                UNIQUE KEY uk_auth_tokens_selector (selector),
+                KEY idx_auth_tokens_user (user_id),
+                KEY idx_auth_tokens_expires (expires_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        }
+        Settings::put('db.auth_tokens_v1', '1');
+    } catch (Throwable $e) {
+        $done = false;
+        app_log('ensure_auth_tokens_schema failed: ' . $e->getMessage());
+    }
+}
+
+function remember_cookie_set(string $value, int $expires): void
+{
+    setcookie(REMEMBER_COOKIE, $value, [
+        'expires'  => $expires,
+        'path'     => '/',
+        'secure'   => auth_is_https(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+function remember_cookie_clear(): void
+{
+    setcookie(REMEMBER_COOKIE, '', [
+        'expires'  => time() - 86400,
+        'path'     => '/',
+        'secure'   => auth_is_https(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    unset($_COOKIE[REMEMBER_COOKIE]);
+}
+
+/** 解析当前请求的记住登录 Cookie；格式不对返回 null */
+function remember_cookie_parts(): ?array
+{
+    $raw = $_COOKIE[REMEMBER_COOKIE] ?? '';
+    if (!is_string($raw) || $raw === '' || strpos($raw, ':') === false) return null;
+    [$selector, $validator] = explode(':', $raw, 2);
+    if (!preg_match('/^[a-f0-9]{24}$/', $selector) || !preg_match('/^[a-f0-9]{64}$/', $validator)) return null;
+    return [$selector, $validator];
+}
+
+/** 把当前会话 Cookie 延长到指定时间（让浏览器重启后仍直接带着同一个会话 ID） */
+function persist_session_cookie(int $expires): void
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) return;
+    setcookie(session_name(), session_id(), [
+        'expires'  => $expires,
+        'path'     => '/',
+        'secure'   => auth_is_https(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+/** 作废当前浏览器携带的记住登录 token；$clearCookie 为 true 时同时清掉浏览器 Cookie */
+function remember_revoke_current(bool $clearCookie = true): void
+{
+    ensure_auth_tokens_schema();
+    $parts = remember_cookie_parts();
+    if ($parts) {
+        try {
+            DB::exec('DELETE FROM auth_tokens WHERE selector = ?', [$parts[0]]);
+        } catch (Throwable $e) {
+            app_log('remember revoke failed: ' . $e->getMessage());
+        }
+    }
+    if ($clearCookie && isset($_COOKIE[REMEMBER_COOKIE])) {
+        remember_cookie_clear();
+    }
+}
+
+/** 清掉某个用户的全部记住登录（封禁 / 重置密码 / 改密时调用） */
+function remember_forget_all(int $uid): void
+{
+    if ($uid <= 0) return;
+    try {
+        ensure_auth_tokens_schema();
+        DB::exec('DELETE FROM auth_tokens WHERE user_id = ?', [$uid]);
+    } catch (Throwable $e) {
+        app_log('remember_forget_all failed: ' . $e->getMessage());
+    }
+}
+
+/** 签发新的记住登录 token 并写 Cookie / 延长会话 Cookie */
+function remember_issue(int $uid): void
+{
+    ensure_auth_tokens_schema();
+    // 同一浏览器重新登录（或换账号）时先删掉旧的 token，避免堆积
+    remember_revoke_current(false);
+
+    $selector = bin2hex(random_bytes(12));
+    $validator = bin2hex(random_bytes(32));
+    $expires = time() + REMEMBER_DAYS * 86400;
+
+    DB::insert('auth_tokens', [
+        'user_id'      => $uid,
+        'selector'     => $selector,
+        'token_hash'   => hash('sha256', $validator),
+        'expires_at'   => date('Y-m-d H:i:s', $expires),
+        'created_at'   => now_str(),
+        'last_used_at' => null,
+    ]);
+
+    // 清理过期与多余 token：每个账号最多保留 10 个登录设备
+    try {
+        DB::exec('DELETE FROM auth_tokens WHERE user_id = ? AND expires_at <= ?', [$uid, now_str()]);
+        $extra = DB::all('SELECT id FROM auth_tokens WHERE user_id = ? ORDER BY id DESC LIMIT 50 OFFSET 10', [$uid]);
+        if ($extra) {
+            $ids = array_map(static fn($r) => (int) $r['id'], $extra);
+            DB::exec('DELETE FROM auth_tokens WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids);
+        }
+    } catch (Throwable $e) {
+        app_log('remember prune failed: ' . $e->getMessage());
+    }
+
+    remember_cookie_set($selector . ':' . $validator, $expires);
+    persist_session_cookie($expires);
+}
+
+/**
+ * 用记住登录 Cookie 恢复登录；成功返回用户行并写入 $_SESSION['uid']。
+ * 校验通过后有效期滑动顺延 7 天（不换 token，避免多标签并发请求互相踢掉）。
+ */
+function remember_login(): ?array
+{
+    $parts = remember_cookie_parts();
+    if (!$parts) {
+        if (isset($_COOKIE[REMEMBER_COOKIE])) remember_cookie_clear();
+        return null;
+    }
+
+    try {
+        ensure_auth_tokens_schema();
+        [$selector, $validator] = $parts;
+        $row = DB::one('SELECT * FROM auth_tokens WHERE selector = ? LIMIT 1', [$selector]);
+        if (!$row) {
+            remember_cookie_clear();
+            return null;
+        }
+
+        $expiresTs = strtotime((string) $row['expires_at']);
+        if ($expiresTs === false || $expiresTs <= time()) {
+            DB::exec('DELETE FROM auth_tokens WHERE id = ?', [(int) $row['id']]);
+            remember_cookie_clear();
+            return null;
+        }
+        if (!hash_equals((string) $row['token_hash'], hash('sha256', $validator))) {
+            // 仅忽略本次并清 Cookie，不删库记录，避免影响其它标签页
+            remember_cookie_clear();
+            return null;
+        }
+
+        $uid = (int) $row['user_id'];
+        $u = DB::one('SELECT * FROM users WHERE id = ?', [$uid]);
+        if (!$u || $u['status'] !== 'active') {
+            remember_forget_all($uid);
+            remember_cookie_clear();
+            return null;
+        }
+
+        $newExpires = time() + REMEMBER_DAYS * 86400;
+        DB::exec(
+            'UPDATE auth_tokens SET last_used_at = ?, expires_at = ? WHERE id = ?',
+            [now_str(), date('Y-m-d H:i:s', $newExpires), (int) $row['id']]
+        );
+        remember_cookie_set($selector . ':' . $validator, $newExpires);
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            @session_regenerate_id(true);
+            persist_session_cookie($newExpires);
+        }
+        $_SESSION['uid'] = $uid;
+        return $u;
+    } catch (Throwable $e) {
+        app_log('remember_login failed: ' . $e->getMessage());
+        return null;
+    }
 }
 
 function require_login(): array

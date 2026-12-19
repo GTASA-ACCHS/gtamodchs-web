@@ -1,6 +1,6 @@
-import { post, get, toast, qs } from './api.js?v=7748896d';
-import { getMe, setMe, bootTheme, getSiteMeta } from './ui.js?v=7748896d';
-import { slideVerify } from './slide-verify.js?v=7748896d';
+import { post, get, toast, qs } from './api.js?v=ba49996c';
+import { getMe, setMe, bootTheme, getSiteMeta } from './ui.js?v=ba49996c';
+import { slideVerify } from './slide-verify.js?v=ba49996c';
 
 const page = document.body.dataset.page;
 const form = document.getElementById('auth-form');
@@ -41,9 +41,14 @@ form?.addEventListener('submit', async (e) => {
           username: data.username.trim(),
           email: data.email.trim(),
           password: data.password,
+          remember: true,
           ...(verifyEmail ? { code: (data.code || '').trim() } : {}),
         }
-      : { login: data.login.trim(), password: data.password };
+      : {
+          login: data.login.trim(),
+          password: data.password,
+          remember: !!form.querySelector('input[name="remember"]')?.checked,
+        };
 
     const res = await post(`/api/auth/${page === 'register' ? 'register' : 'login'}`, payload);
     setMe(res.user);

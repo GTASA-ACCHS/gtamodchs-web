@@ -504,3 +504,15 @@ CREATE TABLE IF NOT EXISTS mail_queue (
 CREATE INDEX IF NOT EXISTS idx_mailq_due ON mail_queue (status, available_at);
 CREATE INDEX IF NOT EXISTS idx_mailq_user_res ON mail_queue (user_id, resource_id, status);
 CREATE INDEX IF NOT EXISTS idx_mailq_user_sent ON mail_queue (user_id, kind, status, sent_at);
+
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL,
+  selector     TEXT NOT NULL UNIQUE,
+  token_hash   TEXT NOT NULL,
+  expires_at   TEXT NOT NULL,
+  created_at   TEXT NOT NULL,
+  last_used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_auth_tokens_user ON auth_tokens (user_id);
+CREATE INDEX IF NOT EXISTS idx_auth_tokens_expires ON auth_tokens (expires_at);

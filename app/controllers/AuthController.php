@@ -91,7 +91,7 @@ class AuthController
         ]);
         add_points($uid, pts('register', 100), '注册奖励');
 
-        login_user($uid);
+        login_user($uid, b_inp('remember', true));
         $u = DB::one('SELECT * FROM users WHERE id = ?', [$uid]);
         json_out(['user' => public_user($u)], 201);
     }
@@ -111,7 +111,7 @@ class AuthController
         if (!$u || !password_verify($password, $u['password'])) fail('账号或密码错误', 401);
         if ($u['status'] === 'banned') fail('账号已被封禁：' . ($u['ban_reason'] ?: '违反社区规则'), 403);
 
-        login_user((int) $u['id']);
+        login_user((int) $u['id'], b_inp('remember', true));
         $u = DB::one('SELECT * FROM users WHERE id = ?', [(int) $u['id']]);
         json_out(['user' => public_user($u)]);
     }
@@ -328,12 +328,13 @@ class AuthController
         if (!$row) fail('链接无效或已过期，请重新申请', 400);
 
         DB::update('users', [
-            'password'   => hash_password($pwd),
-            'updated_at' => now_str(),
+            'password' => password_hash($pwd, PASSWORD_BCRYPT),
         ], 'id = ?', [(int) $row['user_id']]);
 
         DB::exec('UPDATE password_resets SET used_at = ? WHERE id = ?', [now_str(), (int) $row['id']]);
         DB::exec('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL', [(int) $row['user_id']]);
+        // 重置密码后让所有「记住登录」失效，需用新密码重新登录
+        remember_forget_all((int) $row['user_id']);
 
         json_out(['ok' => true, 'username' => $row['username']]);
     }

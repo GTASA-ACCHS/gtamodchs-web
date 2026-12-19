@@ -67,6 +67,7 @@ ensure_upload_ext_exe();
 ReportController::ensureSchema();
 LibraryController::ensureSchema();
 AuthController::ensureSchema();
+ensure_auth_tokens_schema();
 ResourceSubscriptions::ensureSchema();
 
 /* ---------------- 维护模式 ----------------
