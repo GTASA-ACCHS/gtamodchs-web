@@ -7,6 +7,7 @@ alwaysApply: true
 
 开始任务前：**先读项目根目录的 `HANDOFF.md` 和 `AGENTS.md`**，再开始操作。
 
+- 所有界面改动（HTML/CSS/JS、交互、表单、弹窗、文案、动效、媒体）必须遵守 `AGENTS.md` 的《界面规范：WCAG 2.2 AA + Nielsen 十大可用性准则》全文（具体标准与数值已内嵌，无需联网查询）；最低 WCAG 2.2 AA，交付前按其中验收清单逐项自检并浏览器实测键盘、焦点、对比度、200% 缩放、320px 回流、reduced-motion，并逐条对照 Nielsen 十大准则。
 - HANDOFF.md 里有：当前线上状态（主站维护模式“网站建设中”测试公告、VCS 子站正常）、最近提交、待办清单（上线 `75e7be1` 4GB 上限、敏感词、163 SMTP、清理 check.php/ping.php、凭据轮换等）、关键实现与坑。
 - 不把密码、密钥、token 写入仓库或输出；不提交 `config/config.php`、`storage/` 数据库、`uploads/`。
 - 改完代码：中文 commit → `git push origin main` → 提醒用户到后台「立即部署」并清 CDN 缓存；不要把已推送说成已上线。
