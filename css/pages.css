@@ -239,6 +239,77 @@
 .res-stats { display: flex; align-items: center; gap: 10px; flex: none; font-variant-numeric: tabular-nums; }
 .res-stats i { display: inline-flex; align-items: center; gap: 4px; font-style: normal; }
 .rating-num { color: color-mix(in srgb, var(--text-amber) 82%, var(--text)); font-weight: 650; }
+
+/* 资源卡 · 功能优先版：作者弱化处理，价格 / 下载 / 查看独立成操作区 */
+.res-card-fn .res-body { gap: 6px; }
+.res-card-fn .res-title { min-height: calc(1.45em * 2); }
+.res-card-fn .res-author-sub {
+  min-width: 0; overflow: hidden; margin-top: -2px;
+  font-size: 11.5px; color: var(--res-muted);
+}
+.res-card-fn .res-author-sub .byline,
+.res-card-fn .res-author-sub .byline > b,
+.res-card-fn .res-author-sub .byline > span:not(.avatar-link) {
+  min-width: 0; font-size: 11.5px; font-weight: 500; color: var(--res-muted);
+}
+.res-card-fn .res-author-sub .byline-sub { display: none; }
+.res-card-fn .res-author-sub .avatar-link { width: 18px; height: 18px; }
+.res-card-fn .avatar-link .avatar.sm { width: 18px; height: 18px; font-size: 10px; }
+
+.res-card-fn .res-action {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 14px;
+  background: color-mix(in srgb, var(--text) 3%, var(--surface));
+}
+.res-action-price {
+  display: flex; flex-direction: column; flex: none; line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.res-action-label { font-size: 10.5px; color: var(--res-muted); }
+.res-action-price strong { font-size: 17px; font-weight: 700; color: var(--text-amber); }
+.res-action-price.free strong { color: var(--text-green); }
+.res-action-meta {
+  display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0;
+  font-size: 11.5px; color: var(--res-muted);
+}
+.res-action-meta > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.res-action-cta {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  padding: 7px 10px; border-radius: 9px;
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface));
+  color: var(--text-brand); font-size: 12px; font-weight: 650; white-space: nowrap;
+  transition: background-color .18s ease, transform .18s ease;
+}
+.res-card:hover .res-action-cta {
+  background: color-mix(in srgb, var(--brand) 22%, var(--surface));
+  transform: translateX(2px);
+}
+
+/* 我的资源横排卡：同款价格 / 下载 / 查看操作区 */
+.res-row-action { gap: 12px; }
+.res-row-stats { display: flex; align-items: center; gap: 14px; flex: none; }
+.res-row-price {
+  display: flex; flex-direction: column; align-items: flex-end; flex: none;
+  line-height: 1.15; font-variant-numeric: tabular-nums;
+}
+.res-row-price small { font-size: 10px; color: var(--res-muted); }
+.res-row-price b { font-size: 14px; font-weight: 700; color: var(--text-amber); }
+.res-row-price.free b { color: var(--text-green); }
+.res-row-dl { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--res-muted); white-space: nowrap; }
+.res-row-cta {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  padding: 7px 10px; border-radius: 9px;
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface));
+  color: var(--text-brand); font-size: 12px; font-weight: 650; white-space: nowrap;
+  transition: background-color .18s ease, transform .18s ease;
+}
+.res-row-action:hover .res-row-cta {
+  background: color-mix(in srgb, var(--brand) 22%, var(--surface));
+  transform: translateX(2px);
+}
+@media (max-width: 640px) {
+  .res-row-stats .res-row-dl { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .res-card, .res-emoji, .res-cover-img, .res-title { transition: none; }
   .res-card:hover .res-emoji, .res-card:hover .res-cover-img { transform: none; }
@@ -2378,22 +2449,29 @@ textarea.is-dragover {
 .color-swatch.is-active { border-color: var(--text); outline-color: transparent; }
 
 /* ===== v1.9.4 资源配图 + Markdown 富媒体 ===== */
-/* 列表卡片封面图 */
-.res-cover.has-img { padding: 0; background: var(--surface-2); }
+/* 列表卡片封面图：按原图比例完整展示，横图 / 竖图 / 方图 / 透明图都自适应 */
+.res-card-fn.res-card .res-cover.has-img {
+  height: auto; aspect-ratio: 16 / 9;
+  min-height: 132px; max-height: 210px; padding: 0;
+  background: var(--surface-2);
+}
 .res-cover.has-img::before { display: none; }
 .res-cover.has-img::after {
-  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background:
     linear-gradient(180deg, rgb(8 10 16 / .48) 0%, rgb(8 10 16 / .12) 30%, transparent 46%),
     linear-gradient(0deg, rgb(8 10 16 / .14), transparent 28%);
 }
-.res-cover-img {
-  position: absolute; inset: 0; z-index: 0;
-  width: 100%; height: 100%; object-fit: cover;
-  transition: transform .55s cubic-bezier(.2, .8, .3, 1);
+.res-cover-bg {
+  position: absolute; inset: -6%; width: 112%; height: 112%;
+  object-fit: cover; filter: blur(16px) brightness(.55) saturate(.9);
+  z-index: 0; pointer-events: none;
 }
-.res-card:hover .res-cover-img { transform: scale(1.04); }
-.res-cover.has-img .res-badges { z-index: 2; filter: none; }
+.res-cover-img {
+  position: absolute; inset: 0; z-index: 1;
+  width: 100%; height: 100%; object-fit: contain; padding: 6px 10px;
+}
+.res-cover.has-img .res-badges { z-index: 3; filter: none; }
 
 /* 详情页顶部横幅 */
 .detail-hero.has-banner { padding-top: 150px; }

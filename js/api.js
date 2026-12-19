@@ -1,5 +1,5 @@
 /* API 客户端 + 通用工具 */
-import { embedVideoUrl } from './video-player.js?v=7a6272d0';
+import { embedVideoUrl } from './video-player.js?v=63375fd8';
 
 export class ApiError extends Error {
   constructor(message, status) {

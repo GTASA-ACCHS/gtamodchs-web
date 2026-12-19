@@ -1,6 +1,6 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=7a6272d0';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=63375fd8';
 // custom select (progressive enhancement): keep native select as data carrier, overlay an APG-compliant combobox
-import { initCustomSelects } from './select.js?v=7a6272d0';
+import { initCustomSelects } from './select.js?v=63375fd8';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -8,7 +8,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=7a6272d0').catch((e) => {
+    themeModPromise = import('./theme.js?v=63375fd8').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -994,7 +994,7 @@ export async function initLayout(active = '') {
     }
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=7a6272d0')
+    import('./mode-toggle.js?v=63375fd8')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1504,33 +1504,36 @@ export function defaultResCard(r) {
   const free = !r.points;
   const cat = r.category || { name: '', icon: '📦', color: '#7c5cff' };
   const author = r.author || { username: '匿名' };
+  const downloads = fmtNum(r.downloadCount ?? r.downloads);
   return `
-    <a class="res-card card card-hover reveal" href="resource.html?id=${r.id}" style="--c:${cat.color}">
+    <a class="res-card card card-hover reveal res-card-fn" href="resource.html?id=${r.id}" style="--c:${cat.color}">
       <div class="res-cover${r.coverImage ? ' has-img' : ''}">
         ${r.coverImage
-          ? `<img class="res-cover-img" src="${escapeHtml(r.coverImage)}" alt="" loading="lazy" decoding="async">`
+          ? `<img class="res-cover-bg" src="${escapeHtml(r.coverImage)}" alt="" aria-hidden="true" loading="lazy" decoding="async"><img class="res-cover-img" src="${escapeHtml(r.coverImage)}" alt="" loading="lazy" decoding="async">`
           : `<span class="res-emoji" aria-hidden="true">${catIcon(cat.icon, cat)}</span>`}
         <span class="res-badges">
           <span class="res-badges-left">
             ${r.pinned ? `<span class="res-pin">${icon('pin', 11)} 置顶</span>` : ''}
             <span class="res-cat"><i aria-hidden="true"></i><b>${escapeHtml(cat.name)}</b></span>
           </span>
-          <span class="res-price ${free ? 'free' : ''}">${free ? '免费' : r.points + ' 积分'}</span>
         </span>
       </div>
       <div class="res-body">
         <div class="res-title">${escapeHtml(r.title)}</div>
+        <div class="res-author res-author-sub">${bylineHtml(author, r.org, { compact: true })}</div>
         <div class="res-summary">${escapeHtml(r.summary || '')}</div>
         ${(r.tags && r.tags.length) ? `<div class="res-tags">${r.tags.slice(0, 3).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
       </div>
-      <div class="res-foot">
-        <span class="res-author">
-          ${bylineHtml(author, r.org)}
-        </span>
-        <span class="res-stats">
-          <i title="下载">${icon('download', 13)} ${fmtNum(r.downloadCount ?? r.downloads)}</i>
-          ${r.rating ? `<i title="评分" class="rating-num">${icon('star', 12)} ${r.rating}</i>` : ''}
-        </span>
+      <div class="res-foot res-action">
+        <div class="res-action-price${free ? ' free' : ''}">
+          <span class="res-action-label">${free ? '资源价格' : '所需积分'}</span>
+          <strong>${free ? '免费' : fmtNum(r.points)}</strong>
+        </div>
+        <div class="res-action-meta">
+          <span title="下载">${icon('download', 12)} ${downloads} 次下载</span>
+          ${r.rating ? `<span class="rating-num" title="评分">${icon('star', 11)} ${r.rating}</span>` : ''}
+        </div>
+        <span class="res-action-cta" aria-hidden="true">查看详情 ${icon('arrowRight', 13)}</span>
       </div>
     </a>`;
 }

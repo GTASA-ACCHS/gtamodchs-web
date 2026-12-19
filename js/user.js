@@ -1,7 +1,7 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, levelByPoints, LEVELS, md } from './api.js?v=7a6272d0';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=7a6272d0';
-import { compressImage } from './image-compress.js?v=7a6272d0';
-import { getHistory, removeHistory, clearHistory } from './history.js?v=7a6272d0';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, levelByPoints, LEVELS, md } from './api.js?v=63375fd8';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=63375fd8';
+import { compressImage } from './image-compress.js?v=63375fd8';
+import { getHistory, removeHistory, clearHistory } from './history.js?v=63375fd8';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -627,17 +627,25 @@ function empty(host, title, sub, link) {
 function myResRow(r) {
   const badge = r.status === 'approved' ? 'tag-green' : r.status === 'pending' ? 'tag-amber' : r.status === 'rejected' ? 'tag-red' : 'tag-gray';
   const label = r.status === 'approved' ? '已上线' : r.status === 'pending' ? '审核中' : r.status === 'rejected' ? '未通过' : '已隐藏';
-  return `<a class="res-row" href="resource.html?id=${r.id}">
+  const free = !r.points;
+  return `<a class="res-row res-row-action" href="resource.html?id=${r.id}">
     <span class="res-row-ico" style="--c:${r.category?.color || '#7c5cff'}">${catIcon(r.category?.icon || '', r.category)}</span>
     <span class="grow" style="min-width:0">
       <span class="res-row-title" style="display:block">${escapeHtml(r.title)}</span>
       <span class="res-row-meta">
         <span class="tag ${badge}" style="font-size:10px;padding:1px 6px">${label}</span>
-        ${r.points ? r.points + ' 积分' : '免费'} · ${r.downloads} 次下载 · ${fmtDate(r.createdAt)}
+        ${fmtDate(r.createdAt)}
         ${r.rejectReason ? `<span class="res-reject">· 原因：${escapeHtml(r.rejectReason)}</span>` : ''}
       </span>
     </span>
-    <span class="text-3" style="font-size:11.5px">查看 →</span>
+    <span class="res-row-stats">
+      <span class="res-row-price${free ? ' free' : ''}">
+        <small>${free ? '资源价格' : '所需积分'}</small>
+        <b>${free ? '免费' : fmtNum(r.points)}</b>
+      </span>
+      <span class="res-row-dl" title="下载">${icon('download', 12)} ${fmtNum(r.downloads)}</span>
+    </span>
+    <span class="res-row-cta" aria-hidden="true">查看 ${icon('arrowRight', 13)}</span>
   </a>`;
 }
 
