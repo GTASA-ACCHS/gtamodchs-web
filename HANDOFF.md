@@ -492,3 +492,14 @@ php -l app/controllers/SiteController.php
 ## 12. 移除页脚「管理后台」入口（2026-12-19）
 
 用户反馈首页页脚「关于」栏的「管理后台」链接不该展示给普通访客。`js/ui.js` 页脚模板删掉该固定链接；管理员入口仍保留在头像下拉与用户页（仅 isStaff 可见），后台使用不受影响。静态资源指纹 `971fe996` → `61685e33`（57 个文件 / 297 处引用），Python 等价 AssetStamp 连跑两次第二次 0 改动，幂等验证通过。
+
+## 13. 更新历史移到侧栏并紧凑化（2026-12-19）
+
+用户反馈详情页更新历史占据左侧主内容区太大块，要求移到右侧栏「订阅更新」下方并缩小。按确认方案实施：
+- `js/resource.js`：主内容区不再输出 `renderUpdates(r)`；改插在侧栏下载卡片「订阅更新」按钮下、SHA-256 上方。
+- `renderUpdates()` 重写为紧凑版：每条压成一行「月日 时分 + 简述」，changelog 先转纯文本、剥 Markdown/HTML 标记，超过 22 字截断（完整内容放 title）。默认显示最近 3 条，其余 `hidden data-extra`，点「查看全部 N 次 ▾」展开/收起（事件绑在 `bindActions`）；旧数据 `changelog` 也走同款紧凑样式。
+- 保留 `id="updates"` 与 `is-target` 高亮，通知里的 `#updates` 锚点仍可跳转。
+- `css/pages.css` 新增 `.res-updates-mini*` 紧凑样式；旧版大时间线样式保留未删。
+- 资源指纹 `61685e33` → `7d57b658`（57 文件 / 297 处），等价 AssetStamp 连跑两次第二次 0 改动。
+
+验证：`node --check js/resource.js` 通过；用 Node 模拟执行 `renderUpdates()`（9 条假数据）：默认 3 条可见 / 6 条隐藏、展开按钮文案、锚点、首条高亮、旧数据兼容均通过；`git -c core.whitespace=cr-at-eol diff --check` 通过。
